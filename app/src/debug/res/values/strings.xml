@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_dark_theme">Dark theme</string>
+    <string name="preview_light_theme">Light theme</string>
+    <string name="preview_clock">Clock</string>
+    <string name="preview_clock_sample" translatable="false">21:47</string>
+    <string name="preview_book_title">Book title</string>
+    <string name="preview_book_title_sample">The Posthumous Memoirs of Brás Cubas</string>
+    <string name="preview_article_title">Article title</string>
+    <string name="preview_article_title_sample">Small libraries open at night again</string>
+    <string name="preview_page_title">Page title</string>
+    <string name="preview_page_title_sample">Reading</string>
+    <string name="preview_section_title">Section title</string>
+    <string name="preview_section_title_sample">Recent books</string>
+    <string name="preview_body">Body</string>
+    <string name="preview_body_small">Small body</string>
+    <string name="preview_text_sample" formatted="false">Chapter 12, 47% read. Next: call João at 9:30.</string>
+    <string name="preview_label">Label</string>
+    <string name="preview_label_sample">Add module</string>
+    <string name="preview_caption">Caption</string>
+</resources>

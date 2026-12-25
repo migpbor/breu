@@ -11,18 +11,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.Spacing
 
 @Composable
 fun HelloScreen(isHomeApp: Boolean, onSetAsHomeApp: () -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(Spacing.large, Alignment.CenterVertically)
         ) {
             Text(
                 text = stringResource(R.string.hello),
-                style = MaterialTheme.typography.headlineMedium
+                style = BreuTheme.typography.pageTitle
             )
             if (!isHomeApp) {
                 Button(onClick = onSetAsHomeApp) {

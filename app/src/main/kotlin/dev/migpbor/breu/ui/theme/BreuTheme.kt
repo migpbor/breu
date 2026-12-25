@@ -1,38 +1,44 @@
 package dev.migpbor.breu.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 
-private val DarkColors =
-    darkColorScheme(
-        background = Color.Black,
-        onBackground = Color.White,
-        primary = Color.White,
-        onPrimary = Color.Black
-    )
+private val Styles = BreuTypography()
+private val MaterialStyles = Styles.toMaterial()
 
-private val LightColors =
-    lightColorScheme(
-        background = Color.White,
-        onBackground = Color.Black,
-        primary = Color.Black,
-        onPrimary = Color.White
-    )
+private val LocalTypography = staticCompositionLocalOf { Styles }
+private val LocalColorPolicy = staticCompositionLocalOf { ColorPolicy() }
 
+/** Reads the tokens Material has no place for. Colors are in `MaterialTheme.colorScheme`, distances in [Spacing]. */
+object BreuTheme {
+    val typography: BreuTypography
+        @Composable @ReadOnlyComposable
+        get() = LocalTypography.current
+
+    val colorPolicy: ColorPolicy
+        @Composable @ReadOnlyComposable
+        get() = LocalColorPolicy.current
+}
+
+/** Dark is the default whatever the system uses; the light paper theme is the user's choice. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BreuTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun BreuTheme(darkTheme: Boolean = true, colorPolicy: ColorPolicy = ColorPolicy(), content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors
+        colorScheme = if (darkTheme) DarkColors else LightColors,
+        typography = MaterialStyles
     ) {
-        // The ripple is an animation; the interface is static by default.
-        CompositionLocalProvider(LocalRippleConfiguration provides null, content = content)
+        CompositionLocalProvider(
+            LocalTypography provides Styles,
+            LocalColorPolicy provides colorPolicy,
+            // The ripple is an animation; the interface is static by default.
+            LocalRippleConfiguration provides null,
+            content = content
+        )
     }
 }
