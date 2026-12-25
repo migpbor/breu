@@ -60,4 +60,4 @@ Run all gates before saying a task is done.
 - Read issues and PRs with `--json` (for example `gh issue view N --json title,body,state,comments`). Older gh versions fail without it.
 
 ## Known pitfalls
-(Add a line here every time an agent repeats a mistake.)
+- `gh pr edit` fails on the installed gh version (2.45.0). Update PR descriptions with `gh api -X PATCH repos/{owner}/{repo}/pulls/<number> -F body=@<file>`.
