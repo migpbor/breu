@@ -15,7 +15,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import dev.migpbor.breu.R
@@ -40,16 +39,18 @@ internal fun BreuTypography.samples() = listOf(
 /** Every text style, first in the dark theme and then in the light one. */
 @Composable
 fun ThemePreviewScreen() {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-    ) {
-        BreuTheme(darkTheme = true) { TextStyles(R.string.preview_dark_theme) }
-        BreuTheme(darkTheme = false) { TextStyles(R.string.preview_light_theme) }
+    BreuTheme(darkTheme = true) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
+        ) {
+            TextStyles(R.string.preview_dark_theme)
+            BreuTheme(darkTheme = false) { TextStyles(R.string.preview_light_theme) }
+        }
     }
 }
 
