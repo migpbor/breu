@@ -1,0 +1,59 @@
+# Product requirements
+
+Breu is a modular, battery-light Android launcher with an e-ink look. The MVP is done when the phone opens on the current book, one tap resumes it in KOReader, and apps, widgets, the day’s calendar, tasks, notes and news are each one swipe away, all from modules the user chose.
+
+## User and problem
+
+**User.** The owner first, on a Samsung Galaxy S25 (One UI, OLED), reading EPUBs in KOReader with the ZenOS plugin, and today using Niagara, Samsung Calendar synced with Google Calendar, and Samsung Reminder. Other Android users later, through a public release.
+
+**Problem.** Niagara puts the app list first, so the phone invites scrolling apps before reading. Existing reading launchers (InkNest, PageFlow) target e-ink, have no dark mode, and do not match the ZenOS and Niagara look.
+
+**Design principle: modular and minimal.** The home screen is built from modules the user picks, orders and configures. Nothing is hard-wired except the guarantee that apps are always reachable. The default layout is the smallest useful one; every extra function is one module away, never forced on screen.
+
+## Features
+
+| ID | Feature | Phase |
+| --- | --- | --- |
+| F1 | Installable as the default Home app; Home button always returns to it | 1 |
+| F2 | Module system: each page or tab is an ordered list of modules the user adds, removes, reorders and configures | 1 |
+| F3 | Navigation chosen by the user: swipeable pages or a bottom tab bar | 1 |
+| F4 | Edit mode: long-press to add, remove and drag modules; tap a module for its settings | 1 |
+| F5 | E-ink look: the whole interface in black, white and grays only, static transitions; dark (true black) by default, light “paper” theme as an option with a battery note | 1 |
+| F6 | App list module with four display styles: color icons, grayscale icons, plain text, or text with a bullet dot in the app icon’s main color; search module; favorites module | 1 |
+| F7 | Current book module: cover (color or grayscale), title, author, progress from KOReader; tap opens it at the last position | 2 |
+| F8 | Recent books module (last N, N configurable) | 2 |
+| F9 | Clock and date module | 2 |
+| F10 | Widget slot module: hosts any real Android widget | 2 |
+| F11 | Calendar module: events from the calendars Android already syncs (Google included), read-only; tapping opens the calendar app; dated tasks appear on their day | 3 |
+| F12 | Tasks and notes module: tasks with due date and reminder notification, lists or categories, notes with checklists | 3 |
+| F13 | News module: RSS sources the user adds, shown as cards with title, summary and image (grayscale by default); tap opens the browser | 3 |
+| F14 | Layout and data export/import as one file (layout, RSS sources, tasks, notes) | 3 |
+| F15 | Personalization: fonts and sizes, gray levels and contrast, configurable gestures | 4 |
+| F16 | Notifications module: the user picks one style from previews (full list with actions, list of chosen apps only, or counts per app) | 4 |
+| F17 | Focus tools: a pause before opening marked apps; scheduled focus mode that shows only reading and essential apps | 4 |
+| F18 | Layout presets (Minimal, Reader, Everything) | 4 |
+| F19 | KOReader highlights module (a quote from your books) | 5 |
+| F20 | Reading stats and daily goal modules | 5 |
+
+The MVP is phases 1 to 3. Fallback rule: if a calendar or tasks feature cannot be made reliable, that piece ships as the Samsung Calendar or Samsung Reminder widget inside a widget slot instead.
+
+**Default layout.** Swipeable pages. Page 1, Reading: clock, current book. Page 2, Apps: search, favorites, app list. Page 3, Day: calendar, tasks. Everything else starts off and is added from edit mode. Interface in Portuguese and English from the first release.
+
+## Non-functional requirements
+
+- Home screen visible in under 500 ms after pressing Home on the S25.
+- Light on battery: with the default layout, the launcher stays under 1% of the phone’s daily battery use in Android’s battery screen (target, measured on the S25).
+- No background work by default: no polling, no wake locks, no animations. Only the news refresh and task reminders may run in the background, and only when those modules are on.
+- Every option that costs battery (news refresh interval, notifications module, light theme on OLED, color images, animations, live widgets) shows a one-line note in its settings saying so.
+- Color appears only in content the user lets through: book covers, app icons, app bullet dots and news images, each with a grayscale option. All interface chrome stays black, white and gray.
+- Only the news module uses the network; every other module works offline. No login to any account.
+- Every module is optional and independent: removing one never breaks another. At least one way to reach apps (app list or search) cannot be removed.
+- A module that cannot load its data shows one quiet line or hides itself; it never blocks the page.
+- Reads KOReader data only through folders the user picks (Storage Access Framework); never writes to them.
+- If KOReader is missing or its data cannot be read, the apps page still works.
+
+## Out of scope and success
+
+**Out of scope (MVP).** Google login or cloud sync, location-based reminders, recurring tasks (later, if needed), icon packs, other readers than KOReader, any AI feature inside the app.
+
+**Success criteria.** The owner uses it as the only launcher for 14 days in a row. Every feature ships through the agent workflow, with CI green and no hand-written Kotlin.

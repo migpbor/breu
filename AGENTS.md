@@ -1,0 +1,63 @@
+# AGENTS.md
+
+## Project
+Breu: a modular, battery-light Android launcher with an e-ink look. Package dev.migpbor.breu. The user builds each page or tab from modules (current book, apps, calendar, tasks, news, widgets...). KOReader is the reader engine and is never modified. MVP targets one device (Galaxy S25); code must stay ready for a public release.
+Specs live in docs/: PRD.md, ARCHITECTURE.md, VERIFICATION.md. Read the ones your issue links before writing code.
+
+## Stack
+Kotlin, Jetpack Compose (Material 3), coroutines/Flow, kotlinx.serialization, DataStore, Room, WorkManager, Coil, androidx.palette, LuaJ. Gradle version catalog in gradle/libs.versions.toml. Min SDK 26.
+Do not add a dependency without stating why in the PR description.
+
+## Commands
+- Build: ./gradlew assembleDebug
+- Unit tests: ./gradlew testDebugUnitTest
+- Screenshot tests: ./gradlew verifyRoborazziDebug (record with recordRoborazziDebug only when the issue asks for a visual change)
+- Lint and format: ./gradlew spotlessCheck lintDebug (fix with spotlessApply)
+- All gates: ./gradlew check
+Run all gates before saying a task is done.
+
+## Module rules
+- Every feature on screen is a module in modules.<name>, registered in core.module. Never add UI to the home screen or navigation host directly.
+- A module declares: id, display name, settings schema with defaults (each setting with batteryImpact), required permissions, one Composable.
+- Modules never import other modules. Shared data goes through data.* repositories.
+- A module that cannot load its data shows one quiet line or hides itself. It never crashes or blocks its page.
+- Permissions are requested when the user adds the module, never at app start.
+- Layout changes must stay backward compatible: add a migration and a test when the layout schema changes.
+
+## Architecture rules
+- Layers: ui and modules -> data -> platform. Modules never touch ContentResolver, PackageManager, files or the network directly.
+- Only modules.news and its data source may use the network.
+- Data sources return a sealed result (Ok / Missing / Invalid). No exceptions cross a layer boundary.
+- KOReader folders are read-only. Never write, rename or delete anything there.
+- No analytics, no telemetry, no account login.
+- Lua is parsed with LuaJ in a sandbox: no standard libraries, size and instruction limits.
+
+## UI rules
+- All user-facing text in strings.xml with Portuguese and English. No hard-coded strings.
+- Interface colors are grayscale theme tokens only. Color may appear only in covers, app icons, app bullet dots and news images, always through the color policy, each with a grayscale option.
+- Fonts and sizes come from theme tokens only.
+- No animations by default. Transitions are static, like an e-ink device; an animation exists only behind a setting.
+
+## Battery rules
+- No polling, no wake locks, no foreground services, no timers that tick while the screen is off.
+- Background work only in modules.news (WorkManager, user-set interval) and modules.tasks (exact alarms for reminders).
+- Every setting that raises battery use sets batteryImpact = true in its schema, so the settings screen shows the battery note.
+- Expensive work (icon colors, cover decoding, feed parsing) runs once and is cached, never per frame or per recomposition.
+
+## Testing rules
+- Every parser change ships with fixture-based unit tests in app/src/test/resources/.
+- Every module ships with screenshot tests in dark and light themes, including its empty and error states.
+- Never delete or weaken a failing test to make CI pass. If a test is wrong, say so in the PR.
+
+## Workflow
+- Work only on the issue you were given. Out-of-scope findings go into the PR description under "Follow-ups".
+- Branch name: issue-<number>-<short-slug>. One PR per issue.
+- PR description: what changed, how it was verified, screenshots for UI, follow-ups.
+- Commit messages: Conventional Commits, English, imperative.
+- When reviewing, report only blocking problems; never review your own implementation.
+
+## GitHub CLI
+- Read issues and PRs with `--json` (for example `gh issue view N --json title,body,state,comments`). Older gh versions fail without it.
+
+## Known pitfalls
+(Add a line here every time an agent repeats a mistake.)

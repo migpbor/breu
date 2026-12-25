@@ -1,0 +1,39 @@
+# Verification
+
+No PR merges unless every automated gate is green and the owner has checked the behavior on the phone or in screenshots. Since nobody reads the Kotlin, these gates are the quality system.
+
+## CI gates (GitHub Actions, every PR)
+
+| Gate | Tool | Fails when |
+| --- | --- | --- |
+| Build | `assembleDebug` | Code does not compile |
+| Format | Spotless + ktlint | Any formatting difference |
+| Lint | Android Lint, warnings as errors | New lint warning, including a hard-coded string or a string missing in Portuguese or English |
+| Unit tests | JUnit, fixture-based | Any test fails |
+| Screenshots | Roborazzi, dark and light | Pixel diff above threshold without a re-record in the PR |
+| Architecture | Konsist rules | A module imports another module or `platform`; network code outside the news module; WorkManager, AlarmManager or wake locks outside the news and tasks modules; a data source throws across a layer |
+| Size | APK size check | Release APK grows more than 10% in one PR |
+
+GitHub may not enforce these gates on a private repository, so treat a red or missing check as a hard stop: do not merge.
+
+## Battery check
+
+At the end of every phase, the owner runs the optimized, non-debuggable build (signed with the debug key, so it installs over the debug build and keeps the layout) as the only launcher for 24 hours with the default layout and reads Android’s battery screen plus `adb shell dumpsys batterystats` for the app: wakeups, wake locks and background jobs. A phase does not pass its gate if the launcher is above 1% of daily use or shows wakeups the spec does not allow.
+
+## Fixtures
+
+A `koreader/` test folder holds real-shaped files: `settings.reader.lua`, `history.lua`, sidecars at 0%, 47% and 100%, a finished book, a missing sidecar, a corrupt Lua file, an EPUB without a cover. Calendar, tasks and news get the same treatment: sample events across time zones, a dated and an undated task, a valid feed, a feed without images and a broken feed. The owner supplies them from real use. Strip credentials and personal data before committing, and use generated or public-domain EPUBs, never purchased books.
+
+## Definition of done
+
+- [ ] All CI gates green.
+- [ ] Acceptance criteria in the issue checked one by one in the PR description.
+- [ ] UI change: dark and light screenshots attached.
+- [ ] Reviewer agent ran and its blocking comments are resolved.
+- [ ] Owner installed the debug build on the S25 (for phase-level milestones) or approved the screenshots.
+
+## Review layers
+
+1. A reviewer agent from a different model family (Gemini), in a fresh session with only the issue, the diff and `AGENTS.md`, never the implementer’s context.
+2. The owner, who checks behavior against the acceptance criteria.
+3. Every two phases, an audit agent reads the whole codebase against `ARCHITECTURE.md` and files issues for drift.

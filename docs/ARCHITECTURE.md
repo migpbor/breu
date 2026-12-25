@@ -1,0 +1,54 @@
+# Architecture
+
+A single-module Kotlin app built around a module system: a core that renders the user’s layout, independent feature modules on top of it, and one data source per external system underneath. KOReader is never modified; the launcher reads its files and hands books back to it with an Android intent.
+
+## Stack
+
+Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serialization for the layout, DataStore for settings, Room for tasks, notes, RSS sources and cached items, WorkManager for feed refresh, AlarmManager for task reminders, Coil for news images and covers (with a grayscale transform), androidx.palette for each app icon’s main color (computed once and cached), LuaJ to parse KOReader’s Lua metadata. Gradle with a version catalog. Min SDK 26, target the latest stable SDK.
+
+## Packages
+
+| Package | Responsibility |
+| --- | --- |
+| `core.module` | Module contract, module registry, layout model and layout store |
+| `core.nav` | Navigation host: renders the layout as swipeable pages or bottom tabs |
+| `core.edit` | Edit mode: add, remove, drag modules; opens each module’s settings |
+| `ui.theme` | Grayscale tokens only (dark and light), fonts, sizes; a color policy decides where covers, icons and images may show color |
+| `modules.apps` | App list, search and favorites modules |
+| `modules.reading` | Current book, recent books, later highlights, stats and goal modules |
+| `modules.clock` | Clock and date module |
+| `modules.widget` | Widget slot module (`AppWidgetHost`) |
+| `modules.calendar` | Calendar module: reads `CalendarContract`, merges dated tasks |
+| `modules.tasks` | Tasks and notes module: lists, checklists, reminders |
+| `modules.news` | News module: RSS sources, cards, refresh |
+| `data.*` | One data source per external system: apps, KOReader, calendar, tasks DB, RSS, notifications |
+| `platform` | Intents (open book, launch app, open calendar, open browser), Home role, alarms, permissions |
+
+## Module contract
+
+Every feature on screen is a module. A module declares an id, a display name, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), the permissions it needs, and one Composable that renders it inside the space its page gives.
+
+The layout is a serializable tree, layout → pages or tabs → module instances with their settings, saved in DataStore and exported as JSON. Modules never import each other; they share data only through `data.*` repositories (for example, the calendar module reads dated tasks from the tasks repository). Adding a feature means adding a module and registering it, never editing the home screen.
+
+## KOReader integration (read-only)
+
+- Current book: `lastfile` in `koreader/settings.reader.lua`.
+- Recent books: `koreader/history.lua`, in order.
+- Progress and status: the sidecar next to each book, `<name>.sdr/metadata.<ext>.lua` (`percent_finished`, `summary.status`). KOReader can also keep this metadata in a central `docsettings` or `hashdocsettings` folder. Those two are not supported: show the book without progress and one line telling the user to set the metadata location to the book folder.
+- Title, author, cover: the EPUB’s own OPF and cover image.
+- Stats (phase 5): a private copy of `koreader/settings/statistics.sqlite3`, never the live file.
+- Opening a book: `ACTION_VIEW` with the book’s SAF document URI, its MIME type and `FLAG_GRANT_READ_URI_PERMISSION`, targeted at package `org.koreader.launcher`. KOReader resolves the URI to the real path. If it cannot read that path it imports a copy, and progress then belongs to the copy, so tests must check that the original file and position open.
+- Package id: keep it in one constant. The F-Droid build uses `org.koreader.launcher.fdroid` and is not supported yet.
+
+InkNest (MIT license) already implements all of these readers and documents their edge cases in its `docs/en/koreader-integration.md`. Agents may port its parsers with the copyright notice kept; the fixtures and tests are written fresh for this repo.
+
+## Constraints
+
+- Network access only inside the news module’s data source; any other module touching the network fails CI.
+- No account login.
+- No background work outside the news refresh (WorkManager, user-set interval) and task reminder alarms.
+- Each permission (calendar, notifications, exact alarms, KOReader folders) is requested only when the user adds the module that needs it.
+- Installed apps are discovered through a `<queries>` element for launcher activities. Do not request `QUERY_ALL_PACKAGES`; Google Play restricts it.
+- Task reminders use `SCHEDULE_EXACT_ALARM`, which is denied by default on Android 14 and later. Ask for it when the user adds the module, and show a clear state when it is refused.
+- No writes to KOReader folders. Lua parsing runs sandboxed with size and instruction limits.
+- Every data source returns a typed result (`Ok`, `Missing`, `Invalid`) instead of throwing, so a failing module degrades alone.
