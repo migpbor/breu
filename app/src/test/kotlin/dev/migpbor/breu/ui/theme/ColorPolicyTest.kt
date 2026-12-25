@@ -14,8 +14,15 @@ class ColorPolicyTest {
     private val orange = Color(0xFFFF8800)
 
     @Test
-    fun everythingIsGrayscaleByDefault() = ColorContent.entries.forEach { content ->
+    fun onlyNewsImagesAreGrayscaleByDefault() {
         val policy = ColorPolicy()
+        val grayscale = ColorContent.entries.filterNot(policy::allowsColor)
+        assertEquals(listOf(ColorContent.NewsImage), grayscale)
+    }
+
+    @Test
+    fun everyContentCanBeGrayscale() = ColorContent.entries.forEach { content ->
+        val policy = ColorPolicy(inColor = emptySet())
         assertFalse(policy.allowsColor(content))
         assertNotNull(policy.imageFilter(content))
         val gray = policy.flatColor(content, orange)
@@ -33,7 +40,7 @@ class ColorPolicyTest {
 
     @Test
     fun grayKeepsWhiteBlackAndTransparency() {
-        val policy = ColorPolicy()
+        val policy = ColorPolicy(inColor = emptySet())
         assertEquals(Color.White, policy.flatColor(ColorContent.AppDot, Color.White))
         assertEquals(Color.Black, policy.flatColor(ColorContent.AppDot, Color.Black))
         assertEquals(0.5f, policy.flatColor(ColorContent.AppDot, orange.copy(alpha = 0.5f)).alpha, 0.01f)
