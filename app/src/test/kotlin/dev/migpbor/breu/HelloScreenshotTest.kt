@@ -19,15 +19,21 @@ class HelloScreenshotTest {
     val compose = createComposeRule()
 
     @Test
-    fun dark() = capture(darkTheme = true, name = "hello_dark")
+    fun dark() = capture(darkTheme = true, isHomeApp = true, name = "hello_dark")
 
     @Test
-    fun light() = capture(darkTheme = false, name = "hello_light")
+    fun light() = capture(darkTheme = false, isHomeApp = true, name = "hello_light")
 
-    private fun capture(darkTheme: Boolean, name: String) {
+    @Test
+    fun notHomeAppDark() = capture(darkTheme = true, isHomeApp = false, name = "hello_not_home_app_dark")
+
+    @Test
+    fun notHomeAppLight() = capture(darkTheme = false, isHomeApp = false, name = "hello_not_home_app_light")
+
+    private fun capture(darkTheme: Boolean, isHomeApp: Boolean, name: String) {
         compose.setContent {
             BreuTheme(darkTheme = darkTheme) {
-                HelloScreen()
+                HelloScreen(isHomeApp = isHomeApp, onSetAsHomeApp = {})
             }
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
