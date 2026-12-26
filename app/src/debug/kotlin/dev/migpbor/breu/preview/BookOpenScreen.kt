@@ -32,11 +32,20 @@ enum class OpenProblem(@param:StringRes val text: Int) {
     BookNotShared(R.string.book_open_not_shared)
 }
 
-/** Picks a folder and opens one of its EPUBs in KOReader. [books] is null until a folder is picked and read. */
+/** A chosen folder that Breu cannot use now, and why. */
+data class FolderProblem(val folder: String, @param:StringRes val text: Int)
+
+/**
+ * Chooses the folders and opens one of their EPUBs in KOReader. [books] is null until folders are chosen and read.
+ *
+ * @param current the book that KOReader opened last, found by the path that KOReader wrote.
+ */
 @Composable
 internal fun BookOpenScreen(
     books: DataResult<List<BookFile>>?,
     problem: OpenProblem?,
+    folderProblems: List<FolderProblem> = emptyList(),
+    current: BookFile? = null,
     onPickFolder: () -> Unit,
     onOpen: (BookFile) -> Unit
 ) = Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -45,26 +54,34 @@ internal fun BookOpenScreen(
         verticalArrangement = Arrangement.spacedBy(Spacing.medium)
     ) {
         Text(text = stringResource(R.string.book_open_title), style = BreuTheme.typography.pageTitle)
-        if (problem != null) QuietLine(problem.text)
+        if (problem != null) QuietLine(stringResource(problem.text))
+        folderProblems.forEach {
+            QuietLine(stringResource(R.string.folder_problem, it.folder, stringResource(it.text)))
+        }
         TapRow(stringResource(R.string.book_open_pick_folder), BreuTheme.typography.label, onPickFolder)
+        if (current != null) {
+            TapRow(stringResource(R.string.book_open_current, current.name), BreuTheme.typography.body) {
+                onOpen(current)
+            }
+        }
         when (books) {
             null -> Unit
 
             is DataResult.Ok ->
                 if (books.value.isEmpty()) {
-                    QuietLine(R.string.book_open_no_books)
+                    QuietLine(stringResource(R.string.book_open_no_books))
                 } else {
                     books.value.forEach { TapRow(it.name, BreuTheme.typography.body) { onOpen(it) } }
                 }
 
-            DataResult.Missing, DataResult.Invalid -> QuietLine(R.string.book_open_folder_unreadable)
+            DataResult.Missing, DataResult.Invalid -> QuietLine(stringResource(R.string.book_open_folder_unreadable))
         }
     }
 }
 
 @Composable
-private fun QuietLine(@StringRes text: Int) = Text(
-    text = stringResource(text),
+private fun QuietLine(text: String) = Text(
+    text = text,
     style = BreuTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant
 )
