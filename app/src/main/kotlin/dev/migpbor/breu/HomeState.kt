@@ -45,19 +45,19 @@ class HomeState {
 
     fun save(state: Bundle) {
         state.putString(PAGE_ID, pageId)
-        state.putBoolean(SETTINGS_OPEN, settingsOpen)
-        state.putBoolean(EDITING, editing)
+        state.putBoolean(SETTINGS_OPEN_KEY, settingsOpen)
+        state.putBoolean(EDITING_KEY, editing)
     }
 
     fun restore(state: Bundle) {
         pageId = state.getString(PAGE_ID)
-        settingsOpen = state.getBoolean(SETTINGS_OPEN)
-        editing = state.getBoolean(EDITING)
+        settingsOpen = state.getBoolean(SETTINGS_OPEN_KEY)
+        editing = state.getBoolean(EDITING_KEY)
     }
 
     private companion object {
         const val PAGE_ID = "page_id"
-        const val SETTINGS_OPEN = "settings_open"
-        const val EDITING = "editing"
+        const val SETTINGS_OPEN_KEY = "settings_open"
+        const val EDITING_KEY = "editing"
     }
 }
