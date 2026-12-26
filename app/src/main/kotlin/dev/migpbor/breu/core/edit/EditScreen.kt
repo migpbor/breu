@@ -75,7 +75,7 @@ fun EditScreen(
 
             renamed != null -> {
                 BackHandler { renamedId = null }
-                EditColumn("rename") {
+                EditColumn(screenId = "rename") {
                     PageNameForm(
                         page = renamed.value,
                         index = renamed.index,
@@ -87,7 +87,7 @@ fun EditScreen(
 
             pagesOpen -> {
                 BackHandler { pagesOpen = false }
-                EditColumn("pages") {
+                EditColumn(screenId = "pages") {
                     PageList(
                         pages = layout.pages,
                         onRename = { renamedId = it },
