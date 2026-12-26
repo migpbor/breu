@@ -6,11 +6,15 @@ import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 private const val ROOT = "dev.migpbor.breu"
 
 /** The Architecture row of docs/VERIFICATION.md. Each rule tells whether a file breaks it. */
-enum class ArchitectureRule(private val isBrokenBy: (packageName: String, code: String) -> Boolean) {
+enum class ArchitectureRule(private val matches: (packageName: String, code: String) -> Boolean) {
     ModulesStandAlone({ packageName, code ->
         moduleOf(packageName)?.let { own ->
             PLATFORM.containsMatchIn(code) || MODULE.findAll(code).any { it.groupValues[1] != own }
         } ?: false
+    }),
+
+    ModulesReachThePhoneThroughData({ packageName, code ->
+        moduleOf(packageName) != null && listOf(FILES, PHONE_DATA, ACTIVITIES).any { it.containsMatchIn(code) }
     }),
 
     OnlyNewsUsesTheNetwork({ packageName, code ->
@@ -22,25 +26,96 @@ enum class ArchitectureRule(private val isBrokenBy: (packageName: String, code: 
             BACKGROUND.containsMatchIn(code)
     }),
 
+    /** News refreshes with WorkManager and tasks remind with alarms, so not even they need any of this. */
+    NothingKeepsThePhoneBusy({ _, code ->
+        listOf(AWAKE, JOBS_AND_SERVICES, TIMERS).any { it.containsMatchIn(code) }
+    }),
+
+    /** Breu's own data, such as the folder choice or a cache, is saved in another data package. */
+    KoreaderFilesAreReadOnly({ packageName, code ->
+        packageName.isIn("data.koreader") && CHANGES_FILES.containsMatchIn(code)
+    }),
+
     DataSourcesDoNotThrow({ packageName, code ->
         packageName.isIn("data") && THROWING.containsMatchIn(code)
     });
 
     /** The names of the files in [scope] that break this rule. */
     fun violations(scope: KoScope): List<String> = scope.files
-        .filter { isBrokenBy(it.packageName, it.text.withoutComments()) }
+        .filter { isBrokenBy(it.packageName, it.text) }
         .map { it.name }
         .sorted()
+
+    fun isBrokenBy(packageName: String, text: String): Boolean = matches(packageName, text.withoutComments())
 }
 
 private val PLATFORM = Regex("""\bdev\.migpbor\.breu\.platform\b""")
 private val MODULE = Regex("""\bdev\.migpbor\.breu\.modules\.(\w+)""")
+
+/** The folders have no import when they come from a Context. Settings files and databases are files too. */
+private val FILES =
+    Regex(
+        """\bjava\.io\.(?!IOException\b)|\bjava\.nio\.(file|channels)\b|\bkotlin\.io\.path\b|""" +
+            """\b\w*([fF]iles|[cC]ache|[dD]ata)Dirs?\b|\bgetDir\b|\bopenFile(Input|Output)\b|""" +
+            """\bandroid\.os\.(Environment|ParcelFileDescriptor)\b|[sS]haredPreferences|""" +
+            """\bandroid\.database\b|\bandroidx\.(datastore|documentfile|room|sqlite)\b"""
+    )
+private val PHONE_DATA =
+    Regex(
+        """[cC]ontentResolver\b|\bContentProviderClient\b|\bandroid\.provider\.|""" +
+            """[pP]ackageManager\b|\bLauncherApps\b|\bandroid\.content\.pm\."""
+    )
+private val ACTIVITIES =
+    Regex(
+        """\b(start|launch)(Next)?(Matching)?Activit(y|ies)|\bstartIntentSender|\bPendingIntent\b|""" +
+            """\brememberLauncherForActivityResult\b|\bregisterForActivityResult\b|""" +
+            """UriHandler\b|\bLinkAnnotation\.Url\b|\bCustomTabsIntent\b"""
+    )
 private val NETWORK =
     Regex(
-        """\bjava\.net\.(?!(URI|URISyntaxException|URLEncoder|URLDecoder)\b)|""" +
-            """\b(javax\.net|okhttp3|retrofit2|io\.ktor|android\.net\.http|android\.webkit|coil3\.network)\."""
+        """\bjava\.net\.(?!(URI|URISyntaxException|URLEncoder|URLDecoder)\b)|\btoURL\b|""" +
+            """\b(javax\.net|okhttp3|retrofit2|io\.ktor|android\.net\.http|android\.webkit|coil3\.network)\.|""" +
+            """\bDownloadManager\b|(Socket|Datagram)Channel\b|\bConnectivityManager\b|\bandroid\.net\.Network\b"""
     )
-private val BACKGROUND = Regex("""\bandroidx\.work\.|\bAlarmManager|WakeLock""")
+private val BACKGROUND = Regex("""\bandroidx\.work\.|\bAlarmManager""")
+private val AWAKE = Regex("""WakeLock|(?i:keep_?screen_?on)""")
+private val JOBS_AND_SERVICES =
+    Regex(
+        """\bandroid\.app\.job\b|\bJob(Scheduler|Service|IntentService)\b|""" +
+            """\bandroid\.app\.Service\b|:\s*Service\s*\(|\b(Lifecycle|Intent)Service\b|""" +
+            """\b(start|startForeground|bind)Service\b|\bstartForeground\b|\bForegroundInfo\b"""
+    )
+
+/** A single `delay` is not a timer. A regular expression cannot tell when one repeats, so that is left to the review. */
+private val TIMERS =
+    Regex(
+        """\bjava\.util\.Timer|\bTimerTask\b|(?<![.\w])Timer\s*\(|\bCountDownTimer\b|""" +
+            """\bkotlin\.concurrent\.(timer|fixedRateTimer|schedule)|\bkotlinx\.coroutines\.channels\.ticker\b|""" +
+            """\bScheduled(Executor|ThreadPool)|ScheduledThreadPool\b|ScheduledExecutor\b|""" +
+            """\b(postDelayed|postAtTime|sendMessageDelayed|sendEmptyMessageDelayed)\b"""
+    )
+
+/** Calls and references (`File::delete`) that write, rename or delete, and what opens a file for writing. */
+private val CHANGES_FILES = run {
+    val functions = listOf(
+        "write(Text|Bytes|Lines?)|append(Text|Bytes|Lines)|copy(To|Recursively|ToRecursively)",
+        "(print|buffered)?[wW]riter|outputStream|openOutputStream|openFileOutput|openOrCreateDatabase|execSQL",
+        "(rename|move)(To|Document)|(copy|remove)Document|mkdirs?",
+        "delete(OnExit|IfExists|Existing|Recursively|Document|Database|File)?",
+        "create(New|Temp)?(File|Dir|Directory|Directories|Document)|createParentDirectories",
+        "set(LastModified|LastModifiedTime|ReadOnly|Readable|Writable|Executable|Length)"
+    ).joinToString("|")
+    Regex(
+        """\b($functions)\s*\(|::\s*($functions)\b|""" +
+            """\bFiles\.(write|move|copy|create|delete|set|new(Buffered)?(Writer|OutputStream))|""" +
+            """\b(?!ByteArrayOutputStream\b)\w*OutputStream\b|\b(?!StringWriter\b)\w+Writer\b|""" +
+            """\bRandomAccessFile\b|\bStandardOpenOption\b|\bandroid\.system\.Os\b|\bandroidx\.datastore\b|""" +
+            """\bContentValues\b|\bContentProviderOperation\b|\bFLAG_GRANT_WRITE_URI_PERMISSION\b|""" +
+            """\bMODE_(READ_WRITE|WRITE_ONLY|APPEND|CREATE|TRUNCATE)\b|\bOPEN_READWRITE\b|""" +
+            // The modes of openFileDescriptor and openAssetFileDescriptor.
+            """"(w[at]?|rw[dst]?)""""
+    )
+}
 private val THROWING =
     Regex(
         """\bthrow\b|@Throws\b|!!|\bgetOrThrow\s*\(|""" +
