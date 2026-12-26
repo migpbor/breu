@@ -8,7 +8,12 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -27,11 +32,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.edit.ModuleSettingsForm
 import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.appModules
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.apps.App
@@ -47,6 +55,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -104,6 +113,12 @@ class AppModulesTest {
         }
     }
 
+    private fun modules(context: Context = this.context): ModuleRegistry {
+        val scope = UiTestSources.scope()
+        val apps = AppsSource(context, scope)
+        return appModules(apps, icons, FavoritesSource(apps, File(folder.root, "favorites.json"), scope))
+    }
+
     private fun show(
         vararg moduleIds: String = arrayOf(AppAccess.APP_SEARCH, AppAccess.APP_LIST),
         style: AppStyle = AppStyle.ColorIcons,
@@ -114,9 +129,7 @@ class AppModulesTest {
         val settings = ModuleSettings().with(AppStyle.setting, style.id)
         val first = Page("1", modules = moduleIds.map { ModuleInstance(it, it, settings) })
         val layout = Layout(pages = listOf(first) + (2..pages).map { Page("$it") })
-        val scope = UiTestSources.scope()
-        val apps = AppsSource(context, scope)
-        val registry = appModules(apps, icons, FavoritesSource(apps, File(folder.root, "favorites.json"), scope))
+        val registry = modules(context)
         compose.setContent {
             BreuTheme(darkTheme = darkTheme) { NavigationHost(layout, registry, null, {}, {}) }
         }
@@ -140,12 +153,14 @@ class AppModulesTest {
         installApps()
         show(style = style, darkTheme = darkTheme)
         waitFor("Notas")
+        if (style == AppStyle.GrayDots) assertFalse(showsColor())
         capture("app_list_${style.id}_$theme")
 
         // Enter takes the focus away, so the cursor is not in the picture.
         searchField.performTextInput("AG")
         searchField.performImeAction()
         assertShown("Agenda", "Água")
+        if (style == AppStyle.GrayDots) assertFalse(showsColor())
         capture("app_list_${style.id}_search_$theme")
     }
 
@@ -172,6 +187,72 @@ class AppModulesTest {
 
     @Test
     fun dotsLight() = captureStyle(AppStyle.Dots, darkTheme = false)
+
+    @Test
+    fun grayDotsDark() = captureStyle(AppStyle.GrayDots, darkTheme = true)
+
+    @Test
+    fun grayDotsLight() = captureStyle(AppStyle.GrayDots, darkTheme = false)
+
+    private fun showsColor(): Boolean = pixels().any { pixel ->
+        Color.red(pixel) != Color.green(pixel) || Color.green(pixel) != Color.blue(pixel)
+    }
+
+    private fun captureDotFavorites(style: AppStyle, darkTheme: Boolean) {
+        installApps()
+        show(*pageWithFavorites, style = style, darkTheme = darkTheme)
+        waitFor("Notas")
+        pin("Mapas")
+        pin("Banco")
+        // The colored dots prove that the check can see color.
+        assertEquals(style == AppStyle.Dots, showsColor())
+        if (style == AppStyle.GrayDots) capture("favorites_gray_dots_${if (darkTheme) "dark" else "light"}")
+    }
+
+    @Test
+    fun grayDotsHaveNoColorDark() = captureDotFavorites(AppStyle.GrayDots, darkTheme = true)
+
+    @Test
+    fun grayDotsHaveNoColorLight() = captureDotFavorites(AppStyle.GrayDots, darkTheme = false)
+
+    @Test
+    fun coloredDotsKeepTheirColor() = captureDotFavorites(AppStyle.Dots, darkTheme = true)
+
+    private fun assertBothDotsOffered(moduleId: String, colored: String, gray: String) {
+        val module = checkNotNull(modules().modules.find { it.id == moduleId })
+        var instance by mutableStateOf(ModuleInstance(moduleId, moduleId))
+        compose.setContent {
+            BreuTheme {
+                Column {
+                    ModuleSettingsForm(PlacedModule(instance, module)) { change ->
+                        instance = instance.copy(settings = change(instance.settings))
+                    }
+                }
+            }
+        }
+        listOf(colored to AppStyle.Dots, gray to AppStyle.GrayDots).forEach { (label, style) ->
+            compose.onNodeWithText(label).performClick()
+            compose.onNodeWithText(label).assertIsSelected()
+            assertEquals(style, compose.runOnIdle { AppStyle.of(instance.settings[AppStyle.setting]) })
+        }
+    }
+
+    @Test
+    fun appListOffersBothDots() =
+        assertBothDotsOffered(AppAccess.APP_LIST, "Text with a colored dot", "Text with a gray dot")
+
+    @Test
+    fun favoritesOfferBothDots() = assertBothDotsOffered("favorites", "Text with a colored dot", "Text with a gray dot")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun appListOffersBothDotsInPortuguese() =
+        assertBothDotsOffered(AppAccess.APP_LIST, "Texto com ponto colorido", "Texto com ponto cinza")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun favoritesOfferBothDotsInPortuguese() =
+        assertBothDotsOffered("favorites", "Texto com ponto colorido", "Texto com ponto cinza")
 
     private fun captureNoApps(theme: String) {
         show(darkTheme = theme == "dark")
@@ -281,13 +362,15 @@ class AppModulesTest {
         compose.onNodeWithText("Agenda").assertIsDisplayed()
     }
 
-    private fun waitForColor(color: Int) = compose.waitUntil(timeoutMillis = 5_000) {
+    private fun pixels(): IntArray {
         val image = compose.screenImage()
         val pixels = IntArray(image.width * image.height)
         image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
         image.recycle()
-        color in pixels
+        return pixels
     }
+
+    private fun waitForColor(color: Int) = compose.waitUntil(timeoutMillis = 5_000) { color in pixels() }
 
     @Test
     fun anUpdatedAppShowsItsNewIcon() {

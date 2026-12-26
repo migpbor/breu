@@ -172,7 +172,8 @@ private fun AppRow(
             AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy)
             AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()))
             AppStyle.TextOnly -> Unit
-            AppStyle.Dots -> AppDot(app, icons)
+            AppStyle.Dots -> AppDot(app, icons, BreuTheme.colorPolicy)
+            AppStyle.GrayDots -> AppDot(app, icons, ColorPolicy(inColor = emptySet()))
         }
         Text(
             text = app.label,
@@ -212,10 +213,10 @@ private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
 
 /** The outline keeps a color close to the background visible, and stands alone when the icon has no color. */
 @Composable
-private fun AppDot(app: App, icons: AppIconSource) {
+private fun AppDot(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
     val color by produceState(initialValue = icons.cachedMainColor(app), app, icons) { value = icons.mainColor(app) }
     val fill = (color as? DataResult.Ok)
-        ?.let { BreuTheme.colorPolicy.flatColor(ColorContent.AppDot, Color(it.value)) }
+        ?.let { colorPolicy.flatColor(ColorContent.AppDot, Color(it.value)) }
         ?: Color.Transparent
     Box(
         Modifier

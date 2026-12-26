@@ -19,7 +19,7 @@ Breu is a modular, battery-light Android launcher with an e-ink look. The MVP is
 | F3 | Navigation chosen by the user: swipeable pages or a bottom tab bar. Back opens the first page and does nothing when it is already open | 1 |
 | F4 | Edit mode: long-press to add, remove and drag modules; tap a module for its settings | 1 |
 | F5 | E-ink look: the whole interface in black, white and grays only, static transitions; dark (true black) by default, light “paper” theme as an option with a battery note | 1 |
-| F6 | App list module with four display styles: color icons, grayscale icons, plain text, or text with a bullet dot in the app icon’s main color; search module; favorites module | 1 |
+| F6 | App list module with five display styles: color icons, grayscale icons, plain text, text with a bullet dot in the app icon’s main color, or text with the same dot in gray; search module; favorites module | 1 |
 | F7 | Current book module: cover (color or grayscale), title, author, progress from KOReader; tap opens it at the last position | 2 |
 | F8 | Recent books module (last N, N configurable) | 2 |
 | F9 | Clock and date module | 2 |
