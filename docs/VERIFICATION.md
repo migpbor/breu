@@ -26,7 +26,11 @@ At the end of every phase, the owner runs the optimized, non-debuggable build (`
 
 ## Fixtures
 
-A `koreader/` test folder holds real-shaped files: `settings.reader.lua`, `history.lua`, sidecars at 0%, 47% and 100%, a finished book, a missing sidecar, a corrupt Lua file, an EPUB without a cover. Calendar, tasks and news get the same treatment: sample events across time zones, a dated and an undated task, a valid feed, a feed without images and a broken feed. The owner supplies them from real use. Strip credentials and personal data before committing, and use generated or public-domain EPUBs, never purchased books.
+The `koreader/` test folder (`app/src/test/resources/koreader`) holds `settings.reader.lua`, `history.lua`, sidecars at about 0%, 47% and 100%, a finished book, a missing sidecar, a corrupt Lua file and an EPUB without a cover. These files come from KOReader running on an emulator, or are built from its public source code, and never from the owner’s phone. Its README says how each one was made and with which KOReader version, and a test fails if one has an account, password, key or device id field.
+
+Calendar, tasks and news get the same treatment: sample events across time zones, a dated and an undated task, a valid feed, a feed without images and a broken feed. The owner supplies these from real use. Strip credentials and personal data before committing.
+
+Use generated or public-domain EPUBs, never purchased books.
 
 ## Definition of done
 
