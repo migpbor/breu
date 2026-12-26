@@ -45,6 +45,7 @@ import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.addingPage
+import dev.migpbor.breu.core.module.deletingPage
 import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -465,6 +466,124 @@ class EditScreenTest {
         compose.onNodeWithText("Work").assertIsDisplayed()
         compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
     }
+
+    private val pageIds
+        get() = compose.runOnIdle { layout.pages.map { it.id } }
+
+    @Test
+    fun buttonsMoveAPageOnePlace() {
+        show()
+        openPages()
+        compose.onNodeWithContentDescription("Move Reading up").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Move Day down").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Move Reading down").performClick()
+        assertEquals(listOf("apps", "reading", "day"), pageIds)
+        compose.onNodeWithContentDescription("Move Day up").performClick()
+        assertEquals(listOf("apps", "day", "reading"), pageIds)
+        assertTrue(top("Apps") < top("Day") && top("Day") < top("Reading"))
+    }
+
+    @Test
+    fun pageMoveThatCouldNotBeSavedGoesBack() {
+        canSave = false
+        show()
+        openPages()
+        compose.onNodeWithContentDescription("Move Reading down").performClick()
+        compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
+        assertTrue(top("Reading") < top("Apps"))
+    }
+
+    @Test
+    fun emptyPageIsDeletedAtOnce() {
+        layout = layout.addingPage()
+        show()
+        openPages()
+        compose.onNodeWithContentDescription("Delete Page 4").performClick()
+        compose.runOnIdle { assertEquals(DefaultLayout, layout) }
+        compose.onNodeWithText("New page").assertIsDisplayed()
+    }
+
+    @Test
+    fun pageWithModulesIsDeletedOnlyAfterTheQuestion() {
+        show()
+        openPages()
+        compose.onNodeWithContentDescription("Delete Reading").performClick()
+        compose.onNodeWithText("Delete Reading?").assertIsDisplayed()
+        compose.onNodeWithText("2 modules go with it. This cannot be undone.").assertIsDisplayed()
+        // This version has neither the clock nor the current book.
+        compose.onNodeWithText("Modules coming in a later version: 2").assertIsDisplayed()
+
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("New page").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(DefaultLayout, layout) }
+
+        compose.onNodeWithContentDescription("Delete Reading").performClick()
+        compose.onNodeWithText("Delete page").performClick()
+        compose.onNodeWithText("New page").assertIsDisplayed()
+        assertEquals(listOf("apps", "day"), pageIds)
+    }
+
+    @Test
+    fun questionMentionsALaterVersionOnlyForModulesThisOneDoesNotHave() {
+        layout = layout.addingPage().adding("page_1", "favorites")
+        show()
+        openPages()
+        compose.onNodeWithContentDescription("Delete Page 4").performClick()
+        compose.onNodeWithText("1 module goes with it. This cannot be undone.").assertIsDisplayed()
+        compose.onNodeWithText("later version", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun pageThatHasToStayHasNoDeleteButtonAndSaysWhy() {
+        show()
+        openPages()
+        compose.onNodeWithText("Cannot be deleted: only way to apps").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Delete Apps").assertDoesNotExist()
+
+        for (page in listOf("Reading", "Day")) {
+            compose.onNodeWithContentDescription("Delete $page").performClick()
+            compose.onNodeWithText("Delete page").performClick()
+        }
+        assertEquals(listOf("apps"), pageIds)
+        compose.onNodeWithText("Cannot be deleted: only page").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Delete Apps").assertDoesNotExist()
+    }
+
+    /** The page has one module this version has and two it does not. */
+    private fun captureDelete(theme: String, name: String, pages: String, delete: String) {
+        layout = layout.adding("reading", "favorites")
+        show(darkTheme = theme == "dark")
+        compose.onNodeWithText(pages).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(delete).performScrollTo().performClick()
+        capture(name, theme)
+    }
+
+    @Test
+    fun deleteDark() = captureDelete("dark", "delete_page", "Pages", "Delete Reading")
+
+    @Test
+    fun deleteLight() = captureDelete("light", "delete_page", "Pages", "Delete Reading")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextDeleteDark() = captureDelete("dark", "delete_page_large_text_pt", "Páginas", "Excluir Leitura")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextDeleteLight() = captureDelete("light", "delete_page_large_text_pt", "Páginas", "Excluir Leitura")
+
+    private fun captureLastPage(theme: String) {
+        layout = layout.deletingPage("reading").deletingPage("day")
+        show(darkTheme = theme == "dark")
+        openPages()
+        capture("last_page", theme)
+    }
+
+    @Test
+    fun lastPageDark() = captureLastPage("dark")
+
+    @Test
+    fun lastPageLight() = captureLastPage("light")
 
     private val eightPages
         get() = (1..5).fold(DefaultLayout) { layout, _ -> layout.addingPage() }.renaming("page_1", LONG_NAME)

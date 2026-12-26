@@ -58,6 +58,7 @@ class MainActivity : ComponentActivity() {
                 launch { layoutStore.wasReset.collect { layoutWasReset = it } }
                 layoutStore.layout.collect {
                     if (it.theme != layout?.theme) showTheme(it.theme)
+                    home.keepPageIn(it)
                     layout = it
                 }
             }
@@ -113,7 +114,7 @@ class MainActivity : ComponentActivity() {
                 onPageChange = { home.pageId = it },
                 onEdit = {
                     saveFailures = 0
-                    home.edit()
+                    home.edit(layout.pages.getOrNull(layout.indexOfPage(home.pageId))?.id)
                 }
             )
         }
