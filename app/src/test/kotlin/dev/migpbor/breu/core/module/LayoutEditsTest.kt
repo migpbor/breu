@@ -72,6 +72,40 @@ class LayoutEditsTest {
     }
 
     @Test
+    fun movedModuleGoesLastWithItsIdAndSettings() {
+        val configured = layout.configuring("clock_1") { it.with(toggle, true) }
+        val moved = configured.moving("clock_1", "apps")
+        assertEquals(listOf("future_1", "favorites_1", "clock_2"), moved.ids(0))
+        assertEquals(configured.pages[1].modules + configured.pages[0].modules[0], moved.pages[1].modules)
+    }
+
+    @Test
+    fun movingLeavesUnknownModulesInPlaceOnBothPages() {
+        val both = layout.adding("apps", "future").adding("apps", "clock")
+        assertEquals(listOf(SEARCH, LIST, "future_2", "clock_3"), both.ids(1))
+        val moved = both.moving("favorites_1", "apps").moving(SEARCH, "home")
+        assertEquals(listOf("clock_1", "future_1", "clock_2", SEARCH), moved.ids(0))
+        assertEquals(listOf(LIST, "future_2", "clock_3", "favorites_1"), moved.ids(1))
+    }
+
+    @Test
+    fun onlyAppAccessCanMove() {
+        for ((other, only) in listOf(SEARCH to LIST, LIST to SEARCH)) {
+            val moved = layout.removing(other).moving(only, "home")
+            assertEquals(listOf("clock_1", "future_1", "favorites_1", "clock_2", only), moved.ids(0))
+            assertEquals(emptyList<String>(), moved.ids(1))
+            assertEquals(moved, moved.repaired())
+        }
+    }
+
+    @Test
+    fun movingToTheSamePageOrWithSomethingGoneChangesNothing() {
+        assertEquals(layout, layout.moving("clock_1", "home"))
+        assertEquals(layout, layout.moving("clock_1", "gone"))
+        assertEquals(layout, layout.moving("gone", "apps"))
+    }
+
+    @Test
     fun addedPageGoesLastEmptyAndWithAnIdOfItsOwn() {
         val taken = layout.copy(pages = listOf(Page("page_2"), Page("page_1")) + layout.pages)
         val added = taken.addingPage().addingPage()

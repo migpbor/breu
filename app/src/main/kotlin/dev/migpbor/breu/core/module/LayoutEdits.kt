@@ -24,6 +24,17 @@ fun Layout.configuring(instanceId: String, change: (ModuleSettings) -> ModuleSet
     page.copy(modules = page.modules.map { if (it.id == instanceId) it.copy(settings = change(it.settings)) else it })
 }
 
+/**
+ * Takes the module, with its id and settings, to the end of the page. Changes nothing when the module is already there,
+ * or when either of them is gone.
+ */
+fun Layout.moving(instanceId: String, pageId: String): Layout {
+    val instance = instances.find { it.id == instanceId }
+    val target = pages.find { it.id == pageId }
+    if (instance == null || target == null || instance in target.modules) return this
+    return without(instanceId).changingPages { if (it.id == pageId) it.copy(modules = it.modules + instance) else it }
+}
+
 /** Puts an empty page, with a translated label, at the end. */
 fun Layout.addingPage(): Layout = copy(pages = pages + Page(id = freeId("page", taken = pages.map { it.id })))
 

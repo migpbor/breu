@@ -224,7 +224,7 @@ class AppModulesTest {
         compose.setContent {
             BreuTheme {
                 Column {
-                    ModuleSettingsForm(PlacedModule(instance, module)) { change ->
+                    ModuleSettingsForm(PlacedModule(instance, module), onMove = null) { change ->
                         instance = instance.copy(settings = change(instance.settings))
                     }
                 }

@@ -585,6 +585,82 @@ class EditScreenTest {
     @Test
     fun lastPageLight() = captureLastPage("light")
 
+    @Test
+    fun moduleMovesToTheChosenPageWithItsSettings() {
+        show()
+        compose.onNodeWithText("App list").performClick()
+        compose.onNodeWithText("Text only").performClick()
+        val before = compose.runOnIdle { layout }
+        compose.onNodeWithText(MOVE).performClick()
+        compose.onNodeWithText("Move App list").assertIsDisplayed()
+        // The page it is on is not a choice.
+        compose.onNodeWithText("Apps").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(before, layout) }
+
+        compose.onNodeWithText("Day").performClick()
+        compose.onNodeWithText("Edit: Apps").assertIsDisplayed()
+        compose.onNodeWithText("App list").assertDoesNotExist()
+        assertEquals(listOf("app_search_1", "favorites_1"), ids)
+        compose.runOnIdle {
+            // The page has modules this version does not know, and they stay before it.
+            assertEquals(before.pages[2].modules + before.pages[1].modules.last(), layout.pages[2].modules)
+        }
+    }
+
+    @Test
+    fun onlyAppAccessCanBeMoved() {
+        layout = layout.removing("app_search_1")
+        show()
+        compose.onNodeWithText("App list").performClick()
+        compose.onNodeWithText(MOVE).performClick()
+        compose.onNodeWithText("Reading").performClick()
+        assertEquals(listOf("favorites_1"), ids)
+        compose.runOnIdle { assertEquals("app_list_1", layout.pages[0].modules.last().id) }
+    }
+
+    @Test
+    fun moveToAnotherPageThatCouldNotBeSavedKeepsTheModuleAndSaysSo() {
+        canSave = false
+        show()
+        compose.onNodeWithText("App list").performClick()
+        compose.onNodeWithText(MOVE).performClick()
+        compose.onNodeWithText("Day").performClick()
+        compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
+        compose.onNodeWithText("App list").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(DefaultLayout, layout) }
+    }
+
+    @Test
+    fun moveIsHiddenWhenThereIsOnlyOnePage() {
+        layout = layout.deletingPage("reading").deletingPage("day")
+        show()
+        compose.onNodeWithText("App list").performClick()
+        compose.onNodeWithText("Text only").assertIsDisplayed()
+        compose.onNodeWithText(MOVE).assertDoesNotExist()
+    }
+
+    private fun captureMove(theme: String, name: String, module: String, move: String) {
+        layout = eightPages
+        show(darkTheme = theme == "dark")
+        compose.onNodeWithText(module).performScrollTo().performClick()
+        compose.onNodeWithText(move).performScrollTo().performClick()
+        capture(name, theme)
+    }
+
+    @Test
+    fun moveDark() = captureMove("dark", "move_module", "App list", MOVE)
+
+    @Test
+    fun moveLight() = captureMove("light", "move_module", "App list", MOVE)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextMoveDark() = captureMove("dark", "move_module_large_text_pt", "Lista de apps", MOVE_PT)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextMoveLight() = captureMove("light", "move_module_large_text_pt", "Lista de apps", MOVE_PT)
+
     private val eightPages
         get() = (1..5).fold(DefaultLayout) { layout, _ -> layout.addingPage() }.renaming("page_1", LONG_NAME)
 
@@ -639,6 +715,8 @@ class EditScreenTest {
 
     private companion object {
         const val LONG_NAME = "Things to read on the train to work every morning"
+        const val MOVE = "Move to another page"
+        const val MOVE_PT = "Mover para outra página"
         const val SAVE_FAILED = "The change could not be saved."
         const val LAST_ACCESS = "Cannot be removed: only way to apps"
     }

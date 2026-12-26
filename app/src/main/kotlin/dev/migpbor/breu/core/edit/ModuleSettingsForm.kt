@@ -3,6 +3,7 @@ package dev.migpbor.breu.core.edit
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -17,9 +18,17 @@ import dev.migpbor.breu.ui.settings.Option
 import dev.migpbor.breu.ui.settings.Toggle
 import dev.migpbor.breu.ui.theme.BreuTheme
 
-/** The settings of one placed module, drawn from its schema. */
+/**
+ * The settings of one placed module, drawn from its schema.
+ *
+ * @param onMove opens the choice of another page; null when there is no other, which hides the button.
+ */
 @Composable
-internal fun ModuleSettingsForm(placed: PlacedModule, onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit) {
+internal fun ModuleSettingsForm(
+    placed: PlacedModule,
+    onMove: (() -> Unit)?,
+    onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit
+) {
     val (instance, module) = placed
     Text(
         text = stringResource(module.name),
@@ -45,6 +54,7 @@ internal fun ModuleSettingsForm(placed: PlacedModule, onChange: (change: (Module
             if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
         }
     }
+    if (onMove != null) TextButton(onClick = onMove) { Text(stringResource(R.string.move_to_page)) }
 }
 
 @Composable

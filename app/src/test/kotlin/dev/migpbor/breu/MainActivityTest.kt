@@ -29,6 +29,7 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.modules.apps.AppStyle
@@ -323,6 +324,34 @@ class MainActivityTest {
         pressHome()
         compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
         compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun movedModuleIsOnTheOtherPageAfterARestart() {
+        editFirstPage()
+        runBlocking { store.update { it.adding("reading", "favorites").adding("reading", "app_list") } }
+        waitForText("App list")
+        compose.onNodeWithText("App list").performClick()
+        choose("Text only")
+        val moved = savedLayout().pages.first().modules.last()
+        compose.onNodeWithText("Move to another page").performClick()
+
+        compose.activityRule.scenario.recreate()
+        waitForText("Move App list")
+        // Back returns to the settings without moving anything.
+        pressBack()
+        compose.onNodeWithText("Move to another page").performClick()
+        compose.onNodeWithText("Day").performClick()
+        waitForSaved("Move") {
+            it.firstPage() == listOf("clock_1", "current_book_1", "favorites_2") &&
+                it.pages.last().modules == DefaultLayout.pages.last().modules + moved
+        }
+
+        compose.activityRule.scenario.recreate()
+        waitForText("Edit: Reading")
+        compose.onNodeWithText("App list").assertDoesNotExist()
+        compose.onNodeWithText("Favorites").assertIsDisplayed()
     }
 
     @Test
