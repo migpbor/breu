@@ -108,10 +108,12 @@ class AppModulesTest {
         vararg moduleIds: String = arrayOf(AppAccess.APP_SEARCH, AppAccess.APP_LIST),
         style: AppStyle = AppStyle.ColorIcons,
         darkTheme: Boolean = true,
-        context: Context = this.context
+        context: Context = this.context,
+        pages: Int = 1
     ) {
         val settings = ModuleSettings().with(AppStyle.setting, style.id)
-        val layout = Layout(pages = listOf(Page("1", modules = moduleIds.map { ModuleInstance(it, it, settings) })))
+        val first = Page("1", modules = moduleIds.map { ModuleInstance(it, it, settings) })
+        val layout = Layout(pages = listOf(first) + (2..pages).map { Page("$it") })
         val scope = UiTestSources.scope()
         val apps = AppsSource(context, scope)
         val registry = appModules(apps, icons, FavoritesSource(apps, File(folder.root, "favorites.json"), scope))
@@ -348,6 +350,24 @@ class AppModulesTest {
 
     @Test
     fun longPressPinsInOrderLight() = captureFavorites("light")
+
+    /** Two pages, so that the dots are in the picture. */
+    private fun captureLargeText(theme: String) {
+        installApps()
+        installApp(app("Configurações do sistema"), icon(Color.WHITE, Color.BLACK))
+        show(*pageWithFavorites, darkTheme = theme == "dark", pages = 2)
+        waitFor("Toque e segure um app para fixá-lo aqui.")
+        waitFor("Notas")
+        capture("page_large_text_pt_$theme")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextDark() = captureLargeText("dark")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextLight() = captureLargeText("light")
 
     private fun captureUnreadableFavorites(theme: String) {
         installApps()

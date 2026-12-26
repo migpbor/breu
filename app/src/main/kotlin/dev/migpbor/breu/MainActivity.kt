@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestMultiple
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
@@ -32,7 +33,9 @@ class MainActivity : ComponentActivity() {
     private val modules by lazy { (application as BreuApplication).modules }
     private val home = HomeState()
     private var isHomeApp by mutableStateOf(true)
-    private var saveFailed by mutableStateOf(false)
+
+    /** How many changes in a row could not be saved. */
+    private var saveFailures by mutableIntStateOf(0)
     private var layoutWasReset by mutableStateOf(false)
 
     /** Null until the saved layout is read. */
@@ -79,7 +82,7 @@ class MainActivity : ComponentActivity() {
                     onNavigationChange = { style -> change({ it.copy(navigation = style) }) },
                     theme = layout.theme,
                     onThemeChange = { style -> change({ it.copy(theme = style) }) },
-                    saveFailed = saveFailed,
+                    saveFailures = saveFailures,
                     layoutWasReset = layoutWasReset,
                     onDismissReset = ::dismissReset,
                     isHomeApp = isHomeApp,
@@ -91,13 +94,13 @@ class MainActivity : ComponentActivity() {
                 layout = layout,
                 registry = modules,
                 pageId = home.pageId,
-                saveFailed = saveFailed,
+                saveFailures = saveFailures,
                 layoutWasReset = layoutWasReset,
                 onDismissReset = ::dismissReset,
                 onChange = ::change,
                 onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
                 onOpenSettings = {
-                    saveFailed = false
+                    saveFailures = 0
                     home.openSettings()
                 },
                 onClose = home::close
@@ -109,7 +112,7 @@ class MainActivity : ComponentActivity() {
                 pageId = home.pageId,
                 onPageChange = { home.pageId = it },
                 onEdit = {
-                    saveFailed = false
+                    saveFailures = 0
                     home.edit()
                 }
             )
@@ -136,8 +139,12 @@ class MainActivity : ComponentActivity() {
 
     private fun change(change: (Layout) -> Layout, onFailed: () -> Unit = {}) {
         saveScope.launch {
-            saveFailed = !layoutStore.update(change)
-            if (saveFailed) onFailed()
+            if (layoutStore.update(change)) {
+                saveFailures = 0
+            } else {
+                saveFailures++
+                onFailed()
+            }
         }
     }
 

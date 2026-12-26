@@ -177,7 +177,8 @@ private fun AppRow(
         Text(
             text = app.label,
             style = BreuTheme.typography.body,
-            maxLines = 1,
+            // Large text needs the second line for names that fit in one otherwise.
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )

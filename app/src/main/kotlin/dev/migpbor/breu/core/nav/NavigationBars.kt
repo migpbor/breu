@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -54,8 +56,10 @@ internal fun PageDots(count: Int, current: Int, onSelect: (Int) -> Unit, modifie
                         if (current > 0) add(moveTo(previous, current - 1))
                     }
                 }
+                .heightIn(min = LocalMinimumInteractiveComponentSize.current)
                 .padding(Spacing.medium),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.small, Alignment.CenterHorizontally)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.small, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         repeat(count) { index ->
             val colors = MaterialTheme.colorScheme

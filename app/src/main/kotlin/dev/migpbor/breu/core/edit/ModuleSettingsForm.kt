@@ -19,11 +19,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 
 /** The settings of one placed module, drawn from its schema. */
 @Composable
-internal fun ModuleSettingsForm(
-    placed: PlacedModule,
-    saveFailed: Boolean,
-    onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit
-) {
+internal fun ModuleSettingsForm(placed: PlacedModule, onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit) {
     val (instance, module) = placed
     Text(
         text = stringResource(module.name),
@@ -49,7 +45,6 @@ internal fun ModuleSettingsForm(
             if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
         }
     }
-    if (saveFailed) Note(stringResource(R.string.save_failed))
 }
 
 @Composable

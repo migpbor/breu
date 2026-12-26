@@ -4,7 +4,11 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-/** The grays one theme is made of. Each has equal red, green and blue. */
+/**
+ * The grays one theme is made of. Each has equal red, green and blue.
+ *
+ * @property faintOutline the faintest gray a shape may have and still reach 3:1 on [paper].
+ */
 private class Grays(
     val paper: Color,
     val ink: Color,
@@ -24,7 +28,7 @@ internal val DarkColors =
             raised = Color(0xFF141414),
             raisedMore = Color(0xFF262626),
             outline = Color(0xFF8C8C8C),
-            faintOutline = Color(0xFF404040)
+            faintOutline = Color(0xFF666666)
         )
     )
 
@@ -37,7 +41,7 @@ internal val LightColors =
             raised = Color(0xFFEBEBEB),
             raisedMore = Color(0xFFDEDEDE),
             outline = Color(0xFF737373),
-            faintOutline = Color(0xFFC4C4C4)
+            faintOutline = Color(0xFF888888)
         )
     )
 

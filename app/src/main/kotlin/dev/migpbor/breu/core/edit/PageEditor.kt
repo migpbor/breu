@@ -1,5 +1,6 @@
 package dev.migpbor.breu.core.edit
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,7 +53,6 @@ internal fun PageEditor(
     layout: Layout,
     pageIndex: Int,
     modules: List<PlacedModule>,
-    saveFailed: Boolean,
     layoutWasReset: Boolean,
     onDismissReset: () -> Unit,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
@@ -82,7 +83,6 @@ internal fun PageEditor(
             onConfigure = onConfigure
         )
     }
-    if (saveFailed) Note(stringResource(R.string.save_failed))
     Column {
         Button(onClick = onAdd) { Text(stringResource(R.string.add_module)) }
         TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.launcher_settings)) }
@@ -132,8 +132,10 @@ private fun ModuleRows(
 }
 
 /**
- * @param steps where the module can go from here: -1 for up, 1 for down. Screen readers offer them as actions, since
- * they take over the drag.
+ * With large text the buttons go below the name, which would have no room beside them.
+ *
+ * @param steps where the module can go from here: -1 for up, 1 for down. Screen readers also offer them as actions on
+ * the name.
  */
 @Composable
 private fun ModuleRow(
@@ -156,41 +158,61 @@ private fun ModuleRow(
             true
         }
     }
-    Row(
-        modifier = modifier.fillMaxWidth().background(if (dragged) colors.surfaceContainerHigh else Color.Transparent),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(touchSize)
-                    .testTag("drag $name")
-                    .draggable(
-                        state = rememberDraggableState(onDrag),
-                        orientation = Orientation.Vertical,
-                        onDragStopped = { onDrop() }
-                    ),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Icon(painterResource(R.drawable.ic_drag_handle), contentDescription = null, tint = colors.onSurfaceVariant)
-        }
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .clickable(onClickLabel = stringResource(R.string.open_module_settings), onClick = onConfigure)
-                    .semantics { customActions = moves }
-                    .heightIn(min = touchSize)
-                    .padding(vertical = Spacing.small),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(text = name, style = BreuTheme.typography.body)
-            if (!removable) Note(stringResource(R.string.last_app_access))
-        }
+    val buttons = @Composable {
+        MoveButton(R.drawable.ic_move_up, stringResource(R.string.move_module_up, name), -1 in steps) { onMove(-1) }
+        MoveButton(R.drawable.ic_move_down, stringResource(R.string.move_module_down, name), 1 in steps) { onMove(1) }
         if (removable) {
             IconButton(onClick = onRemove) {
                 Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.remove_module, name))
             }
         }
     }
+    val buttonsBelow = LocalDensity.current.fontScale >= LARGE_TEXT
+    Column(
+        modifier = modifier.fillMaxWidth().background(if (dragged) colors.surfaceContainerHigh else Color.Transparent)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(touchSize)
+                        .testTag("drag $name")
+                        .draggable(
+                            state = rememberDraggableState(onDrag),
+                            orientation = Orientation.Vertical,
+                            onDragStopped = { onDrop() }
+                        ),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_drag_handle),
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant
+                )
+            }
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .clickable(onClickLabel = stringResource(R.string.open_module_settings), onClick = onConfigure)
+                        .semantics { customActions = moves }
+                        .heightIn(min = touchSize)
+                        .padding(vertical = Spacing.small),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(text = name, style = BreuTheme.typography.body)
+                if (!removable) Note(stringResource(R.string.last_app_access))
+            }
+            if (!buttonsBelow) buttons()
+        }
+        if (buttonsBelow) Row(modifier = Modifier.align(Alignment.End)) { buttons() }
+    }
 }
+
+/** Stays in its place, disabled, when the module cannot go further. */
+@Composable
+private fun MoveButton(@DrawableRes icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) =
+    IconButton(onClick = onClick, enabled = enabled) { Icon(painterResource(icon), description) }
+
+/** The font scale from which the name of a module needs the whole width. */
+private const val LARGE_TEXT = 1.3f
