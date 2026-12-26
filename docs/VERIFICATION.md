@@ -12,13 +12,13 @@ No PR merges unless every automated gate is green and the owner has checked the 
 | Unit tests | JUnit, fixture-based | Any test fails |
 | Screenshots | Roborazzi, dark and light | Pixel diff above threshold without a re-record in the PR |
 | Architecture | Konsist rules | A module imports another module or `platform`; network code outside the news module; WorkManager, AlarmManager or wake locks outside the news and tasks modules; a data source throws across a layer |
-| Size | APK size check | Release APK grows more than 10% in one PR |
+| Size | APK size check | Optimized APK grows more than 10% in one PR, compared with main |
 
 GitHub may not enforce these gates on a private repository, so treat a red or missing check as a hard stop: do not merge.
 
 ## Battery check
 
-At the end of every phase, the owner runs the optimized, non-debuggable build (signed with the debug key, so it installs over the debug build and keeps the layout) as the only launcher for 24 hours with the default layout and reads Android’s battery screen plus `adb shell dumpsys batterystats` for the app: wakeups, wake locks and background jobs. A phase does not pass its gate if the launcher is above 1% of daily use or shows wakeups the spec does not allow.
+At the end of every phase, the owner runs the optimized, non-debuggable build (`./gradlew installOptimized`, signed with the debug key, so it installs over the debug build and keeps the layout) as the only launcher for 24 hours with the default layout and reads Android’s battery screen plus `adb shell dumpsys batterystats` for the app: wakeups, wake locks and background jobs. A phase does not pass its gate if the launcher is above 1% of daily use or shows wakeups the spec does not allow.
 
 ## Fixtures
 

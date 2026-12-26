@@ -18,6 +18,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A PR is checked out as its merge into main, so the commit before it is main.
+          fetch-depth: 2
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -35,6 +38,18 @@ jobs:
         run: ./gradlew verifyRoborazziDebug
       - name: All gates
         run: ./gradlew check
+      - name: Size
+        if: github.event_name == 'pull_request'
+        run: |
+          main="$RUNNER_TEMP/main"
+          git worktree add --detach "$main" HEAD^1
+          if ! grep -q 'create("optimized")' "$main/app/build.gradle.kts"; then
+            echo "::notice::main has no optimized build yet, so there is no size to compare with."
+            exit 0
+          fi
+          (cd "$main" && ./gradlew assembleOptimized)
+          apk=app/build/outputs/apk/optimized/app-optimized.apk
+          scripts/check-apk-size.sh "$main/$apk" "$apk"
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@v7

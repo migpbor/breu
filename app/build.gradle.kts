@@ -22,6 +22,17 @@ android {
         versionName = "0.1.0"
     }
 
+    buildTypes {
+        // For daily use and for battery and speed measurements. The debug key lets it replace the debug build and keep
+        // its data; a public release needs its own key.
+        create("optimized") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -74,9 +85,14 @@ tasks.withType<Test>().configureEach {
         .dir("src/main/kotlin")
         .withPropertyName("architectureSources")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    // ApkSizeTest runs this script.
+    inputs
+        .file(rootProject.file("scripts/check-apk-size.sh"))
+        .withPropertyName("apkSizeScript")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // `check` already covers lint and unit tests; add the build and screenshot gates.
 tasks.named("check") {
-    dependsOn("assembleDebug", "verifyRoborazziDebug")
+    dependsOn("assembleDebug", "assembleOptimized", "verifyRoborazziDebug")
 }
