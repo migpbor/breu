@@ -111,6 +111,7 @@ class LayoutFormatTest {
             "favorites" to style,
             "app_list" to style,
             "clock" to mapOf("show_date" to emptyList()),
+            "current_book" to mapOf("cover_color" to emptyList()),
             "widget" to mapOf(
                 "height" to listOf("small", "medium", "large"),
                 "color" to emptyList(),

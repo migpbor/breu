@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.edit.ModuleSettingsForm
@@ -51,6 +52,7 @@ import dev.migpbor.breu.data.apps.enableApp
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.apps.updateApp
 import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -119,7 +121,17 @@ class AppModulesTest {
         val scope = UiTestSources.scope()
         val apps = AppsSource(context, scope)
         val favorites = FavoritesSource(apps, File(folder.root, "favorites.json"), scope)
-        return appModules(apps, icons, favorites, ClockSource(context), WidgetSource(context, UiTestSources.dispatcher))
+        val app = ApplicationProvider.getApplicationContext<BreuApplication>()
+        return appModules(
+            apps,
+            icons,
+            favorites,
+            ClockSource(context),
+            WidgetSource(context, UiTestSources.dispatcher),
+            app.foldersSource,
+            app.currentBookSource,
+            KoreaderApp(context)
+        )
     }
 
     private fun show(

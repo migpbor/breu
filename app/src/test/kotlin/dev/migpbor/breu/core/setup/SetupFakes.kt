@@ -140,5 +140,6 @@ class SetupTestApplication : UiTestApplication() {
     val slot = SlotModule()
     val shared = SharedModule()
 
-    override val modules by lazy { ModuleRegistry(super.modules.modules + slot + shared) }
+    /** The slot takes the place of the real module with its id, which the default layout holds. */
+    override val modules by lazy { ModuleRegistry(super.modules.modules.filter { it.id != slot.id } + slot + shared) }
 }
