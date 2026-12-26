@@ -32,6 +32,12 @@ interface BreuModule {
     suspend fun onRemoved(settings: ModuleSettings) = Unit
 
     /**
+     * The launcher opened with no setup in progress, and [inUse] has the settings of every instance of this module.
+     * Frees what an earlier run reserved for an instance and none of them uses.
+     */
+    suspend fun freeLeftovers(inUse: List<ModuleSettings>) = Unit
+
+    /**
      * The user pressed Home with the launcher on screen. The first page may have been open already, so a module that
      * keeps something the user typed drops it here.
      */

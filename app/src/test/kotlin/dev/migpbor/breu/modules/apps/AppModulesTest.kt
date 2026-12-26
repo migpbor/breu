@@ -51,6 +51,7 @@ import dev.migpbor.breu.data.apps.enableApp
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.apps.updateApp
 import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.File
@@ -118,7 +119,7 @@ class AppModulesTest {
         val scope = UiTestSources.scope()
         val apps = AppsSource(context, scope)
         val favorites = FavoritesSource(apps, File(folder.root, "favorites.json"), scope)
-        return appModules(apps, icons, favorites, ClockSource(context))
+        return appModules(apps, icons, favorites, ClockSource(context), WidgetSource(context, UiTestSources.dispatcher))
     }
 
     private fun show(

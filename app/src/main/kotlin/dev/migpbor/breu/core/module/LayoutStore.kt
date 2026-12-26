@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
@@ -59,6 +60,13 @@ class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope
                 mutableWasReset.value = true
                 emit(DefaultLayout)
             }
+
+    /** The layout as it is saved now, or null if the file cannot be read. */
+    suspend fun saved(): Layout? = try {
+        dataStore.data.first().repaired()
+    } catch (_: IOException) {
+        null
+    }
 
     /**
      * Changes the saved layout. It is saved with the current version, but a layout from a newer version keeps its own

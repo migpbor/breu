@@ -63,7 +63,7 @@ private val FILES =
 private val PHONE_DATA =
     Regex(
         """[cC]ontentResolver\b|\bContentProviderClient\b|\bandroid\.provider\.|""" +
-            """[pP]ackageManager\b|\bLauncherApps\b|\bandroid\.content\.pm\."""
+            """[pP]ackageManager\b|\bLauncherApps\b|\bandroid\.content\.pm\.|\bandroid\.appwidget\."""
     )
 private val ACTIVITIES =
     Regex(

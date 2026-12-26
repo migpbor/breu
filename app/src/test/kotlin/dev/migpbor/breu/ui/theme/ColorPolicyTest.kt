@@ -14,10 +14,10 @@ class ColorPolicyTest {
     private val orange = Color(0xFFFF8800)
 
     @Test
-    fun onlyNewsImagesAreGrayscaleByDefault() {
+    fun onlyNewsImagesAndWidgetsAreGrayscaleByDefault() {
         val policy = ColorPolicy()
         val grayscale = ColorContent.entries.filterNot(policy::allowsColor)
-        assertEquals(listOf(ColorContent.NewsImage), grayscale)
+        assertEquals(listOf(ColorContent.NewsImage, ColorContent.Widget), grayscale)
     }
 
     @Test

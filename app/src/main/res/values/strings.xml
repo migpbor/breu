@@ -44,6 +44,14 @@
     <string name="clock_description">The time and the date.</string>
     <string name="show_date">Show the date</string>
     <string name="clock_unreadable">The time could not be read.</string>
+    <string name="widget">Widget</string>
+    <string name="widget_description">A widget from another app.</string>
+    <string name="choose_widget">Choose widget</string>
+    <string name="no_widget">Tap to choose a widget.</string>
+    <string name="no_widgets">No widgets to show.</string>
+    <string name="widgets_unreadable">The widgets could not be read.</string>
+    <string name="widget_unreadable">The widget could not be shown.</string>
+    <string name="use_widget">Use this widget</string>
     <string name="edit_page">Edit page</string>
     <string name="edit_page_title">Edit: %1$s</string>
     <string name="edit_hint">Drag or use the arrows to reorder. Tap a module for its settings.</string>

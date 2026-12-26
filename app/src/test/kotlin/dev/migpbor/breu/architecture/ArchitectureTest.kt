@@ -76,6 +76,7 @@ class ArchitectureTest {
             "context.getContentResolver()",
             "import android.provider.CalendarContract",
             "import android.content.pm.LauncherApps",
+            "import android.appwidget.AppWidgetHost",
             "context.startActivities(intents)",
             "activity.startActivityForResult(intent, 1)",
             "LocalUriHandler.current"
