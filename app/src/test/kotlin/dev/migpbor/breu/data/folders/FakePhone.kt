@@ -8,6 +8,7 @@ import android.content.Intent
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.test.core.app.ApplicationProvider
@@ -24,6 +25,9 @@ const val STORAGE = "/storage/emulated/0"
  */
 class FakePhone : ContentProvider() {
     lateinit var root: File
+
+    /** The paths of the files that were opened, in order. */
+    val opened = mutableListOf<String>()
 
     /** The folders that the picker gave to this run of the app. */
     private val picked = mutableSetOf<Uri>()
@@ -59,6 +63,30 @@ class FakePhone : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?
     ): Cursor? {
+        val file = fileOf(uri) ?: return null
+        val columns = projection ?: arrayOf(Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+        return MatrixCursor(columns).apply {
+            addRow(
+                columns.map {
+                    when (it) {
+                        Document.COLUMN_MIME_TYPE -> typeOf(file)
+                        Document.COLUMN_SIZE -> file.length()
+                        Document.COLUMN_LAST_MODIFIED -> file.lastModified()
+                        else -> null
+                    }
+                }
+            )
+        }
+    }
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        val file = fileOf(uri) ?: throw FileNotFoundException("$uri")
+        opened += file.toRelativeString(root)
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
+    }
+
+    /** Null when the folder that the user picked is gone. */
+    private fun fileOf(uri: Uri): File? {
         val treeId = DocumentsContract.getTreeDocumentId(uri)
         val tree = tree(treeId)
         if (tree !in picked && tree !in kept()) throw SecurityException("No access to $treeId")
@@ -79,14 +107,19 @@ class FakePhone : ContentProvider() {
             if (id == treeId) return null
             throw IllegalArgumentException(FileNotFoundException(id))
         }
-        return MatrixCursor(arrayOf(Document.COLUMN_MIME_TYPE)).apply {
-            addRow(arrayOf(if (file.isDirectory) Document.MIME_TYPE_DIR else "application/epub+zip"))
-        }
+        return file
+    }
+
+    private fun typeOf(file: File) = when {
+        file.isDirectory -> Document.MIME_TYPE_DIR
+        file.extension == "epub" -> "application/epub+zip"
+        file.extension == "pdf" -> "application/pdf"
+        else -> "application/octet-stream"
     }
 
     override fun onCreate() = true
 
-    override fun getType(uri: Uri) = null
+    override fun getType(uri: Uri) = fileOf(uri)?.let(::typeOf)
 
     override fun insert(uri: Uri, values: ContentValues?) = null
 

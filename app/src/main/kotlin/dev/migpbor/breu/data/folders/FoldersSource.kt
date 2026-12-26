@@ -139,6 +139,20 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
         }
     }
 
+    /** The file at the path [inside] the KOReader folder. Answers as [find] does. */
+    suspend fun findInKoreader(inside: String): DataResult<Uri> = inScope {
+        when (val saved = chosen.first()) {
+            is DataResult.Ok -> {
+                val folder = saved.value.koreader
+                pathOf(folder)?.let { findIn(folder, it.resolve(inside).normalize()) } ?: DataResult.Missing
+            }
+
+            DataResult.Missing -> DataResult.Missing
+
+            DataResult.Invalid -> DataResult.Invalid
+        }
+    }
+
     /** The path of [folder] inside the internal storage, to show to the user. */
     fun nameOf(folder: Uri): String {
         val path = pathOf(folder) ?: return folder.lastPathSegment.orEmpty()

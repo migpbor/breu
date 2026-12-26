@@ -3,7 +3,6 @@ package dev.migpbor.breu.data.books
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import android.provider.DocumentsContract.Document
 import android.util.Log
 import dev.migpbor.breu.data.DataResult
 import java.io.File
@@ -57,7 +56,7 @@ class EpubSource(context: Context, private val folder: File, private val dispatc
     }
 
     private fun read(uri: Uri): DataResult<EpubBook> {
-        val version = versionOf(uri) ?: return DataResult.Missing
+        val version = resolver.versionOf(uri) ?: return DataResult.Missing
         if (version.size > MAX_BOOK_BYTES) return DataResult.Invalid
         cache.get(uri, version)?.let { return it }
         val contents = withCopy(uri, ::readEpub)
@@ -69,30 +68,6 @@ class EpubSource(context: Context, private val folder: File, private val dispatc
         // Without a size and a date, nothing would tell that the file changed.
         if (version.isKnown) cache.put(uri, version, result)
         return result
-    }
-
-    private fun versionOf(uri: Uri): FileVersion? {
-        val columns = arrayOf(Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED)
-        val cursor = try {
-            resolver.query(uri, columns, null, null, null)
-        } catch (e: IllegalArgumentException) {
-            // How Android's own provider answers for a deleted file in a folder that the user picked.
-            Log.w("Breu", "A book is gone", e)
-            null
-        }
-        return cursor?.use {
-            if (!it.moveToFirst()) return null
-            fun long(column: String) = it.getColumnIndex(column).let { i ->
-                if (i < 0 ||
-                    it.isNull(i)
-                ) {
-                    0
-                } else {
-                    it.getLong(i)
-                }
-            }
-            FileVersion(size = long(Document.COLUMN_SIZE), modified = long(Document.COLUMN_LAST_MODIFIED))
-        }
     }
 
     /** Runs [use] on a private copy, because a ZIP file can only be opened by its path. Null when the book is too large. */

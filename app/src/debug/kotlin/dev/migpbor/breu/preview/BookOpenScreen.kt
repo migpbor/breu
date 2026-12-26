@@ -23,6 +23,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.koreader.BookProgress
+import dev.migpbor.breu.data.koreader.BookStatus
+import dev.migpbor.breu.data.koreader.CurrentBook
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 
@@ -38,16 +41,17 @@ data class FolderProblem(val folder: String, @param:StringRes val text: Int)
 /**
  * Chooses the folders and opens one of their EPUBs in KOReader. [books] is null until folders are chosen and read.
  *
- * @param current the book that KOReader opened last, found by the path that KOReader wrote.
+ * @param current the book that KOReader opened last, with all that Breu read about it.
  */
 @Composable
 internal fun BookOpenScreen(
     books: DataResult<List<BookFile>>?,
     problem: OpenProblem?,
     folderProblems: List<FolderProblem> = emptyList(),
-    current: BookFile? = null,
+    current: CurrentBook? = null,
     onPickFolder: () -> Unit,
-    onOpen: (BookFile) -> Unit
+    onOpen: (BookFile) -> Unit,
+    onOpenCurrent: (CurrentBook) -> Unit = {}
 ) = Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     Column(
         modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Spacing.large),
@@ -60,9 +64,13 @@ internal fun BookOpenScreen(
         }
         TapRow(stringResource(R.string.book_open_pick_folder), BreuTheme.typography.label, onPickFolder)
         if (current != null) {
-            TapRow(stringResource(R.string.book_open_current, current.name), BreuTheme.typography.body) {
-                onOpen(current)
+            TapRow(stringResource(R.string.book_open_current, current.title), BreuTheme.typography.body) {
+                onOpenCurrent(current)
             }
+            current.author?.let { QuietLine(it) }
+            val cover = if (current.cover == null) R.string.book_open_no_cover else R.string.book_open_cover
+            QuietLine(stringResource(cover))
+            QuietLine(progressText(current.progress))
         }
         when (books) {
             null -> Unit
@@ -77,6 +85,24 @@ internal fun BookOpenScreen(
             DataResult.Missing, DataResult.Invalid -> QuietLine(stringResource(R.string.book_open_folder_unreadable))
         }
     }
+}
+
+@Composable
+private fun progressText(progress: BookProgress): String = when (progress) {
+    is BookProgress.Known -> {
+        val status = when (progress.status) {
+            BookStatus.Reading -> R.string.book_open_reading
+            BookStatus.OnHold -> R.string.book_open_on_hold
+            BookStatus.Finished -> R.string.book_open_finished
+        }
+        stringResource(R.string.book_open_progress, 100 * (progress.fraction ?: 0.0), stringResource(status))
+    }
+
+    BookProgress.NotSaved -> stringResource(R.string.book_open_progress_not_saved)
+
+    BookProgress.InCentralFolder -> stringResource(R.string.book_open_progress_central)
+
+    BookProgress.Unreadable -> stringResource(R.string.book_open_progress_unreadable)
 }
 
 @Composable

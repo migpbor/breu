@@ -15,13 +15,6 @@ import java.util.Base64
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Changes when the file does. Zero stands for what the owner of the file does not tell. */
-@Serializable
-internal data class FileVersion(val size: Long, val modified: Long) {
-    val isKnown: Boolean
-        get() = size > 0 && modified > 0
-}
-
 /** The books already read, in memory and in [folder]. Also remembers the damaged ones, so that they are not read again. */
 internal class BookCache(private val folder: File) {
     private class Entry(val version: FileVersion, val result: DataResult<EpubBook>)

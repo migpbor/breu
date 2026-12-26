@@ -171,6 +171,18 @@ class FoldersSourceTest {
     }
 
     @Test
+    fun findsAFileOnlyInsideTheKoreaderFolder() {
+        val folders = choose()
+
+        fun findInKoreader(inside: String) = withSource { it.findInKoreader(inside) }
+        assertEquals(document(folders.koreader, "koreader/settings.reader.lua"), findInKoreader("settings.reader.lua"))
+        assertEquals(DataResult.Missing, findInKoreader("history.lua"))
+        assertEquals(DataResult.Missing, findInKoreader("../$BOOK"))
+        phone.removeAccess(folders.koreader)
+        assertEquals(DataResult.Invalid, findInKoreader("settings.reader.lua"))
+    }
+
+    @Test
     fun removedAccessIsKnown() {
         val folders = choose()
         phone.removeAccess(folders.books.single())
