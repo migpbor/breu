@@ -23,7 +23,6 @@ class LayoutStoreTest {
     private lateinit var corruptCopy: File
     private lateinit var newerCopy: File
 
-    private val fallback = Layout().repaired()
     private val layout = Layout(
         navigation = NavigationStyle.Tabs,
         pages = listOf(
@@ -92,13 +91,57 @@ class LayoutStoreTest {
     }
 
     @Test
-    fun corruptFileIsCopiedBeforeTheFallbackReplacesIt() {
+    fun corruptFileIsCopiedBeforeTheDefaultLayoutReplacesIt() {
         val corrupt = layout.toJson().dropLast(5)
         file.writeText(corrupt)
 
-        assertEquals(fallback, withStore { it.layout.first() })
+        assertEquals(DefaultLayout, withStore { it.layout.first() })
         assertEquals(corrupt, corruptCopy.readText())
-        assertEquals(fallback, Layout.fromJson(file.readText()))
+        assertEquals(DefaultLayout, Layout.fromJson(file.readText()))
+    }
+
+    @Test
+    fun laterCorruptFilesKeepTheEarlierCopies() {
+        for (corrupt in listOf("{", "[", "", "[")) {
+            file.writeText(corrupt)
+            assertEquals(DefaultLayout, withStore { it.layout.first() })
+        }
+        val copies = folder.root.listFiles().orEmpty().filter { ".corrupt" in it.name }
+        assertEquals(
+            mapOf("layout.json.corrupt" to "{", "layout.json.corrupt.2" to "[", "layout.json.corrupt.3" to ""),
+            copies.associate { it.name to it.readText() }
+        )
+    }
+
+    /** Opens the layout as the screen does, then says whether it was reset. */
+    private fun wasReset() = withStore { store ->
+        store.layout.first()
+        store.wasReset.value
+    }
+
+    @Test
+    fun resetIsKnownAfterARestartUntilItIsDismissed() {
+        assertFalse(wasReset())
+        file.writeText("{")
+        assertTrue(wasReset())
+        assertTrue(switchTo(NavigationStyle.Tabs))
+        assertTrue(wasReset())
+
+        withStore { store ->
+            store.layout.first()
+            store.dismissReset()
+            assertFalse(store.wasReset.value)
+        }
+        assertFalse(wasReset())
+        assertEquals("{", corruptCopy.readText())
+    }
+
+    @Test
+    fun unreadableFileCountsAsResetOnlyWhileItCannotBeRead() {
+        file.mkdirs()
+        assertTrue(wasReset())
+        file.delete()
+        assertFalse(wasReset())
     }
 
     @Test
@@ -107,7 +150,7 @@ class LayoutStoreTest {
         // A folder with something in it cannot be overwritten by the copy.
         File(corruptCopy, "blocker").apply { parentFile?.mkdirs() }.writeText("")
 
-        assertEquals(fallback, withStore { it.layout.first() })
+        assertEquals(DefaultLayout, withStore { it.layout.first() })
         assertFalse(withStore { store -> store.update { layout } })
         assertEquals("{", file.readText())
     }
@@ -203,9 +246,9 @@ class LayoutStoreTest {
     }
 
     @Test
-    fun unreadableFileGivesTheFallbackAndReportsTheFailedSave() {
+    fun unreadableFileGivesTheDefaultLayoutAndReportsTheFailedSave() {
         file.mkdirs()
-        assertEquals(fallback, withStore { it.layout.first() })
+        assertEquals(DefaultLayout, withStore { it.layout.first() })
         assertFalse(withStore { store -> store.update { layout } })
     }
 }

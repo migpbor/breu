@@ -82,6 +82,7 @@ class EditScreenTest {
 
     private var layout by mutableStateOf(DefaultLayout)
     private var saveFailed by mutableStateOf(false)
+    private var layoutWasReset by mutableStateOf(false)
     private var canSave = true
     private var asked = emptySet<String>()
     private var closed = false
@@ -96,6 +97,8 @@ class EditScreenTest {
                 registry = registry,
                 pageId = pageId,
                 saveFailed = saveFailed,
+                layoutWasReset = layoutWasReset,
+                onDismissReset = { layoutWasReset = false },
                 onChange = { change, onFailed ->
                     saveFailed = !canSave
                     if (canSave) layout = change(layout) else onFailed()
@@ -231,6 +234,27 @@ class EditScreenTest {
 
     @Test
     fun lastAccessLight() = captureLastAccess("light")
+
+    @Test
+    fun tapDismissesTheResetLine() {
+        layoutWasReset = true
+        show()
+        compose.onNodeWithText("The layout was reset. Tap to dismiss.").performClick()
+        compose.onNodeWithText("The layout was reset. Tap to dismiss.").assertDoesNotExist()
+        compose.onNodeWithText("Edit: Apps").assertIsDisplayed()
+    }
+
+    private fun captureReset(theme: String) {
+        layoutWasReset = true
+        show(darkTheme = theme == "dark")
+        capture("layout_reset", theme)
+    }
+
+    @Test
+    fun resetDark() = captureReset("dark")
+
+    @Test
+    fun resetLight() = captureReset("light")
 
     private fun captureEmpty(theme: String) {
         show(pageId = "day", darkTheme = theme == "dark")

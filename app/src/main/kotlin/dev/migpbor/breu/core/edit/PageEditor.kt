@@ -41,6 +41,7 @@ import dev.migpbor.breu.core.module.canRemove
 import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.module.reordering
 import dev.migpbor.breu.core.nav.label
+import dev.migpbor.breu.ui.settings.DismissibleNote
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
@@ -51,6 +52,8 @@ internal fun PageEditor(
     pageIndex: Int,
     modules: List<PlacedModule>,
     saveFailed: Boolean,
+    layoutWasReset: Boolean,
+    onDismissReset: () -> Unit,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
     onAdd: () -> Unit,
     onConfigure: (instanceId: String) -> Unit,
@@ -69,6 +72,7 @@ internal fun PageEditor(
         }
         Note(stringResource(if (modules.isEmpty()) R.string.edit_empty_page else R.string.edit_hint))
     }
+    if (layoutWasReset) DismissibleNote(stringResource(R.string.layout_reset), onDismissReset)
     if (modules.isNotEmpty()) {
         ModuleRows(
             modules = modules,

@@ -7,6 +7,7 @@
     <string name="navigation_pages">Swipeable pages</string>
     <string name="navigation_tabs">Bottom tabs</string>
     <string name="save_failed">The change could not be saved.</string>
+    <string name="layout_reset">The layout was reset. Tap to dismiss.</string>
     <string name="empty_page">Nothing here yet. Touch and hold to add modules.</string>
     <string name="page_reading">Reading</string>
     <string name="page_apps">Apps</string>

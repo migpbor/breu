@@ -28,6 +28,8 @@ fun SettingsScreen(
     navigation: NavigationStyle,
     onNavigationChange: (NavigationStyle) -> Unit,
     saveFailed: Boolean,
+    layoutWasReset: Boolean,
+    onDismissReset: () -> Unit,
     isHomeApp: Boolean,
     onSetAsHomeApp: () -> Unit,
     modifier: Modifier = Modifier
@@ -46,6 +48,7 @@ fun SettingsScreen(
                 style = BreuTheme.typography.pageTitle,
                 modifier = Modifier.semantics { heading() }
             )
+            if (layoutWasReset) DismissibleNote(stringResource(R.string.layout_reset), onDismissReset)
             Column {
                 Text(
                     text = stringResource(R.string.navigation),

@@ -30,10 +30,12 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val homeRole by lazy { HomeRole(this) }
     private val layoutStore by lazy { (application as BreuApplication).layoutStore }
+    private val saveScope by lazy { (application as BreuApplication).saveScope }
     private val modules by lazy { (application as BreuApplication).modules }
     private val home = HomeState()
     private var isHomeApp by mutableStateOf(true)
     private var saveFailed by mutableStateOf(false)
+    private var layoutWasReset by mutableStateOf(false)
 
     /** Null until the saved layout is read. */
     private var layout by mutableStateOf<Layout?>(null)
@@ -51,7 +53,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = darkBars, navigationBarStyle = darkBars)
         lifecycleScope.launch {
             // Collects again on every start, because the flow ends when the file cannot be read.
-            repeatOnLifecycle(Lifecycle.State.STARTED) { layoutStore.layout.collect { layout = it } }
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { layoutStore.wasReset.collect { layoutWasReset = it } }
+                layoutStore.layout.collect { layout = it }
+            }
         }
         setContent {
             BreuTheme { layout?.let { Launcher(it) } }
@@ -67,6 +72,8 @@ class MainActivity : ComponentActivity() {
                     navigation = layout.navigation,
                     onNavigationChange = { style -> change({ it.copy(navigation = style) }) },
                     saveFailed = saveFailed,
+                    layoutWasReset = layoutWasReset,
+                    onDismissReset = ::dismissReset,
                     isHomeApp = isHomeApp,
                     onSetAsHomeApp = ::requestHomeRole
                 )
@@ -77,6 +84,8 @@ class MainActivity : ComponentActivity() {
                 registry = modules,
                 pageId = home.pageId,
                 saveFailed = saveFailed,
+                layoutWasReset = layoutWasReset,
+                onDismissReset = ::dismissReset,
                 onChange = ::change,
                 onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
                 onOpenSettings = {
@@ -115,10 +124,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun change(change: (Layout) -> Layout, onFailed: () -> Unit = {}) {
-        lifecycleScope.launch {
+        saveScope.launch {
             saveFailed = !layoutStore.update(change)
             if (saveFailed) onFailed()
         }
+    }
+
+    private fun dismissReset() {
+        saveScope.launch { layoutStore.dismissReset() }
     }
 
     private fun requestHomeRole() {

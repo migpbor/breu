@@ -10,6 +10,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
 
 open class BreuApplication : Application() {
@@ -17,6 +18,9 @@ open class BreuApplication : Application() {
     protected open val sourceDispatcher: CoroutineDispatcher = Dispatchers.IO
 
     private val sourceScope by lazy { CoroutineScope(sourceDispatcher + SupervisorJob()) }
+
+    /** Saves what the user changes. Lives here so that a save goes on after the screen that started it is destroyed. */
+    val saveScope by lazy { MainScope() }
 
     /** Lives here because a file can only have one store per process. */
     val layoutStore by lazy { LayoutStore(File(filesDir, "layout.json")) }
