@@ -18,6 +18,11 @@ interface BreuModule {
 
     val settings: List<Setting<*>>
 
+    /** One line for the settings screen when the module can raise battery use whatever its [settings] are, or null. */
+    @get:StringRes
+    val batteryNote: Int?
+        get() = null
+
     /** Android runtime permissions, requested when the user adds the module. */
     val permissions: Set<String>
 

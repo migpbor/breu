@@ -51,6 +51,12 @@
     <string name="widgets_unreadable">Não foi possível ler os widgets.</string>
     <string name="widget_unreadable">Não foi possível mostrar o widget.</string>
     <string name="use_widget">Usar este widget</string>
+    <string name="widget_height">Altura</string>
+    <string name="widget_height_small">Pequena</string>
+    <string name="widget_height_medium">Média</string>
+    <string name="widget_height_large">Grande</string>
+    <string name="widget_color">Mostrar em cores</string>
+    <string name="live_widgets_note">Widgets que se atualizam podem gastar mais bateria.</string>
     <string name="edit_page">Editar página</string>
     <string name="edit_page_title">Editar: %1$s</string>
     <string name="edit_hint">Arraste ou use as setas para reordenar. Toque em um módulo para configurar.</string>

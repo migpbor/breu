@@ -111,7 +111,11 @@ class LayoutFormatTest {
             "favorites" to style,
             "app_list" to style,
             "clock" to mapOf("show_date" to emptyList()),
-            "widget" to mapOf("widget_id" to emptyList())
+            "widget" to mapOf(
+                "height" to listOf("small", "medium", "large"),
+                "color" to emptyList(),
+                "widget_id" to emptyList()
+            )
         )
         val registered = registry.modules.associate { module ->
             val answers = module.setup?.answers.orEmpty().associate { it.key to emptyList<String>() }
