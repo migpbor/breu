@@ -8,9 +8,13 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -28,6 +32,7 @@ import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.LayoutEditor
 import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.module.configuring
@@ -190,6 +195,87 @@ class WidgetModuleTest {
         assertTrue("$width x $height", width in 300..328 && height in 140..160)
     }
 
+    private fun change(instance: String, change: (ModuleSettings) -> ModuleSettings) {
+        runBlocking { app.layoutStore.update { it.configuring(instance, change) } }
+        compose.waitForIdle()
+    }
+
+    private fun set(instance: String, height: WidgetHeight) = change(instance) {
+        it.with(WidgetHeight.setting, height.id)
+    }
+
+    private fun setColor(instance: String, color: Boolean = true) = change(instance) {
+        it.with(WidgetModule.color, color)
+    }
+
+    private fun heightOf(text: String) = shown().first { it.text.toString() == text }.height
+
+    private fun toldHeight(instance: String) = AppWidgetManager.getInstance(app)
+        .getAppWidgetOptions(checkNotNull(savedWidget(instance)))
+        .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+
+    @Test
+    fun eachHeightReachesTheWidgetAndOnlyThatSlot() {
+        addBoth()
+        val other = heightOf("Forecast")
+        val sizes = WidgetHeight.entries.map { height ->
+            set("a", height)
+            waitUntil("$height is shown") { toldHeight("a") in height.dp() - MARGIN..height.dp() }
+            assertEquals(other, heightOf("Forecast"))
+            heightOf("Inbox")
+        }
+        assertEquals(sizes.sorted().distinct(), sizes)
+        assertTrue(toldHeight("b") in WidgetHeight.Medium.dp() - MARGIN..WidgetHeight.Medium.dp())
+    }
+
+    private fun WidgetHeight.dp() = height.value.toInt()
+
+    @Test
+    fun theSettingsSurviveARestartAndBelongToOneSlot() {
+        addBoth()
+        compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.8f)) }
+        compose.onAllNodesWithText("Widget")[0].performClick()
+        compose.onNodeWithText("Medium").assertIsSelected()
+        compose.onNodeWithText("Show in color").assertIsOff()
+        compose.onNodeWithText("Live widgets can use more battery.").assertIsDisplayed()
+        compose.onAllNodesWithText("Can use more battery.").assertCountEquals(1)
+
+        compose.onNodeWithText("Large").performClick()
+        compose.onNodeWithText("Show in color").performClick()
+        waitUntil("Both are saved") {
+            settingsOf("a")[WidgetModule.color] && settingsOf("a")[WidgetHeight.setting] == WidgetHeight.Large.id
+        }
+        assertFalse(settingsOf("b")[WidgetModule.color])
+        assertEquals(WidgetHeight.Medium.id, settingsOf("b")[WidgetHeight.setting])
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.activityRule.scenario.recreate()
+        waitUntil("Both are back") { shownTexts() == listOf("Inbox", "Forecast") }
+        assertTrue(heightOf("Inbox") > heightOf("Forecast"))
+        assertTrue("The first slot has color", coloredPixels(Color::red) > 0)
+        assertEquals("The second slot has no color", 0, coloredPixels(Color::blue))
+    }
+
+    private fun settingsOf(instance: String) = savedLayout().instances.first { it.id == instance }.settings
+
+    /** Without the grayscale layer, nothing but the slot keeps a widget inside its space. */
+    @Test
+    fun aWidgetTallerThanItsSlotCoversNothing() {
+        FakeWidgetHost.content.getValue("com.mail")
+            .setFloat(android.R.id.text1, "setScaleY", 3f)
+        waitForLines(2)
+        manager.setAllowedToBindAppWidgets(true)
+        pick("Inbox")
+        waitForLines(1)
+        setColor("a")
+        val density = app.resources.displayMetrics.density
+        val image = compose.screenImage()
+        val red = (0 until image.height).filter { Color.red(image.getPixel(image.width - 60, it)) > 200 }
+        assertTrue("Red rows: ${red.size}", red.size in 1..(WidgetHeight.Medium.dp() * density).toInt())
+    }
+
     private fun assertNothingLeft() {
         waitForLines(2)
         waitUntil("No widget is reserved") { FakeWidgetHost.ids.isEmpty() }
@@ -287,16 +373,52 @@ class WidgetModuleTest {
         assertGrayscale()
     }
 
-    private fun assertGrayscale() {
+    private fun pixels(): IntArray {
         val image = compose.screenImage()
-        val pixels = IntArray(image.width * image.height)
-        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
-        val colored = pixels.filter {
+        return IntArray(image.width * image.height).also {
+            image.getPixels(it, 0, image.width, 0, 0, image.width, image.height)
+        }
+    }
+
+    private fun assertGrayscale() {
+        val colored = pixels().filter {
             val channels = listOf(Color.red(it), Color.green(it), Color.blue(it))
             channels.max() - channels.min() > 2
         }
         assertEquals("Pixels with color", 0, colored.size)
     }
+
+    /** How many pixels have nothing but [channel]. */
+    private fun coloredPixels(channel: (Int) -> Int) = pixels().count {
+        channel(it) > 200 && Color.red(it) + Color.green(it) + Color.blue(it) < channel(it) + 20
+    }
+
+    private fun captureSettings(theme: ThemeStyle) {
+        addBoth()
+        runBlocking { app.layoutStore.update { it.copy(theme = theme) } }
+        val name = theme.name.lowercase()
+        set("a", WidgetHeight.Small)
+        set("b", WidgetHeight.Large)
+        compose.captureScreen("widget_heights_$name")
+        setColor("a")
+        setColor("b")
+        assertTrue(coloredPixels(Color::red) > 0 && coloredPixels(Color::blue) > 0)
+        compose.captureScreen("widget_color_$name")
+        setColor("a", color = false)
+        setColor("b", color = false)
+        assertGrayscale()
+
+        setColor("b")
+        compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.8f)) }
+        compose.onAllNodesWithText("Widget")[1].performClick()
+        compose.captureScreen("widget_settings_$name")
+    }
+
+    @Test
+    fun settingsDark() = captureSettings(ThemeStyle.Dark)
+
+    @Test
+    fun settingsLight() = captureSettings(ThemeStyle.Light)
 
     @Test
     fun dark() = capture(ThemeStyle.Dark)
@@ -337,6 +459,8 @@ class WidgetModuleTest {
     fun unavailableLight() = captureUnavailable(ThemeStyle.Light)
 
     private companion object {
+        /** What Android keeps free above and below a widget, together. */
+        const val MARGIN = 20
         const val LINE = "Tap to choose a widget."
         const val CONFIGURE = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
     }

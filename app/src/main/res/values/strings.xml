@@ -52,6 +52,12 @@
     <string name="widgets_unreadable">The widgets could not be read.</string>
     <string name="widget_unreadable">The widget could not be shown.</string>
     <string name="use_widget">Use this widget</string>
+    <string name="widget_height">Height</string>
+    <string name="widget_height_small">Small</string>
+    <string name="widget_height_medium">Medium</string>
+    <string name="widget_height_large">Large</string>
+    <string name="widget_color">Show in color</string>
+    <string name="live_widgets_note">Live widgets can use more battery.</string>
     <string name="edit_page">Edit page</string>
     <string name="edit_page_title">Edit: %1$s</string>
     <string name="edit_hint">Drag or use the arrows to reorder. Tap a module for its settings.</string>

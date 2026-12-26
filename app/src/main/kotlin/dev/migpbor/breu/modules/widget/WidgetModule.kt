@@ -12,10 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asAndroidColorFilter
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
@@ -28,6 +28,7 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
+import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.Spacing
 
 /** A slot for one widget of another app. */
@@ -35,7 +36,8 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
     override val id = "widget"
     override val name = R.string.widget
     override val description = R.string.widget_description
-    override val settings = emptyList<Setting<*>>()
+    override val settings = listOf(WidgetHeight.setting, color)
+    override val batteryNote = R.string.live_widgets_note
 
     /** Android asks for each widget during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
@@ -54,21 +56,24 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
         if (widget == null) {
             SetupLine(stringResource(R.string.no_widget), modifier)
         } else {
-            key(widget) { Slot(widget, modifier) }
+            key(widget) { Slot(widget, settings, modifier) }
         }
     }
 
     @Composable
-    private fun Slot(widget: Int, modifier: Modifier) {
+    private fun Slot(widget: Int, settings: ModuleSettings, modifier: Modifier) {
         // Null until the widget is found. Stops listening while the launcher is not on screen.
         val result by remember { widgets.widget(widget) }.collectAsStateWithLifecycle(initialValue = null)
-        val filter = BreuTheme.colorPolicy.imageFilter(ColorContent.Widget)
+        val policy = if (settings[color]) ColorPolicy(setOf(ColorContent.Widget)) else BreuTheme.colorPolicy
+        val filter = policy.imageFilter(ColorContent.Widget)
+        val height = WidgetHeight.of(settings[WidgetHeight.setting]).height
         when (result) {
-            null -> Box(modifier.height(Height))
+            null -> Box(modifier.height(height))
 
             is DataResult.Ok -> AndroidView(
                 factory = { widgets.createView(it, widget) },
-                modifier = modifier.height(Height),
+                // A widget may draw more than the slot has room for, and must not cover the next module.
+                modifier = modifier.height(height).clipToBounds(),
                 onRelease = { widgets.releaseView() },
                 update = { it.drawWith(filter) }
             )
@@ -77,8 +82,10 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
         }
     }
 
-    private companion object {
-        val Height = 160.dp
+    companion object {
+        /** Has battery impact because color costs more on an OLED screen. */
+        val color =
+            Setting.Toggle(key = "color", label = R.string.widget_color, default = false, batteryImpact = true)
     }
 }
 

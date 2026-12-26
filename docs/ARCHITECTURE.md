@@ -19,7 +19,7 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | `modules.apps` | App list, search and favorites modules |
 | `modules.reading` | Current book, recent books, later highlights, stats and goal modules |
 | `modules.clock` | Clock and date module |
-| `modules.widget` | Widget slot module: shows one widget of another app, chosen in its setup. `data.widgets` hosts it |
+| `modules.widget` | Widget slot module: shows one widget of another app, chosen in its setup, with its own height and color settings. `data.widgets` hosts it |
 | `modules.calendar` | Calendar module: reads `CalendarContract`, merges dated tasks |
 | `modules.tasks` | Tasks and notes module: lists, checklists, reminders |
 | `modules.news` | News module: RSS sources, cards, refresh |
@@ -28,7 +28,7 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 
 ## Module contract
 
-Every feature on screen is a module. A module declares an id, a display name, a one-line description, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), the permissions it needs, and one Composable that renders it inside the space its page gives. It can also react to the Home button, as the search module does to clear its text.
+Every feature on screen is a module. A module declares an id, a display name, a one-line description, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), an optional battery note for a module that can raise battery use whatever its settings are, the permissions it needs, and one Composable that renders it inside the space its page gives. It can also react to the Home button, as the search module does to clear its text.
 
 A module can also declare a **setup** (`ModuleSetup`), for what it must ask before it can work, such as a widget or a folder:
 

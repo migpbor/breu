@@ -37,6 +37,7 @@ internal fun ModuleSettingsForm(
         style = BreuTheme.typography.pageTitle,
         modifier = Modifier.semantics { heading() }
     )
+    module.batteryNote?.let { Note(stringResource(it)) }
     if (module.settings.isEmpty() && module.setup == null) Note(stringResource(R.string.no_module_settings))
     module.settings.forEach { setting ->
         Column {
