@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# A fake gh for AutopilotTest: issue 7 has the open PR 8, which is green.
+# $FAKE/main holds one state of the main run per line, "<attempt> <status> <conclusion>" or "none".
+# Each request takes the next line, and the last one repeats. Changes are written to $FAKE/calls.
+set -euo pipefail
+
+answer() { # <json> <gh args...>: print the JSON through the --jq filter, like gh does.
+  local json="$1"; shift
+  while [ $# -gt 0 ]; do
+    if [ "$1" = --jq ]; then jq -r "$2" <<< "$json"; return; fi
+    shift
+  done
+  printf '%s\n' "$json"
+}
+
+case "$1 $2" in
+  "issue view") answer '{"state":"OPEN"}' "$@" ;;
+  "pr list") answer '[{"number":8,"headRefName":"issue-7-test"}]' "$@" ;;
+  "pr view") answer '{"headRefOid":"abc","title":"feat: test","headRefName":"issue-7-test"}' "$@" ;;
+  "pr checks") echo "check pass" ;;
+  "pr merge")
+    echo merge >> "$FAKE/calls"
+    git push -q origin "$(git commit-tree 'HEAD^{tree}' -p HEAD -m merged):refs/heads/main"
+    ;;
+  "run rerun") echo "$*" >> "$FAKE/calls" ;;
+  "api repos/{owner}/{repo}/actions/workflows/ci.yml/runs?"*)
+    sha="$(git ls-remote origin refs/heads/main | cut -f 1)"
+    [[ "$2" == *"head_sha=$sha&"* ]] || { echo "not the latest commit of main: $2" >&2; exit 1; }
+    read -r attempt status conclusion < "$FAKE/main" || true
+    [ "$(wc -l < "$FAKE/main")" -le 1 ] || sed -i 1d "$FAKE/main"
+    if [ "$attempt" = none ]; then
+      answer '{"workflow_runs":[]}' "$@"
+    else
+      answer "{\"workflow_runs\":[{\"id\":99,\"run_attempt\":$attempt,\"status\":\"$status\",\
+\"conclusion\":${conclusion:+\"}${conclusion:-null}${conclusion:+\"},\"html_url\":\"https://ci/99\"}]}" "$@"
+    fi
+    ;;
+  *) echo "unexpected: gh $*" >&2; exit 1 ;;
+esac
