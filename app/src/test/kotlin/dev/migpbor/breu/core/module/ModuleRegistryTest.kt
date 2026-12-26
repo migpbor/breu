@@ -10,6 +10,7 @@ import org.junit.Test
 class ModuleRegistryTest {
     private class FakeModule(override val id: String) : BreuModule {
         override val name = 0
+        override val description = 0
         override val settings = emptyList<Setting<*>>()
         override val permissions = emptySet<String>()
 

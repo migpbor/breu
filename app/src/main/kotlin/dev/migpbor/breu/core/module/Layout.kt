@@ -22,16 +22,26 @@ data class Layout(
     val pages: List<Page> = emptyList()
 ) {
     val hasAppAccess: Boolean
-        get() = pages.any { page -> page.modules.any { it.moduleId in AppAccess.moduleIds } }
+        get() = instances.any { it.moduleId in AppAccess.moduleIds }
+
+    /** The modules of every page. */
+    internal val instances: List<ModuleInstance>
+        get() = pages.flatMap { it.modules }
+
+    /** The first page when [id] is null or no longer exists. */
+    fun indexOfPage(id: String?): Int = pages.indexOfFirst { it.id == id }.coerceAtLeast(0)
 
     /** This layout, plus a last page with the app list when nothing else reaches the apps. */
     fun repaired(): Layout {
         if (hasAppAccess) return this
         val module = ModuleInstance(
-            id = freeId(pages.flatMap { it.modules }.map { it.id }),
+            id = freeId(AppAccess.APP_LIST, taken = instances.map { it.id }),
             moduleId = AppAccess.APP_LIST
         )
-        return copy(pages = pages + Page(id = freeId(pages.map { it.id }), modules = listOf(module)))
+        return copy(
+            pages =
+                pages + Page(id = freeId(AppAccess.APP_LIST, taken = pages.map { it.id }), modules = listOf(module))
+        )
     }
 
     fun toJson(): String = LayoutJson.encodeToString(this)
@@ -59,8 +69,8 @@ data class Page(
 data class ModuleInstance(val id: String, val moduleId: String, val settings: ModuleSettings = ModuleSettings())
 
 /** Always the same for the same layout, so repairing it again on the next read changes nothing. */
-private fun freeId(taken: List<String>): String =
-    generateSequence(1) { it + 1 }.map { "${AppAccess.APP_LIST}_$it" }.first { it !in taken }
+internal fun freeId(prefix: String, taken: List<String>): String =
+    generateSequence(1) { it + 1 }.map { "${prefix}_$it" }.first { it !in taken }
 
 private val LayoutJson =
     Json {

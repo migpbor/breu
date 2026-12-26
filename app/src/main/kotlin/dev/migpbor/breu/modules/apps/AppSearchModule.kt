@@ -49,6 +49,7 @@ class AppSearchModule(
 ) : BreuModule {
     override val id = AppAccess.APP_SEARCH
     override val name = R.string.app_search
+    override val description = R.string.app_search_description
     override val settings = emptyList<Setting<*>>()
     override val permissions = emptySet<String>()
 

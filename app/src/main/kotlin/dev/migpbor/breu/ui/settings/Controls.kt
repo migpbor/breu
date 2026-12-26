@@ -1,0 +1,73 @@
+package dev.migpbor.breu.ui.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.Spacing
+
+/** One of several values. Material's radio button animates, so its mark is drawn here. */
+@Composable
+internal fun Option(label: String, selected: Boolean, onSelect: () -> Unit) = MarkedRow(
+    label = label,
+    marked = selected,
+    shape = CircleShape,
+    modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+)
+
+/** On or off. Material's switch and checkbox animate, so its mark is drawn here. */
+@Composable
+internal fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) = MarkedRow(
+    label = label,
+    marked = checked,
+    shape = RectangleShape,
+    modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
+)
+
+/** A quiet line that explains what is next to it. */
+@Composable
+internal fun Note(text: String) = Text(
+    text = text,
+    style = BreuTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant
+)
+
+@Composable
+private fun MarkedRow(label: String, marked: Boolean, shape: Shape, modifier: Modifier) {
+    val ink = MaterialTheme.colorScheme.onBackground
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(modifier)
+                .minimumInteractiveComponentSize()
+                .padding(vertical = Spacing.small),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(Spacing.medium).border(Spacing.line, ink, shape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (marked) Box(Modifier.size(Spacing.small).background(ink, shape))
+        }
+        Text(text = label, style = BreuTheme.typography.body)
+    }
+}

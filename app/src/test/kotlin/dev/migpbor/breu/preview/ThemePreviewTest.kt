@@ -1,11 +1,10 @@
 package dev.migpbor.breu.preview
 
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextStyle
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.takahirom.roborazzi.captureRoboImage
 import dev.migpbor.breu.R
+import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
 import org.junit.Assert.assertEquals
@@ -45,6 +44,6 @@ class ThemePreviewTest {
 
     private fun capture(darkTheme: Boolean, title: Int, name: String) {
         compose.setContent { BreuTheme(darkTheme = darkTheme) { TextStyles(title) } }
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        compose.captureScreen(name)
     }
 }

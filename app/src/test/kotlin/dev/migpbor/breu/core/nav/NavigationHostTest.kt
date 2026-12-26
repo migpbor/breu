@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -32,7 +33,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.takahirom.roborazzi.captureRoboImage
+import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.DefaultLayout
@@ -62,6 +63,7 @@ class NavigationHostTest {
     private class FakeModule(override val id: String, private val content: @Composable (Modifier) -> Unit) :
         BreuModule {
         override val name = 0
+        override val description = 0
         override val settings = emptyList<Setting<*>>()
         override val permissions = emptySet<String>()
 
@@ -91,13 +93,13 @@ class NavigationHostTest {
 
     private var layout by mutableStateOf(DefaultLayout)
     private var pageId by mutableStateOf<String?>(null)
-    private var settingsOpened = 0
+    private var edits = 0
 
     private fun show(layout: Layout = DefaultLayout, darkTheme: Boolean = true) {
         this.layout = layout
         compose.setContent {
             BreuTheme(darkTheme = darkTheme) {
-                NavigationHost(this.layout, registry, pageId, { pageId = it }, { settingsOpened++ })
+                NavigationHost(this.layout, registry, pageId, { pageId = it }, { edits++ })
             }
         }
     }
@@ -105,7 +107,7 @@ class NavigationHostTest {
     private fun showModules(vararg ids: String) =
         show(Layout(pages = listOf(Page("1", modules = ids.map { ModuleInstance(it, it) }))))
 
-    private fun capture(name: String) = compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    private fun capture(name: String) = compose.captureScreen(name)
 
     private val tabs = DefaultLayout.copy(navigation = NavigationStyle.Tabs)
 
@@ -221,10 +223,33 @@ class NavigationHostTest {
     }
 
     @Test
-    fun longPressOpensTheSettings() {
+    fun longPressStartsEditing() {
         show()
         compose.onRoot().performTouchInput { longClick() }
-        compose.runOnIdle { assertEquals(1, settingsOpened) }
+        compose.runOnIdle { assertEquals(1, edits) }
+    }
+
+    @Test
+    fun longPressOnTheDotsStartsEditing() {
+        pageId = "apps"
+        show()
+        compose.onNodeWithContentDescription("Page 2 of 3").performTouchInput { longClick() }
+        compose.runOnIdle { assertEquals("apps" to 1, pageId to edits) }
+    }
+
+    @Test
+    fun longPressOnATabStartsEditingThatPage() {
+        show(tabs)
+        compose.onNodeWithText("Apps").performTouchInput { longClick() }
+        compose.runOnIdle { assertEquals("apps" to 1, pageId to edits) }
+    }
+
+    /** The list takes every long press on it, and a single page has no dots, so the margins are what is left. */
+    @Test
+    fun longPressOnTheMarginOfASinglePageStartsEditing() {
+        showModules(AppAccess.APP_LIST)
+        compose.onRoot().performTouchInput { longClick(centerLeft + Offset(4f, 0f)) }
+        compose.runOnIdle { assertEquals(1, edits) }
     }
 
     @Test

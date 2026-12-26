@@ -3,6 +3,7 @@ package dev.migpbor.breu
 import android.app.Application
 import android.app.role.RoleManager
 import android.content.Intent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -21,8 +23,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.modules.apps.AppStyle
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -54,9 +59,14 @@ class MainActivityTest {
     private fun savedLayout() = runBlocking { store.layout.first() }
 
     /** The layout is read in the background, so the first page takes a moment. */
-    private fun openSettings(emptyPage: String = "Nothing here yet", settings: String = "Settings") {
+    private fun openSettings(
+        emptyPage: String = "Nothing here yet",
+        button: String = "Launcher settings",
+        settings: String = "Settings"
+    ) {
         waitForText(emptyPage)
         compose.onNodeWithText(emptyPage, substring = true).performTouchInput { longClick() }
+        compose.onNodeWithText(button).performClick()
         compose.onNodeWithText(settings).assertIsDisplayed()
     }
 
@@ -123,6 +133,66 @@ class MainActivityTest {
         compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
     }
 
+    private fun editFirstPage() {
+        waitForText("Nothing here yet")
+        compose.onNodeWithText("Nothing here yet", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
+    }
+
+    /** Reads the file as the next start of the app does. It is also the layout JSON to export. */
+    private fun waitForSaved(change: String, expected: (Layout) -> Boolean) {
+        val file = File(compose.activity.filesDir, "layout.json")
+        compose.waitUntil("$change is in the file", timeoutMillis = 5_000) {
+            // The save needs the main thread, which only runs here when it is asked to.
+            compose.waitForIdle()
+            file.exists() && expected(Layout.fromJson(file.readText()))
+        }
+        assertEquals(file.readText(), savedLayout().toJson())
+    }
+
+    private fun Layout.firstPage() = pages.first().modules.map { it.id }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun everyEditIsInTheSavedLayout() {
+        editFirstPage()
+        for (module in listOf("App list", "Favorites")) {
+            compose.onNodeWithText("Add module").performClick()
+            compose.onNodeWithText(module).performClick()
+            waitForText(module)
+        }
+        // The modules this version does not have yet keep their place.
+        val unknown = listOf("clock_1", "current_book_1")
+        waitForSaved("Add") { it.firstPage() == unknown + listOf("app_list_2", "favorites_2") }
+
+        waitForText("Favorites")
+        compose.onNodeWithTag("drag Favorites").performTouchInput {
+            down(center)
+            repeat(20) { moveBy(Offset(0f, -height / 15f)) }
+            up()
+        }
+        waitForSaved("Reorder") { it.firstPage() == unknown + listOf("favorites_2", "app_list_2") }
+
+        compose.onNodeWithText("App list").performClick()
+        choose("Text only")
+        waitForSaved("Setting") { it.pages.first().modules.last().settings[AppStyle.setting] == AppStyle.TextOnly.id }
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithContentDescription("Remove Favorites").performClick()
+        waitForSaved("Remove") { it.firstPage() == unknown + "app_list_2" }
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun editModeSurvivesRecreationAndHomeClosesIt() {
+        editFirstPage()
+        compose.activityRule.scenario.recreate()
+        waitForText("Edit: Reading")
+
+        pressHome()
+        compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
+    }
+
     @Test
     @Config(qualifiers = "en")
     fun pageSurvivesRecreation() {
@@ -169,7 +239,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "pt")
     fun buttonIsTranslated() {
-        openSettings(emptyPage = "Nada aqui ainda", settings = "Configurações")
+        openSettings(emptyPage = "Nada aqui ainda", button = "Configurações do launcher", settings = "Configurações")
         compose.onNodeWithText("Definir como app de início").assertIsDisplayed()
     }
 

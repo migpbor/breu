@@ -12,6 +12,10 @@ interface BreuModule {
     @get:StringRes
     val name: Int
 
+    /** One short line for the list where the user picks a module. */
+    @get:StringRes
+    val description: Int
+
     val settings: List<Setting<*>>
 
     /** Android runtime permissions, requested when the user adds the module. */
