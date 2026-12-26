@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,8 +23,10 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,6 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.data.DataResult
@@ -44,6 +48,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.Spacing
+import kotlinx.coroutines.Job
 
 /** The apps that match [query], one per line. A star marks the pinned ones. */
 @Composable
@@ -79,7 +84,7 @@ internal fun AppList(
                     style = style,
                     pinned = pinnedApps,
                     onOpen = apps::open,
-                    onTogglePin = { favorites.toggle(it) },
+                    favorites = favorites,
                     modifier = modifier,
                     scroll = scroll,
                     markPinned = true
@@ -89,7 +94,10 @@ internal fun AppList(
     }
 }
 
-/** One app per line. A tap opens it, a long press pins or unpins it. */
+/**
+ * One app per line. A tap opens it, a long press pins or unpins it. A line above says when that could not be saved, until
+ * a later one is saved or the launcher is left.
+ */
 @Composable
 internal fun AppColumn(
     apps: List<App>,
@@ -97,23 +105,32 @@ internal fun AppColumn(
     style: AppStyle,
     pinned: List<App>,
     onOpen: (App) -> Unit,
-    onTogglePin: (App) -> Unit,
+    favorites: FavoritesSource,
     modifier: Modifier = Modifier,
     scroll: LazyListState = rememberLazyListState(),
     markPinned: Boolean = false
 ) {
-    LazyColumn(modifier = modifier, state = scroll) {
-        items(apps, key = { "${it.packageName}/${it.activityName}" }) { app ->
-            val isPinned = app in pinned
-            AppRow(
-                app = app,
-                icons = icons,
-                style = style,
-                marked = isPinned && markPinned,
-                longClickLabel = stringResource(if (isPinned) R.string.unpin_app else R.string.pin_app),
-                onClick = { onOpen(app) },
-                onLongClick = { onTogglePin(app) }
-            )
+    val failedToggle by favorites.failedToggle.collectAsStateWithLifecycle()
+    // Only the list that was pressed shows the line, because the same page can have two.
+    var lastToggle by remember { mutableStateOf<Job?>(null) }
+    LifecycleStartEffect(favorites) {
+        onStopOrDispose { lastToggle = null }
+    }
+    Column(modifier) {
+        if (lastToggle != null && lastToggle == failedToggle) QuietLine(stringResource(R.string.save_failed))
+        LazyColumn(state = scroll) {
+            items(apps, key = { "${it.packageName}/${it.activityName}" }) { app ->
+                val isPinned = app in pinned
+                AppRow(
+                    app = app,
+                    icons = icons,
+                    style = style,
+                    marked = isPinned && markPinned,
+                    longClickLabel = stringResource(if (isPinned) R.string.unpin_app else R.string.pin_app),
+                    onClick = { onOpen(app) },
+                    onLongClick = { lastToggle = favorites.toggle(app) }
+                )
+            }
         }
     }
 }

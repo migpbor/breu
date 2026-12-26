@@ -4,6 +4,7 @@ import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import dev.migpbor.breu.data.keepCorruptCopy
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -38,7 +39,7 @@ class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope
         DataStoreFactory.create(
             serializer = LayoutSerializer,
             corruptionHandler = ReplaceFileCorruptionHandler {
-                keepCorruptFile()
+                file.keepCorruptCopy(file.readBytes())
                 // Also stops the replacement when it fails, so the layout is never reset without a notice.
                 resetMarker.createNewFile()
                 mutableWasReset.value = true
@@ -86,25 +87,6 @@ class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope
     }
 
     /**
-     * Never overwrites an earlier copy: the next ones are numbered from 2. If the copy fails, its [IOException] stops
-     * the replacement, so the only copy is never lost.
-     */
-    private fun keepCorruptFile() {
-        val corrupt = file.readBytes()
-        val copies = generateSequence(1) { it + 1 }
-            .map { File(file.path + CORRUPT_SUFFIX + if (it == 1) "" else ".$it") }
-        // The same bytes are there already when an earlier replacement failed after the copy.
-        val copy = copies.first { !it.isFile || it.readBytes().contentEquals(corrupt) }
-        if (copy.isFile) return
-        try {
-            copy.writeBytes(corrupt)
-        } catch (e: IOException) {
-            if (copy.isFile) copy.delete()
-            throw e
-        }
-    }
-
-    /**
      * Copies the file before this version drops the fields it does not know. A file that already reads and writes the
      * same has nothing to drop: this version saved it, so the copy made before that stays. As with a corrupt file, a
      * failed copy stops the save.
@@ -115,9 +97,6 @@ class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope
     }
 
     companion object {
-        /** Added to the file name for the copy of the first corrupt layout. Later copies also get a number. */
-        const val CORRUPT_SUFFIX = ".corrupt"
-
         /** Added to the file name for the copy of the last layout saved by a newer version. */
         const val NEWER_SUFFIX = ".newer"
 

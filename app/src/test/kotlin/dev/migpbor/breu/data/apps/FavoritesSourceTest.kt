@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -111,12 +112,100 @@ class FavoritesSourceTest {
         assertEquals(DataResult.Ok(listOf(water, clock)), saved())
     }
 
+    private fun copies() = folder.root.listFiles().orEmpty()
+        .filter { ".corrupt" in it.name }
+        .associate { it.name to it.readText() }
+
     @Test
-    fun aCorruptFileCountsAsEmptyAndPinningWorksAgain() {
-        file.writeText("""{"pins":[{"packa""")
-        assertEquals(DataResult.Missing, saved())
+    fun aCorruptFileIsCopiedAndReportedAndPinningWorksAgain() {
+        file.writeText(CORRUPT)
+        // Still reported after a restart, with only one copy.
+        repeat(2) { assertEquals(DataResult.Invalid, saved()) }
+        assertEquals(mapOf("favorites.json.corrupt" to CORRUPT), copies())
+
         toggle(clock)
         assertEquals(DataResult.Ok(listOf(clock)), saved())
+        assertEquals(mapOf("favorites.json.corrupt" to CORRUPT), copies())
+    }
+
+    @Test
+    fun aLaterCorruptFileGetsItsOwnCopy() {
+        for (corrupt in listOf(CORRUPT, "")) {
+            file.writeText(corrupt)
+            toggle(clock)
+        }
+        assertEquals(mapOf("favorites.json.corrupt" to CORRUPT, "favorites.json.corrupt.2" to ""), copies())
+    }
+
+    @Test
+    fun aCorruptFileThatCannotBeCopiedIsNotReplaced() {
+        file.writeText(CORRUPT)
+        // A folder with something in it cannot be replaced by the copy.
+        File(folder.root, "favorites.json.corrupt/blocker").apply { parentFile?.mkdirs() }.writeText("")
+        toggle(clock)
+        assertEquals(DataResult.Invalid, saved())
+        assertEquals(CORRUPT, file.readText())
+    }
+
+    @Test
+    fun aToggleThatCannotBeSavedIsKnownUntilOneIsSaved() {
+        toggle(clock)
+        val blocker = File(folder.root, "favorites.json.tmp/blocker").apply { parentFile?.mkdirs() }
+        blocker.writeText("")
+        withSource { source ->
+            val failed = source.toggle(water)
+            failed.join()
+            assertEquals(failed, source.failedToggle.value)
+            assertEquals(DataResult.Ok(listOf(clock)), source.favorites.first())
+
+            blocker.parentFile?.deleteRecursively()
+            source.toggle(water).join()
+            assertNull(source.failedToggle.value)
+            assertEquals(DataResult.Ok(listOf(clock, water)), source.favorites.first())
+        }
+    }
+
+    private fun entry(name: String) = App("com.zoom", "com.zoom.$name", "Zoom")
+
+    @Test
+    fun anAppWithAnotherEntryKeepsItsPlaceAndOneToggleUnpinsIt() {
+        installApp(zoom)
+        toggle(clock, zoom, water)
+        updateApp(entry("Alternative"))
+        assertEquals(DataResult.Ok(listOf(clock, entry("Alternative"), water)), saved())
+
+        toggle(entry("Alternative"))
+        assertEquals(DataResult.Ok(listOf(clock, water)), saved())
+        updateApp(zoom)
+        assertEquals(DataResult.Ok(listOf(clock, water)), saved())
+    }
+
+    @Test
+    fun severalPinsOfOneEntryShowOnceAndOneToggleUnpinsThemAll() {
+        installApp(entry("First"))
+        installApp(entry("Second"))
+        toggle(entry("First"), clock, entry("Second"), water)
+
+        // The entry that is still there does not move.
+        updateApp(entry("Second"))
+        assertEquals(DataResult.Ok(listOf(clock, entry("Second"), water)), saved())
+
+        updateApp(entry("Third"))
+        assertEquals(DataResult.Ok(listOf(entry("Third"), clock, water)), saved())
+
+        toggle(entry("Third"))
+        assertEquals(DataResult.Ok(listOf(clock, water)), saved())
+    }
+
+    @Test
+    fun anAppWithSeveralOtherEntriesIsLeftOutAndKeepsItsPlace() {
+        installApp(zoom)
+        toggle(zoom, clock)
+        updateApp(entry("First"))
+        installApp(entry("Second"))
+        assertEquals(DataResult.Ok(listOf(clock)), saved())
+        updateApp(zoom)
+        assertEquals(DataResult.Ok(listOf(zoom, clock)), saved())
     }
 
     @Test
@@ -124,5 +213,9 @@ class FavoritesSourceTest {
         file.mkdirs()
         toggle(clock)
         assertEquals(DataResult.Invalid, saved())
+    }
+
+    private companion object {
+        const val CORRUPT = """{"pins":[{"packa"""
     }
 }
