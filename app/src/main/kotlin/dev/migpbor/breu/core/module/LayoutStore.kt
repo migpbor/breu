@@ -37,9 +37,17 @@ class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope
             .map { it.repaired() }
             .catch { if (it is IOException) emit(FallbackLayout) else throw it }
 
-    /** Changes the saved layout. Returns false when it could not be saved. */
+    /**
+     * Changes the saved layout. It is saved with the current version, but a layout from a newer version keeps its own
+     * number. Returns false when it could not be saved.
+     */
     suspend fun update(transform: (Layout) -> Layout): Boolean = try {
-        dataStore.updateData { transform(it.repaired()).repaired() }
+        dataStore.updateData { saved ->
+            val version = maxOf(saved.version, Layout.CURRENT_VERSION)
+            val changed = transform(saved.repaired()).repaired().copy(version = version)
+            if (saved.version > Layout.CURRENT_VERSION && changed != saved) keepNewerFile(saved)
+            changed
+        }
         true
     } catch (_: IOException) {
         false
@@ -50,9 +58,22 @@ class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope
         file.copyTo(File(file.path + CORRUPT_SUFFIX), overwrite = true)
     }
 
+    /**
+     * Copies the file before this version drops the fields it does not know. A file that already reads and writes the
+     * same has nothing to drop: this version saved it, so the copy made before that stays. As with a corrupt file, a
+     * failed copy stops the save.
+     */
+    private fun keepNewerFile(saved: Layout) {
+        val copy = File(file.path + NEWER_SUFFIX)
+        if (!copy.exists() || file.readText() != saved.toJson()) file.copyTo(copy, overwrite = true)
+    }
+
     companion object {
         /** Added to the file name for the copy of the last corrupt layout. */
         const val CORRUPT_SUFFIX = ".corrupt"
+
+        /** Added to the file name for the copy of the last layout saved by a newer version. */
+        const val NEWER_SUFFIX = ".newer"
     }
 }
 
