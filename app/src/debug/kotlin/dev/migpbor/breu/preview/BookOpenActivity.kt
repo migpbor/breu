@@ -42,7 +42,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 class BookOpenActivity : ComponentActivity() {
     private val koreader by lazy { KoreaderApp(this) }
     private val folders by lazy { (application as BreuApplication).foldersSource }
-    private val currentBook by lazy { (application as BreuApplication).currentBookSource }
+    private val books by lazy { (application as BreuApplication).koreaderBooksSource }
     private val setup by lazy {
         SetupState(
             registry = ModuleRegistry(listOf(FoldersModule(folders))),
@@ -70,7 +70,7 @@ class BookOpenActivity : ComponentActivity() {
             }
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
-            val current by currentBook.book.collectAsStateWithLifecycle(initialValue = null)
+            val current by books.current.collectAsStateWithLifecycle(initialValue = null)
             LaunchedEffect(visits) {
                 folders.chosen.collect {
                     shelf =

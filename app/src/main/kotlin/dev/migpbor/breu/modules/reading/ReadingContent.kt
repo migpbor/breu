@@ -1,0 +1,163 @@
+package dev.migpbor.breu.modules.reading
+
+import android.graphics.Bitmap
+import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.SetupLine
+import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.folders.FoldersSource
+import dev.migpbor.breu.data.koreader.BookProgress
+import dev.migpbor.breu.data.koreader.BookStatus
+import dev.migpbor.breu.data.koreader.KoreaderApp
+import dev.migpbor.breu.data.koreader.KoreaderBook
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.ColorContent
+import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.Spacing
+import kotlin.math.roundToInt
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+/** What a module that shows books of KOReader has to show, or why it has nothing. */
+internal sealed interface ReadingState<out T> {
+    data object NoKoreader : ReadingState<Nothing>
+
+    data object NoFolders : ReadingState<Nothing>
+
+    /** KOReader opened no such book yet, or it is not in the chosen folders. */
+    data object NoBook : ReadingState<Nothing>
+
+    data object Unreadable : ReadingState<Nothing>
+
+    /** Not a data class, so that each read counts as a new one. */
+    class Ready<T>(val value: T) : ReadingState<T>
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun <T> readingStates(
+    koreader: KoreaderApp,
+    folders: FoldersSource,
+    books: Flow<DataResult<T>>
+): Flow<ReadingState<T>> = flow {
+    if (!koreader.isInstalled()) {
+        emit(ReadingState.NoKoreader)
+    } else {
+        emitAll(
+            folders.chosen.flatMapLatest { chosen ->
+                if (chosen == DataResult.Missing) flowOf(ReadingState.NoFolders) else books.map { it.toState() }
+            }
+        )
+    }
+}
+
+private fun <T> DataResult<T>.toState(): ReadingState<T> = when (this) {
+    is DataResult.Ok -> ReadingState.Ready(value)
+    DataResult.Missing -> ReadingState.NoBook
+    DataResult.Invalid -> ReadingState.Unreadable
+}
+
+/**
+ * Draws what [states] has with [ready], which gets the function that opens a book in KOReader, or one quiet line.
+ * [modifier] is for the line only.
+ */
+@Composable
+internal fun <T> ReadingContent(
+    states: Flow<ReadingState<T>>,
+    koreader: KoreaderApp,
+    @StringRes nothingText: Int,
+    @StringRes unreadableText: Int,
+    modifier: Modifier = Modifier,
+    ready: @Composable (value: T, onOpen: (KoreaderBook) -> Unit) -> Unit
+) {
+    // Null until the books are read. Reads again each time the launcher comes back on screen.
+    val state by states.collectAsStateWithLifecycle(initialValue = null)
+    // What went wrong with a tap, until the next read.
+    var refused by remember(state) { mutableStateOf<ReadingState<T>?>(null) }
+    when (val current = refused ?: state) {
+        null -> Unit
+
+        ReadingState.NoKoreader -> QuietLine(stringResource(R.string.koreader_missing), modifier)
+
+        ReadingState.NoFolders -> SetupLine(stringResource(R.string.no_reading_folders), modifier)
+
+        ReadingState.NoBook -> QuietLine(stringResource(nothingText), modifier)
+
+        // Often a folder that Breu lost its access to, and the setup tells which one.
+        ReadingState.Unreadable -> SetupLine(stringResource(unreadableText), modifier)
+
+        is ReadingState.Ready -> ready(current.value) { book ->
+            refused = when (koreader.open(book.uri, book.type)) {
+                is DataResult.Ok -> null
+                DataResult.Missing -> ReadingState.NoKoreader
+                DataResult.Invalid -> ReadingState.Unreadable
+            }
+        }
+    }
+}
+
+@Composable
+internal fun coverPolicy(inColor: Boolean): ColorPolicy =
+    if (inColor) BreuTheme.colorPolicy else ColorPolicy(inColor = emptySet())
+
+@Composable
+internal fun CoverImage(cover: Bitmap, colorPolicy: ColorPolicy, modifier: Modifier = Modifier) = Image(
+    bitmap = remember(cover) { cover.asImageBitmap() },
+    contentDescription = null,
+    colorFilter = colorPolicy.imageFilter(ColorContent.BookCover),
+    modifier =
+        modifier
+            .aspectRatio(cover.width / cover.height.toFloat())
+            // Separates a cover as dark or as light as the page.
+            .border(Spacing.line, MaterialTheme.colorScheme.outlineVariant)
+)
+
+/** Null when there is nothing to say yet. */
+@Composable
+internal fun progressText(progress: BookProgress.Known): String? {
+    // Rounded as KOReader does.
+    val percentage = progress.fraction?.let { (it * 100).roundToInt() }
+    return when (progress.status) {
+        BookStatus.Finished -> stringResource(R.string.book_finished)
+
+        BookStatus.OnHold ->
+            percentage?.let { stringResource(R.string.book_progress_on_hold, it) }
+                ?: stringResource(R.string.book_on_hold)
+
+        BookStatus.Reading -> percentage?.let { stringResource(R.string.book_progress, it) }
+    }
+}
+
+@Composable
+private fun QuietLine(text: String, modifier: Modifier = Modifier) =
+    SmallText(text, modifier.padding(vertical = Spacing.small))
+
+@Composable
+internal fun SmallText(text: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) = Text(
+    text = text,
+    style = BreuTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = maxLines,
+    overflow = TextOverflow.Ellipsis,
+    modifier = modifier
+)

@@ -11,8 +11,8 @@ import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FoldersSource
-import dev.migpbor.breu.data.koreader.CurrentBookSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
+import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -48,7 +48,7 @@ open class BreuApplication : Application() {
     private val epubSource by lazy { EpubSource(this, File(cacheDir, "books"), sourceDispatcher) }
 
     /** Lives here so that what was read is kept while the screen is away. */
-    val currentBookSource by lazy { CurrentBookSource(this, foldersSource, epubSource, sourceDispatcher) }
+    val koreaderBooksSource by lazy { KoreaderBooksSource(this, foldersSource, epubSource, sourceDispatcher) }
 
     /** Only the UI tests change it. */
     open val modules: ModuleRegistry by lazy {
@@ -59,7 +59,7 @@ open class BreuApplication : Application() {
             clock = ClockSource(this),
             widgets = WidgetSource(this, sourceDispatcher),
             folders = foldersSource,
-            currentBook = currentBookSource,
+            books = koreaderBooksSource,
             koreader = KoreaderApp(this)
         )
     }

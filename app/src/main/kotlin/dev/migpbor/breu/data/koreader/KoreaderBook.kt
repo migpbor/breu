@@ -3,8 +3,8 @@ package dev.migpbor.breu.data.koreader
 import android.graphics.Bitmap
 import android.net.Uri
 
-/** The book that KOReader opened last. [uri] and [type] are what [KoreaderApp.open] needs. */
-data class CurrentBook(
+/** A book that was opened in KOReader. [uri] and [type] are what [KoreaderApp.open] needs. */
+data class KoreaderBook(
     val uri: Uri,
     /** The MIME type. */
     val type: String,

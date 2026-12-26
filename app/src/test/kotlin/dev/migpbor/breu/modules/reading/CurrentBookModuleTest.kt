@@ -49,9 +49,9 @@ import dev.migpbor.breu.data.folders.FolderUse
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.folders.STORAGE
-import dev.migpbor.breu.data.koreader.CurrentBookSource
 import dev.migpbor.breu.data.koreader.KOREADER_PACKAGE
 import dev.migpbor.breu.data.koreader.KoreaderApp
+import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.ByteArrayOutputStream
@@ -104,7 +104,7 @@ class CurrentBookModuleTest {
 
     private fun moduleWith(context: Context) = CurrentBookModule(
         folders,
-        CurrentBookSource(
+        KoreaderBooksSource(
             app,
             folders,
             EpubSource(app, File(temporary.root, "cache"), UiTestSources.dispatcher),
