@@ -1,0 +1,82 @@
+package dev.migpbor.breu.preview
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import dev.migpbor.breu.R
+import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.Spacing
+
+/** Why a book does not open, in one line. */
+enum class OpenProblem(@param:StringRes val text: Int) {
+    KoreaderMissing(R.string.book_open_koreader_missing),
+    BookNotShared(R.string.book_open_not_shared)
+}
+
+/** Picks a folder and opens one of its EPUBs in KOReader. [books] is null until a folder is picked and read. */
+@Composable
+internal fun BookOpenScreen(
+    books: DataResult<List<BookFile>>?,
+    problem: OpenProblem?,
+    onPickFolder: () -> Unit,
+    onOpen: (BookFile) -> Unit
+) = Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Column(
+        modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Spacing.large),
+        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+    ) {
+        Text(text = stringResource(R.string.book_open_title), style = BreuTheme.typography.pageTitle)
+        if (problem != null) QuietLine(problem.text)
+        TapRow(stringResource(R.string.book_open_pick_folder), BreuTheme.typography.label, onPickFolder)
+        when (books) {
+            null -> Unit
+
+            is DataResult.Ok ->
+                if (books.value.isEmpty()) {
+                    QuietLine(R.string.book_open_no_books)
+                } else {
+                    books.value.forEach { TapRow(it.name, BreuTheme.typography.body) { onOpen(it) } }
+                }
+
+            DataResult.Missing, DataResult.Invalid -> QuietLine(R.string.book_open_folder_unreadable)
+        }
+    }
+}
+
+@Composable
+private fun QuietLine(@StringRes text: Int) = Text(
+    text = stringResource(text),
+    style = BreuTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant
+)
+
+@Composable
+private fun TapRow(text: String, style: TextStyle, onClick: () -> Unit) = Box(
+    modifier =
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .minimumInteractiveComponentSize(),
+    contentAlignment = Alignment.CenterStart
+) {
+    Text(text = text, style = style)
+}

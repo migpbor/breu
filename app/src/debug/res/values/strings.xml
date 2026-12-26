@@ -18,4 +18,10 @@
     <string name="preview_label">Label</string>
     <string name="preview_label_sample">Add module</string>
     <string name="preview_caption">Caption</string>
+    <string name="book_open_title">Open a book in KOReader</string>
+    <string name="book_open_pick_folder">Choose a folder</string>
+    <string name="book_open_koreader_missing">KOReader is not installed.</string>
+    <string name="book_open_not_shared">This book can no longer be read. Choose the folder again.</string>
+    <string name="book_open_no_books">No EPUB in this folder.</string>
+    <string name="book_open_folder_unreadable">This folder cannot be read.</string>
 </resources>

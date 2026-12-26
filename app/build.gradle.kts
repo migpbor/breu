@@ -86,11 +86,12 @@ tasks.withType<Test>().configureEach {
         .dir("src/main/kotlin")
         .withPropertyName("architectureSources")
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    // ApkSizeTest and AutopilotTest run or read these files.
+    // ApkSizeTest, AutopilotTest and PrepareEmulatorTest run or read these files.
     inputs
         .files(
             rootProject.file("scripts/check-apk-size.sh"),
             rootProject.file("scripts/autopilot.sh"),
+            rootProject.file("scripts/prepare-emulator.sh"),
             rootProject.file(".github/workflows/ci.yml")
         ).withPropertyName("testedScripts")
         .withPathSensitivity(PathSensitivity.RELATIVE)
