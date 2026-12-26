@@ -1,0 +1,81 @@
+package dev.migpbor.breu.preview
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import dev.migpbor.breu.R
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.BreuTypography
+import dev.migpbor.breu.ui.theme.Spacing
+
+internal class StyleSample(@param:StringRes val name: Int, @param:StringRes val text: Int, val style: TextStyle)
+
+internal fun BreuTypography.samples() = listOf(
+    StyleSample(R.string.preview_clock, R.string.preview_clock_sample, clock),
+    StyleSample(R.string.preview_book_title, R.string.preview_book_title_sample, bookTitle),
+    StyleSample(R.string.preview_article_title, R.string.preview_article_title_sample, articleTitle),
+    StyleSample(R.string.preview_page_title, R.string.preview_page_title_sample, pageTitle),
+    StyleSample(R.string.preview_section_title, R.string.preview_section_title_sample, sectionTitle),
+    StyleSample(R.string.preview_body, R.string.preview_text_sample, body),
+    StyleSample(R.string.preview_body_small, R.string.preview_text_sample, bodySmall),
+    StyleSample(R.string.preview_label, R.string.preview_label_sample, label),
+    StyleSample(R.string.preview_caption, R.string.preview_text_sample, caption)
+)
+
+/** Every text style, first in the dark theme and then in the light one. */
+@Composable
+fun ThemePreviewScreen() {
+    BreuTheme(darkTheme = true) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
+        ) {
+            TextStyles(R.string.preview_dark_theme)
+            BreuTheme(darkTheme = false) { TextStyles(R.string.preview_light_theme) }
+        }
+    }
+}
+
+@Composable
+internal fun TextStyles(@StringRes title: Int) {
+    Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.padding(Spacing.large),
+            verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+        ) {
+            Text(
+                text = stringResource(title),
+                style = BreuTheme.typography.label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            BreuTheme.typography.samples().forEach { sample ->
+                Column {
+                    Text(
+                        text = stringResource(sample.name),
+                        style = BreuTheme.typography.caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(text = stringResource(sample.text), style = sample.style)
+                }
+            }
+        }
+    }
+}

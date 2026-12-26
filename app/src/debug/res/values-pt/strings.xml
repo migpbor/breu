@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preview_dark_theme">Tema escuro</string>
+    <string name="preview_light_theme">Tema claro</string>
+    <string name="preview_clock">Relógio</string>
+    <string name="preview_book_title">Título de livro</string>
+    <string name="preview_book_title_sample">Memórias Póstumas de Brás Cubas</string>
+    <string name="preview_article_title">Título de notícia</string>
+    <string name="preview_article_title_sample">Pequenas bibliotecas voltam a abrir à noite</string>
+    <string name="preview_page_title">Título de página</string>
+    <string name="preview_page_title_sample">Leitura</string>
+    <string name="preview_section_title">Título de seção</string>
+    <string name="preview_section_title_sample">Livros recentes</string>
+    <string name="preview_body">Texto</string>
+    <string name="preview_body_small">Texto pequeno</string>
+    <string name="preview_text_sample" formatted="false">Capítulo 12, 47% lido. A seguir: ligação com João às 9:30.</string>
+    <string name="preview_label">Rótulo</string>
+    <string name="preview_label_sample">Adicionar módulo</string>
+    <string name="preview_caption">Legenda</string>
+</resources>
