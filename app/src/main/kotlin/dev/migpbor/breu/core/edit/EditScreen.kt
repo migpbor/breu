@@ -50,7 +50,7 @@ fun EditScreen(
         when {
             adding -> {
                 BackHandler { adding = false }
-                EditColumn("add") {
+                EditColumn(screenId = "add") {
                     AddModuleList(registry.modules) { module ->
                         adding = false
                         onChange({ it.adding(page.id, module.id) }, {})
@@ -61,7 +61,7 @@ fun EditScreen(
 
             configured != null -> {
                 BackHandler { configuredId = null }
-                EditColumn("configure") {
+                EditColumn(screenId = "configure") {
                     ModuleSettingsForm(configured) { change ->
                         onChange({ it.configuring(configured.instance.id, change) }, {})
                     }
@@ -70,7 +70,7 @@ fun EditScreen(
 
             else -> {
                 BackHandler(onBack = onClose)
-                EditColumn("page") {
+                EditColumn(screenId = "page") {
                     PageEditor(
                         layout = layout,
                         pageIndex = index,
@@ -89,8 +89,8 @@ fun EditScreen(
     }
 }
 
-/** Each [screen] scrolls on its own. */
+/** Each screen scrolls on its own. */
 @Composable
-private fun EditColumn(screen: String, content: @Composable ColumnScope.() -> Unit) = key(screen) {
+private fun EditColumn(screenId: String, content: @Composable ColumnScope.() -> Unit) = key(screenId) {
     ScreenColumn(content)
 }

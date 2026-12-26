@@ -1,6 +1,7 @@
 package dev.migpbor.breu.architecture
 
 import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.container.KoScope
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -10,6 +11,8 @@ class ArchitectureTest {
     // Absolute paths, so that other checkouts inside the project folder (.claude/worktrees) are never read.
     private val app = Konsist.scopeFromExternalDirectory(File("src/main/kotlin").absolutePath)
     private val fixtures = Konsist.scopeFromExternalDirectory(File("src/test/resources/architecture").absolutePath)
+    private val textFixtures =
+        Konsist.scopeFromExternalDirectory(File("src/test/resources/architecture/text").absolutePath)
 
     @Test
     fun readsTheAppSources() = assertTrue(app.files.any { it.name == "MainActivity" })
@@ -128,6 +131,67 @@ class ArchitectureTest {
             "resolver.update(uri, ContentValues(), null, null)"
         )
     }
+
+    @Test
+    fun appTextComesFromStringResources() =
+        assertEquals("Text that belongs in strings.xml", emptyMap<String, List<String>>(), textIn(app))
+
+    @Test
+    fun hardCodedTextIsCaught() = assertEquals(
+        mapOf(
+            "HardCodedActionLabel" to listOf("\"Open the book\""),
+            "HardCodedDescription" to listOf("\"Book cover\""),
+            "HardCodedText" to listOf("\"Current book\"")
+        ),
+        textIn(textFixtures)
+    )
+
+    /** Other ways to show text, and code that is hard to read around it. */
+    @Test
+    fun hardCodedTextIsCaughtTheOtherWays() = assertEquals(
+        "Text that the check misses",
+        emptyList<String>(),
+        listOf(
+            "val title = \"Book\"\nText(title)",
+            "val title: String get() = \"Book\"",
+            "QuietLine(\"Book\")",
+            "fun Line(text: String = \"Book\") = Text(text)",
+            "Text(if (id == other) \"Book\" else name)",
+            "Text(text = name + \"Book\")",
+            "Text(\"\"\"Book\"\"\")",
+            "Text(\"\\u00c1\")",
+            "Text(\"\${pages}p\")",
+            "Text(\"\${if (many) \"Books\" else name}\")",
+            "Text(\"\${link(\"//\")}\", \"Book\")",
+            "Text(name.trim('\"'), \"Book\")",
+            "Text(\"Book\", Modifier.testTag(\"title\"))",
+            "Item(key = \"book\", label = \"Book\")",
+            "Item(key = \"book\") { Text(\"Book\") }",
+            "fun Line(style: Style, id: Int) = Text(\"Book\")",
+            "val id = \"book\"\nval title = \"Book\"",
+            "customActions = listOf(CustomAccessibilityAction(\"Book\") { true })",
+            "Toast.makeText(context, \"Book\", Toast.LENGTH_SHORT)"
+        ).filter { hardCodedText("import androidx.compose.material3.Text\n$it").isEmpty() }
+    )
+
+    @Test
+    fun textWithoutLanguageIsAllowed() = assertEquals(
+        emptyList<String>(),
+        listOf(
+            "Text(\"\")",
+            "Text(\"\\n\")",
+            "Text(\"\$count / \${total}%\")",
+            "/* Text(\"Book\") */",
+            "val id: String =\n    \"book\"",
+            "items(books, key = { \"book \${it.path}\" }) {}",
+            "Modifier.semantics { testTag = \"book\" }",
+            "throw IllegalStateException(\"No book\")"
+        ).flatMap { hardCodedText("import androidx.compose.material3.Text\n$it") }
+    )
+
+    /** The literals to move to strings.xml, by file. */
+    private fun textIn(scope: KoScope): Map<String, List<String>> =
+        scope.files.associate { it.name to hardCodedText(it.text) }.filterValues { it.isNotEmpty() }.toSortedMap()
 
     private fun assertCaught(rule: ArchitectureRule, packageName: String, vararg code: String) = assertEquals(
         "Code that $rule misses",
