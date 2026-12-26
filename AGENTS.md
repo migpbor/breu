@@ -48,6 +48,7 @@ Run all gates before saying a task is done.
 ## Testing rules
 - Every parser change ships with fixture-based unit tests in app/src/test/resources/.
 - Every module ships with screenshot tests in dark and light themes, including its empty and error states.
+- UI tests give real data sources `UiTestSources.scope()` or `UiTestSources.dispatcher`, so results arrive on the main thread. Sources take their scope or dispatcher as a parameter without a default.
 - Never delete or weaken a failing test to make CI pass. If a test is wrong, say so in the PR.
 
 ## Workflow

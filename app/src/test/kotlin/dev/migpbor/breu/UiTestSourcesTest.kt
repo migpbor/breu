@@ -1,0 +1,92 @@
+package dev.migpbor.breu
+
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppIconSource
+import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.apps.updateApp
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+
+@RunWith(AndroidJUnit4::class)
+class UiTestSourcesTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val context = ApplicationProvider.getApplicationContext<BreuApplication>()
+    private val clock = App("com.clock", "com.clock.Main", "Clock")
+
+    /** Unconfined goes on in the thread that delivers a result, as Compose does in a test. */
+    private val collectors = CoroutineScope(Dispatchers.Unconfined)
+    private val threads = CopyOnWriteArrayList<Thread>()
+
+    @After
+    fun stop() = collectors.cancel()
+
+    private fun collect(results: Flow<*>) {
+        collectors.launch { results.collect { threads += Thread.currentThread() } }
+    }
+
+    private fun waitForResults(count: Int) {
+        val end = System.nanoTime() + 5_000_000_000
+        while (threads.size < count && System.nanoTime() < end) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(1)
+        }
+        assertTrue("Only ${threads.size} of $count results", threads.size >= count)
+        assertEquals(setOf(Looper.getMainLooper().thread), threads.toSet())
+    }
+
+    private fun assertChangesArriveOnTheMainThread(apps: AppsSource) {
+        installApp(clock)
+        collect(apps.apps)
+        waitForResults(1)
+        updateApp(clock.copy(apkPath = "/data/app/second/base.apk"))
+        waitForResults(2)
+    }
+
+    @Test
+    fun appsArriveOnTheMainThread() = assertChangesArriveOnTheMainThread(AppsSource(context, UiTestSources.scope()))
+
+    @Test
+    fun appsOfTheTestApplicationArriveOnTheMainThread() = assertChangesArriveOnTheMainThread(context.appsSource)
+
+    @Test
+    fun favoritesArriveOnTheMainThread() {
+        installApp(clock)
+        val scope = UiTestSources.scope()
+        val favorites = FavoritesSource(AppsSource(context, scope), File(folder.root, "favorites.json"), scope)
+        collect(favorites.favorites)
+        waitForResults(1)
+        favorites.toggle(clock)
+        waitForResults(2)
+    }
+
+    @Test
+    fun iconsArriveOnTheMainThread() {
+        installApp(clock)
+        val icons = AppIconSource(context, UiTestSources.dispatcher)
+        collectors.launch {
+            icons.icon(clock)
+            threads += Thread.currentThread()
+        }
+        waitForResults(1)
+    }
+}

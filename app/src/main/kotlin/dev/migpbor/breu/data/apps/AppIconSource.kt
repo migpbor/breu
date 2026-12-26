@@ -12,11 +12,11 @@ import androidx.palette.graphics.Palette
 import dev.migpbor.breu.data.DataResult
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
-/** The icons of the apps and their main colors. Each is read once and kept in memory. Create only one. */
-class AppIconSource(private val context: Context) {
+/** The icons of the apps and their main colors. Each is read once, on [dispatcher], and kept in memory. Create only one. */
+class AppIconSource(private val context: Context, private val dispatcher: CoroutineDispatcher) {
     private val icons = object : LruCache<App, Bitmap>(MAX_BYTES) {
         override fun sizeOf(key: App, value: Bitmap) = value.allocationByteCount
     }
@@ -28,7 +28,7 @@ class AppIconSource(private val context: Context) {
     /** The icon in its own colors. */
     suspend fun icon(app: App): DataResult<Bitmap> {
         cachedIcon(app)?.let { return DataResult.Ok(it) }
-        return withContext(Dispatchers.IO) {
+        return withContext(dispatcher) {
             reading(app) { icon -> DataResult.Ok(icon.also { icons.put(app, it) }) }
         }
     }
@@ -39,7 +39,7 @@ class AppIconSource(private val context: Context) {
     /** The color that covers most of the icon, as ARGB; a gray only when there is no real color. Missing when the icon is only black and white. */
     suspend fun mainColor(app: App): DataResult<Int> {
         cachedMainColor(app)?.let { return it }
-        return withContext(Dispatchers.IO) {
+        return withContext(dispatcher) {
             reading(app) { icon ->
                 val color = Palette.from(icon).generate().mainColor()
                 val result = if (color == null) DataResult.Missing else DataResult.Ok(color)
