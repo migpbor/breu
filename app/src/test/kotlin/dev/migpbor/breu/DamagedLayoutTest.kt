@@ -3,11 +3,14 @@ package dev.migpbor.breu
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
@@ -39,13 +42,17 @@ class DamagedLayoutTest {
 
     @Test
     fun opensOnTheDefaultPagesAndSaysSoUntilTheLineIsTapped() {
-        waitForText(EMPTY_PAGE)
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithContentDescription("Page 1 of 3").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
         compose.onNodeWithText(RESET).assertDoesNotExist()
         assertEquals(DAMAGED, File(folder, "layout.json.corrupt").readText())
 
+        repeat(2) { compose.onRoot().performTouchInput { swipeLeft() } }
+        compose.onNodeWithText(RESET).assertDoesNotExist()
         compose.onNodeWithText(EMPTY_PAGE, substring = true).performTouchInput { longClick() }
-        compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
+        compose.onNodeWithText("Edit: Day").assertIsDisplayed()
         waitForText(RESET)
 
         compose.onNodeWithText("Launcher settings").performClick()
