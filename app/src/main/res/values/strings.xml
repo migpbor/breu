@@ -59,6 +59,21 @@
     <string name="widget_height_large">Large</string>
     <string name="widget_color">Show in color</string>
     <string name="live_widgets_note">Live widgets can use more battery.</string>
+    <string name="reading_folders">Reading folders</string>
+    <string name="koreader_folder">KOReader folder</string>
+    <string name="koreader_folder_hint">The folder named koreader.</string>
+    <string name="books_folders">Books folders</string>
+    <string name="books_folders_hint">Where you keep your EPUB files.</string>
+    <string name="choose_folder">Choose folder</string>
+    <string name="add_folder">Add folder</string>
+    <string name="remove_folder">Remove</string>
+    <string name="remove_folder_named">Remove %1$s</string>
+    <string name="use_folders">Use these folders</string>
+    <string name="folder_problem" translatable="false">%1$s: %2$s</string>
+    <string name="folder_not_koreader">This is not the KOReader folder.</string>
+    <string name="folder_not_internal">Only the internal storage is supported.</string>
+    <string name="folder_gone">This folder no longer exists.</string>
+    <string name="folder_unreadable">No access. Choose it again.</string>
     <string name="edit_page">Edit page</string>
     <string name="edit_page_title">Edit: %1$s</string>
     <string name="edit_hint">Drag or use the arrows to reorder. Tap a module for its settings.</string>

@@ -1,6 +1,7 @@
 package dev.migpbor.breu
 
 import android.app.Application
+import android.os.Environment
 import dev.migpbor.breu.core.module.LayoutStore
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.appModules
@@ -8,6 +9,7 @@ import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,6 +35,11 @@ open class BreuApplication : Application() {
 
     /** Lives here because a file can only have one store per process. */
     private val favoritesSource by lazy { FavoritesSource(appsSource, File(filesDir, "favorites.json"), sourceScope) }
+
+    /** Lives here so that every reading module uses the same folders, and because a file can only have one store. */
+    val foldersSource by lazy {
+        FoldersSource(this, File(filesDir, "folders.json"), Environment.getExternalStorageDirectory(), sourceScope)
+    }
 
     /** Only the UI tests change it. */
     open val modules: ModuleRegistry by lazy {

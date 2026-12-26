@@ -17,13 +17,13 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | `ui.theme` | Grayscale tokens only (dark and light), fonts, sizes; a color policy decides where covers, icons, images and widgets may show color |
 | `ui.settings` | App settings screen: navigation style, theme, Home app |
 | `modules.apps` | App list, search and favorites modules |
-| `modules.reading` | Current book, recent books, later highlights, stats and goal modules |
+| `modules.reading` | The choice of the reading folders; current book, recent books, later highlights, stats and goal modules |
 | `modules.clock` | Clock and date module |
 | `modules.widget` | Widget slot module: shows one widget of another app, chosen in its setup, with its own height and color settings. `data.widgets` hosts it |
 | `modules.calendar` | Calendar module: reads `CalendarContract`, merges dated tasks |
 | `modules.tasks` | Tasks and notes module: lists, checklists, reminders |
 | `modules.news` | News module: RSS sources, cards, refresh |
-| `data.*` | One data source per external system: apps, clock, widgets (`AppWidgetHost`), KOReader, books (EPUB files, with their cache), calendar, tasks DB, RSS, notifications |
+| `data.*` | One data source per external system: apps, clock, widgets (`AppWidgetHost`), folders (the KOReader and books folders the user picked), KOReader, books (EPUB files, with their cache), calendar, tasks DB, RSS, notifications |
 | `platform` | Intents (open book, launch app, open calendar, open browser), Home role, alarms, permissions |
 
 ## Module contract
@@ -46,6 +46,7 @@ The layout is a serializable tree, layout → pages or tabs → module instances
 
 ## KOReader integration (read-only)
 
+- Folders: the user picks the KOReader folder and one or more books folders once, in the setup that every reading module shares (`FoldersSetup`). `data.folders` saves the choice and keeps only read access to them; removing a module changes nothing. It accepts only the internal storage, and as KOReader's folder only one with `settings.reader.lua` or `styletweaks`, which a new KOReader makes before it saves any settings. A path that KOReader wrote, also one that starts with `/sdcard`, becomes a document by its place inside a chosen folder, never by a similar name.
 - Current book: `lastfile` in `koreader/settings.reader.lua`.
 - Recent books: `koreader/history.lua`, in order.
 - Progress and status: the sidecar next to each book, `<name>.sdr/metadata.<ext>.lua` (`percent_finished`, `summary.status`). KOReader can also keep this metadata in a central `docsettings` or `hashdocsettings` folder. Those two are not supported: show the book without progress and one line telling the user to set the metadata location to the book folder.

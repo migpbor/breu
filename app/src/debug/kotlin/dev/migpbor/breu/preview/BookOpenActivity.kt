@@ -1,66 +1,116 @@
 package dev.migpbor.breu.preview
 
-import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import dev.migpbor.breu.BreuApplication
+import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.ScreenResult
+import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.setup.SetupScreen
+import dev.migpbor.breu.core.setup.SetupState
 import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
+import dev.migpbor.breu.modules.reading.FoldersSetup
 import dev.migpbor.breu.ui.theme.BreuTheme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
- * Tries how KOReader opens a book. Prepare an emulator with `scripts/prepare-emulator.sh`, then open this with
- * `adb shell am start -n dev.migpbor.breu/.preview.BookOpenActivity`.
+ * Tries the choice of the reading folders and how KOReader opens a book. Prepare an emulator with
+ * `scripts/prepare-emulator.sh`, then open this with
+ * `adb shell am start -n dev.migpbor.breu/.preview.BookOpenActivity`. Add `--ez light true` for the light theme.
  */
 class BookOpenActivity : ComponentActivity() {
     private val koreader by lazy { KoreaderApp(this) }
-    private var folder by mutableStateOf<Uri?>(null)
-    private var books by mutableStateOf<DataResult<List<BookFile>>?>(null)
+    private val folders by lazy { (application as BreuApplication).foldersSource }
+    private val setup by lazy {
+        SetupState(
+            registry = ModuleRegistry(listOf(FoldersModule(folders))),
+            scope = (application as BreuApplication).saveScope,
+            openScreen = { it.open(this, SETUP_REQUEST) },
+            // The folders are not in the layout, so there is nothing to change.
+            change = { _, onEnd -> onEnd(true) }
+        )
+    }
+    private var shelf by mutableStateOf<Shelf?>(null)
     private var problem by mutableStateOf<OpenProblem?>(null)
 
-    private val folderPicker = registerForActivityResult(OpenDocumentTree()) { if (it != null) folder = it }
+    /** Reads the folders again each time this screen comes back. */
+    private var visits by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        folder = savedInstanceState?.getString(FOLDER)?.let(Uri::parse)
-        val darkBars = SystemBarStyle.dark(Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = darkBars, navigationBarStyle = darkBars)
-        setContent {
-            LaunchedEffect(folder) {
-                books = folder?.let { withContext(Dispatchers.IO) { contentResolver.booksIn(it) } }
+        savedInstanceState?.getString(SETUP_KEY)?.let(setup::restore)
+        val dark = !intent.getBooleanExtra(LIGHT, false)
+        val bars =
+            if (dark) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
             }
-            BreuTheme(darkTheme = true) { BookOpenScreen(books, problem, ::pickFolder, ::open) }
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        setContent {
+            LaunchedEffect(visits) {
+                folders.chosen.collect {
+                    shelf =
+                        (it as? DataResult.Ok)?.let { ok -> folders.shelf(ok.value, contentResolver) }
+                }
+            }
+            BreuTheme(darkTheme = dark) {
+                val inSetup = setup.moduleIn(OnlyFolders)
+                if (inSetup != null) {
+                    SetupScreen(inSetup, setup, saveFailures = 0)
+                } else {
+                    BookOpenScreen(
+                        books = shelf?.books,
+                        problem = problem,
+                        folderProblems = shelf?.problems.orEmpty(),
+                        current = shelf?.current,
+                        onPickFolder = { setup.start(OnlyFolders.pages.single().modules.single()) },
+                        onOpen = ::open
+                    )
+                }
+            }
         }
     }
 
     /** KOReader may have been installed or removed while this screen was away. */
     override fun onResume() {
         super.onResume()
+        visits++
         problem = if (koreader.isInstalled()) null else OpenProblem.KoreaderMissing
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putString(FOLDER, folder?.toString())
+        outState.putString(SETUP_KEY, setup.save())
     }
 
-    private fun pickFolder() = try {
-        folderPicker.launch(null)
-    } catch (e: ActivityNotFoundException) {
-        Log.w("Breu", "This phone has no folder picker", e)
-        books = DataResult.Invalid
+    // As in MainActivity.
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SETUP_REQUEST) {
+            setup.onScreenClosed(ScreenResult(accepted = resultCode == RESULT_OK, uri = data?.dataString))
+        }
     }
 
     private fun open(book: BookFile) {
@@ -72,6 +122,25 @@ class BookOpenActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val FOLDER = "folder"
+        const val SETUP_KEY = "setup"
+        const val SETUP_REQUEST = 1
+        const val LIGHT = "light"
     }
 }
+
+/** Stands for the reading modules, which do not exist yet. Never on a page. */
+private class FoldersModule(folders: FoldersSource) : BreuModule {
+    override val id = MODULE_ID
+    override val name = R.string.reading_folders
+    override val description = R.string.reading_folders
+    override val settings = emptyList<Setting<*>>()
+    override val permissions = emptySet<String>()
+    override val setup = FoldersSetup(folders)
+
+    @Composable
+    override fun Content(settings: ModuleSettings, modifier: Modifier) = Unit
+}
+
+private const val MODULE_ID = "folders_preview"
+private val OnlyFolders =
+    Layout(pages = listOf(Page(id = MODULE_ID, modules = listOf(ModuleInstance(MODULE_ID, MODULE_ID)))))
