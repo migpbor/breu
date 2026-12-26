@@ -32,9 +32,14 @@ class HomeState {
         settingsOpen = false
     }
 
+    /** What Back does on a page. On the first one it changes nothing. */
+    fun openFirstPage() {
+        pageId = null
+    }
+
     /** What the Home button does: back to the first page. */
     fun goHome() {
-        pageId = null
+        openFirstPage()
         close()
     }
 

@@ -17,6 +17,7 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -53,6 +54,8 @@ class AppSearchModule(
     override val settings = emptyList<Setting<*>>()
     override val permissions = emptySet<String>()
 
+    override fun onHome() = search.end()
+
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
         val activity = LocalActivity.current
@@ -66,6 +69,7 @@ class AppSearchModule(
                 }
             }
         }
+        LaunchedEffect(search) { search.ended.collect { focus.clearFocus() } }
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
             SearchField(state = search.input, onDone = { focus.clearFocus() })
             if (search.query.isNotBlank() && search.visibleLists == 0) {
