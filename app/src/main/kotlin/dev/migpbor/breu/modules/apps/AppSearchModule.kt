@@ -33,6 +33,7 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 
@@ -40,8 +41,12 @@ import dev.migpbor.breu.ui.theme.Spacing
  * A text field that filters the app list on the same page. On a page without one it shows the results itself, because
  * a layout may have the search as its only way to reach the apps.
  */
-class AppSearchModule(private val apps: AppsSource, private val icons: AppIconSource, private val search: AppSearch) :
-    BreuModule {
+class AppSearchModule(
+    private val apps: AppsSource,
+    private val icons: AppIconSource,
+    private val favorites: FavoritesSource,
+    private val search: AppSearch
+) : BreuModule {
     override val id = AppAccess.APP_SEARCH
     override val name = R.string.app_search
     override val settings = emptyList<Setting<*>>()
@@ -63,7 +68,13 @@ class AppSearchModule(private val apps: AppsSource, private val icons: AppIconSo
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
             SearchField(state = search.input, onDone = { focus.clearFocus() })
             if (search.query.isNotBlank() && search.visibleLists == 0) {
-                AppList(apps = apps, icons = icons, query = search.query, style = AppStyle.TextOnly)
+                AppList(
+                    apps = apps,
+                    icons = icons,
+                    favorites = favorites,
+                    query = search.query,
+                    style = AppStyle.TextOnly
+                )
             }
         }
     }

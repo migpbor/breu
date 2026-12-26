@@ -11,7 +11,10 @@ import android.graphics.drawable.LayerDrawable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -33,13 +37,17 @@ import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.ui.theme.BreuTheme
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -52,6 +60,9 @@ import org.robolectric.annotation.GraphicsMode
 class AppModulesTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val icons = AppIconSource(context)
@@ -97,7 +108,8 @@ class AppModulesTest {
     ) {
         val settings = ModuleSettings().with(AppStyle.setting, style.id)
         val layout = Layout(pages = listOf(Page("1", modules = moduleIds.map { ModuleInstance(it, it, settings) })))
-        val registry = appModules(AppsSource(context), icons)
+        val apps = AppsSource(context)
+        val registry = appModules(apps, icons, FavoritesSource(apps, File(folder.root, "favorites.json")))
         compose.setContent {
             BreuTheme(darkTheme = darkTheme) { NavigationHost(layout, registry, null, {}, {}) }
         }
@@ -260,6 +272,103 @@ class AppModulesTest {
         waitFor("Agenda")
         compose.onNodeWithText("Agenda").performClick()
         compose.onNodeWithText("Agenda").assertIsDisplayed()
+    }
+
+    private val pageWithFavorites = arrayOf(AppAccess.APP_SEARCH, "favorites", AppAccess.APP_LIST)
+
+    /** Long-presses [label] in the app list, which is always the last place it shows. */
+    private fun longPress(label: String) = compose.onAllNodesWithText(label).onLast().performTouchInput { longClick() }
+
+    private fun waitForCount(label: String, count: Int) = compose.waitUntil(timeoutMillis = 5_000) {
+        compose.onAllNodesWithText(label).fetchSemanticsNodes().size == count
+    }
+
+    private fun pin(label: String) {
+        longPress(label)
+        waitForCount(label, 2)
+    }
+
+    private fun top(label: String) = compose.onAllNodesWithText(label).onFirst().fetchSemanticsNode().positionInRoot.y
+
+    private fun captureFavorites(theme: String) {
+        installApps()
+        show(*pageWithFavorites, darkTheme = theme == "dark")
+        waitFor("Touch and hold an app to pin it here.")
+        waitFor("Notas")
+        capture("favorites_empty_$theme")
+
+        pin("Notas")
+        pin("Banco")
+        assertTrue(top("Notas") < top("Banco"))
+        assertTrue(top("Banco") < top("Agenda"))
+        compose.onNodeWithText("Touch and hold an app to pin it here.").assertDoesNotExist()
+        capture("favorites_$theme")
+    }
+
+    @Test
+    fun longPressPinsInOrderDark() = captureFavorites("dark")
+
+    @Test
+    fun longPressPinsInOrderLight() = captureFavorites("light")
+
+    private fun captureUnreadableFavorites(theme: String) {
+        installApps()
+        // A folder in place of the file cannot be read.
+        folder.newFolder("favorites.json")
+        show(*pageWithFavorites, darkTheme = theme == "dark")
+        waitFor("The favorites could not be read.")
+        waitFor("Notas")
+        capture("favorites_error_$theme")
+    }
+
+    @Test
+    fun unreadableFavoritesDoNotBlockTheListDark() = captureUnreadableFavorites("dark")
+
+    @Test
+    fun unreadableFavoritesDoNotBlockTheListLight() = captureUnreadableFavorites("light")
+
+    @Test
+    fun longPressUnpinsFromTheListAndFromTheFavorites() {
+        installApps()
+        show(*pageWithFavorites)
+        waitFor("Agenda")
+        pin("Agenda")
+        pin("Banco")
+
+        longPress("Agenda")
+        waitForCount("Agenda", 1)
+
+        compose.onAllNodesWithText("Banco").onFirst().performTouchInput { longClick() }
+        waitForCount("Banco", 1)
+        compose.onNodeWithText("Touch and hold an app to pin it here.").assertIsDisplayed()
+        assertNull(shadowOf(context).nextStartedActivity)
+    }
+
+    @Test
+    fun tapOnAFavoriteOpensTheApp() {
+        installApps()
+        show(*pageWithFavorites)
+        waitFor("Notas")
+        pin("Notas")
+        compose.onAllNodesWithText("Notas").onFirst().performClick()
+
+        val expected = ComponentName("com.Notas", "com.Notas.Main")
+        assertEquals(expected, shadowOf(context).nextStartedActivity.component)
+    }
+
+    @Test
+    fun favoritesLeaveTheRoomToASearch() {
+        installApps()
+        show(*pageWithFavorites)
+        waitFor("Notas")
+        pin("Notas")
+
+        searchField.performTextInput("notas")
+        waitForCount("Notas", 1)
+        compose.onNodeWithContentDescription("Pinned", useUnmergedTree = true).assertIsDisplayed()
+
+        searchField.performTextReplacement("")
+        waitForCount("Notas", 2)
     }
 
     @Test

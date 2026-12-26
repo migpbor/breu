@@ -27,4 +27,10 @@
     <string name="no_matching_apps">No app with this name.</string>
     <string name="no_apps">No apps to show.</string>
     <string name="apps_unreadable">The apps could not be read.</string>
+    <string name="favorites">Favorites</string>
+    <string name="no_favorites">Touch and hold an app to pin it here.</string>
+    <string name="favorites_unreadable">The favorites could not be read.</string>
+    <string name="pin_app">Pin to favorites</string>
+    <string name="unpin_app">Unpin from favorites</string>
+    <string name="pinned">Pinned</string>
 </resources>
