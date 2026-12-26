@@ -35,7 +35,7 @@ Run all gates before saying a task is done.
 
 ## UI rules
 - All user-facing text in strings.xml with Portuguese and English. No hard-coded strings.
-- Interface colors are grayscale theme tokens only. Color may appear only in covers, app icons, app bullet dots and news images, always through the color policy, each with a grayscale option.
+- Interface colors are grayscale theme tokens only. Color may appear only in covers, app icons, app bullet dots, news images and widgets, always through the color policy, each with a grayscale option. News images and widgets start in grayscale.
 - Fonts and sizes come from theme tokens only.
 - No animations by default. Transitions are static, like an e-ink device; an animation exists only behind a setting.
 

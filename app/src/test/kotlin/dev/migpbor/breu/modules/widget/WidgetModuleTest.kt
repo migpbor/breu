@@ -1,0 +1,343 @@
+package dev.migpbor.breu.modules.widget
+
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.graphics.Color
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.BreuApplication
+import dev.migpbor.breu.MainActivity
+import dev.migpbor.breu.UiTestSources
+import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.LayoutEditor
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.core.module.configuring
+import dev.migpbor.breu.data.widgets.WidgetSource
+import dev.migpbor.breu.screenImage
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The slot in the whole launcher, on top of the real source and a fake of the system's widget service. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi", shadows = [FakeWidgetHost::class])
+class WidgetModuleTest {
+    private val app = ApplicationProvider.getApplicationContext<BreuApplication>()
+    private val manager = shadowOf(AppWidgetManager.getInstance(app))
+
+    /** Before the activity starts, since it reads the layout at once. */
+    @get:Rule(order = 0)
+    val widgets =
+        object : ExternalResource() {
+            override fun before() {
+                installWidget("com.mail", "Mail", "Inbox", Color.RED)
+                installWidget("com.weather", "Weather", "Forecast", Color.BLUE, configurable = true)
+                File(app.filesDir, "layout.json").writeText(layout(ThemeStyle.Dark).toJson())
+            }
+        }
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun layout(theme: ThemeStyle) = Layout(
+        theme = theme,
+        pages = listOf(
+            Page("1", modules = listOf(ModuleInstance("a", "widget"), ModuleInstance("b", "widget"))),
+            Page("2", modules = listOf(ModuleInstance("c", "app_list")))
+        )
+    )
+
+    private fun savedLayout() = runBlocking { app.layoutStore.layout.first() }
+
+    private fun savedWidget(instance: String) =
+        savedLayout().instances.first { it.id == instance }.settings[WidgetSetup.widgetId]?.toInt()
+
+    private fun waitUntil(what: String, condition: () -> Boolean) = compose.waitUntil(what, timeoutMillis = 5_000) {
+        compose.waitForIdle()
+        condition()
+    }
+
+    private fun lines() = compose.onAllNodesWithText(LINE).fetchSemanticsNodes().size
+
+    private fun waitForLines(count: Int) = waitUntil("$count slots without a widget") { lines() == count }
+
+    /** Opens the list from the first free slot and picks [label] in it. */
+    private fun pick(label: String) {
+        compose.onAllNodesWithText(LINE)[0].performClick()
+        waitUntil("$label is in the list") {
+            compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(label).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun answer(screen: String, accepted: Boolean) {
+        val request = shadowOf(compose.activity).nextStartedActivityForResult
+        assertEquals(screen, request.intent.action)
+        val result = if (accepted) Activity.RESULT_OK else Activity.RESULT_CANCELED
+        compose.runOnUiThread { shadowOf(compose.activity).callOnActivityResult(request.requestCode, result, null) }
+        compose.waitForIdle()
+    }
+
+    private fun addBoth() {
+        waitForLines(2)
+        manager.setAllowedToBindAppWidgets(true)
+        pick("Inbox")
+        waitForLines(1)
+        pick("Forecast")
+        answer(CONFIGURE, accepted = true)
+        waitForLines(0)
+    }
+
+    private fun View.texts(): List<TextView> = when (this) {
+        is TextView -> listOf(this)
+        is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).texts() }
+        else -> emptyList()
+    }
+
+    private fun shown() = compose.activity.window.decorView.texts()
+
+    private fun shownTexts() = shown().map { it.text.toString() }
+
+    private fun tap(text: String) {
+        val view = shown().first { it.text.toString() == text }
+        val place = IntArray(2).also(view::getLocationInWindow)
+        compose.onRoot().performTouchInput { click(Offset(place[0] + view.width / 2f, place[1] + view.height / 2f)) }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun remove(instance: String) {
+        runBlocking {
+            LayoutEditor(app.layoutStore, app.modules).update { layout ->
+                layout.copy(
+                    pages = layout.pages.map { page ->
+                        page.copy(
+                            modules = page.modules.filter {
+                                it.id !=
+                                    instance
+                            }
+                        )
+                    }
+                )
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun twoSlotsShowTwoWidgetsThatReactToATapAndSurviveARestart() {
+        addBoth()
+        assertEquals(listOf("Inbox", "Forecast"), shownTexts())
+        compose.activityRule.scenario.recreate()
+        waitUntil("Both are back") { shownTexts() == listOf("Inbox", "Forecast") }
+        assertEquals(setOf(savedWidget("a"), savedWidget("b")), FakeWidgetHost.ids.toSet<Int?>())
+
+        for (text in listOf("Forecast", "Inbox")) {
+            tap(text)
+            assertEquals(text, shadowOf(app).nextStartedActivity.action)
+        }
+    }
+
+    @Test
+    fun removingOneSlotFreesItsWidgetAndLeavesTheOther() {
+        addBoth()
+        remove("a")
+        waitUntil("Only one is left") { shownTexts() == listOf("Forecast") }
+        assertEquals(setOf(savedWidget("b")), FakeWidgetHost.ids.toSet<Int?>())
+        assertTrue(FakeWidgetHost.listening)
+        tap("Forecast")
+        assertEquals("Forecast", shadowOf(app).nextStartedActivity.action)
+    }
+
+    /** Some widgets, such as Google's digital clock, draw nothing before they know it. */
+    @Test
+    fun theWidgetIsToldItsSize() {
+        addBoth()
+        val options = AppWidgetManager.getInstance(app).getAppWidgetOptions(checkNotNull(savedWidget("a")))
+        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
+        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+        // The slot, less the margin that Android keeps around a widget.
+        assertTrue("$width x $height", width in 300..328 && height in 140..160)
+    }
+
+    private fun assertNothingLeft() {
+        waitForLines(2)
+        waitUntil("No widget is reserved") { FakeWidgetHost.ids.isEmpty() }
+        assertEquals(layout(ThemeStyle.Dark), savedLayout())
+    }
+
+    @Test
+    fun everyWayOutOfTheSetupFreesTheWidget() {
+        waitForLines(2)
+        compose.onAllNodesWithText(LINE)[0].performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertNothingLeft()
+
+        pick("Forecast")
+        assertEquals(1, FakeWidgetHost.ids.size)
+        answer(AppWidgetManager.ACTION_APPWIDGET_BIND, accepted = false)
+        assertNothingLeft()
+
+        pick("Forecast")
+        answer(AppWidgetManager.ACTION_APPWIDGET_BIND, accepted = true)
+        answer(CONFIGURE, accepted = false)
+        assertNothingLeft()
+    }
+
+    @Test
+    fun permissionThenConfigurationSavesTheWidget() {
+        waitForLines(2)
+        pick("Forecast")
+        answer(AppWidgetManager.ACTION_APPWIDGET_BIND, accepted = true)
+        answer(CONFIGURE, accepted = true)
+        waitUntil("The widget is on the page") { shownTexts() == listOf("Forecast") }
+        assertEquals(setOf(savedWidget("a")), FakeWidgetHost.ids.toSet<Int?>())
+    }
+
+    @Test
+    fun listensOnlyWhileTheLauncherIsOnScreen() {
+        addBoth()
+        assertTrue(FakeWidgetHost.listening)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        assertFalse(FakeWidgetHost.listening)
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        waitUntil("It listens again") { FakeWidgetHost.listening }
+        assertEquals(listOf("Inbox", "Forecast"), shownTexts())
+    }
+
+    @Test
+    fun listensOnlyWhileItsPageIsOpenAndLetsTheViewsGo() {
+        addBoth()
+        val clears = FakeWidgetHost.clears
+        compose.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left) }
+        waitUntil("The page is left") { shownTexts().isEmpty() }
+        assertFalse(FakeWidgetHost.listening)
+        assertEquals(clears + 1, FakeWidgetHost.clears)
+
+        compose.onRoot().performTouchInput { swipeRight() }
+        waitUntil("Both are back") { shownTexts() == listOf("Inbox", "Forecast") }
+        assertTrue(FakeWidgetHost.listening)
+    }
+
+    /** As after Android stopped Breu in the middle of a setup: a new process does not know what the old one reserved. */
+    @Test
+    fun aNewStartFreesOnlyWhatNoSlotUses() {
+        addBoth()
+        val used = FakeWidgetHost.ids.toSet()
+        FakeWidgetHost.ids += 99
+        val module = WidgetModule(WidgetSource(app, UiTestSources.dispatcher))
+        val inUse = savedLayout().instances.filter { it.moduleId == "widget" }.map { it.settings }
+        compose.runOnUiThread { runBlocking { module.freeLeftovers(inUse) } }
+        assertEquals(used, FakeWidgetHost.ids.toSet())
+    }
+
+    /** The answer of a setup may still be on its way to the file. */
+    @Test
+    fun whatThisProcessReservedIsNeverALeftover() {
+        val source = WidgetSource(app, UiTestSources.dispatcher)
+        compose.runOnUiThread {
+            source.reserve()
+            runBlocking { source.freeAllExcept(emptySet()) }
+        }
+        assertEquals(1, FakeWidgetHost.ids.size)
+    }
+
+    private fun capture(theme: ThemeStyle) {
+        waitForLines(2)
+        runBlocking { app.layoutStore.update { it.copy(theme = theme) } }
+        val name = theme.name.lowercase()
+        compose.captureScreen("widget_empty_$name")
+        compose.onAllNodesWithText(LINE)[0].performClick()
+        waitUntil("The list is read") { compose.onAllNodesWithText("Inbox").fetchSemanticsNodes().isNotEmpty() }
+        compose.captureScreen("widget_list_$name")
+        compose.onNodeWithText("Cancel").performClick()
+        addBoth()
+        compose.captureScreen("widget_$name")
+        assertGrayscale()
+    }
+
+    private fun assertGrayscale() {
+        val image = compose.screenImage()
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        val colored = pixels.filter {
+            val channels = listOf(Color.red(it), Color.green(it), Color.blue(it))
+            channels.max() - channels.min() > 2
+        }
+        assertEquals("Pixels with color", 0, colored.size)
+    }
+
+    @Test
+    fun dark() = capture(ThemeStyle.Dark)
+
+    @Test
+    fun light() = capture(ThemeStyle.Light)
+
+    private fun captureUnavailable(theme: ThemeStyle) {
+        waitForLines(2)
+        // The system does not know this number, as after the widget's app was uninstalled.
+        val gone = layout(theme).let { layout ->
+            layout.copy(
+                pages = layout.pages.map { page ->
+                    page.copy(
+                        modules = page.modules.map {
+                            if (it.id ==
+                                "a"
+                            ) {
+                                it.copy(settings = it.settings.with(WidgetSetup.widgetId, "7"))
+                            } else {
+                                it
+                            }
+                        }
+                    )
+                }
+            )
+        }
+        runBlocking { app.layoutStore.update { gone } }
+        waitForLines(1)
+        compose.onNodeWithText("The widget could not be shown.").assertIsDisplayed()
+        compose.captureScreen("widget_error_${theme.name.lowercase()}")
+    }
+
+    @Test
+    fun unavailableDark() = captureUnavailable(ThemeStyle.Dark)
+
+    @Test
+    fun unavailableLight() = captureUnavailable(ThemeStyle.Light)
+
+    private companion object {
+        const val LINE = "Tap to choose a widget."
+        const val CONFIGURE = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
+    }
+}

@@ -6,9 +6,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 
 /** The only content that may show color. Everything else uses the grayscale theme tokens. */
-enum class ColorContent { BookCover, AppIcon, AppDot, NewsImage }
+enum class ColorContent { BookCover, AppIcon, AppDot, NewsImage, Widget }
 
-/** Decides which content shows its own color. By default only news images are grayscale; the user can change each one. */
+/** Decides which content shows its own color. By default news images and widgets are grayscale; the user can change each one. */
 @Immutable
 data class ColorPolicy(
     private val inColor: Set<ColorContent> = setOf(ColorContent.BookCover, ColorContent.AppIcon, ColorContent.AppDot)

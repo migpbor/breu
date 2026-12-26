@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         savedInstanceState?.let(home::restore)
         savedInstanceState?.getString(SETUP_KEY)?.let(setup::restore)
+        // With a saved state, a setup may be open or its answer may be on its way to the file.
+        if (savedInstanceState == null) saveScope.launch { editor.freeLeftovers() }
         // The theme is in the layout, so nothing is drawn until it is read.
         window.holdFirstFrameUntil { layout != null }
         lifecycleScope.launch {

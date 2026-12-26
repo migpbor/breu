@@ -14,16 +14,16 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | `core.nav` | Navigation host: renders the layout as swipeable pages or bottom tabs |
 | `core.setup` | Runs a module’s setup: shows its steps, opens system screens, survives a restart of the launcher |
 | `core.edit` | Edit mode: add, remove, drag modules; opens each module’s settings; create, delete, rename and reorder pages, and move modules between them |
-| `ui.theme` | Grayscale tokens only (dark and light), fonts, sizes; a color policy decides where covers, icons and images may show color |
+| `ui.theme` | Grayscale tokens only (dark and light), fonts, sizes; a color policy decides where covers, icons, images and widgets may show color |
 | `ui.settings` | App settings screen: navigation style, theme, Home app |
 | `modules.apps` | App list, search and favorites modules |
 | `modules.reading` | Current book, recent books, later highlights, stats and goal modules |
 | `modules.clock` | Clock and date module |
-| `modules.widget` | Widget slot module (`AppWidgetHost`) |
+| `modules.widget` | Widget slot module: shows one widget of another app, chosen in its setup. `data.widgets` hosts it |
 | `modules.calendar` | Calendar module: reads `CalendarContract`, merges dated tasks |
 | `modules.tasks` | Tasks and notes module: lists, checklists, reminders |
 | `modules.news` | News module: RSS sources, cards, refresh |
-| `data.*` | One data source per external system: apps, KOReader, calendar, tasks DB, RSS, notifications |
+| `data.*` | One data source per external system: apps, clock, widgets (`AppWidgetHost`), KOReader, calendar, tasks DB, RSS, notifications |
 | `platform` | Intents (open book, launch app, open calendar, open browser), Home role, alarms, permissions |
 
 ## Module contract
@@ -38,7 +38,7 @@ A module can also declare a **setup** (`ModuleSetup`), for what it must ask befo
 - **Answer.** An answer of one instance is a `SetupAnswer` saved in that instance’s settings when the setup finishes. An answer that several modules share is saved by their data source instead, and stays when one of them is removed.
 - **Cancel.** Back, Home or Cancel closes the setup without changing the saved answer, and the module frees what the draft had reserved. If the answer cannot be saved, the setup stays open and says so.
 
-**Cleanup** (`onRemoved`) receives the settings of a removed instance and frees what only it used. It runs once, after the removal is saved, for a removed module and for each module of a deleted page, and not when a module moves to another page. If Android stops the app between the save and the cleanup, the cleanup does not run later, so a data source that reserves something in the system should also be able to find leftovers.
+**Cleanup** (`onRemoved`) receives the settings of a removed instance and frees what only it used. It runs once, after the removal is saved, for a removed module and for each module of a deleted page, and not when a module moves to another page. If Android stops the app between the save and the cleanup, the cleanup does not run later, so a module that reserves something in the system also has `freeLeftovers`. It runs when Breu opens anew, with the settings of every instance of the module, and frees what none of them uses.
 
 The layout is a serializable tree, layout → pages or tabs → module instances with their settings, saved in DataStore and exported as JSON. Modules never import each other; they share data only through `data.*` repositories (for example, the calendar module reads dated tasks from the tasks repository). Adding a feature means adding a module and registering it, never editing the home screen.
 

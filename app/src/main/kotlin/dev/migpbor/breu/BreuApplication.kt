@@ -8,6 +8,7 @@ import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.data.widgets.WidgetSource
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,12 @@ open class BreuApplication : Application() {
 
     /** Only the UI tests change it. */
     open val modules: ModuleRegistry by lazy {
-        appModules(appsSource, AppIconSource(this, sourceDispatcher), favoritesSource, ClockSource(this))
+        appModules(
+            apps = appsSource,
+            icons = AppIconSource(this, sourceDispatcher),
+            favorites = favoritesSource,
+            clock = ClockSource(this),
+            widgets = WidgetSource(this, sourceDispatcher)
+        )
     }
 }

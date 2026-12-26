@@ -47,7 +47,7 @@ The MVP is phases 1 to 3. Fallback rule: if a calendar or tasks feature cannot b
 - Light on battery: with the default layout, the launcher stays under 1% of the phone’s daily battery use in Android’s battery screen (target, measured on the S25).
 - No background work by default: no polling, no wake locks, no animations. Only the news refresh and task reminders may run in the background, and only when those modules are on.
 - Every option that costs battery (news refresh interval, notifications module, light theme on OLED, color images, animations, live widgets) shows a one-line note in its settings saying so.
-- Color appears only in content the user lets through: book covers, app icons, app bullet dots and news images, each with a grayscale option. Book covers, app icons and app dots start in color; news images start in grayscale. All interface chrome stays black, white and gray.
+- Color appears only in content the user lets through: book covers, app icons, app bullet dots, news images and widgets, each with a grayscale option. Book covers, app icons and app dots start in color; news images and widgets start in grayscale, with a color option. All interface chrome stays black, white and gray.
 - Only the news module uses the network; every other module works offline. No login to any account.
 - Every module is optional and independent: removing one never breaks another. At least one way to reach apps (app list or search) cannot be removed.
 - A module that cannot load its data shows one quiet line or hides itself; it never blocks the page.

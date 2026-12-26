@@ -19,6 +19,15 @@ class LayoutEditor(private val store: LayoutStore, private val registry: ModuleR
         removed.forEach { registry.find(it.moduleId)?.onRemoved(it.settings) }
         return added.mapNotNull(registry::place)
     }
+
+    /** Frees what modules still hold because Android stopped the app before a cleanup or in the middle of a setup. */
+    suspend fun freeLeftovers() {
+        // Without the saved layout, everything would look unused.
+        val saved = store.saved() ?: return
+        registry.modules.forEach { module ->
+            module.freeLeftovers(inUse = saved.instances.filter { it.moduleId == module.id }.map { it.settings })
+        }
+    }
 }
 
 private fun List<ModuleInstance>.notIn(layout: Layout): List<ModuleInstance> {
