@@ -44,11 +44,8 @@ jobs:
         run: |
           main="$RUNNER_TEMP/main"
           git worktree add --detach "$main" HEAD^1
-          if ! grep -q 'create("optimized")' "$main/app/build.gradle.kts"; then
-            echo "::notice::main has no optimized build yet, so there is no size to compare with."
-            exit 0
-          fi
-          (cd "$main" && ./gradlew assembleOptimized)
+          # The optimized build of this PR must succeed ("All gates"). Without one of main, the script shows a warning.
+          (cd "$main" && ./gradlew assembleOptimized) || echo "The optimized build of main failed."
           apk=app/build/outputs/apk/optimized/app-optimized.apk
           scripts/check-apk-size.sh "$main/$apk" "$apk"
       - name: Upload reports
