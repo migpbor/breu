@@ -8,11 +8,13 @@ No PR merges unless every automated gate is green and the owner has checked the 
 | --- | --- | --- |
 | Build | `assembleDebug` | Code does not compile |
 | Format | Spotless + ktlint | Any formatting difference |
-| Lint | Android Lint, warnings as errors | New lint warning, including a hard-coded string or a string missing in Portuguese or English |
+| Lint | Android Lint, warnings as errors | New lint warning, including a string missing in Portuguese or English |
 | Unit tests | JUnit, fixture-based | Any test fails |
 | Screenshots | Roborazzi, dark and light | Pixel diff above threshold without a re-record in the PR |
-| Architecture | Konsist rules and a manifest test | A module imports another module or `platform`; a module uses files, `ContentResolver` or `PackageManager`, or starts an activity; network code outside the news module, or the INTERNET permission before that module exists; WorkManager or AlarmManager outside the news and tasks modules; wake locks, keep-screen-on, job schedulers, services or timers anywhere; code in `data.koreader` that writes, renames or deletes; a data source throws across a layer |
+| Architecture | Konsist rules and a manifest test | A module imports another module or `platform`; a module uses files, `ContentResolver` or `PackageManager`, or starts an activity; network code outside the news module, or the INTERNET permission before that module exists; WorkManager or AlarmManager outside the news and tasks modules; wake locks, keep-screen-on, job schedulers, services or timers anywhere; code in `data.koreader` that writes, renames or deletes; a data source throws across a layer; a file that uses Compose has literal text instead of a string resource |
 | Size | APK size report | The optimized build fails. Growth is reported and explained, never blocked: CI shows the size on main, the size in the PR and the change, and warns above 10% or when there is no APK of main to compare with |
+
+The text check reports every string literal with a letter, unless its name or function says that it is not language: test tags, ids and keys (`id`, `pageId`, `SETTINGS_KEY`), annotations, regular expressions, font settings, and log or exception messages. Name the argument (`key = "style"`) when a key is reported. It does not read files without Compose, so text that one of them passes to the screen is left to the review.
 
 GitHub may not enforce these gates on a private repository, so treat a red or missing check as a hard stop: do not merge.
 
