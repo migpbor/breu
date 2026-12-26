@@ -2,9 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
-        <!-- Debug builds only. Exported so adb can open it. -->
+        <!-- Debug builds only. Exported so adb can open them. -->
         <activity
             android:name=".preview.ThemePreviewActivity"
+            android:exported="true" />
+        <activity
+            android:name=".preview.BookOpenActivity"
             android:exported="true" />
     </application>
 
