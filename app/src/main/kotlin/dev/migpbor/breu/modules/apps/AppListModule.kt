@@ -10,10 +10,15 @@ import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.FavoritesSource
 
 /** Every app in alphabetical order, or the ones that match the search module on the same page. */
-class AppListModule(private val apps: AppsSource, private val icons: AppIconSource, private val search: AppSearch) :
-    BreuModule {
+class AppListModule(
+    private val apps: AppsSource,
+    private val icons: AppIconSource,
+    private val favorites: FavoritesSource,
+    private val search: AppSearch
+) : BreuModule {
     override val id = AppAccess.APP_LIST
     override val name = R.string.app_list
     override val settings = listOf(AppStyle.setting)
@@ -28,6 +33,7 @@ class AppListModule(private val apps: AppsSource, private val icons: AppIconSour
         AppList(
             apps = apps,
             icons = icons,
+            favorites = favorites,
             query = search.query,
             style = AppStyle.of(settings[AppStyle.setting]),
             // Keeps its height while the search shortens it, so the modules below stay in place.

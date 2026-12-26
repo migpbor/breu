@@ -3,7 +3,7 @@ package dev.migpbor.breu.modules.apps
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,23 +38,26 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.matching
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.Spacing
 
-/** The apps that match [query], one per line. A tap opens the app. */
+/** The apps that match [query], one per line. A star marks the pinned ones. */
 @Composable
 internal fun AppList(
     apps: AppsSource,
     icons: AppIconSource,
+    favorites: FavoritesSource,
     query: String,
     style: AppStyle,
     modifier: Modifier = Modifier
 ) {
     // Null until the list is read. Stops listening to the system while the launcher is not on screen.
     val result by apps.apps.collectAsStateWithLifecycle(initialValue = null)
+    val pinned by favorites.favorites.collectAsStateWithLifecycle(initialValue = null)
     when (val current = result) {
         null -> Box(modifier)
 
@@ -66,18 +72,54 @@ internal fun AppList(
             } else {
                 // Each search starts from the top.
                 val scroll = key(query) { rememberLazyListState() }
-                LazyColumn(modifier = modifier, state = scroll) {
-                    items(matches, key = { "${it.packageName}/${it.activityName}" }) { app ->
-                        AppRow(app = app, icons = icons, style = style, onClick = { apps.open(app) })
-                    }
-                }
+                val pinnedApps = (pinned as? DataResult.Ok)?.value.orEmpty()
+                AppColumn(
+                    apps = matches,
+                    icons = icons,
+                    style = style,
+                    pinned = pinnedApps,
+                    onOpen = apps::open,
+                    onTogglePin = { favorites.toggle(it) },
+                    modifier = modifier,
+                    scroll = scroll,
+                    markPinned = true
+                )
             }
         }
     }
 }
 
+/** One app per line. A tap opens it, a long press pins or unpins it. */
 @Composable
-private fun QuietLine(text: String, modifier: Modifier = Modifier) = Text(
+internal fun AppColumn(
+    apps: List<App>,
+    icons: AppIconSource,
+    style: AppStyle,
+    pinned: List<App>,
+    onOpen: (App) -> Unit,
+    onTogglePin: (App) -> Unit,
+    modifier: Modifier = Modifier,
+    scroll: LazyListState = rememberLazyListState(),
+    markPinned: Boolean = false
+) {
+    LazyColumn(modifier = modifier, state = scroll) {
+        items(apps, key = { "${it.packageName}/${it.activityName}" }) { app ->
+            val isPinned = app in pinned
+            AppRow(
+                app = app,
+                icons = icons,
+                style = style,
+                marked = isPinned && markPinned,
+                longClickLabel = stringResource(if (isPinned) R.string.unpin_app else R.string.pin_app),
+                onClick = { onOpen(app) },
+                onLongClick = { onTogglePin(app) }
+            )
+        }
+    }
+}
+
+@Composable
+internal fun QuietLine(text: String, modifier: Modifier = Modifier) = Text(
     text = text,
     style = BreuTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -85,12 +127,25 @@ private fun QuietLine(text: String, modifier: Modifier = Modifier) = Text(
 )
 
 @Composable
-private fun AppRow(app: App, icons: AppIconSource, style: AppStyle, onClick: () -> Unit) {
+private fun AppRow(
+    app: App,
+    icons: AppIconSource,
+    style: AppStyle,
+    marked: Boolean,
+    longClickLabel: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onClick)
+                .combinedClickable(
+                    role = Role.Button,
+                    onLongClickLabel = longClickLabel,
+                    onLongClick = onLongClick,
+                    onClick = onClick
+                )
                 .minimumInteractiveComponentSize()
                 .padding(vertical = Spacing.small),
         horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
@@ -102,7 +157,20 @@ private fun AppRow(app: App, icons: AppIconSource, style: AppStyle, onClick: () 
             AppStyle.TextOnly -> Unit
             AppStyle.Dots -> AppDot(app, icons)
         }
-        Text(text = app.label, style = BreuTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = app.label,
+            style = BreuTheme.typography.body,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (marked) {
+            Icon(
+                painter = painterResource(R.drawable.ic_pinned),
+                contentDescription = stringResource(R.string.pinned),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
