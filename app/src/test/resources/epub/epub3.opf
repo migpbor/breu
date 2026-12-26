@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="id">breu-test-3</dc:identifier>
+    <dc:title id="title">As Farpas &amp; outros textos</dc:title>
+    <dc:title id="subtitle">Crónica mensal</dc:title>
+    <dc:creator id="first">Ramalho Ortigão</dc:creator>
+    <meta refines="#first" property="role" scheme="marc:relators">aut</meta>
+    <dc:creator id="second">Eça de Queirós</dc:creator>
+    <dc:contributor>Someone Else</dc:contributor>
+    <dc:language>pt</dc:language>
+    <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="art" href="cover.png" media-type="image/png" properties="cover-image"/>
+  </manifest>
+  <spine><itemref idref="nav"/></spine>
+</package>

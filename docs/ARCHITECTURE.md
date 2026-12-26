@@ -23,7 +23,7 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | `modules.calendar` | Calendar module: reads `CalendarContract`, merges dated tasks |
 | `modules.tasks` | Tasks and notes module: lists, checklists, reminders |
 | `modules.news` | News module: RSS sources, cards, refresh |
-| `data.*` | One data source per external system: apps, clock, widgets (`AppWidgetHost`), KOReader, calendar, tasks DB, RSS, notifications |
+| `data.*` | One data source per external system: apps, clock, widgets (`AppWidgetHost`), KOReader, books (EPUB files, with their cache), calendar, tasks DB, RSS, notifications |
 | `platform` | Intents (open book, launch app, open calendar, open browser), Home role, alarms, permissions |
 
 ## Module contract
@@ -49,7 +49,7 @@ The layout is a serializable tree, layout → pages or tabs → module instances
 - Current book: `lastfile` in `koreader/settings.reader.lua`.
 - Recent books: `koreader/history.lua`, in order.
 - Progress and status: the sidecar next to each book, `<name>.sdr/metadata.<ext>.lua` (`percent_finished`, `summary.status`). KOReader can also keep this metadata in a central `docsettings` or `hashdocsettings` folder. Those two are not supported: show the book without progress and one line telling the user to set the metadata location to the book folder.
-- Title, author, cover: the EPUB’s own OPF and cover image.
+- Title, author, cover: the EPUB’s own OPF and cover image, read by `data.books` from one private temporary copy of at most 256 MB. The first title and the first author count. A small cover is cached with them in private storage until the size or date of the file changes. A book that is damaged, too large or points outside itself is `Invalid`; one whose cover is missing, unsupported (SVG), damaged or too large only has no cover.
 - Stats (phase 5): a private copy of `koreader/settings/statistics.sqlite3`, never the live file.
 - Opening a book: `ACTION_VIEW` with the book’s SAF document URI, its MIME type and `FLAG_GRANT_READ_URI_PERMISSION`, targeted at package `org.koreader.launcher`. KOReader resolves the URI to the real path. If it cannot read that path it imports a copy, and progress then belongs to the copy, so tests must check that the original file and position open.
 - Package id: keep it in one constant. The F-Droid build uses `org.koreader.launcher.fdroid` and is not supported yet.

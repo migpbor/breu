@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+    <dc:identifier id="id">breu-test-2</dc:identifier>
+    <dc:title>Memórias Póstumas de
+      Brás Cubas</dc:title>
+    <dc:creator opf:role="aut" opf:file-as="Assis, Machado de">Machado de Assis</dc:creator>
+    <dc:language>pt</dc:language>
+    <meta name="cover" content="capa"/>
+  </metadata>
+  <manifest>
+    <item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/>
+    <item id="capa" href="../images/capa%20n%C2%BA1.png" media-type="image/png"/>
+  </manifest>
+  <spine><itemref idref="chapter"/></spine>
+</package>
