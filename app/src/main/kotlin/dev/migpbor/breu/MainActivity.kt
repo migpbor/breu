@@ -59,6 +59,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
+            // The settings and edit mode have their own, which come first. Without this one, Android may close the
+            // launcher and build it again.
+            BackHandler(onBack = home::openFirstPage)
             BreuTheme { layout?.let { Launcher(it) } }
         }
     }
@@ -110,7 +113,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) home.goHome()
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            home.goHome()
+            modules.modules.forEach { it.onHome() }
+        }
     }
 
     override fun onResume() {

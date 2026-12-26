@@ -27,7 +27,7 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 
 ## Module contract
 
-Every feature on screen is a module. A module declares an id, a display name, a one-line description, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), the permissions it needs, and one Composable that renders it inside the space its page gives.
+Every feature on screen is a module. A module declares an id, a display name, a one-line description, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), the permissions it needs, and one Composable that renders it inside the space its page gives. It can also react to the Home button, as the search module does to clear its text.
 
 The layout is a serializable tree, layout → pages or tabs → module instances with their settings, saved in DataStore and exported as JSON. Modules never import each other; they share data only through `data.*` repositories (for example, the calendar module reads dated tasks from the tasks repository). Adding a feature means adding a module and registering it, never editing the home screen.
 

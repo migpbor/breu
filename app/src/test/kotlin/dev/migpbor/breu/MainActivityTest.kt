@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Looper
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -27,6 +28,8 @@ import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.modules.apps.AppStyle
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -45,6 +48,7 @@ import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class MainActivityTest {
@@ -98,6 +102,8 @@ class MainActivityTest {
         compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
     }
 
+    private fun pressBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
     private fun pressHome() = compose.runOnUiThread {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(compose.activity, home)
@@ -126,8 +132,86 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun backClosesTheSettings() {
         openSettings()
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        pressBack()
         compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
+    }
+
+    private fun assertBackOpensTheFirstPageAndStaysThere() {
+        repeat(2) {
+            pressBack()
+            compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
+            assertFalse(compose.activity.isFinishing)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun backOpensTheFirstPageAndThenDoesNothing() {
+        waitForText("Nothing here yet")
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
+        assertBackOpensTheFirstPageAndStaysThere()
+
+        openThirdPage()
+        assertBackOpensTheFirstPageAndStaysThere()
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun backOpensTheFirstTab() {
+        runBlocking { store.update { DefaultLayout.copy(navigation = NavigationStyle.Tabs) } }
+        waitForText("Day")
+        compose.onNodeWithText("Day").performClick()
+        compose.onNode(hasText("Day") and isSelected()).assertIsDisplayed()
+
+        pressBack()
+        compose.onNode(hasText("Reading") and isSelected()).assertIsDisplayed()
+    }
+
+    /** Stopping and starting again, as when an app is opened, must not change which screen gets Back first. */
+    @Test
+    @Config(qualifiers = "en")
+    fun backLeavesEditModeOneStepAtATime() {
+        waitForText("Nothing here yet")
+        openThirdPage()
+        compose.onNodeWithText("Nothing here yet", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithText("Add module").performClick()
+        compose.onNodeWithText("Favorites").performClick()
+        waitForText("Favorites")
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        for (screen in listOf("Add module", "Favorites")) {
+            compose.onNodeWithText(screen).performClick()
+            compose.onNodeWithText("Edit: Day").assertDoesNotExist()
+            pressBack()
+            compose.onNodeWithText("Edit: Day").assertIsDisplayed()
+        }
+        pressBack()
+        compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
+        pressBack()
+        compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
+    }
+
+    /** Android replaces a label it cannot draw with the package name, so the labels need the real graphics. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+    fun homeButtonEndsASearchOnTheFirstPage() {
+        installApp(App("com.camera", "com.camera.Main", "Camera"))
+        installApp(App("com.maps", "com.maps.Main", "Maps"))
+        runBlocking { store.update { layout -> layout.copy(pages = layout.pages.sortedBy { it.id != "apps" }) } }
+        val noFavorites = "Touch and hold an app to pin it here."
+        waitForText("Maps")
+        waitForText(noFavorites)
+        compose.onNodeWithContentDescription("Search apps").performTextInput("cam")
+        compose.onNodeWithText("Maps").assertDoesNotExist()
+        compose.onNodeWithText(noFavorites).assertDoesNotExist()
+
+        pressHome()
+        compose.onNodeWithContentDescription("Search apps").assertIsNotFocused()
+        compose.onNodeWithText("cam").assertDoesNotExist()
+        listOf("Search apps", noFavorites, "Camera", "Maps").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     }
 
     @Test
@@ -185,7 +269,7 @@ class MainActivityTest {
         choose("Text only")
         waitForSaved("Setting") { it.pages.first().modules.last().settings[AppStyle.setting] == AppStyle.TextOnly.id }
 
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        pressBack()
         compose.onNodeWithContentDescription("Remove Favorites").performClick()
         waitForSaved("Remove") { it.firstPage() == unknown + "app_list_2" }
     }

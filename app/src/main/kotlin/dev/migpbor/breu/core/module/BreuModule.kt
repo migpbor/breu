@@ -22,6 +22,12 @@ interface BreuModule {
     val permissions: Set<String>
 
     /**
+     * The user pressed Home with the launcher on screen. The first page may have been open already, so a module that
+     * keeps something the user typed drops it here.
+     */
+    fun onHome() = Unit
+
+    /**
      * Renders the module inside the space its page gives. The height is always limited, so a module that can grow
      * past it must scroll by itself.
      */
