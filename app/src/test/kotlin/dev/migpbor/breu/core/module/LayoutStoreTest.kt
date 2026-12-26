@@ -51,13 +51,28 @@ class LayoutStoreTest {
     }
 
     @Test
-    fun startsWithTheAppList() = assertEquals(fallback, withStore { it.layout.first() })
+    fun startsWithTheDefaultLayout() = assertEquals(DefaultLayout, withStore { it.layout.first() })
 
     @Test
     fun layoutSurvivesARestartWithItsUnknownModules() {
         assertTrue(withStore { store -> store.update { layout } })
         assertEquals(layout, withStore { it.layout.first() })
         assertEquals(layout, Layout.fromJson(file.readText()))
+    }
+
+    @Test
+    fun switchingTheNavigationKeepsEveryModuleAndItsSettings() {
+        val grayscale = Setting.Toggle("grayscale", label = 0, default = false, batteryImpact = false)
+        val pages = listOf(
+            Page("1", modules = listOf(ModuleInstance("a", "clock", ModuleSettings().with(grayscale, true)))),
+            Page("2", name = "Apps", modules = listOf(ModuleInstance("b", AppAccess.APP_LIST)))
+        )
+        withStore { store -> store.update { Layout(navigation = NavigationStyle.Pages, pages = pages) } }
+
+        for (style in listOf(NavigationStyle.Tabs, NavigationStyle.Pages)) {
+            withStore { store -> store.update { it.copy(navigation = style) } }
+            assertEquals(Layout(navigation = style, pages = pages), withStore { it.layout.first() })
+        }
     }
 
     @Test

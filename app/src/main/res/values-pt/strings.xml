@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hello">Olá</string>
     <string name="set_as_home_app">Definir como app de início</string>
+    <string name="settings">Configurações</string>
+    <string name="open_settings">Abrir configurações</string>
+    <string name="navigation">Navegação</string>
+    <string name="navigation_pages">Páginas deslizáveis</string>
+    <string name="navigation_tabs">Abas inferiores</string>
+    <string name="save_failed">Não foi possível salvar a alteração.</string>
+    <string name="empty_page">Nada aqui ainda. Toque e segure para abrir as configurações.</string>
+    <string name="page_reading">Leitura</string>
+    <string name="page_apps">Apps</string>
+    <string name="page_day">Dia</string>
+    <string name="page_number">Página %1$d</string>
+    <string name="page_position">Página %1$d de %2$d</string>
+    <string name="next_page">Próxima página</string>
+    <string name="previous_page">Página anterior</string>
 </resources>

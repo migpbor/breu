@@ -1,0 +1,246 @@
+package dev.migpbor.breu.core.nav
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import dev.migpbor.breu.core.module.AppAccess
+import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.NavigationStyle
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.ui.theme.BreuTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+class NavigationHostTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private class FakeModule(override val id: String, private val content: @Composable (Modifier) -> Unit) :
+        BreuModule {
+        override val name = 0
+        override val settings = emptyList<Setting<*>>()
+        override val permissions = emptySet<String>()
+
+        @Composable
+        override fun Content(settings: ModuleSettings, modifier: Modifier) = content(modifier)
+    }
+
+    private val registry = ModuleRegistry(
+        listOf(
+            FakeModule("clock") { Text("09:41", it, style = BreuTheme.typography.clock) },
+            FakeModule("current_book") {
+                Column(it) {
+                    Text("Dom Casmurro", style = BreuTheme.typography.bookTitle)
+                    Text("Machado de Assis · 47%", style = BreuTheme.typography.bodySmall)
+                }
+            },
+            FakeModule(AppAccess.APP_LIST) {
+                LazyColumn(it.fillMaxHeight().testTag("list")) {
+                    items(100) { index -> Text("App $index", style = BreuTheme.typography.body) }
+                }
+            },
+            FakeModule("tall") { Spacer(it.height(500.dp).testTag("tall")) },
+            FakeModule("hidden") { },
+            FakeModule("last") { Text("The end", it) }
+        )
+    )
+
+    private var layout by mutableStateOf(DefaultLayout)
+    private var pageId by mutableStateOf<String?>(null)
+    private var settingsOpened = 0
+
+    private fun show(layout: Layout = DefaultLayout, darkTheme: Boolean = true) {
+        this.layout = layout
+        compose.setContent {
+            BreuTheme(darkTheme = darkTheme) {
+                NavigationHost(this.layout, registry, pageId, { pageId = it }, { settingsOpened++ })
+            }
+        }
+    }
+
+    private fun showModules(vararg ids: String) =
+        show(Layout(pages = listOf(Page("1", modules = ids.map { ModuleInstance(it, it) }))))
+
+    private fun capture(name: String) = compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+
+    private val tabs = DefaultLayout.copy(navigation = NavigationStyle.Tabs)
+
+    @Test
+    fun pagesDark() {
+        show()
+        capture("navigation_pages_dark")
+    }
+
+    @Test
+    fun pagesLight() {
+        show(darkTheme = false)
+        capture("navigation_pages_light")
+    }
+
+    @Test
+    fun tabsDark() {
+        show(tabs)
+        capture("navigation_tabs_dark")
+    }
+
+    @Test
+    fun tabsLight() {
+        show(tabs, darkTheme = false)
+        capture("navigation_tabs_light")
+    }
+
+    @Test
+    fun emptyPageDark() {
+        pageId = "day"
+        show()
+        capture("navigation_empty_page_dark")
+    }
+
+    @Test
+    fun emptyPageLight() {
+        pageId = "day"
+        show(darkTheme = false)
+        capture("navigation_empty_page_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun tabsAreTranslated() {
+        show(tabs)
+        listOf("Leitura", "Apps", "Dia").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    @Test
+    fun swipeChangesThePageAndStopsAtBothEnds() {
+        show()
+        val visited = listOf(1, 1, 1, -1, -1, -1).map { step ->
+            compose.onRoot().performTouchInput { if (step > 0) swipeLeft() else swipeRight() }
+            compose.waitForIdle()
+            pageId
+        }
+        assertEquals(listOf("apps", "day", "day", "apps", "reading", "reading"), visited)
+    }
+
+    @Test
+    fun swipeIsMirroredInRightToLeftLanguages() {
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                BreuTheme { NavigationHost(layout, registry, pageId, { pageId = it }, {}) }
+            }
+        }
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.runOnIdle { assertEquals("apps", pageId) }
+    }
+
+    @Test
+    fun screenReaderChangesThePageFromTheDots() {
+        show()
+        val actions = compose.onNodeWithContentDescription("Page 1 of 3").fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+        assertEquals(listOf("Next page"), actions.map { it.label })
+        compose.runOnIdle { actions.single().action() }
+        compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun tapOnATabOpensItAndSwipesDoNothing() {
+        show(tabs)
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Reading").assertIsSelected()
+
+        compose.onNodeWithText("Apps").performClick()
+        compose.onNodeWithText("Apps").assertIsSelected()
+        compose.onNodeWithText("App 0").assertIsDisplayed()
+    }
+
+    @Test
+    fun switchingTheStyleStaysOnThePage() {
+        pageId = "apps"
+        show()
+        layout = tabs
+        compose.onNodeWithText("Apps").assertIsSelected()
+        compose.onNodeWithText("App 0").assertIsDisplayed()
+    }
+
+    @Test
+    fun pageThatNoLongerExistsOpensTheFirst() {
+        pageId = "removed"
+        show()
+        compose.onNodeWithText("Dom Casmurro").assertIsDisplayed()
+    }
+
+    @Test
+    fun tabsUseTheNameTheUserGaveOrANumber() {
+        show(Layout(navigation = NavigationStyle.Tabs, pages = listOf(Page("day", name = "Work"), Page("x"))))
+        compose.onNodeWithText("Work").assertIsDisplayed()
+        compose.onNodeWithText("Page 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun longPressOpensTheSettings() {
+        show()
+        compose.onRoot().performTouchInput { longClick() }
+        compose.runOnIdle { assertEquals(1, settingsOpened) }
+    }
+
+    @Test
+    fun listFillsTheRestOfThePage() {
+        showModules("clock", "hidden", AppAccess.APP_LIST)
+        val clock = compose.onNodeWithText("09:41").getUnclippedBoundsInRoot()
+        val list = compose.onNodeWithTag("list").getUnclippedBoundsInRoot()
+        // One gap only: the hidden module leaves none.
+        assertEquals((clock.bottom + 16.dp).value, list.top.value, 1f)
+        assertEquals(compose.onRoot().getUnclippedBoundsInRoot().bottom.value, list.bottom.value, 1f)
+    }
+
+    @Test
+    fun modulesBelowAListOrPastTheScreenCanBeReached() {
+        showModules("tall", AppAccess.APP_LIST, "last")
+        assertTrue(compose.onNodeWithTag("list").getUnclippedBoundsInRoot().let { it.bottom - it.top } > 700.dp)
+        compose.onNodeWithText("The end").performScrollTo().assertIsDisplayed()
+    }
+}

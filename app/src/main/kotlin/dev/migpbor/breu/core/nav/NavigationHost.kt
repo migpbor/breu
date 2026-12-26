@@ -1,0 +1,81 @@
+package dev.migpbor.breu.core.nav
+
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.NavigationStyle
+
+/**
+ * Renders [layout] as swipeable pages or as bottom tabs. Only the current page is composed, and it replaces the
+ * previous one at once, as on an e-ink screen.
+ *
+ * @param pageId the page to show; the first one when it is null or no longer exists.
+ */
+@Composable
+fun NavigationHost(
+    layout: Layout,
+    registry: ModuleRegistry,
+    pageId: String?,
+    onPageChange: (String) -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val pages = layout.pages
+    val current = pages.indexOfFirst { it.id == pageId }.coerceAtLeast(0)
+    val goTo = { index: Int -> pages.getOrNull(index)?.let { onPageChange(it.id) } ?: Unit }
+    val savedState = rememberSaveableStateHolder()
+    val swipeable = layout.navigation == NavigationStyle.Pages
+
+    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(modifier = Modifier.safeDrawingPadding()) {
+            pages.getOrNull(current)?.let { page ->
+                savedState.SaveableStateProvider(page.id) {
+                    PageContent(
+                        modules = registry.resolve(page),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .then(if (swipeable) Modifier.pageSwipe { goTo(current + it) } else Modifier)
+                                .longPress(stringResource(R.string.open_settings), onOpenSettings)
+                    )
+                }
+            }
+            if (pages.size > 1) {
+                when (layout.navigation) {
+                    NavigationStyle.Pages -> PageDots(count = pages.size, current = current, onSelect = goTo)
+                    NavigationStyle.Tabs -> TabBar(pages = pages, current = current, onSelect = goTo)
+                }
+            }
+        }
+    }
+}
+
+/** A long press that no module took. */
+@Composable
+private fun Modifier.longPress(label: String, action: () -> Unit): Modifier {
+    val currentAction by rememberUpdatedState(action)
+    return pointerInput(Unit) { detectTapGestures(onLongPress = { currentAction() }) }
+        .semantics {
+            onLongClick(label) {
+                currentAction()
+                true
+            }
+        }
+}
