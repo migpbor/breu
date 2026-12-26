@@ -64,5 +64,5 @@ InkNest (MIT license) already implements all of these readers and documents thei
 - Each permission (calendar, notifications, exact alarms, KOReader folders) is requested only when the user adds the module that needs it.
 - Installed apps are discovered through a `<queries>` element for launcher activities. Do not request `QUERY_ALL_PACKAGES`; Google Play restricts it.
 - Task reminders use `SCHEDULE_EXACT_ALARM`, which is denied by default on Android 14 and later. Ask for it when the user adds the module, and show a clear state when it is refused.
-- No writes to KOReader folders. Lua parsing runs sandboxed with size and instruction limits.
+- No writes to KOReader folders. Lua parsing runs sandboxed with size and instruction limits. A Lua file of at most 2 MB may only build and return one table of plain values: there are no libraries, and a file with other code, such as a call, loop, condition or function, is `Invalid` and never runs. Each instruction therefore runs at most once, up to 1,000,000.
 - Every data source returns a typed result (`Ok`, `Missing`, `Invalid`) instead of throwing, so a failing module degrades alone.

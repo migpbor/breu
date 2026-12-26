@@ -66,6 +66,7 @@ dependencies {
     implementation(libs.androidx.datastore)
     implementation(libs.androidx.palette)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.luaj)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
