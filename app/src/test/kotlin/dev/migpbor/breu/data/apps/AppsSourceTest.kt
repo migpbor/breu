@@ -4,14 +4,9 @@ import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.content.pm.ApplicationInfo
-import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.os.Looper
-import android.os.Process
-import android.os.UserHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.data.DataResult
@@ -32,8 +27,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.util.ReflectionHelpers
-import org.robolectric.util.ReflectionHelpers.ClassParameter
 import org.w3c.dom.Element
 
 /** Native graphics, because Android measures a label and replaces it with the package name when nothing would show. */
@@ -46,7 +39,7 @@ class AppsSourceTest {
     private val clock = App("com.clock", "com.clock.Main", "Clock")
     private val water = App("com.water", "com.water.Main", "Água")
 
-    private fun install(app: App) = launcherApps.addActivity(Process.myUserHandle(), app.toLauncherActivityInfo())
+    private fun install(app: App) = installApp(app)
 
     private fun <T> withSource(context: Context = this.context, block: suspend CoroutineScope.(AppsSource) -> T): T =
         runBlocking {
@@ -64,6 +57,18 @@ class AppsSourceTest {
         install(water)
 
         assertEquals(DataResult.Ok(listOf(water, clock)), withSource { it.apps.first() })
+    }
+
+    @Test
+    fun anUpdateMakesTheAppANewValue() {
+        install(clock.copy(apkPath = "/data/app/second/base.apk"))
+
+        assertEquals(
+            DataResult.Ok(listOf(clock.copy(apkPath = "/data/app/second/base.apk"))),
+            withSource {
+                it.apps.first()
+            }
+        )
     }
 
     @Test
@@ -136,29 +141,4 @@ class AppsSourceTest {
         assertEquals(Intent.ACTION_MAIN, name("action").nodeValue)
         assertEquals(Intent.CATEGORY_LAUNCHER, name("category").nodeValue)
     }
-}
-
-/** Android has no public way to create one. */
-private fun App.toLauncherActivityInfo(): LauncherActivityInfo {
-    val app = this
-    val activity = ActivityInfo().apply {
-        packageName = app.packageName
-        name = app.activityName
-        nonLocalizedLabel = app.label
-        applicationInfo = ApplicationInfo().apply { packageName = app.packageName }
-    }
-    val internalClass = Class.forName("android.content.pm.LauncherActivityInfoInternal")
-    val statesClass = Class.forName("android.content.pm.IncrementalStatesInfo")
-    val internal = ReflectionHelpers.callConstructor(
-        internalClass,
-        ClassParameter.from(ActivityInfo::class.java, activity),
-        ClassParameter(statesClass, null),
-        ClassParameter.from(UserHandle::class.java, Process.myUserHandle()),
-        ClassParameter.from(Boolean::class.javaPrimitiveType, false)
-    )
-    return ReflectionHelpers.callConstructor(
-        LauncherActivityInfo::class.java,
-        ClassParameter.from(Context::class.java, ApplicationProvider.getApplicationContext()),
-        ClassParameter(internalClass, internal)
-    )
 }

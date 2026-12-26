@@ -1,0 +1,270 @@
+package dev.migpbor.breu.modules.apps
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import dev.migpbor.breu.core.module.AppAccess
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.appModules
+import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppIconSource
+import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.ui.theme.BreuTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The two modules on a real page, on top of the real data sources. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+class AppModulesTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val icons = AppIconSource(context)
+
+    /** A colored mark on a background. The first is black and white, the last almost as dark as the theme. */
+    private val installed = listOf(
+        app("Agenda") to icon(Color.WHITE, Color.BLACK),
+        app("Água") to icon(Color.WHITE, 0xFF1E88E5.toInt()),
+        app("Banco") to icon(0xFFFFB300.toInt(), Color.WHITE),
+        app("Câmera") to icon(0xFF43A047.toInt(), Color.WHITE),
+        app("Mapas") to icon(0xFFE53935.toInt(), Color.WHITE),
+        app("Notas") to icon(0xFF000040.toInt(), Color.WHITE)
+    )
+
+    private fun app(label: String) = App("com.$label", "com.$label.Main", label)
+
+    private fun icon(background: Int, mark: Int) = LayerDrawable(
+        arrayOf(
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(background)
+            },
+            ColorDrawable(mark)
+        )
+    ).apply { setLayerInset(1, 32, 32, 32, 32) }
+
+    /** Reads the icons first, so that no screenshot depends on how long that takes. */
+    private fun installApps() {
+        installed.forEach { (app, icon) -> installApp(app, icon) }
+        runBlocking {
+            installed.forEach { (app, _) ->
+                icons.icon(app)
+                icons.mainColor(app)
+            }
+        }
+    }
+
+    private fun show(
+        vararg moduleIds: String = arrayOf(AppAccess.APP_SEARCH, AppAccess.APP_LIST),
+        style: AppStyle = AppStyle.ColorIcons,
+        darkTheme: Boolean = true,
+        context: Context = this.context
+    ) {
+        val settings = ModuleSettings().with(AppStyle.setting, style.id)
+        val layout = Layout(pages = listOf(Page("1", modules = moduleIds.map { ModuleInstance(it, it, settings) })))
+        val registry = appModules(AppsSource(context), icons)
+        compose.setContent {
+            BreuTheme(darkTheme = darkTheme) { NavigationHost(layout, registry, null, {}, {}) }
+        }
+    }
+
+    private fun waitFor(text: String) = compose.waitUntil(timeoutMillis = 5_000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private val searchField
+        get() = compose.onNodeWithContentDescription("Search apps")
+
+    private fun assertShown(vararg labels: String) = installed.forEach { (app, _) ->
+        compose.onNodeWithText(app.label).run { if (app.label in labels) assertIsDisplayed() else assertDoesNotExist() }
+    }
+
+    private fun capture(name: String) = compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+
+    private fun captureStyle(style: AppStyle, darkTheme: Boolean) {
+        val theme = if (darkTheme) "dark" else "light"
+        installApps()
+        show(style = style, darkTheme = darkTheme)
+        waitFor("Notas")
+        capture("app_list_${style.id}_$theme")
+
+        // Enter takes the focus away, so the cursor is not in the picture.
+        searchField.performTextInput("AG")
+        searchField.performImeAction()
+        assertShown("Agenda", "Água")
+        capture("app_list_${style.id}_search_$theme")
+    }
+
+    @Test
+    fun colorIconsDark() = captureStyle(AppStyle.ColorIcons, darkTheme = true)
+
+    @Test
+    fun colorIconsLight() = captureStyle(AppStyle.ColorIcons, darkTheme = false)
+
+    @Test
+    fun grayIconsDark() = captureStyle(AppStyle.GrayIcons, darkTheme = true)
+
+    @Test
+    fun grayIconsLight() = captureStyle(AppStyle.GrayIcons, darkTheme = false)
+
+    @Test
+    fun textOnlyDark() = captureStyle(AppStyle.TextOnly, darkTheme = true)
+
+    @Test
+    fun textOnlyLight() = captureStyle(AppStyle.TextOnly, darkTheme = false)
+
+    @Test
+    fun dotsDark() = captureStyle(AppStyle.Dots, darkTheme = true)
+
+    @Test
+    fun dotsLight() = captureStyle(AppStyle.Dots, darkTheme = false)
+
+    private fun captureNoApps(theme: String) {
+        show(darkTheme = theme == "dark")
+        waitFor("No apps to show.")
+        capture("app_list_empty_$theme")
+    }
+
+    @Test
+    fun noAppsDark() = captureNoApps("dark")
+
+    @Test
+    fun noAppsLight() = captureNoApps("light")
+
+    private fun captureUnreadable(theme: String) {
+        val failing = object : ContextWrapper(context) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.LAUNCHER_APPS_SERVICE) throw SecurityException("Not allowed") else null
+        }
+        show(darkTheme = theme == "dark", context = failing)
+        waitFor("The apps could not be read.")
+        capture("app_list_error_$theme")
+    }
+
+    @Test
+    fun unreadableDark() = captureUnreadable("dark")
+
+    @Test
+    fun unreadableLight() = captureUnreadable("light")
+
+    private fun captureNoMatch(theme: String) {
+        installApps()
+        show(darkTheme = theme == "dark")
+        waitFor("Agenda")
+        searchField.performTextInput("xyz")
+        searchField.performImeAction()
+        compose.onNodeWithText("No app with this name.").assertIsDisplayed()
+        capture("app_list_no_match_$theme")
+    }
+
+    @Test
+    fun noMatchDark() = captureNoMatch("dark")
+
+    @Test
+    fun noMatchLight() = captureNoMatch("light")
+
+    private fun captureSearchAlone(theme: String) {
+        installApps()
+        show(AppAccess.APP_SEARCH, darkTheme = theme == "dark")
+        assertShown()
+        searchField.performTextInput("ag")
+        searchField.performImeAction()
+        waitFor("Agenda")
+        assertShown("Agenda", "Água")
+        capture("app_search_alone_$theme")
+    }
+
+    @Test
+    fun searchWithoutAListShowsItsOwnResultsDark() = captureSearchAlone("dark")
+
+    @Test
+    fun searchWithoutAListShowsItsOwnResultsLight() = captureSearchAlone("light")
+
+    @Test
+    fun typingFiltersIgnoringCaseAndAccents() {
+        installApps()
+        show()
+        waitFor("Agenda")
+        listOf("agua" to "Água", "CAMERA" to "Câmera", "bánco" to "Banco").forEach { (query, label) ->
+            searchField.performTextReplacement(query)
+            assertShown(label)
+        }
+        searchField.performTextReplacement("")
+        assertShown(*installed.map { it.first.label }.toTypedArray())
+    }
+
+    @Test
+    fun aSearchStartsFromTheTopOfTheList() {
+        installApps()
+        (1..40).forEach { installApp(app("Zoom $it")) }
+        show(style = AppStyle.TextOnly)
+        waitFor("Agenda")
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(45)
+        compose.onNodeWithText("Agenda").assertDoesNotExist()
+
+        searchField.performTextInput("o")
+        compose.onNodeWithText("Banco").assertIsDisplayed()
+    }
+
+    @Test
+    fun tapOpensTheApp() {
+        installApps()
+        show()
+        waitFor("Agenda")
+        compose.onNodeWithText("Câmera").performClick()
+
+        val expected = ComponentName("com.Câmera", "com.Câmera.Main")
+        assertEquals(expected, shadowOf(context).nextStartedActivity.component)
+    }
+
+    @Test
+    fun appThatIsGoneDoesNotCrash() {
+        installApps()
+        shadowOf(context).checkActivities(true)
+        show()
+        waitFor("Agenda")
+        compose.onNodeWithText("Agenda").performClick()
+        compose.onNodeWithText("Agenda").assertIsDisplayed()
+    }
+
+    @Test
+    fun styleShowsTheBatteryNoteAndStartsInColor() {
+        assertTrue(AppStyle.setting.batteryImpact)
+        assertEquals(AppStyle.ColorIcons, AppStyle.of(ModuleSettings()[AppStyle.setting]))
+    }
+}

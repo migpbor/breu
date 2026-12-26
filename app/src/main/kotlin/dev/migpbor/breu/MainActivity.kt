@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import dev.migpbor.breu.core.module.AppModules
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.nav.NavigationHost
@@ -30,6 +29,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val homeRole by lazy { HomeRole(this) }
     private val layoutStore by lazy { (application as BreuApplication).layoutStore }
+    private val modules by lazy { (application as BreuApplication).modules }
     private val home = HomeState()
     private var isHomeApp by mutableStateOf(true)
     private var saveFailed by mutableStateOf(false)
@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
         } else {
             NavigationHost(
                 layout = layout,
-                registry = AppModules,
+                registry = modules,
                 pageId = home.pageId,
                 onPageChange = { home.pageId = it },
                 onOpenSettings = {

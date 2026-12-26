@@ -8,6 +8,7 @@ import android.os.Process
 import android.os.UserHandle
 import android.util.Log
 import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.platform.AppLauncher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,6 +41,9 @@ class AppsSource(
             .shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
             .distinctUntilChanged()
 
+    /** Opens [app], or does nothing if it is already gone. */
+    fun open(app: App) = AppLauncher(context).open(app.packageName, app.activityName)
+
     /** Emits once at the start, then on every change. Changes that come while the list is being read count as one. */
     private fun packageChanges(): Flow<Unit> = callbackFlow {
         val callback = PackageCallback { trySend(Unit) }
@@ -51,7 +55,12 @@ class AppsSource(
 
     private fun readApps(): DataResult<List<App>> {
         val apps = launcherApps().getActivityList(null, Process.myUserHandle()).map {
-            App(it.componentName.packageName, it.componentName.className, it.label.toString())
+            App(
+                packageName = it.componentName.packageName,
+                activityName = it.componentName.className,
+                label = it.label.toString(),
+                apkPath = it.applicationInfo.sourceDir.orEmpty()
+            )
         }
         return if (apps.isEmpty()) DataResult.Missing else DataResult.Ok(apps.sortedByLabel())
     }
