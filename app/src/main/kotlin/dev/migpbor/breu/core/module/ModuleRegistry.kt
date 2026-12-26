@@ -4,12 +4,16 @@ import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.data.folders.FoldersSource
+import dev.migpbor.breu.data.koreader.CurrentBookSource
+import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AppListModule
 import dev.migpbor.breu.modules.apps.AppSearch
 import dev.migpbor.breu.modules.apps.AppSearchModule
 import dev.migpbor.breu.modules.apps.FavoritesModule
 import dev.migpbor.breu.modules.clock.ClockModule
+import dev.migpbor.breu.modules.reading.CurrentBookModule
 import dev.migpbor.breu.modules.widget.WidgetModule
 
 /** The modules this version of the app knows. */
@@ -37,7 +41,10 @@ fun appModules(
     icons: AppIconSource,
     favorites: FavoritesSource,
     clock: ClockSource,
-    widgets: WidgetSource
+    widgets: WidgetSource,
+    folders: FoldersSource,
+    currentBook: CurrentBookSource,
+    koreader: KoreaderApp
 ): ModuleRegistry {
     val search = AppSearch()
     return ModuleRegistry(
@@ -46,6 +53,7 @@ fun appModules(
             FavoritesModule(apps, icons, favorites, search),
             AppListModule(apps, icons, favorites, search),
             ClockModule(clock),
+            CurrentBookModule(folders, currentBook, koreader),
             WidgetModule(widgets)
         )
     )

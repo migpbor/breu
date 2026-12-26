@@ -12,6 +12,7 @@ import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.CurrentBookSource
+import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.widgets.WidgetSource
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -56,7 +57,10 @@ open class BreuApplication : Application() {
             icons = AppIconSource(this, sourceDispatcher),
             favorites = favoritesSource,
             clock = ClockSource(this),
-            widgets = WidgetSource(this, sourceDispatcher)
+            widgets = WidgetSource(this, sourceDispatcher),
+            folders = foldersSource,
+            currentBook = currentBookSource,
+            koreader = KoreaderApp(this)
         )
     }
 }

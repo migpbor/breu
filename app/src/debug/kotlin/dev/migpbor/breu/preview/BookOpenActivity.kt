@@ -133,7 +133,7 @@ class BookOpenActivity : ComponentActivity() {
     }
 }
 
-/** Stands for the reading modules, which do not exist yet. Never on a page. */
+/** Only the setup that the reading modules share. Never on a page. */
 private class FoldersModule(folders: FoldersSource) : BreuModule {
     override val id = MODULE_ID
     override val name = R.string.reading_folders
