@@ -37,6 +37,14 @@ class SettingsScreenshotTest {
     @Test
     fun resetLight() = capture(darkTheme = false, layoutWasReset = true, name = "settings_layout_reset_light")
 
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextDark() = capture(darkTheme = true, problems = true, name = "settings_large_text_pt_dark")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextLight() = capture(darkTheme = false, problems = true, name = "settings_large_text_pt_light")
+
     /** [problems]: the last change was not saved and Breu is not the Home app. */
     private fun capture(darkTheme: Boolean, name: String, problems: Boolean = false, layoutWasReset: Boolean = false) {
         compose.setContent {
@@ -46,7 +54,7 @@ class SettingsScreenshotTest {
                     onNavigationChange = {},
                     theme = if (darkTheme) ThemeStyle.Dark else ThemeStyle.Light,
                     onThemeChange = {},
-                    saveFailed = problems,
+                    saveFailures = if (problems) 1 else 0,
                     layoutWasReset = layoutWasReset,
                     onDismissReset = {},
                     isHomeApp = !problems,

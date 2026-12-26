@@ -2,21 +2,31 @@ package dev.migpbor.breu.core.edit
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
@@ -27,6 +37,7 @@ import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
@@ -81,7 +92,7 @@ class EditScreenTest {
     )
 
     private var layout by mutableStateOf(DefaultLayout)
-    private var saveFailed by mutableStateOf(false)
+    private var saveFailures by mutableIntStateOf(0)
     private var layoutWasReset by mutableStateOf(false)
     private var canSave = true
     private var asked = emptySet<String>()
@@ -96,12 +107,17 @@ class EditScreenTest {
                 layout = layout,
                 registry = registry,
                 pageId = pageId,
-                saveFailed = saveFailed,
+                saveFailures = saveFailures,
                 layoutWasReset = layoutWasReset,
                 onDismissReset = { layoutWasReset = false },
                 onChange = { change, onFailed ->
-                    saveFailed = !canSave
-                    if (canSave) layout = change(layout) else onFailed()
+                    if (canSave) {
+                        saveFailures = 0
+                        layout = change(layout)
+                    } else {
+                        saveFailures++
+                        onFailed()
+                    }
                 },
                 onRequestPermissions = { asked = it },
                 onOpenSettings = {},
@@ -137,6 +153,65 @@ class EditScreenTest {
         drag("App search", rows = 2.5f)
         compose.onNodeWithText("The change could not be saved.").assertIsDisplayed()
         assertTrue(top("App search") < top("Favorites"))
+    }
+
+    @Test
+    fun buttonsMoveAModuleOnePlace() {
+        show()
+        compose.onNodeWithContentDescription("Move App search down").performClick()
+        assertEquals(listOf("favorites_1", "app_search_1", "app_list_1"), ids)
+        compose.onNodeWithContentDescription("Move App list up").performClick()
+        assertEquals(listOf("favorites_1", "app_list_1", "app_search_1"), ids)
+        assertTrue(top("App list") < top("App search"))
+    }
+
+    @Test
+    fun buttonsAreDisabledAtBothEnds() {
+        show()
+        compose.onNodeWithContentDescription("Move App search up").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Move App search down").assertIsEnabled()
+        compose.onNodeWithContentDescription("Move App list up").assertIsEnabled()
+        compose.onNodeWithContentDescription("Move App list down").assertIsNotEnabled()
+    }
+
+    @Test
+    fun moveThatCouldNotBeSavedGoesBack() {
+        canSave = false
+        show()
+        compose.onNodeWithContentDescription("Move App search down").performClick()
+        compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
+        assertTrue(top("App search") < top("Favorites"))
+    }
+
+    /** Compose announces a change only inside a region that was already there, and only if it has a size. */
+    @Test
+    fun everyFailedSaveChangesALiveRegionThatWasAlreadyThere() {
+        canSave = false
+        show()
+        val liveRegion = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        val before = compose.onNode(liveRegion).fetchSemanticsNode()
+        assertTrue(before.size.height > 0 && before.children.isEmpty())
+
+        val lines = List(2) {
+            compose.onNodeWithContentDescription("Move App search down").performClick()
+            val region = compose.onNode(liveRegion).fetchSemanticsNode()
+            assertEquals(before.id, region.id)
+            compose.onNode(hasText(SAVE_FAILED) and hasAnyAncestor(liveRegion)).fetchSemanticsNode().id
+        }
+        assertEquals("The second failure is not a new line", 2, lines.distinct().size)
+    }
+
+    @Test
+    fun failedSaveIsVisibleOnALongPageWithoutScrolling() {
+        repeat(20) { layout = layout.adding("apps", "favorites") }
+        canSave = false
+        show()
+        compose.onNodeWithText("Add module").assertIsNotDisplayed()
+        compose.onNodeWithContentDescription("Move App search down").performClick()
+        compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
+
+        compose.onNodeWithText("Add module").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
     }
 
     @Test
@@ -224,7 +299,7 @@ class EditScreenTest {
     /** The page has one way to reach the apps, and the last change was not saved. */
     private fun captureLastAccess(theme: String) {
         layout = layout.removing("app_search_1")
-        saveFailed = true
+        saveFailures = 1
         show(darkTheme = theme == "dark")
         capture("last_app_access", theme)
     }
@@ -291,7 +366,51 @@ class EditScreenTest {
     @Test
     fun settingsLight() = captureSettings("light")
 
+    private fun captureLargeText(theme: String) {
+        show(darkTheme = theme == "dark")
+        capture("page_large_text_pt", theme)
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextDark() = captureLargeText("dark")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextLight() = captureLargeText("light")
+
+    /** The note of the last access to apps and the line about a failed save. */
+    private fun captureLargeTextProblems(theme: String) {
+        layout = layout.removing("app_search_1")
+        saveFailures = 1
+        show(darkTheme = theme == "dark")
+        capture("last_app_access_large_text_pt", theme)
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextProblemsDark() = captureLargeTextProblems("dark")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextProblemsLight() = captureLargeTextProblems("light")
+
+    private fun captureLargeTextSettings(theme: String) {
+        show(darkTheme = theme == "dark")
+        compose.onNodeWithText("Lista de apps").performClick()
+        capture("module_settings_large_text_pt", theme)
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextSettingsDark() = captureLargeTextSettings("dark")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextSettingsLight() = captureLargeTextSettings("light")
+
     private companion object {
+        const val SAVE_FAILED = "The change could not be saved."
         const val LAST_ACCESS = "Cannot be removed: only way to apps"
     }
 }

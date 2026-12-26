@@ -1,16 +1,7 @@
 package dev.migpbor.breu.core.edit
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -22,12 +13,14 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.configuring
-import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.settings.ScreenColumn
+import dev.migpbor.breu.ui.settings.ScreenFrame
 
 /**
  * Changes the modules of one page. Every change is saved at once.
  *
  * @param pageId the page to edit; the first one when it is null or no longer exists.
+ * @param saveFailures how many changes in a row could not be saved. One line says so while there are any.
  * @param layoutWasReset shows one line about it until the user taps it.
  * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
  * @param onRequestPermissions asks for what a module needs, right after the user adds it.
@@ -37,7 +30,7 @@ fun EditScreen(
     layout: Layout,
     registry: ModuleRegistry,
     pageId: String?,
-    saveFailed: Boolean,
+    saveFailures: Int,
     layoutWasReset: Boolean,
     onDismissReset: () -> Unit,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
@@ -53,7 +46,7 @@ fun EditScreen(
     var configuredId by rememberSaveable { mutableStateOf<String?>(null) }
     val configured = modules.find { it.instance.id == configuredId }
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    ScreenFrame(saveFailures, modifier) {
         when {
             adding -> {
                 BackHandler { adding = false }
@@ -69,7 +62,7 @@ fun EditScreen(
             configured != null -> {
                 BackHandler { configuredId = null }
                 EditColumn("configure") {
-                    ModuleSettingsForm(configured, saveFailed) { change ->
+                    ModuleSettingsForm(configured) { change ->
                         onChange({ it.configuring(configured.instance.id, change) }, {})
                     }
                 }
@@ -82,7 +75,6 @@ fun EditScreen(
                         layout = layout,
                         pageIndex = index,
                         modules = modules,
-                        saveFailed = saveFailed,
                         layoutWasReset = layoutWasReset,
                         onDismissReset = onDismissReset,
                         onChange = onChange,
@@ -100,13 +92,5 @@ fun EditScreen(
 /** Each [screen] scrolls on its own. */
 @Composable
 private fun EditColumn(screen: String, content: @Composable ColumnScope.() -> Unit) = key(screen) {
-    Column(
-        modifier =
-            Modifier
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(Spacing.large),
-        verticalArrangement = Arrangement.spacedBy(Spacing.large),
-        content = content
-    )
+    ScreenColumn(content)
 }

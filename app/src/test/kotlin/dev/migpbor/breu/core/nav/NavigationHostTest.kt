@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -186,6 +187,26 @@ class NavigationHostTest {
         assertEquals(listOf("Next page"), actions.map { it.label })
         compose.runOnIdle { actions.single().action() }
         compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun theDotsAreTallEnoughToTouch() {
+        show()
+        compose.onNodeWithContentDescription("Page 1 of 3").assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun tabsWithLargeTextDark() {
+        show(tabs)
+        capture("navigation_tabs_large_text_pt_dark")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun tabsWithLargeTextLight() {
+        show(tabs, darkTheme = false)
+        capture("navigation_tabs_large_text_pt_light")
     }
 
     @Test

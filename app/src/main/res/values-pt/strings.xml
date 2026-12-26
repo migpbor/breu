@@ -40,7 +40,7 @@
     <string name="favorites_description">Os apps que você fixou, a um toque.</string>
     <string name="edit_page">Editar página</string>
     <string name="edit_page_title">Editar: %1$s</string>
-    <string name="edit_hint">Arraste para reordenar. Toque em um módulo para configurar.</string>
+    <string name="edit_hint">Arraste ou use as setas para reordenar. Toque em um módulo para configurar.</string>
     <string name="edit_empty_page">Nenhum módulo nesta página ainda.</string>
     <string name="done">Concluir</string>
     <string name="add_module">Adicionar módulo</string>
@@ -49,6 +49,8 @@
     <string name="remove_module">Remover %1$s</string>
     <string name="move_up">Mover para cima</string>
     <string name="move_down">Mover para baixo</string>
+    <string name="move_module_up">Mover %1$s para cima</string>
+    <string name="move_module_down">Mover %1$s para baixo</string>
     <string name="last_app_access">Não removível: único acesso aos apps</string>
     <string name="no_module_settings">Este módulo não tem configurações.</string>
     <string name="battery_note">Pode gastar mais bateria.</string>

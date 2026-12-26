@@ -68,6 +68,14 @@ class GrayscaleTest {
         }
     }
 
+    @Test
+    fun dotsOfTheOtherPagesAreVisibleAndUnlikeTheCurrentOne() = themes.forEach { (theme, scheme) ->
+        val visible = contrast(scheme.outlineVariant, scheme.background)
+        assertTrue("$theme: $visible", visible >= 3f)
+        val different = contrast(scheme.onBackground, scheme.outlineVariant)
+        assertTrue("$theme: $different", different >= 3f)
+    }
+
     private fun contrast(a: Color, b: Color): Float {
         val (dark, light) = listOf(a.luminance(), b.luminance()).sorted()
         return (light + 0.05f) / (dark + 0.05f)
