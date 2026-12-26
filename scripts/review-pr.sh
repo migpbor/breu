@@ -7,7 +7,8 @@ pr="${1:?usage: scripts/review-pr.sh <pr-number> [--post]}"
 model="${REVIEW_MODEL:-gemini-4-neon-high}"
 cd "$(git rev-parse --show-toplevel)"
 
-if ! gh pr checks "$pr" >/dev/null; then
+# The autopilot sets REVIEW_SKIP_CI because it waits for CI itself.
+if [ -z "${REVIEW_SKIP_CI:-}" ] && ! gh pr checks "$pr" >/dev/null; then
   echo "CI is not green on PR #$pr. Fix it before the review." >&2
   exit 1
 fi
