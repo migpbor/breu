@@ -6,6 +6,9 @@ import android.graphics.Color
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.ListView
+import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
@@ -20,8 +23,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -43,6 +48,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -122,6 +128,7 @@ class WidgetModuleTest {
         pick("Forecast")
         answer(CONFIGURE, accepted = true)
         waitForLines(0)
+        shadowOf(app).clearNextStartedActivities()
     }
 
     private fun View.texts(): List<TextView> = when (this) {
@@ -130,7 +137,8 @@ class WidgetModuleTest {
         else -> emptyList()
     }
 
-    private fun shown() = compose.activity.window.decorView.texts()
+    /** From top to bottom, because a view that was added later comes last in its parent. */
+    private fun shown() = compose.activity.window.decorView.texts().sortedBy(::top)
 
     private fun shownTexts() = shown().map { it.text.toString() }
 
@@ -301,6 +309,183 @@ class WidgetModuleTest {
     }
 
     @Test
+    fun aWidgetWhoseAppIsGoneLeavesOneLineAndTheRestOfThePage() {
+        addBoth()
+        val gone = checkNotNull(savedWidget("a"))
+        compose.runOnUiThread { removeWidgetApp(gone) }
+        waitUntil("The line is there") { shownTexts() == listOf("Forecast") }
+        compose.onNodeWithText(GONE).assertIsDisplayed()
+        tap("Forecast")
+        assertEquals("Forecast", shadowOf(app).nextStartedActivity.action)
+
+        // Also when the app went away while Breu was not listening.
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.runOnUiThread { removeWidgetApp(checkNotNull(savedWidget("b"))) }
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        waitUntil("Both are gone") { compose.onAllNodesWithText(GONE).fetchSemanticsNodes().size == 2 }
+    }
+
+    @Test
+    fun theLineOfAGoneWidgetReplacesItInPlace() {
+        addBoth()
+        set("a", WidgetHeight.Large)
+        val gone = checkNotNull(savedWidget("a"))
+        compose.runOnUiThread { removeWidgetApp(gone) }
+        waitUntil("The line is there") { shownTexts() == listOf("Forecast") }
+        installWidget("com.notes", "Notes", "Shopping", Color.GREEN)
+        replaceWith("Shopping") { compose.onNodeWithText(GONE).performClick() }
+        assertReplaced(gone, "Shopping")
+    }
+
+    @Test
+    fun replacingAWorkingWidgetKeepsThePlaceAndSettingsAndFreesTheOldOne() {
+        addBoth()
+        set("a", WidgetHeight.Large)
+        val old = checkNotNull(savedWidget("a"))
+        installWidget("com.notes", "Notes", "Shopping", Color.GREEN)
+        openSettingsOf(0)
+
+        // Going back keeps the old widget.
+        compose.onNodeWithText("Choose widget").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertEquals(old, savedWidget("a"))
+        assertTrue(old in FakeWidgetHost.ids)
+
+        replaceWith("Shopping") { compose.onNodeWithText("Choose widget").performClick() }
+        repeat(2) {
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+        }
+        assertReplaced(old, "Shopping")
+    }
+
+    private fun openSettingsOf(slot: Int) {
+        compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.9f)) }
+        compose.onAllNodesWithText("Widget")[slot].performClick()
+        compose.waitForIdle()
+    }
+
+    private fun replaceWith(label: String, start: () -> Unit) {
+        start()
+        waitUntil("$label is in the list") { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(label).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun assertReplaced(old: Int, text: String) {
+        waitUntil("$text is in the same place") { shownTexts() == listOf(text, "Forecast") }
+        assertTrue(savedWidget("a") != old)
+        assertEquals(WidgetHeight.Large.id, settingsOf("a")[WidgetHeight.setting])
+        waitUntil("Only the two on the page are reserved") {
+            FakeWidgetHost.ids.toSet<Int?>() == setOf(savedWidget("a"), savedWidget("b"))
+        }
+    }
+
+    private fun centerOf(view: View): Offset {
+        val place = IntArray(2).also(view::getLocationInWindow)
+        return Offset(place[0] + view.width / 2f, place[1] + view.height / 2f)
+    }
+
+    private fun centerOf(text: String) = centerOf(shown().first { it.text.toString() == text })
+
+    private fun isEditing() = compose.onAllNodesWithText("Edit: ", substring = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun aLongPressOnAWidgetOpensEditModeAndIsNoTap() {
+        addBoth()
+        val center = centerOf("Inbox")
+        compose.onRoot().performTouchInput { longClick(center) }
+        waitUntil("Edit mode is open") { isEditing() }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun aSidewaysSwipeOverAWidgetChangesPageAndIsNoTap() {
+        addBoth()
+        val center = centerOf("Inbox")
+        compose.onRoot().performTouchInput { swipe(center, center.copy(x = left)) }
+        waitUntil("The page is left") { shownTexts().isEmpty() }
+        assertFalse(isEditing())
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    /** Puts a list of 50 lines in the first slot and the clickable widget in the second, on a page that scrolls. */
+    private fun addList(): ListView {
+        FakeWidgetHost.content["com.mail"] = RemoteViews(app.packageName, android.R.layout.list_content)
+        addBoth()
+        set("a", WidgetHeight.Large)
+        runBlocking {
+            app.layoutStore.update { layout ->
+                val first = layout.pages.first()
+                val more = List(4) { ModuleInstance("more$it", "widget") }
+                layout.copy(pages = listOf(first.copy(modules = first.modules + more)) + layout.pages.drop(1))
+                    .configuring("b") { it.with(WidgetHeight.setting, WidgetHeight.Large.id) }
+            }
+        }
+        compose.waitForIdle()
+        val list = compose.activity.window.decorView.find<ListView>()
+        compose.runOnUiThread {
+            list.adapter = ArrayAdapter(app, android.R.layout.simple_list_item_1, List(50) { "Line $it" })
+        }
+        waitUntil("The list has lines") { list.childCount > 1 }
+        return list
+    }
+
+    private inline fun <reified T : View> View.find(): T = all().filterIsInstance<T>().first()
+
+    private fun View.all(): List<View> =
+        listOf(this) + if (this is ViewGroup) (0 until childCount).flatMap { getChildAt(it).all() } else emptyList()
+
+    private fun top(view: View) = IntArray(2).also(view::getLocationInWindow)[1]
+
+    @Test
+    fun aListInAWidgetScrollsByItselfAndStillLeavesTheOtherGesturesToThePage() {
+        val list = addList()
+        val top = top(list)
+        val center = centerOf(list)
+        compose.onRoot().performTouchInput { swipeUp(startY = center.y, endY = center.y - 200) }
+        compose.waitForIdle()
+        assertTrue("The list scrolled", list.firstVisiblePosition > 0 || list.getChildAt(0).top < 0)
+        assertEquals("The page did not", top, top(list))
+
+        compose.onRoot().performTouchInput { swipe(center, center.copy(x = left)) }
+        waitUntil("The page is left") { shownTexts().isEmpty() }
+        compose.onRoot().performTouchInput { swipeRight() }
+        waitUntil("The page is back") { "Forecast" in shownTexts() }
+        val back = centerOf(compose.activity.window.decorView.find<ListView>())
+        compose.onRoot().performTouchInput { longClick(back) }
+        waitUntil("Edit mode is open") { isEditing() }
+    }
+
+    @Test
+    fun thePageScrollsOverAWidgetThatDoesNot() {
+        val list = addList()
+        val top = top(list)
+        val start = centerOf("Forecast")
+        compose.onRoot().performTouchInput { swipeUp(startY = start.y, endY = start.y - 200) }
+        compose.waitForIdle()
+        assertTrue("The page scrolled", top(list) < top)
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    /** Some views ask for the whole gesture as soon as they are touched. */
+    @Test
+    fun aWidgetCannotKeepASidewaysSwipe() {
+        addBoth()
+        val inbox = shown().first { it.text.toString() == "Inbox" }
+        val center = centerOf(inbox)
+        compose.onRoot().performTouchInput { down(center) }
+        compose.runOnUiThread { inbox.parent.requestDisallowInterceptTouchEvent(true) }
+        compose.onRoot().performTouchInput {
+            repeat(10) { moveBy(Offset(-30f, 0f)) }
+            up()
+        }
+        waitUntil("The page is left") { shownTexts().isEmpty() }
+    }
+
+    @Test
     fun permissionThenConfigurationSavesTheWidget() {
         waitForLines(2)
         pick("Forecast")
@@ -448,7 +633,7 @@ class WidgetModuleTest {
         }
         runBlocking { app.layoutStore.update { gone } }
         waitForLines(1)
-        compose.onNodeWithText("The widget could not be shown.").assertIsDisplayed()
+        compose.onNodeWithText(GONE).assertIsDisplayed()
         compose.captureScreen("widget_error_${theme.name.lowercase()}")
     }
 
@@ -461,6 +646,7 @@ class WidgetModuleTest {
     private companion object {
         /** What Android keeps free above and below a widget, together. */
         const val MARGIN = 20
+        const val GONE = "Widget unavailable. Tap to choose another."
         const val LINE = "Tap to choose a widget."
         const val CONFIGURE = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
     }

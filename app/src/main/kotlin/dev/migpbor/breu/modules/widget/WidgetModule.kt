@@ -10,7 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ColorFilter
@@ -20,6 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LocalEditPage
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.Setting
@@ -47,6 +50,10 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
         WidgetSetup.widgetIn(settings)?.let { widgets.free(it) }
     }
 
+    override suspend fun onReconfigured(before: ModuleSettings, after: ModuleSettings) {
+        if (WidgetSetup.widgetIn(before) != WidgetSetup.widgetIn(after)) onRemoved(before)
+    }
+
     override suspend fun freeLeftovers(inUse: List<ModuleSettings>) =
         widgets.freeAllExcept(inUse.mapNotNull(WidgetSetup::widgetIn).toSet())
 
@@ -67,18 +74,26 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
         val policy = if (settings[color]) ColorPolicy(setOf(ColorContent.Widget)) else BreuTheme.colorPolicy
         val filter = policy.imageFilter(ColorContent.Widget)
         val height = WidgetHeight.of(settings[WidgetHeight.setting]).height
+        var frame by remember { mutableStateOf<WidgetFrame?>(null) }
         when (result) {
             null -> Box(modifier.height(height))
 
             is DataResult.Ok -> AndroidView(
-                factory = { widgets.createView(it, widget) },
+                factory = { context -> WidgetFrame(context, widgets.createView(context, widget)).also { frame = it } },
                 // A widget may draw more than the slot has room for, and must not cover the next module.
-                modifier = modifier.height(height).clipToBounds(),
+                modifier =
+                    modifier
+                        .height(height)
+                        .clipToBounds()
+                        .widgetGestures(frame = { frame }, onLongPress = LocalEditPage.current),
                 onRelease = { widgets.releaseView() },
                 update = { it.drawWith(filter) }
             )
 
-            DataResult.Missing, DataResult.Invalid -> QuietLine(stringResource(R.string.widget_unreadable), modifier)
+            // Its app was uninstalled or disabled.
+            DataResult.Missing -> SetupLine(stringResource(R.string.widget_gone), modifier)
+
+            DataResult.Invalid -> QuietLine(stringResource(R.string.widget_unreadable), modifier)
         }
     }
 

@@ -20,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 import org.robolectric.annotation.Resetter
 import org.robolectric.shadows.ShadowAppWidgetHost
 import org.robolectric.util.ReflectionHelpers
@@ -27,6 +28,9 @@ import org.robolectric.util.ReflectionHelpers
 /** The system's side of a widget host, which Robolectric only has in part: the reserved numbers and the drawing. */
 @Implements(AppWidgetHost::class)
 class FakeWidgetHost : ShadowAppWidgetHost() {
+    @RealObject
+    private lateinit var host: AppWidgetHost
+
     @Implementation
     override fun allocateAppWidgetId(): Int = (++last).also(ids::add)
 
@@ -55,6 +59,7 @@ class FakeWidgetHost : ShadowAppWidgetHost() {
     override fun startListening() {
         super.startListening()
         listening = true
+        current = host
     }
 
     @Implementation
@@ -81,7 +86,17 @@ class FakeWidgetHost : ShadowAppWidgetHost() {
         val content = mutableMapOf<String, RemoteViews>()
         var listening = false
         var clears = 0
+
+        /** The last one that listened. */
+        private var current: AppWidgetHost? = null
         private var last = 0
+
+        /** As the system does after an app with widgets was installed, uninstalled or disabled. */
+        fun tellProvidersChanged() {
+            if (listening) {
+                ReflectionHelpers.callInstanceMethod<Unit>(checkNotNull(current), "onProvidersChanged")
+            }
+        }
 
         @Resetter
         @JvmStatic
@@ -90,6 +105,7 @@ class FakeWidgetHost : ShadowAppWidgetHost() {
             content.clear()
             listening = false
             clears = 0
+            current = null
             last = 0
         }
     }
@@ -131,4 +147,16 @@ fun installWidget(packageName: String, appLabel: String, text: String, color: In
             setInt(android.R.id.text1, "setBackgroundColor", color)
             setOnClickPendingIntent(android.R.id.text1, tap)
         }
+}
+
+/** Uninstalls or disables the app of the widget in [id]. The system forgets the widget at once. */
+fun removeWidgetApp(id: Int) {
+    val context = ApplicationProvider.getApplicationContext<Application>()
+    val manager = shadowOf(AppWidgetManager.getInstance(context))
+    val gone = AppWidgetManager.getInstance(context).getAppWidgetInfo(id)
+    manager.removeInstalledProvider(gone)
+    // Robolectric has no way to forget a widget.
+    ReflectionHelpers.getField<MutableMap<Int, *>>(manager, "widgetInfos").remove(id)
+    FakeWidgetHost.ids -= id
+    FakeWidgetHost.tellProvidersChanged()
 }
