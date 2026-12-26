@@ -81,7 +81,7 @@ class ClockModuleTest {
         compose.setContent {
             val pages = listOf(Page("1", modules = listOf(ModuleInstance("clock_1", "clock", settings))), Page("2"))
             BreuTheme(darkTheme = darkTheme) {
-                NavigationHost(layout ?: Layout(pages = pages), registry, pageId, { pageId = it }, {})
+                NavigationHost(layout ?: Layout(pages = pages), registry, pageId, { pageId = it }, {}, {})
             }
         }
     }

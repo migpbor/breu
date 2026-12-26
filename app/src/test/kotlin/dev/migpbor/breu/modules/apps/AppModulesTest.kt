@@ -133,7 +133,7 @@ class AppModulesTest {
         val layout = Layout(pages = listOf(first) + (2..pages).map { Page("$it") })
         val registry = modules(context)
         compose.setContent {
-            BreuTheme(darkTheme = darkTheme) { NavigationHost(layout, registry, null, {}, {}) }
+            BreuTheme(darkTheme = darkTheme) { NavigationHost(layout, registry, null, {}, {}, {}) }
         }
     }
 
@@ -226,7 +226,7 @@ class AppModulesTest {
         compose.setContent {
             BreuTheme {
                 Column {
-                    ModuleSettingsForm(PlacedModule(instance, module), onMove = null) { change ->
+                    ModuleSettingsForm(PlacedModule(instance, module), onSetUp = {}, onMove = null) { change ->
                         instance = instance.copy(settings = change(instance.settings))
                     }
                 }

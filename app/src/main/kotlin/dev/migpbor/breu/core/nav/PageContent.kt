@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -16,13 +17,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.LocalStartSetup
+import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 
 /** The modules of one page, top to bottom, or one quiet line when there is none to show. */
 @Composable
-internal fun PageContent(modules: List<PlacedModule>, modifier: Modifier = Modifier) {
+internal fun PageContent(
+    modules: List<PlacedModule>,
+    onSetUp: (ModuleInstance) -> Unit,
+    modifier: Modifier = Modifier
+) {
     if (modules.isEmpty()) {
         Box(modifier = modifier.padding(Spacing.large), contentAlignment = Alignment.Center) {
             Text(
@@ -35,7 +42,11 @@ internal fun PageContent(modules: List<PlacedModule>, modifier: Modifier = Modif
     } else {
         ModuleColumn(modifier = modifier) {
             modules.forEach { (instance, module) ->
-                key(instance.id) { Box { module.Content(instance.settings, Modifier.fillMaxWidth()) } }
+                key(instance.id) {
+                    CompositionLocalProvider(LocalStartSetup provides { onSetUp(instance) }) {
+                        Box { module.Content(instance.settings, Modifier.fillMaxWidth()) }
+                    }
+                }
             }
         }
     }

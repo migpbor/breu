@@ -131,6 +131,7 @@ class EditScreenTest {
                     }
                 },
                 onRequestPermissions = { asked = it },
+                onSetUp = {},
                 onOpenSettings = {},
                 onClose = { closed = true }
             )

@@ -113,7 +113,8 @@ class LayoutFormatTest {
             "clock" to mapOf("show_date" to emptyList())
         )
         val registered = registry.modules.associate { module ->
-            module.id to module.settings.associate { it.key to it.options() }
+            val answers = module.setup?.answers.orEmpty().associate { it.key to emptyList<String>() }
+            module.id to module.settings.associate { it.key to it.options() } + answers
         }
         assertEquals(expected, registered)
     }

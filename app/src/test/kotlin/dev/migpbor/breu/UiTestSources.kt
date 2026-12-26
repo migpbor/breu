@@ -20,7 +20,7 @@ object UiTestSources {
 }
 
 /** The app that every test starts, set in `robolectric.properties`. */
-class UiTestApplication : BreuApplication() {
+open class UiTestApplication : BreuApplication() {
     override val sourceDispatcher
         get() = UiTestSources.dispatcher
 }

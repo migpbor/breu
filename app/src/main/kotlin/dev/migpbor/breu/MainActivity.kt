@@ -10,17 +10,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.migpbor.breu.core.edit.EditScreen
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.LayoutEditor
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.core.setup.SetupScreen
+import dev.migpbor.breu.core.setup.SetupState
 import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.SettingsScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -31,6 +39,10 @@ class MainActivity : ComponentActivity() {
     private val layoutStore by lazy { (application as BreuApplication).layoutStore }
     private val saveScope by lazy { (application as BreuApplication).saveScope }
     private val modules by lazy { (application as BreuApplication).modules }
+    private val editor by lazy { LayoutEditor(layoutStore, modules) }
+    private val setup by lazy {
+        SetupState(modules, saveScope, openScreen = { it.open(this, SETUP_REQUEST) }, change = ::save)
+    }
     private val home = HomeState()
     private var isHomeApp by mutableStateOf(true)
 
@@ -50,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         savedInstanceState?.let(home::restore)
+        savedInstanceState?.getString(SETUP_KEY)?.let(setup::restore)
         // The theme is in the layout, so nothing is drawn until it is read.
         window.holdFirstFrameUntil { layout != null }
         lifecycleScope.launch {
@@ -75,7 +88,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Launcher(layout: Layout) {
+        // Going back from a setup returns to the same module's settings, but edit mode always starts on the page.
+        val editState = rememberSaveableStateHolder()
+        if (!home.editing) SideEffect { editState.removeState(EDIT_MODE_KEY) }
+        val inSetup = setup.moduleIn(layout)
         when {
+            inSetup != null -> SetupScreen(inSetup, setup, saveFailures)
+
             home.settingsOpen -> {
                 BackHandler(onBack = home::close)
                 SettingsScreen(
@@ -91,21 +110,24 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            home.editing -> EditScreen(
-                layout = layout,
-                registry = modules,
-                pageId = home.pageId,
-                saveFailures = saveFailures,
-                layoutWasReset = layoutWasReset,
-                onDismissReset = ::dismissReset,
-                onChange = ::change,
-                onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
-                onOpenSettings = {
-                    saveFailures = 0
-                    home.openSettings()
-                },
-                onClose = home::close
-            )
+            home.editing -> editState.SaveableStateProvider(EDIT_MODE_KEY) {
+                EditScreen(
+                    layout = layout,
+                    registry = modules,
+                    pageId = home.pageId,
+                    saveFailures = saveFailures,
+                    layoutWasReset = layoutWasReset,
+                    onDismissReset = ::dismissReset,
+                    onChange = ::change,
+                    onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
+                    onSetUp = ::startSetup,
+                    onOpenSettings = {
+                        saveFailures = 0
+                        home.openSettings()
+                    },
+                    onClose = home::close
+                )
+            }
 
             else -> NavigationHost(
                 layout = layout,
@@ -115,7 +137,8 @@ class MainActivity : ComponentActivity() {
                 onEdit = {
                     saveFailures = 0
                     home.edit(layout.pages.getOrNull(layout.indexOfPage(home.pageId))?.id)
-                }
+                },
+                onSetUp = ::startSetup
             )
         }
     }
@@ -123,6 +146,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            setup.cancel()
             home.goHome()
             modules.modules.forEach { it.onHome() }
         }
@@ -136,17 +160,39 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         home.save(outState)
+        outState.putString(SETUP_KEY, setup.save())
     }
 
-    private fun change(change: (Layout) -> Layout, onFailed: () -> Unit = {}) {
-        saveScope.launch {
-            if (layoutStore.update(change)) {
-                saveFailures = 0
-            } else {
-                saveFailures++
-                onFailed()
-            }
+    // The newer way to get a result takes only intents, and the system starts some setup screens by itself.
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SETUP_REQUEST) {
+            setup.onScreenClosed(ScreenResult(accepted = resultCode == RESULT_OK, uri = data?.dataString))
         }
+    }
+
+    private fun change(change: (Layout) -> Layout, onFailed: () -> Unit = {}) =
+        save(change) { saved -> if (!saved) onFailed() }
+
+    private fun save(change: (Layout) -> Layout, onEnd: (saved: Boolean) -> Unit) {
+        saveScope.launch {
+            val added = editor.update(change)
+            if (added != null) saveFailures = 0 else saveFailures++
+            onEnd(added != null)
+            added?.forEach { startSetupOfNew(it) }
+        }
+    }
+
+    private fun startSetup(instance: ModuleInstance) {
+        saveFailures = 0
+        setup.start(instance)
+    }
+
+    /** Does nothing if the user has already left edit mode. */
+    private suspend fun startSetupOfNew(placed: PlacedModule) {
+        if (placed.module.setup?.startsWhenAdded() == true && home.editing) startSetup(placed.instance)
     }
 
     private fun dismissReset() {
@@ -159,5 +205,13 @@ class MainActivity : ComponentActivity() {
         } catch (e: ActivityNotFoundException) {
             Log.w("Breu", "This device has no screen to choose the Home app", e)
         }
+    }
+
+    private companion object {
+        const val SETUP_KEY = "setup"
+        const val EDIT_MODE_KEY = "editing"
+
+        /** Below the codes that the registered requests above use. */
+        const val SETUP_REQUEST = 1
     }
 }

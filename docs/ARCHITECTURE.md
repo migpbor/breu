@@ -12,6 +12,7 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | --- | --- |
 | `core.module` | Module contract, module registry, layout model and layout store |
 | `core.nav` | Navigation host: renders the layout as swipeable pages or bottom tabs |
+| `core.setup` | Runs a module’s setup: shows its steps, opens system screens, survives a restart of the launcher |
 | `core.edit` | Edit mode: add, remove, drag modules; opens each module’s settings; create, delete, rename and reorder pages, and move modules between them |
 | `ui.theme` | Grayscale tokens only (dark and light), fonts, sizes; a color policy decides where covers, icons and images may show color |
 | `ui.settings` | App settings screen: navigation style, theme, Home app |
@@ -28,6 +29,16 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 ## Module contract
 
 Every feature on screen is a module. A module declares an id, a display name, a one-line description, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), the permissions it needs, and one Composable that renders it inside the space its page gives. It can also react to the Home button, as the search module does to clear its text.
+
+A module can also declare a **setup** (`ModuleSetup`), for what it must ask before it can work, such as a widget or a folder:
+
+- **Start.** It starts right after the user adds the module, unless the module says that a shared answer already exists. A module that still needs it shows one quiet `SetupLine` on the page, and a tap starts it. This also covers modules of the default layout, which are never added. The module’s settings have a button to start it again.
+- **Steps.** The module draws its own steps in Breu’s setup screen. For a screen of Android or of another app it opens a `SystemScreen`, which a data source creates and which starts itself with the activity and a request code. So a step can be a plain intent or a call such as `AppWidgetHost.startAppWidgetConfigureActivityForResult`. The module gets back whether the user accepted and what was picked, and never starts an activity itself.
+- **Draft.** What the user chose so far is a draft that survives Android closing Breu behind a system screen.
+- **Answer.** An answer of one instance is a `SetupAnswer` saved in that instance’s settings when the setup finishes. An answer that several modules share is saved by their data source instead, and stays when one of them is removed.
+- **Cancel.** Back, Home or Cancel closes the setup without changing the saved answer, and the module frees what the draft had reserved. If the answer cannot be saved, the setup stays open and says so.
+
+**Cleanup** (`onRemoved`) receives the settings of a removed instance and frees what only it used. It runs once, after the removal is saved, for a removed module and for each module of a deleted page, and not when a module moves to another page. If Android stops the app between the save and the cleanup, the cleanup does not run later, so a data source that reserves something in the system should also be able to find leftovers.
 
 The layout is a serializable tree, layout → pages or tabs → module instances with their settings, saved in DataStore and exported as JSON. Modules never import each other; they share data only through `data.*` repositories (for example, the calendar module reads dated tasks from the tasks repository). Adding a feature means adding a module and registering it, never editing the home screen.
 
