@@ -16,12 +16,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.takahirom.roborazzi.captureRoboImage
 import dev.migpbor.breu.R
+import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.DefaultLayout
@@ -201,8 +200,7 @@ class EditScreenTest {
         compose.runOnIdle { assertTrue(closed) }
     }
 
-    private fun capture(name: String, theme: String) =
-        compose.onRoot().captureRoboImage("src/test/screenshots/edit_${name}_$theme.png")
+    private fun capture(name: String, theme: String) = compose.captureScreen("edit_${name}_$theme")
 
     /** One module is being dragged. */
     private fun capturePage(theme: String) {

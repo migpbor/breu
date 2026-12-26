@@ -33,7 +33,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.takahirom.roborazzi.captureRoboImage
+import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.DefaultLayout
@@ -107,7 +107,7 @@ class NavigationHostTest {
     private fun showModules(vararg ids: String) =
         show(Layout(pages = listOf(Page("1", modules = ids.map { ModuleInstance(it, it) }))))
 
-    private fun capture(name: String) = compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    private fun capture(name: String) = compose.captureScreen(name)
 
     private val tabs = DefaultLayout.copy(navigation = NavigationStyle.Tabs)
 

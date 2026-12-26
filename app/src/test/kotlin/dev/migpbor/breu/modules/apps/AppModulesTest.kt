@@ -17,7 +17,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
@@ -26,7 +25,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.takahirom.roborazzi.captureRoboImage
+import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
@@ -126,7 +125,7 @@ class AppModulesTest {
         compose.onNodeWithText(app.label).run { if (app.label in labels) assertIsDisplayed() else assertDoesNotExist() }
     }
 
-    private fun capture(name: String) = compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    private fun capture(name: String) = compose.captureScreen(name)
 
     private fun captureStyle(style: AppStyle, darkTheme: Boolean) {
         val theme = if (darkTheme) "dark" else "light"

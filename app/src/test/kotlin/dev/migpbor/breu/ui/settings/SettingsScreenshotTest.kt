@@ -1,9 +1,8 @@
 package dev.migpbor.breu.ui.settings
 
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.github.takahirom.roborazzi.captureRoboImage
+import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Rule
@@ -44,6 +43,6 @@ class SettingsScreenshotTest {
                 )
             }
         }
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        compose.captureScreen(name)
     }
 }
