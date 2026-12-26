@@ -2,7 +2,7 @@
 # Take issues from code to merge without supervision.
 # Usage: scripts/autopilot.sh <issue> [<issue>...]
 # Claude writes each PR, CI and Gemini gate it, and only this script merges.
-# It stops at the first issue that does not pass after three rounds of fixes.
+# It stops at the first issue that does not pass after three rounds of fixes, or when CI keeps failing on main.
 set -euo pipefail
 
 [ $# -gt 0 ] || { echo "usage: scripts/autopilot.sh <issue> [<issue>...]" >&2; exit 1; }
@@ -20,6 +20,8 @@ state="$(git rev-parse --absolute-git-dir)/autopilot"
 report="$state/report.md"
 poll="${AUTOPILOT_POLL:-20}"
 retry_wait="${AUTOPILOT_RETRY_WAIT:-600}"
+# Seconds to wait for CI on main: a run and its rerun take up to 30 minutes each, plus time in the queue.
+main_limit="${AUTOPILOT_MAIN_LIMIT:-5400}"
 mkdir -p "$state"
 
 rules="Nobody is watching this run, so do not ask questions. \
@@ -54,6 +56,39 @@ wait_for_ci() {
     if gh pr checks "$1" 2>&1 | grep -q 'no checks reported'; then sleep "$poll"; else break; fi
   done
   gh pr checks "$1" --watch > /dev/null 2>&1
+}
+
+# Return once CI passed on the latest commit of main. Rerun a failed run once; stop if it fails again or takes too long.
+wait_for_main() {
+  local sha run id attempt status conclusion url rerun="" seen="" deadline=$((SECONDS + main_limit))
+  say "Checking CI on main"
+  while :; do
+    # A failed request counts as "not known yet", so a short network problem does not stop the run.
+    sha="$(git ls-remote origin refs/heads/main | cut -f 1)" || sha=""
+    run=""
+    [ -z "$sha" ] || run="$(gh api \
+      "repos/{owner}/{repo}/actions/workflows/ci.yml/runs?head_sha=$sha&branch=main&event=push&per_page=1" \
+      --jq '.workflow_runs[0] // empty | "\(.id) \(.run_attempt) \(.status) \(.conclusion) \(.html_url)"')" || run=""
+    read -r id attempt status conclusion url <<< "$run"
+    if [ -z "$run" ]; then
+      seen="no CI run found for commit ${sha:-unknown}"
+    elif [ "$status" != completed ]; then
+      seen="$url is $status"
+    elif [ "$conclusion" = success ]; then
+      say "CI passed on main"
+      return 0
+    elif [ "$attempt" -gt 1 ]; then
+      stop "main is broken: CI failed again after a rerun, see $url. Fix main, then start the autopilot again."
+    elif [ "$rerun" != "$id" ]; then
+      say "CI failed on main ($conclusion), running it once more: $url"
+      # A cancelled run may have no failed jobs, so fall back to the whole run.
+      gh run rerun "$id" --failed || gh run rerun "$id" || stop "could not rerun CI on main, see $url"
+      rerun="$id"
+      seen="$url was started again"
+    fi
+    [ "$SECONDS" -lt "$deadline" ] || stop "CI on main did not finish in $main_limit seconds: $seen"
+    sleep "$poll"
+  done
 }
 
 # Print the review. Fail when Gemini gave no complete answer.
@@ -163,6 +198,7 @@ Run ./gradlew check, then push to the same branch." || stop "#$n: Claude ended w
   done
   [ -n "$passed" ] || stop "#$n: PR #$pr still has problems after three fixes"
 
+  wait_for_main
   title="$(gh pr view "$pr" --json title --jq .title)"
   branch="$(gh pr view "$pr" --json headRefName --jq .headRefName)"
   gh pr merge "$pr" --squash --match-head-commit "$sha" --subject "$title (#$pr)" --body "Closes #$n" \
@@ -173,5 +209,6 @@ Run ./gradlew check, then push to the same branch." || stop "#$n: Claude ended w
   echo "- #$n merged: $title (PR #$pr)" >> "$report"
 done
 
+wait_for_main
 say "Done. Report: $report"
 cat "$report"

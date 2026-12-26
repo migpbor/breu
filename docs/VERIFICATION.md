@@ -16,6 +16,8 @@ No PR merges unless every automated gate is green and the owner has checked the 
 
 GitHub may not enforce these gates on a private repository, so treat a red or missing check as a hard stop: do not merge.
 
+CI also runs on main after each merge. Before it merges a PR, and once at the end of a run, `scripts/autopilot.sh` waits for CI to pass on the latest commit of main. It reruns a failed run once and stops if that fails too, or if CI does not finish within a time limit. The next issue may be written while main is being checked.
+
 ## Battery check
 
 At the end of every phase, the owner runs the optimized, non-debuggable build (`./gradlew installOptimized`, signed with the debug key, so it installs over the debug build and keeps the layout) as the only launcher for 24 hours with the default layout and reads Android’s battery screen plus `adb shell dumpsys batterystats` for the app: wakeups, wake locks and background jobs. A phase does not pass its gate if the launcher is above 1% of daily use or shows wakeups the spec does not allow.
