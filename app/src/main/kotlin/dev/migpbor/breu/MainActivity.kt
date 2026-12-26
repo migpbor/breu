@@ -2,14 +2,11 @@ package dev.migpbor.breu
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.runtime.Composable
@@ -21,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.migpbor.breu.core.edit.EditScreen
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.SettingsScreen
@@ -49,20 +47,25 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         savedInstanceState?.let(home::restore)
-        val darkBars = SystemBarStyle.dark(Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = darkBars, navigationBarStyle = darkBars)
+        // The theme is in the layout, so nothing is drawn until it is read.
+        window.holdFirstFrameUntil { layout != null }
         lifecycleScope.launch {
             // Collects again on every start, because the flow ends when the file cannot be read.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { layoutStore.wasReset.collect { layoutWasReset = it } }
-                layoutStore.layout.collect { layout = it }
+                layoutStore.layout.collect {
+                    if (it.theme != layout?.theme) showTheme(it.theme)
+                    layout = it
+                }
             }
         }
         setContent {
             // The settings and edit mode have their own, which come first. Without this one, Android may close the
             // launcher and build it again.
             BackHandler(onBack = home::openFirstPage)
-            BreuTheme { layout?.let { Launcher(it) } }
+            layout?.let {
+                BreuTheme(darkTheme = it.theme == ThemeStyle.Dark) { Launcher(it) }
+            }
         }
     }
 
@@ -74,6 +77,8 @@ class MainActivity : ComponentActivity() {
                 SettingsScreen(
                     navigation = layout.navigation,
                     onNavigationChange = { style -> change({ it.copy(navigation = style) }) },
+                    theme = layout.theme,
+                    onThemeChange = { style -> change({ it.copy(theme = style) }) },
                     saveFailed = saveFailed,
                     layoutWasReset = layoutWasReset,
                     onDismissReset = ::dismissReset,

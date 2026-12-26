@@ -24,7 +24,7 @@ class LayoutTest {
     }
 
     @Test
-    fun jsonAlwaysHoldsTheVersion() = assertTrue("\"version\":1" in Layout().toJson())
+    fun jsonAlwaysHoldsTheVersion() = assertTrue("\"version\":${Layout.CURRENT_VERSION}" in Layout().toJson())
 
     @Test
     fun pageNameIsOptional() {
@@ -35,7 +35,7 @@ class LayoutTest {
     @Test
     fun unknownKeysAndValuesDoNotFail() {
         val json = """{"version":1,"navigation":"Carousel","future":1,"pages":[{"id":"1","modules":[],"color":2}]}"""
-        assertEquals(Layout(pages = listOf(Page("1"))), Layout.fromJson(json))
+        assertEquals(Layout(version = 1, pages = listOf(Page("1"))), Layout.fromJson(json))
     }
 
     @Test

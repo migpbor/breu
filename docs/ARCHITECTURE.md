@@ -14,7 +14,7 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | `core.nav` | Navigation host: renders the layout as swipeable pages or bottom tabs |
 | `core.edit` | Edit mode: add, remove, drag modules; opens each module’s settings |
 | `ui.theme` | Grayscale tokens only (dark and light), fonts, sizes; a color policy decides where covers, icons and images may show color |
-| `ui.settings` | App settings screen: navigation style, Home app |
+| `ui.settings` | App settings screen: navigation style, theme, Home app |
 | `modules.apps` | App list, search and favorites modules |
 | `modules.reading` | Current book, recent books, later highlights, stats and goal modules |
 | `modules.clock` | Clock and date module |

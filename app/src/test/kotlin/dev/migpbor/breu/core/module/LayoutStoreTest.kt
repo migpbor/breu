@@ -165,15 +165,15 @@ class LayoutStoreTest {
     }
 
     /** Has a field that this version does not know and drops when it saves. */
-    private fun newerLayout(theme: String) =
-        """{"version":99,"theme":"$theme","navigation":"Tabs","pages":[{"id":"1","modules":[""" +
+    private fun newerLayout(future: String) =
+        """{"version":99,"future":"$future","navigation":"Tabs","pages":[{"id":"1","modules":[""" +
             """{"id":"a","moduleId":"app_list","settings":{"future":1}}]}]}"""
 
     private fun switchTo(style: NavigationStyle) = withStore { store -> store.update { it.copy(navigation = style) } }
 
     @Test
     fun newerLayoutIsCopiedBeforeTheFirstSaveReplacesIt() {
-        val newer = newerLayout("paper")
+        val newer = newerLayout("one")
         file.writeText(newer)
         withStore { it.layout.first() }
         assertEquals(newer, file.readText())
@@ -186,7 +186,7 @@ class LayoutStoreTest {
 
     @Test
     fun laterSavesKeepTheCopyOfTheNewerLayout() {
-        val newer = newerLayout("paper")
+        val newer = newerLayout("one")
         file.writeText(newer)
         withStore { store ->
             store.update { it.copy(navigation = NavigationStyle.Pages) }
@@ -198,10 +198,10 @@ class LayoutStoreTest {
 
     @Test
     fun layoutSavedAgainByTheNewerVersionIsCopiedAgain() {
-        file.writeText(newerLayout("paper"))
+        file.writeText(newerLayout("one"))
         switchTo(NavigationStyle.Pages)
 
-        val again = newerLayout("dark")
+        val again = newerLayout("two")
         file.writeText(again)
         switchTo(NavigationStyle.Pages)
         assertEquals(again, newerCopy.readText())
@@ -217,7 +217,7 @@ class LayoutStoreTest {
 
     @Test
     fun newerLayoutStaysInPlaceWhenItCannotBeCopied() {
-        val newer = newerLayout("paper")
+        val newer = newerLayout("one")
         file.writeText(newer)
         File(newerCopy, "blocker").apply { parentFile?.mkdirs() }.writeText("")
 
@@ -243,6 +243,17 @@ class LayoutStoreTest {
         switchTo(NavigationStyle.Pages)
         val expected = opened.copy(version = Layout.CURRENT_VERSION, navigation = NavigationStyle.Pages)
         assertEquals(expected, withStore { it.layout.first() })
+    }
+
+    @Test
+    fun choosingTheThemeInAVersionOneLayoutKeepsEverythingElse() {
+        val fixture = checkNotNull(javaClass.getResource("/layout/version_1.json")).readText()
+        file.writeText(fixture)
+
+        assertTrue(withStore { store -> store.update { it.copy(theme = ThemeStyle.Light) } })
+        val expected = Layout.fromJson(fixture).copy(version = 2, theme = ThemeStyle.Light)
+        assertEquals(expected, withStore { it.layout.first() })
+        assertFalse(newerCopy.exists())
     }
 
     @Test

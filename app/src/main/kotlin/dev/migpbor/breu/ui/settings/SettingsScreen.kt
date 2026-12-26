@@ -1,7 +1,9 @@
 package dev.migpbor.breu.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -19,6 +21,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.NavigationStyle
+import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 
@@ -27,6 +30,8 @@ import dev.migpbor.breu.ui.theme.Spacing
 fun SettingsScreen(
     navigation: NavigationStyle,
     onNavigationChange: (NavigationStyle) -> Unit,
+    theme: ThemeStyle,
+    onThemeChange: (ThemeStyle) -> Unit,
     saveFailed: Boolean,
     layoutWasReset: Boolean,
     onDismissReset: () -> Unit,
@@ -49,23 +54,27 @@ fun SettingsScreen(
                 modifier = Modifier.semantics { heading() }
             )
             if (layoutWasReset) DismissibleNote(stringResource(R.string.layout_reset), onDismissReset)
-            Column {
-                Text(
-                    text = stringResource(R.string.navigation),
-                    style = BreuTheme.typography.sectionTitle,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Column(modifier = Modifier.selectableGroup()) {
-                    NavigationStyle.entries.forEach { style ->
-                        Option(
-                            label = stringResource(style.label),
-                            selected = style == navigation,
-                            onSelect = { onNavigationChange(style) }
-                        )
-                    }
+            Section(R.string.navigation) {
+                NavigationStyle.entries.forEach { style ->
+                    Option(
+                        label = stringResource(style.label),
+                        selected = style == navigation,
+                        onSelect = { onNavigationChange(style) }
+                    )
                 }
-                if (saveFailed) Note(stringResource(R.string.save_failed))
             }
+            Section(R.string.theme) {
+                ThemeStyle.entries.forEach { style ->
+                    Option(
+                        label = stringResource(style.label),
+                        selected = style == theme,
+                        onSelect = { onThemeChange(style) },
+                        // Light pixels cost battery on an OLED screen.
+                        note = if (style == ThemeStyle.Light) stringResource(R.string.battery_note) else null
+                    )
+                }
+            }
+            if (saveFailed) Note(stringResource(R.string.save_failed))
             if (!isHomeApp) {
                 Button(onClick = onSetAsHomeApp) { Text(text = stringResource(R.string.set_as_home_app)) }
             }
@@ -73,8 +82,25 @@ fun SettingsScreen(
     }
 }
 
+/** A title and the [options] to choose one from. */
+@Composable
+private fun Section(@StringRes title: Int, options: @Composable ColumnScope.() -> Unit) = Column {
+    Text(
+        text = stringResource(title),
+        style = BreuTheme.typography.sectionTitle,
+        modifier = Modifier.semantics { heading() }
+    )
+    Column(modifier = Modifier.selectableGroup(), content = options)
+}
+
 private val NavigationStyle.label: Int
     get() = when (this) {
         NavigationStyle.Pages -> R.string.navigation_pages
         NavigationStyle.Tabs -> R.string.navigation_tabs
+    }
+
+private val ThemeStyle.label: Int
+    get() = when (this) {
+        ThemeStyle.Dark -> R.string.theme_dark
+        ThemeStyle.Light -> R.string.theme_light
     }
