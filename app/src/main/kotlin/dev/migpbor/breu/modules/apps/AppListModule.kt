@@ -21,6 +21,7 @@ class AppListModule(
 ) : BreuModule {
     override val id = AppAccess.APP_LIST
     override val name = R.string.app_list
+    override val description = R.string.app_list_description
     override val settings = listOf(AppStyle.setting)
     override val permissions = emptySet<String>()
 

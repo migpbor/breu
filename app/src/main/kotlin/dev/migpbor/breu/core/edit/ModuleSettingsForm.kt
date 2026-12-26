@@ -1,0 +1,71 @@
+package dev.migpbor.breu.core.edit
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.settings.Option
+import dev.migpbor.breu.ui.settings.Toggle
+import dev.migpbor.breu.ui.theme.BreuTheme
+
+/** The settings of one placed module, drawn from its schema. */
+@Composable
+internal fun ModuleSettingsForm(
+    placed: PlacedModule,
+    saveFailed: Boolean,
+    onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit
+) {
+    val (instance, module) = placed
+    Text(
+        text = stringResource(module.name),
+        style = BreuTheme.typography.pageTitle,
+        modifier = Modifier.semantics { heading() }
+    )
+    if (module.settings.isEmpty()) Note(stringResource(R.string.no_module_settings))
+    module.settings.forEach { setting ->
+        Column {
+            when (setting) {
+                is Setting.Toggle -> Toggle(
+                    label = stringResource(setting.label),
+                    checked = instance.settings[setting],
+                    onChange = { value -> onChange { it.with(setting, value) } }
+                )
+
+                is Setting.Choice -> Choice(
+                    setting = setting,
+                    selected = instance.settings[setting],
+                    onSelect = { value -> onChange { it.with(setting, value) } }
+                )
+            }
+            if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
+        }
+    }
+    if (saveFailed) Note(stringResource(R.string.save_failed))
+}
+
+@Composable
+private fun Choice(setting: Setting.Choice, selected: String, onSelect: (String) -> Unit) {
+    Text(
+        text = stringResource(setting.label),
+        style = BreuTheme.typography.sectionTitle,
+        modifier = Modifier.semantics { heading() }
+    )
+    Column(modifier = Modifier.selectableGroup()) {
+        setting.options.forEach { option ->
+            Option(
+                label = stringResource(option.label),
+                selected = option.id == selected,
+                onSelect = { onSelect(option.id) }
+            )
+        }
+    }
+}

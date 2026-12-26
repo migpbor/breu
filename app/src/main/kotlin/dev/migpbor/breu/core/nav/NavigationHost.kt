@@ -26,6 +26,8 @@ import dev.migpbor.breu.core.module.NavigationStyle
  * previous one at once, as on an e-ink screen.
  *
  * @param pageId the page to show; the first one when it is null or no longer exists.
+ * @param onEdit starts editing the page on screen. A long press on the dots or on a tab also calls it, because a page
+ * full of apps has no free space: a long press on an app pins it.
  */
 @Composable
 fun NavigationHost(
@@ -33,11 +35,11 @@ fun NavigationHost(
     registry: ModuleRegistry,
     pageId: String?,
     onPageChange: (String) -> Unit,
-    onOpenSettings: () -> Unit,
+    onEdit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val pages = layout.pages
-    val current = pages.indexOfFirst { it.id == pageId }.coerceAtLeast(0)
+    val current = layout.indexOfPage(pageId)
     val goTo = { index: Int -> pages.getOrNull(index)?.let { onPageChange(it.id) } ?: Unit }
     val savedState = rememberSaveableStateHolder()
     val swipeable = layout.navigation == NavigationStyle.Pages
@@ -53,14 +55,28 @@ fun NavigationHost(
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .then(if (swipeable) Modifier.pageSwipe { goTo(current + it) } else Modifier)
-                                .longPress(stringResource(R.string.open_settings), onOpenSettings)
+                                .longPress(stringResource(R.string.edit_page), onEdit)
                     )
                 }
             }
             if (pages.size > 1) {
                 when (layout.navigation) {
-                    NavigationStyle.Pages -> PageDots(count = pages.size, current = current, onSelect = goTo)
-                    NavigationStyle.Tabs -> TabBar(pages = pages, current = current, onSelect = goTo)
+                    NavigationStyle.Pages -> PageDots(
+                        count = pages.size,
+                        current = current,
+                        onSelect = goTo,
+                        modifier = Modifier.longPress(stringResource(R.string.edit_page), onEdit)
+                    )
+
+                    NavigationStyle.Tabs -> TabBar(
+                        pages = pages,
+                        current = current,
+                        onSelect = goTo,
+                        onLongPress = {
+                            goTo(it)
+                            onEdit()
+                        }
+                    )
                 }
             }
         }

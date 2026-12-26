@@ -22,6 +22,7 @@ class FavoritesModule(
 ) : BreuModule {
     override val id = "favorites"
     override val name = R.string.favorites
+    override val description = R.string.favorites_description
     override val settings = listOf(AppStyle.setting)
     override val permissions = emptySet<String>()
 

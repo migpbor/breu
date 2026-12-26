@@ -10,6 +10,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,8 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import dev.migpbor.breu.core.edit.EditScreen
 import dev.migpbor.breu.core.module.Layout
-import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.SettingsScreen
@@ -40,6 +41,9 @@ class MainActivity : ComponentActivity() {
     // onResume reads the new state, so the result itself is not needed.
     private val homeRoleRequest = registerForActivityResult(StartActivityForResult()) {}
 
+    // Each module shows by itself what it cannot do without its permissions.
+    private val permissionRequest = registerForActivityResult(RequestMultiplePermissions()) {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         savedInstanceState?.let(home::restore)
@@ -56,24 +60,40 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Launcher(layout: Layout) {
-        if (home.settingsOpen) {
-            BackHandler { home.settingsOpen = false }
-            SettingsScreen(
-                navigation = layout.navigation,
-                onNavigationChange = ::changeNavigation,
+        when {
+            home.settingsOpen -> {
+                BackHandler(onBack = home::close)
+                SettingsScreen(
+                    navigation = layout.navigation,
+                    onNavigationChange = { style -> change({ it.copy(navigation = style) }) },
+                    saveFailed = saveFailed,
+                    isHomeApp = isHomeApp,
+                    onSetAsHomeApp = ::requestHomeRole
+                )
+            }
+
+            home.editing -> EditScreen(
+                layout = layout,
+                registry = modules,
+                pageId = home.pageId,
                 saveFailed = saveFailed,
-                isHomeApp = isHomeApp,
-                onSetAsHomeApp = ::requestHomeRole
+                onChange = ::change,
+                onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
+                onOpenSettings = {
+                    saveFailed = false
+                    home.openSettings()
+                },
+                onClose = home::close
             )
-        } else {
-            NavigationHost(
+
+            else -> NavigationHost(
                 layout = layout,
                 registry = modules,
                 pageId = home.pageId,
                 onPageChange = { home.pageId = it },
-                onOpenSettings = {
+                onEdit = {
                     saveFailed = false
-                    home.settingsOpen = true
+                    home.edit()
                 }
             )
         }
@@ -94,8 +114,11 @@ class MainActivity : ComponentActivity() {
         home.save(outState)
     }
 
-    private fun changeNavigation(style: NavigationStyle) {
-        lifecycleScope.launch { saveFailed = !layoutStore.update { it.copy(navigation = style) } }
+    private fun change(change: (Layout) -> Layout, onFailed: () -> Unit = {}) {
+        lifecycleScope.launch {
+            saveFailed = !layoutStore.update(change)
+            if (saveFailed) onFailed()
+        }
     }
 
     private fun requestHomeRole() {
