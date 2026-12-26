@@ -26,6 +26,7 @@
     <string name="app_style_gray_icons">Grayscale icons</string>
     <string name="app_style_text">Text only</string>
     <string name="app_style_dots">Text with a colored dot</string>
+    <string name="app_style_gray_dots">Text with a gray dot</string>
     <string name="search_apps">Search apps</string>
     <string name="no_matching_apps">No app with this name.</string>
     <string name="no_apps">No apps to show.</string>

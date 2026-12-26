@@ -25,6 +25,7 @@
     <string name="app_style_gray_icons">Ícones em tons de cinza</string>
     <string name="app_style_text">Só texto</string>
     <string name="app_style_dots">Texto com ponto colorido</string>
+    <string name="app_style_gray_dots">Texto com ponto cinza</string>
     <string name="search_apps">Buscar apps</string>
     <string name="no_matching_apps">Nenhum app com esse nome.</string>
     <string name="no_apps">Nenhum app para mostrar.</string>

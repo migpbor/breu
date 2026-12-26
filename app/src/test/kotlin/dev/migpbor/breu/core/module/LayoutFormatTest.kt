@@ -83,6 +83,18 @@ class LayoutFormatTest {
         )
     }
 
+    @Test
+    fun everySavedStyleShowsTheSameStyle() {
+        val expected = mapOf(
+            "color_icons" to AppStyle.ColorIcons,
+            "gray_icons" to AppStyle.GrayIcons,
+            "text" to AppStyle.TextOnly,
+            "dots" to AppStyle.Dots,
+            "gray_dots" to AppStyle.GrayDots
+        )
+        assertEquals(expected, expected.mapValues { (id, _) -> AppStyle.of(style(id)[AppStyle.setting]) })
+    }
+
     /** Fails when a saved field is added or renamed. Raise the version and add a fixture that holds every field. */
     @Test
     fun theCurrentVersionSavesExactlyTheFieldsOfItsFixture() {
@@ -93,7 +105,7 @@ class LayoutFormatTest {
     /** Add new modules, settings and options here. Never rename or remove one without a migration. */
     @Test
     fun everyModuleIdSettingKeyAndOptionIsKnown() {
-        val style = mapOf("style" to listOf("color_icons", "gray_icons", "text", "dots"))
+        val style = mapOf("style" to listOf("color_icons", "gray_icons", "text", "dots", "gray_dots"))
         val expected = mapOf(
             "app_search" to emptyMap(),
             "favorites" to style,
