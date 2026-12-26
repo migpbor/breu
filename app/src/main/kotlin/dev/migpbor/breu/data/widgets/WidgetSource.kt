@@ -18,10 +18,14 @@ import dev.migpbor.breu.data.SystemScreen
 import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** A widget that an installed app offers. [provider] identifies it. */
@@ -32,13 +36,16 @@ data class Widget(val provider: String, val label: String, val appLabel: String)
  * list is read on [dispatcher]; what is not a suspend function belongs to the main thread. Create only one.
  */
 class WidgetSource(private val context: Context, private val dispatcher: CoroutineDispatcher) {
-    private val host by lazy { Host(context) }
+    private val host by lazy { Host(context, onProvidersChanged = { providerChanges.update { it + 1 } }) }
 
     /** Null on a device without widgets. */
     private val manager: AppWidgetManager? by lazy { AppWidgetManager.getInstance(context) }
 
     /** The numbers this process reserved. A setup or a save on its way may still need one that no layout has. */
     private val reserved: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
+    /** How many times an app with widgets came, went or changed while a slot was listening. */
+    private val providerChanges = MutableStateFlow(0)
 
     /** How many slots are listening, and how many views they hold. The system has only one listener for all. */
     private var listeners = 0
@@ -99,13 +106,16 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
 
     /**
      * Whether the widget in [id] can be shown with [createView]. While it is collected, the system sends what changes
-     * in the widgets. Missing when the widget is gone, for example with its app.
+     * in the widgets. Missing from the moment the widget is gone, for example with its app.
      */
     fun widget(id: Int): Flow<DataResult<Unit>> = flow {
         startListening()
         try {
-            emit(if (manager?.getAppWidgetInfo(id) == null) DataResult.Missing else DataResult.Ok(Unit))
-            awaitCancellation()
+            emitAll(
+                providerChanges
+                    .map { if (manager?.getAppWidgetInfo(id) == null) DataResult.Missing else DataResult.Ok(Unit) }
+                    .distinctUntilChanged()
+            )
         } finally {
             stopListening()
         }
@@ -191,8 +201,11 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
         false
     }
 
-    private class Host(context: Context) : AppWidgetHost(context, HOST_ID) {
+    private class Host(context: Context, private val onProvidersChanged: () -> Unit) :
+        AppWidgetHost(context, HOST_ID) {
         public override fun clearViews() = super.clearViews()
+
+        override fun onProvidersChanged() = onProvidersChanged.invoke()
 
         override fun onCreateView(context: Context, id: Int, info: AppWidgetProviderInfo?) = HostView(context)
     }

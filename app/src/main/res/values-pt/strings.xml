@@ -50,6 +50,7 @@
     <string name="no_widgets">Nenhum widget para mostrar.</string>
     <string name="widgets_unreadable">Não foi possível ler os widgets.</string>
     <string name="widget_unreadable">Não foi possível mostrar o widget.</string>
+    <string name="widget_gone">Widget indisponível. Toque para escolher outro.</string>
     <string name="use_widget">Usar este widget</string>
     <string name="widget_height">Altura</string>
     <string name="widget_height_small">Pequena</string>

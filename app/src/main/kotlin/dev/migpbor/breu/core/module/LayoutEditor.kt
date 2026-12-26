@@ -1,6 +1,6 @@
 package dev.migpbor.breu.core.module
 
-/** Saves what the user changes in the layout, and lets each module that was removed clean up after itself. */
+/** Saves what the user changes in the layout, and lets each module that was removed or changed clean up after itself. */
 class LayoutEditor(private val store: LayoutStore, private val registry: ModuleRegistry) {
     /**
      * Returns the modules that [change] added, or null when it could not be saved. A module that only moved to another
@@ -9,14 +9,19 @@ class LayoutEditor(private val store: LayoutStore, private val registry: ModuleR
     suspend fun update(change: (Layout) -> Layout): List<PlacedModule>? {
         var added = emptyList<ModuleInstance>()
         var removed = emptyList<ModuleInstance>()
+        var reconfigured = emptyList<Pair<ModuleInstance, ModuleInstance>>()
         val saved = store.update { before ->
             change(before).also { after ->
                 added = after.instances.notIn(before)
                 removed = before.instances.notIn(after)
+                val old = before.instances.associateBy { it.id }
+                reconfigured = after.instances.mapNotNull { new -> old[new.id]?.let { it to new } }
+                    .filter { (old, new) -> old.settings != new.settings }
             }
         }
         if (!saved) return null
         removed.forEach { registry.find(it.moduleId)?.onRemoved(it.settings) }
+        reconfigured.forEach { (old, new) -> registry.find(new.moduleId)?.onReconfigured(old.settings, new.settings) }
         return added.mapNotNull(registry::place)
     }
 

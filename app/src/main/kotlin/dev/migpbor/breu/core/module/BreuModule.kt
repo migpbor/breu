@@ -37,6 +37,12 @@ interface BreuModule {
     suspend fun onRemoved(settings: ModuleSettings) = Unit
 
     /**
+     * The settings of an instance changed from [before] to [after], and the change is saved. Frees what only the old
+     * ones used, such as the answer of an earlier setup.
+     */
+    suspend fun onReconfigured(before: ModuleSettings, after: ModuleSettings) = Unit
+
+    /**
      * The launcher opened with no setup in progress, and [inUse] has the settings of every instance of this module.
      * Frees what an earlier run reserved for an instance and none of them uses.
      */

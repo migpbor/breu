@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -18,6 +20,7 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.LocalEditPage
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.NavigationStyle
@@ -45,22 +48,27 @@ fun NavigationHost(
     val current = layout.indexOfPage(pageId)
     val goTo = { index: Int -> pages.getOrNull(index)?.let { onPageChange(it.id) } ?: Unit }
     val savedState = rememberSaveableStateHolder()
+    val currentOnEdit by rememberUpdatedState(onEdit)
+    // Always the same one, because a new one would draw every module again.
+    val editPage = remember { { currentOnEdit() } }
     val swipeable = layout.navigation == NavigationStyle.Pages
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.safeDrawingPadding()) {
             pages.getOrNull(current)?.let { page ->
                 savedState.SaveableStateProvider(page.id) {
-                    PageContent(
-                        modules = registry.resolve(page),
-                        onSetUp = onSetUp,
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .then(if (swipeable) Modifier.pageSwipe { goTo(current + it) } else Modifier)
-                                .longPress(stringResource(R.string.edit_page), onEdit)
-                    )
+                    CompositionLocalProvider(LocalEditPage provides editPage) {
+                        PageContent(
+                            modules = registry.resolve(page),
+                            onSetUp = onSetUp,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .then(if (swipeable) Modifier.pageSwipe { goTo(current + it) } else Modifier)
+                                    .longPress(stringResource(R.string.edit_page), onEdit)
+                        )
+                    }
                 }
             }
             if (pages.size > 1) {

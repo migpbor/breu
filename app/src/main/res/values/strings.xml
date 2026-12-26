@@ -51,6 +51,7 @@
     <string name="no_widgets">No widgets to show.</string>
     <string name="widgets_unreadable">The widgets could not be read.</string>
     <string name="widget_unreadable">The widget could not be shown.</string>
+    <string name="widget_gone">Widget unavailable. Tap to choose another.</string>
     <string name="use_widget">Use this widget</string>
     <string name="widget_height">Height</string>
     <string name="widget_height_small">Small</string>
