@@ -1,5 +1,6 @@
 package dev.migpbor.breu.ui.theme
 
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
@@ -36,8 +37,9 @@ fun BreuTheme(darkTheme: Boolean = true, colorPolicy: ColorPolicy = ColorPolicy(
         CompositionLocalProvider(
             LocalTypography provides Styles,
             LocalColorPolicy provides colorPolicy,
-            // The ripple is an animation; the interface is static by default.
+            // The ripple and the overscroll stretch are animations; the interface is static by default.
             LocalRippleConfiguration provides null,
+            LocalOverscrollFactory provides null,
             content = content
         )
     }

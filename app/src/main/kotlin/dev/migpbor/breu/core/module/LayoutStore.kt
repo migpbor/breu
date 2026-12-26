@@ -56,11 +56,11 @@ class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope
     }
 }
 
-/** The smallest layout that works: one page with the app list. */
+/** Used when the saved layout cannot be read. The smallest one that works: a page with the app list. */
 private val FallbackLayout = Layout().repaired()
 
 private object LayoutSerializer : Serializer<Layout> {
-    override val defaultValue = FallbackLayout
+    override val defaultValue = DefaultLayout
 
     override suspend fun readFrom(input: InputStream): Layout {
         val json = input.readBytes().decodeToString()

@@ -17,7 +17,10 @@ interface BreuModule {
     /** Android runtime permissions, requested when the user adds the module. */
     val permissions: Set<String>
 
-    /** Renders the module inside the space its page gives. */
+    /**
+     * Renders the module inside the space its page gives. The height is always limited, so a module that can grow
+     * past it must scroll by itself.
+     */
     @Composable
     fun Content(settings: ModuleSettings, modifier: Modifier)
 }
