@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.NavigationStyle
+import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +44,8 @@ class SettingsScreenshotTest {
                 SettingsScreen(
                     navigation = NavigationStyle.Pages,
                     onNavigationChange = {},
+                    theme = if (darkTheme) ThemeStyle.Dark else ThemeStyle.Light,
+                    onThemeChange = {},
                     saveFailed = problems,
                     layoutWasReset = layoutWasReset,
                     onDismissReset = {},

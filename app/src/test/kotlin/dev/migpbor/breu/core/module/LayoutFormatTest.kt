@@ -25,11 +25,12 @@ class LayoutFormatTest {
         checkNotNull(javaClass.getResource("/layout/version_$version.json")) { "No fixture for version $version" }
             .readText()
 
-    @Test
-    fun versionOneOpensUnchanged() {
-        val expected = Layout(
+    /** What the fixture of every version holds, apart from the fields added later. */
+    private val expected =
+        Layout(
             version = 1,
             navigation = NavigationStyle.Tabs,
+            theme = ThemeStyle.Dark,
             pages = listOf(
                 Page(
                     "reading",
@@ -53,12 +54,21 @@ class LayoutFormatTest {
                 )
             )
         )
-        val read = Layout.fromJson(fixture(1))
+
+    private fun style(id: String) = ModuleSettings(mapOf("style" to JsonPrimitive(id)))
+
+    private fun assertOpens(expected: Layout, version: Int) {
+        val read = Layout.fromJson(fixture(version))
         assertEquals(expected, read)
         assertEquals(expected, read.repaired())
     }
 
-    private fun style(id: String) = ModuleSettings(mapOf("style" to JsonPrimitive(id)))
+    /** Version 1 had no theme, so it opens dark. */
+    @Test
+    fun versionOneOpensUnchanged() = assertOpens(expected, version = 1)
+
+    @Test
+    fun versionTwoOpensUnchanged() = assertOpens(expected.copy(version = 2, theme = ThemeStyle.Light), version = 2)
 
     @Test
     fun versionOneShowsTheSameModulesAndStyles() {

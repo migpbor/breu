@@ -6,6 +6,9 @@
     <string name="navigation">Navigation</string>
     <string name="navigation_pages">Swipeable pages</string>
     <string name="navigation_tabs">Bottom tabs</string>
+    <string name="theme">Theme</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_light">Light</string>
     <string name="save_failed">The change could not be saved.</string>
     <string name="layout_reset">The layout was reset. Tap to dismiss.</string>
     <string name="empty_page">Nothing here yet. Touch and hold to add modules.</string>

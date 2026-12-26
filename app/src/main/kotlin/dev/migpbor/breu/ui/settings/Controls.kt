@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,10 +25,15 @@ import androidx.compose.ui.semantics.Role
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 
-/** One of several values. Material's radio button animates, so its mark is drawn here. */
+/**
+ * One of several values. Material's radio button animates, so its mark is drawn here.
+ *
+ * @param note a quiet line below the label.
+ */
 @Composable
-internal fun Option(label: String, selected: Boolean, onSelect: () -> Unit) = MarkedRow(
+internal fun Option(label: String, selected: Boolean, onSelect: () -> Unit, note: String? = null) = MarkedRow(
     label = label,
+    note = note,
     marked = selected,
     shape = CircleShape,
     modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
@@ -60,7 +66,7 @@ internal fun DismissibleNote(text: String, onDismiss: () -> Unit) = Box(
 }
 
 @Composable
-private fun MarkedRow(label: String, marked: Boolean, shape: Shape, modifier: Modifier) {
+private fun MarkedRow(label: String, marked: Boolean, shape: Shape, modifier: Modifier, note: String? = null) {
     val ink = MaterialTheme.colorScheme.onBackground
     Row(
         modifier =
@@ -78,6 +84,9 @@ private fun MarkedRow(label: String, marked: Boolean, shape: Shape, modifier: Mo
         ) {
             if (marked) Box(Modifier.size(Spacing.small).background(ink, shape))
         }
-        Text(text = label, style = BreuTheme.typography.body)
+        Column {
+            Text(text = label, style = BreuTheme.typography.body)
+            if (note != null) Note(note)
+        }
     }
 }

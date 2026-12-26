@@ -14,6 +14,9 @@ object AppAccess {
 @Serializable
 enum class NavigationStyle { Pages, Tabs }
 
+@Serializable
+enum class ThemeStyle { Dark, Light }
+
 /**
  * Everything the user placed on screen. Modules and settings this version does not know stay in it. Fields it does not
  * know are dropped, so [LayoutStore] copies a layout from a newer version before it saves over it.
@@ -23,6 +26,8 @@ data class Layout(
     /** The version that saved it, which can be older or newer than [CURRENT_VERSION]. */
     val version: Int = CURRENT_VERSION,
     val navigation: NavigationStyle = NavigationStyle.Pages,
+    /** Not saved before version 2, when every layout was dark. */
+    val theme: ThemeStyle = ThemeStyle.Dark,
     val pages: List<Page> = emptyList()
 ) {
     val hasAppAccess: Boolean
@@ -55,7 +60,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 1
+        const val CURRENT_VERSION = 2
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)
