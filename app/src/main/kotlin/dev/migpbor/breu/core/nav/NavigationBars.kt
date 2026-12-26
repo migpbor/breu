@@ -2,14 +2,18 @@ package dev.migpbor.breu.core.nav
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -17,9 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -29,11 +35,13 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.DefaultPages
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
+import kotlin.math.ceil
 
 /** Shows which page is open. Screen readers also change the page here, since they take over the swipe. */
 @Composable
@@ -68,7 +76,10 @@ internal fun PageDots(count: Int, current: Int, onSelect: (Int) -> Unit, modifie
     }
 }
 
-/** Material's navigation bar animates the selection, so this one is drawn here. */
+/**
+ * Material's navigation bar animates the selection, so this one is drawn here. The tabs share the width of the screen.
+ * When there are too many for that, the bar scrolls and keeps the current one in sight.
+ */
 @Composable
 internal fun TabBar(
     pages: List<Page>,
@@ -76,15 +87,25 @@ internal fun TabBar(
     onSelect: (Int) -> Unit,
     onLongPress: (Int) -> Unit,
     modifier: Modifier = Modifier
-) {
-    Row(modifier = modifier.fillMaxWidth().selectableGroup()) {
+) = BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    val tabWidth = maxOf(maxWidth / pages.size, MinTabWidth)
+    val scroll = rememberScrollState()
+    with(LocalDensity.current) {
+        val screen = maxWidth.toPx()
+        val tab = tabWidth.toPx()
+        LaunchedEffect(current, tab, screen) {
+            val start = tab * current
+            scroll.scrollTo(scroll.value.coerceIn(ceil(start + tab - screen).toInt(), start.toInt()))
+        }
+    }
+    Row(modifier = Modifier.horizontalScroll(scroll).selectableGroup()) {
         pages.forEachIndexed { index, page ->
             val selected = index == current
             val colors = MaterialTheme.colorScheme
             Column(
                 modifier =
                     Modifier
-                        .weight(1f)
+                        .width(tabWidth)
                         .semantics { this.selected = selected }
                         .combinedClickable(
                             role = Role.Tab,
@@ -110,12 +131,19 @@ internal fun TabBar(
     }
 }
 
+/** Room for a short name. Not a divisor of 360dp, a common width, so that a cut tab shows that the bar scrolls. */
+private val MinTabWidth = 80.dp
+
 @Composable
 private fun Dot(size: Dp, color: Color) = Box(Modifier.size(size).background(color, CircleShape))
 
 /** The name the user gave the page, or a translated one. */
 @Composable
-internal fun Page.label(index: Int): String = name?.takeIf { it.isNotBlank() } ?: when (id) {
+internal fun Page.label(index: Int): String = name?.takeIf { it.isNotBlank() } ?: automaticLabel(index)
+
+/** What the page is called while it has no name. */
+@Composable
+internal fun Page.automaticLabel(index: Int): String = when (id) {
     DefaultPages.READING -> stringResource(R.string.page_reading)
     DefaultPages.APPS -> stringResource(R.string.page_apps)
     DefaultPages.DAY -> stringResource(R.string.page_day)

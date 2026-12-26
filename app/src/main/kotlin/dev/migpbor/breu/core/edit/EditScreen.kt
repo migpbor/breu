@@ -12,12 +12,14 @@ import androidx.compose.ui.Modifier
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.adding
+import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.configuring
+import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.ui.settings.ScreenColumn
 import dev.migpbor.breu.ui.settings.ScreenFrame
 
 /**
- * Changes the modules of one page. Every change is saved at once.
+ * Changes the modules of one page, and the list of pages. Every change is saved at once.
  *
  * @param pageId the page to edit; the first one when it is null or no longer exists.
  * @param saveFailures how many changes in a row could not be saved. One line says so while there are any.
@@ -44,6 +46,9 @@ fun EditScreen(
     val modules = registry.resolve(page)
     var adding by rememberSaveable { mutableStateOf(false) }
     var configuredId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pagesOpen by rememberSaveable { mutableStateOf(false) }
+    var renamedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val renamed = layout.pages.withIndex().find { it.value.id == renamedId }
     val configured = modules.find { it.instance.id == configuredId }
 
     ScreenFrame(saveFailures, modifier) {
@@ -68,6 +73,30 @@ fun EditScreen(
                 }
             }
 
+            renamed != null -> {
+                BackHandler { renamedId = null }
+                EditColumn(screenId = "rename") {
+                    PageNameForm(
+                        page = renamed.value,
+                        index = renamed.index,
+                        onRename = { name -> onChange({ it.renaming(renamed.value.id, name) }, {}) },
+                        onDone = { renamedId = null }
+                    )
+                }
+            }
+
+            pagesOpen -> {
+                BackHandler { pagesOpen = false }
+                EditColumn(screenId = "pages") {
+                    PageList(
+                        pages = layout.pages,
+                        onRename = { renamedId = it },
+                        onAdd = { onChange({ it.addingPage() }, {}) },
+                        onDone = { pagesOpen = false }
+                    )
+                }
+            }
+
             else -> {
                 BackHandler(onBack = onClose)
                 EditColumn(screenId = "page") {
@@ -80,6 +109,7 @@ fun EditScreen(
                         onChange = onChange,
                         onAdd = { adding = true },
                         onConfigure = { configuredId = it },
+                        onOpenPages = { pagesOpen = true },
                         onOpenSettings = onOpenSettings,
                         onClose = onClose
                     )

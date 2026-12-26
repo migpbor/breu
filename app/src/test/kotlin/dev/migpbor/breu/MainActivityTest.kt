@@ -27,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.NavigationStyle
+import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installApp
@@ -272,6 +273,31 @@ class MainActivityTest {
         pressBack()
         compose.onNodeWithContentDescription("Remove Favorites").performClick()
         waitForSaved("Remove") { it.firstPage() == unknown + "app_list_2" }
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun newPageIsInBothNavigationStylesAfterARestart() {
+        editFirstPage()
+        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithText("New page").performClick()
+        waitForText("Page 4")
+        compose.onNodeWithText("Page 4").performClick()
+        compose.onNodeWithContentDescription("Page name").performTextInput("Travel")
+        waitForSaved("Name") { it.pages == DefaultLayout.pages + Page("page_1", name = "Travel") }
+
+        compose.activityRule.scenario.recreate()
+        waitForText("Rename page")
+        for (screen in listOf("New page", "Edit: Reading", "Nothing here yet")) {
+            pressBack()
+            waitForText(screen)
+        }
+        compose.onNodeWithContentDescription("Page 1 of 4").assertIsDisplayed()
+
+        runBlocking { store.update { it.copy(navigation = NavigationStyle.Tabs) } }
+        waitForText("Travel")
+        compose.onNodeWithText("Travel").performClick()
+        compose.onNode(hasText("Travel") and isSelected()).assertIsDisplayed()
     }
 
     /** An earlier save holds the queue, so the edit is still waiting when the screen goes away. */

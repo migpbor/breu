@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -45,6 +46,8 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.addingPage
+import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -148,6 +151,42 @@ class NavigationHostTest {
         pageId = "day"
         show(darkTheme = false)
         capture("navigation_empty_page_light")
+    }
+
+    /** One of the pages has a name that does not fit in a tab. */
+    private val eightPages =
+        (1..5).fold(DefaultLayout) { layout, _ -> layout.addingPage() }
+            .renaming("page_1", "Things to read on the train to work every morning")
+
+    private fun captureEightPages(style: NavigationStyle, theme: String) {
+        pageId = "page_1"
+        show(eightPages.copy(navigation = style), darkTheme = theme == "dark")
+        capture("navigation_eight_${style.name.lowercase()}_$theme")
+    }
+
+    @Test
+    fun eightPagesDark() = captureEightPages(NavigationStyle.Pages, "dark")
+
+    @Test
+    fun eightPagesLight() = captureEightPages(NavigationStyle.Pages, "light")
+
+    @Test
+    fun eightTabsDark() = captureEightPages(NavigationStyle.Tabs, "dark")
+
+    @Test
+    fun eightTabsLight() = captureEightPages(NavigationStyle.Tabs, "light")
+
+    @Test
+    fun currentTabIsInSightWhenTheBarScrolls() {
+        pageId = "page_5"
+        show(eightPages.copy(navigation = NavigationStyle.Tabs))
+        compose.onNodeWithText("Page 8").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithText("Reading").assertIsNotDisplayed()
+
+        compose.runOnIdle { pageId = null }
+        compose.onNodeWithText("Reading").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithText("Page 8").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals("page_5", pageId) }
     }
 
     @Test

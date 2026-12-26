@@ -26,6 +26,13 @@ fun Layout.configuring(instanceId: String, change: (ModuleSettings) -> ModuleSet
     page.copy(modules = page.modules.map { if (it.id == instanceId) it.copy(settings = change(it.settings)) else it })
 }
 
+/** Puts an empty page, with a translated label, at the end. */
+fun Layout.addingPage(): Layout = copy(pages = pages + Page(id = freeId("page", taken = pages.map { it.id })))
+
+/** A blank [name] brings the translated label back. */
+fun Layout.renaming(pageId: String, name: String): Layout =
+    changingPages { if (it.id == pageId) it.copy(name = name.trim().ifEmpty { null }) else it }
+
 private fun Layout.without(instanceId: String): Layout =
     changingPages { page -> page.copy(modules = page.modules.filter { it.id != instanceId }) }
 
