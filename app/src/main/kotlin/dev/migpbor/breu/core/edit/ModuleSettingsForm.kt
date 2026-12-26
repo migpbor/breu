@@ -21,11 +21,13 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 /**
  * The settings of one placed module, drawn from its schema.
  *
+ * @param onSetUp starts the module's setup, which only some modules have.
  * @param onMove opens the choice of another page; null when there is no other, which hides the button.
  */
 @Composable
 internal fun ModuleSettingsForm(
     placed: PlacedModule,
+    onSetUp: () -> Unit,
     onMove: (() -> Unit)?,
     onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit
 ) {
@@ -35,7 +37,7 @@ internal fun ModuleSettingsForm(
         style = BreuTheme.typography.pageTitle,
         modifier = Modifier.semantics { heading() }
     )
-    if (module.settings.isEmpty()) Note(stringResource(R.string.no_module_settings))
+    if (module.settings.isEmpty() && module.setup == null) Note(stringResource(R.string.no_module_settings))
     module.settings.forEach { setting ->
         Column {
             when (setting) {
@@ -54,6 +56,7 @@ internal fun ModuleSettingsForm(
             if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
         }
     }
+    module.setup?.let { TextButton(onClick = onSetUp) { Text(stringResource(it.name)) } }
     if (onMove != null) TextButton(onClick = onMove) { Text(stringResource(R.string.move_to_page)) }
 }
 

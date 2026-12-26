@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.addingPage
@@ -29,6 +30,7 @@ import dev.migpbor.breu.ui.settings.ScreenFrame
  * @param layoutWasReset shows one line about it until the user taps it.
  * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
  * @param onRequestPermissions asks for what a module needs, right after the user adds it.
+ * @param onSetUp starts a module's setup again, from its settings.
  */
 @Composable
 fun EditScreen(
@@ -40,6 +42,7 @@ fun EditScreen(
     onDismissReset: () -> Unit,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
     onRequestPermissions: (Set<String>) -> Unit,
+    onSetUp: (ModuleInstance) -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -86,6 +89,7 @@ fun EditScreen(
                 EditColumn(screenId = "configure") {
                     ModuleSettingsForm(
                         placed = configured,
+                        onSetUp = { onSetUp(configured.instance) },
                         onMove = if (layout.pages.size > 1) ({ choosingPage = true }) else null,
                         onChange = { change -> onChange({ it.configuring(configured.instance.id, change) }, {}) }
                     )

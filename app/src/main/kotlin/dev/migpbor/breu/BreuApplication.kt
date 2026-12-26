@@ -2,6 +2,7 @@ package dev.migpbor.breu
 
 import android.app.Application
 import dev.migpbor.breu.core.module.LayoutStore
+import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.appModules
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
@@ -32,7 +33,8 @@ open class BreuApplication : Application() {
     /** Lives here because a file can only have one store per process. */
     private val favoritesSource by lazy { FavoritesSource(appsSource, File(filesDir, "favorites.json"), sourceScope) }
 
-    val modules by lazy {
+    /** Only the UI tests change it. */
+    open val modules: ModuleRegistry by lazy {
         appModules(appsSource, AppIconSource(this, sourceDispatcher), favoritesSource, ClockSource(this))
     }
 }

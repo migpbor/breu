@@ -3,26 +3,39 @@ package dev.migpbor.breu.core.module
 import androidx.annotation.StringRes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
-/** One entry of a module's settings schema. */
-sealed interface Setting<T> {
+/** A value that a module instance keeps in the layout. */
+sealed interface SavedValue<T> {
     /** Saved in the layout, so it must never change once released. */
     val key: String
 
-    @get:StringRes
-    val label: Int
-
     val default: T
 
-    /** True when the setting can raise battery use, so the settings screen shows the battery note. */
-    val batteryImpact: Boolean
-
-    /** The saved value, or null when it is not valid for this setting. */
+    /** The saved value, or null when it is not valid. */
     fun decode(json: JsonElement): T?
 
     fun encode(value: T): JsonElement
+}
+
+/** What a module's setup saves. Null until the setup is done. The settings screen does not show it. */
+data class SetupAnswer(override val key: String) : SavedValue<String?> {
+    override val default = null
+
+    override fun decode(json: JsonElement): String? = (json as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    override fun encode(value: String?): JsonElement = value?.let(::JsonPrimitive) ?: JsonNull
+}
+
+/** One entry of a module's settings schema. */
+sealed interface Setting<T> : SavedValue<T> {
+    @get:StringRes
+    val label: Int
+
+    /** True when the setting can raise battery use, so the settings screen shows the battery note. */
+    val batteryImpact: Boolean
 
     data class Toggle(
         override val key: String,
@@ -57,12 +70,18 @@ sealed interface Setting<T> {
     data class Option(val id: String, @get:StringRes val label: Int)
 }
 
-/** The values the user changed in one module instance. Anything missing or invalid reads as its default. */
+/** The values the user changed in one module instance, and the answers of its setup. Anything missing or invalid reads as its default. */
 @Serializable
 @JvmInline
 value class ModuleSettings(private val values: Map<String, JsonElement> = emptyMap()) {
-    operator fun <T> get(setting: Setting<T>): T = values[setting.key]?.let(setting::decode) ?: setting.default
+    operator fun <T> get(saved: SavedValue<T>): T = values[saved.key]?.let(saved::decode) ?: saved.default
 
-    fun <T> with(setting: Setting<T>, value: T): ModuleSettings =
-        ModuleSettings(values + (setting.key to setting.encode(value)))
+    fun <T> with(saved: SavedValue<T>, value: T): ModuleSettings =
+        ModuleSettings(values + (saved.key to saved.encode(value)))
+
+    /** Replaces only the [answers] that [from] has. */
+    internal fun withAnswers(answers: List<SetupAnswer>, from: ModuleSettings): ModuleSettings {
+        val keys = answers.map { it.key }.toSet()
+        return ModuleSettings(values + from.values.filterKeys { it in keys })
+    }
 }

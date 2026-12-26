@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.NavigationStyle
 
@@ -28,6 +29,7 @@ import dev.migpbor.breu.core.module.NavigationStyle
  * @param pageId the page to show; the first one when it is null or no longer exists.
  * @param onEdit starts editing the page on screen. A long press on the dots or on a tab also calls it, because a page
  * full of apps has no free space: a long press on an app pins it.
+ * @param onSetUp starts the setup of a module that asks for it on the page.
  */
 @Composable
 fun NavigationHost(
@@ -36,6 +38,7 @@ fun NavigationHost(
     pageId: String?,
     onPageChange: (String) -> Unit,
     onEdit: () -> Unit,
+    onSetUp: (ModuleInstance) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val pages = layout.pages
@@ -50,6 +53,7 @@ fun NavigationHost(
                 savedState.SaveableStateProvider(page.id) {
                     PageContent(
                         modules = registry.resolve(page),
+                        onSetUp = onSetUp,
                         modifier =
                             Modifier
                                 .weight(1f)

@@ -103,7 +103,7 @@ class NavigationHostTest {
         this.layout = layout
         compose.setContent {
             BreuTheme(darkTheme = darkTheme) {
-                NavigationHost(this.layout, registry, pageId, { pageId = it }, { edits++ })
+                NavigationHost(this.layout, registry, pageId, { pageId = it }, { edits++ }, {})
             }
         }
     }
@@ -211,7 +211,7 @@ class NavigationHostTest {
     fun swipeIsMirroredInRightToLeftLanguages() {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                BreuTheme { NavigationHost(layout, registry, pageId, { pageId = it }, {}) }
+                BreuTheme { NavigationHost(layout, registry, pageId, { pageId = it }, {}, {}) }
             }
         }
         compose.onRoot().performTouchInput { swipeRight() }

@@ -21,9 +21,10 @@ class ModuleRegistry(val modules: List<BreuModule>) {
     fun find(moduleId: String): BreuModule? = byId[moduleId]
 
     /** The modules to render on [page], in order. Unknown ones are skipped. */
-    fun resolve(page: Page): List<PlacedModule> = page.modules.mapNotNull { instance ->
-        find(instance.moduleId)?.let { PlacedModule(instance, it) }
-    }
+    fun resolve(page: Page): List<PlacedModule> = page.modules.mapNotNull(::place)
+
+    /** Null when this version does not know the module. */
+    fun place(instance: ModuleInstance): PlacedModule? = find(instance.moduleId)?.let { PlacedModule(instance, it) }
 }
 
 data class PlacedModule(val instance: ModuleInstance, val module: BreuModule)

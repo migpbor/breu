@@ -1,0 +1,27 @@
+package dev.migpbor.breu.core.module
+
+/** Saves what the user changes in the layout, and lets each module that was removed clean up after itself. */
+class LayoutEditor(private val store: LayoutStore, private val registry: ModuleRegistry) {
+    /**
+     * Returns the modules that [change] added, or null when it could not be saved. A module that only moved to another
+     * page was neither added nor removed.
+     */
+    suspend fun update(change: (Layout) -> Layout): List<PlacedModule>? {
+        var added = emptyList<ModuleInstance>()
+        var removed = emptyList<ModuleInstance>()
+        val saved = store.update { before ->
+            change(before).also { after ->
+                added = after.instances.notIn(before)
+                removed = before.instances.notIn(after)
+            }
+        }
+        if (!saved) return null
+        removed.forEach { registry.find(it.moduleId)?.onRemoved(it.settings) }
+        return added.mapNotNull(registry::place)
+    }
+}
+
+private fun List<ModuleInstance>.notIn(layout: Layout): List<ModuleInstance> {
+    val ids = layout.instances.map { it.id }.toSet()
+    return filter { it.id !in ids }
+}

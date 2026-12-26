@@ -21,6 +21,16 @@ interface BreuModule {
     /** Android runtime permissions, requested when the user adds the module. */
     val permissions: Set<String>
 
+    /** What the module asks before it can work, or null when it works at once. */
+    val setup: ModuleSetup?
+        get() = null
+
+    /**
+     * An instance with these [settings] was removed, alone or with its page, and the removal is saved. Frees what only
+     * that instance used. An answer that other modules share stays.
+     */
+    suspend fun onRemoved(settings: ModuleSettings) = Unit
+
     /**
      * The user pressed Home with the launcher on screen. The first page may have been open already, so a module that
      * keeps something the user typed drops it here.
@@ -29,7 +39,7 @@ interface BreuModule {
 
     /**
      * Renders the module inside the space its page gives. The height is always limited, so a module that can grow
-     * past it must scroll by itself.
+     * past it must scroll by itself. While it needs its setup, it shows a [SetupLine].
      */
     @Composable
     fun Content(settings: ModuleSettings, modifier: Modifier)
