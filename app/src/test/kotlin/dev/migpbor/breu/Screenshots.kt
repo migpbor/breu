@@ -16,15 +16,20 @@ import org.robolectric.util.ReflectionHelpers
  * A blank screen fails before it is compared or recorded.
  */
 fun ComposeTestRule.captureScreen(name: String) {
-    redraw()
-    val image = checkNotNull(onRoot().fetchSemanticsNode().fetchImage(RoborazziOptions.RecordOptions())) {
-        "The screen of $name has no size"
-    }
+    val image = screenImage()
     image.flatColor()?.let { color ->
         throw AssertionError("The screenshot $name is blank: every pixel is #%08X".format(color))
     }
     image.captureRoboImage("src/test/screenshots/$name.png")
     image.recycle()
+}
+
+/** What is on the screen now. */
+fun ComposeTestRule.screenImage(): Bitmap {
+    redraw()
+    return checkNotNull(onRoot().fetchSemanticsNode().fetchImage(RoborazziOptions.RecordOptions())) {
+        "The screen has no size"
+    }
 }
 
 /** The color of every pixel, or null when there is more than one color. */

@@ -60,38 +60,56 @@ class AppsSourceTest {
     }
 
     @Test
-    fun anUpdateMakesTheAppANewValue() {
-        install(clock.copy(apkPath = "/data/app/second/base.apk"))
+    fun isMissingWithoutApps() = assertEquals(DataResult.Missing, withSource { it.apps.first() })
 
-        assertEquals(
-            DataResult.Ok(listOf(clock.copy(apkPath = "/data/app/second/base.apk"))),
-            withSource {
-                it.apps.first()
-            }
-        )
+    /** Starts with [clock] and [water], and expects [after] as the only new list once [change] is made. */
+    private fun assertListAfter(vararg after: App, change: () -> Unit) = withSource { source ->
+        install(clock)
+        install(water)
+        val results = Channel<DataResult<List<App>>>(Channel.UNLIMITED)
+        val collector = launch(Dispatchers.IO) { source.apps.collect(results::send) }
+        assertEquals(DataResult.Ok(listOf(water, clock)), results.receive())
+
+        change()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(DataResult.Ok(after.toList()), results.receive())
+
+        collector.cancelAndJoin()
     }
 
     @Test
-    fun isMissingWithoutApps() = assertEquals(DataResult.Missing, withSource { it.apps.first() })
+    fun readsTheListAgainWhenAnAppIsInstalled() {
+        val zoom = App("com.zoom", "com.zoom.Main", "Zoom")
+        assertListAfter(water, clock, zoom) {
+            install(zoom)
+            launcherApps.notifyPackageAdded(zoom.packageName)
+        }
+    }
 
     @Test
-    fun readsTheListAgainWhenAnAppIsInstalledOrRemoved() = withSource { source ->
+    fun readsTheListAgainWhenAnAppIsRemoved() = assertListAfter(clock) { uninstallApp(water) }
+
+    @Test
+    fun anUpdateMakesTheAppANewValue() {
+        val updated = clock.copy(apkPath = "/data/app/second/base.apk")
+        assertListAfter(water, updated) { updateApp(updated) }
+    }
+
+    @Test
+    fun aDisabledAppLeavesTheList() = assertListAfter(clock) { disableApp(water) }
+
+    @Test
+    fun anEnabledAppIsBackInTheList() = withSource { source ->
         install(clock)
+        install(water)
+        disableApp(water)
         val results = Channel<DataResult<List<App>>>(Channel.UNLIMITED)
         val collector = launch(Dispatchers.IO) { source.apps.collect(results::send) }
         assertEquals(DataResult.Ok(listOf(clock)), results.receive())
 
-        install(water)
-        launcherApps.notifyPackageAdded(water.packageName)
+        enableApp(water)
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(DataResult.Ok(listOf(water, clock)), results.receive())
-
-        // Robolectric cannot take an app off the list, so another one shows that the list was read again.
-        val zoom = App("com.zoom", "com.zoom.Main", "Zoom")
-        install(zoom)
-        launcherApps.notifyPackageRemoved("com.other")
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(DataResult.Ok(listOf(water, clock, zoom)), results.receive())
 
         collector.cancelAndJoin()
     }

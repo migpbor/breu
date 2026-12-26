@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.Layout
@@ -37,7 +38,11 @@ import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.disableApp
+import dev.migpbor.breu.data.apps.enableApp
 import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.apps.updateApp
+import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -64,7 +69,7 @@ class AppModulesTest {
     val folder = TemporaryFolder()
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    private val icons = AppIconSource(context)
+    private val icons = AppIconSource(context, UiTestSources.dispatcher)
 
     /** A colored mark on a background. The first is black and white, the last almost as dark as the theme. */
     private val installed = listOf(
@@ -107,8 +112,9 @@ class AppModulesTest {
     ) {
         val settings = ModuleSettings().with(AppStyle.setting, style.id)
         val layout = Layout(pages = listOf(Page("1", modules = moduleIds.map { ModuleInstance(it, it, settings) })))
-        val apps = AppsSource(context)
-        val registry = appModules(apps, icons, FavoritesSource(apps, File(folder.root, "favorites.json")))
+        val scope = UiTestSources.scope()
+        val apps = AppsSource(context, scope)
+        val registry = appModules(apps, icons, FavoritesSource(apps, File(folder.root, "favorites.json"), scope))
         compose.setContent {
             BreuTheme(darkTheme = darkTheme) { NavigationHost(layout, registry, null, {}, {}) }
         }
@@ -271,6 +277,39 @@ class AppModulesTest {
         waitFor("Agenda")
         compose.onNodeWithText("Agenda").performClick()
         compose.onNodeWithText("Agenda").assertIsDisplayed()
+    }
+
+    private fun waitForColor(color: Int) = compose.waitUntil(timeoutMillis = 5_000) {
+        val image = compose.screenImage()
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        image.recycle()
+        color in pixels
+    }
+
+    @Test
+    fun anUpdatedAppShowsItsNewIcon() {
+        val clock = app("Clock")
+        installApp(clock, ColorDrawable(Color.RED))
+        show()
+        waitForColor(Color.RED)
+
+        updateApp(clock.copy(apkPath = "/data/app/second/base.apk"), ColorDrawable(Color.BLUE))
+        waitForColor(Color.BLUE)
+    }
+
+    @Test
+    fun aDisabledAppGoesAwayAndComesBackWhenEnabled() {
+        installApps()
+        show()
+        waitFor("Banco")
+
+        disableApp(app("Banco"))
+        waitForCount("Banco", 0)
+        compose.onNodeWithText("Agenda").assertIsDisplayed()
+
+        enableApp(app("Banco"))
+        waitFor("Banco")
     }
 
     private val pageWithFavorites = arrayOf(AppAccess.APP_SEARCH, "favorites", AppAccess.APP_LIST)

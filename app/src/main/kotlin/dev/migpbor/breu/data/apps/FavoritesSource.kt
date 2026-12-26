@@ -9,9 +9,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -20,12 +18,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The apps the user pinned, saved as JSON in [file]. Create only one per file. */
-class FavoritesSource(
-    apps: AppsSource,
-    file: File,
-    private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-) {
+/** The apps the user pinned, saved as JSON in [file], which is read and written in [scope]. Create only one per file. */
+class FavoritesSource(apps: AppsSource, file: File, private val scope: CoroutineScope) {
     private val dataStore =
         DataStoreFactory.create(serializer = FavoritesSerializer, scope = scope, produceFile = { file })
 

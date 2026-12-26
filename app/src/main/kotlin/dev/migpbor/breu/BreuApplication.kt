@@ -7,16 +7,25 @@ import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import java.io.File
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
-class BreuApplication : Application() {
+open class BreuApplication : Application() {
+    /** Where the sources of the modules read. Only the UI tests change it. */
+    protected open val sourceDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+    private val sourceScope by lazy { CoroutineScope(sourceDispatcher + SupervisorJob()) }
+
     /** Lives here because a file can only have one store per process. */
     val layoutStore by lazy { LayoutStore(File(filesDir, "layout.json")) }
 
     /** Lives here so that every module shares the same list. */
-    val appsSource by lazy { AppsSource(this) }
+    val appsSource by lazy { AppsSource(this, sourceScope) }
 
     /** Lives here because a file can only have one store per process. */
-    private val favoritesSource by lazy { FavoritesSource(appsSource, File(filesDir, "favorites.json")) }
+    private val favoritesSource by lazy { FavoritesSource(appsSource, File(filesDir, "favorites.json"), sourceScope) }
 
-    val modules by lazy { appModules(appsSource, AppIconSource(this), favoritesSource) }
+    val modules by lazy { appModules(appsSource, AppIconSource(this, sourceDispatcher), favoritesSource) }
 }

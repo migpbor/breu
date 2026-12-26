@@ -10,8 +10,6 @@ import android.util.Log
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.platform.AppLauncher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,11 +20,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 
-/** The apps the user can open. Create only one, so that every module shares the same list. */
-class AppsSource(
-    private val context: Context,
-    scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-) {
+/** The apps the user can open, read in [scope]. Create only one, so that every module shares the same list. */
+class AppsSource(private val context: Context, scope: CoroutineScope) {
     /**
      * The apps sorted by label, and a new list when one is installed, updated or removed. The system is only listened to
      * while someone collects. Whoever collects later gets the last list at once, then a new one if it changed meanwhile.
