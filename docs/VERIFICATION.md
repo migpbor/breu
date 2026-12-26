@@ -30,7 +30,7 @@ A `koreader/` test folder holds real-shaped files: `settings.reader.lua`, `histo
 - [ ] Acceptance criteria in the issue checked one by one in the PR description.
 - [ ] UI change: dark and light screenshots attached.
 - [ ] Reviewer agent ran and its blocking comments are resolved.
-- [ ] Owner installed the debug build on the S25 (for phase-level milestones) or approved the screenshots.
+- [ ] Owner installed the debug build on the S25 (for phase-level milestones) or approved the screenshots. In an autopilot run this happens after the merge, before the phase gate.
 
 ## Review layers
 
