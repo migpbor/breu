@@ -1,0 +1,70 @@
+package dev.migpbor.breu.core.module
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** The ids of the modules that reach every app. A layout must always hold at least one of them. */
+object AppAccess {
+    const val APP_LIST = "app_list"
+    const val APP_SEARCH = "app_search"
+
+    val moduleIds = setOf(APP_LIST, APP_SEARCH)
+}
+
+@Serializable
+enum class NavigationStyle { Pages, Tabs }
+
+/** Everything the user placed on screen. Modules this version does not know stay in it, so a downgrade loses nothing. */
+@Serializable
+data class Layout(
+    val version: Int = CURRENT_VERSION,
+    val navigation: NavigationStyle = NavigationStyle.Pages,
+    val pages: List<Page> = emptyList()
+) {
+    val hasAppAccess: Boolean
+        get() = pages.any { page -> page.modules.any { it.moduleId in AppAccess.moduleIds } }
+
+    /** This layout, plus a last page with the app list when nothing else reaches the apps. */
+    fun repaired(): Layout {
+        if (hasAppAccess) return this
+        val module = ModuleInstance(
+            id = freeId(pages.flatMap { it.modules }.map { it.id }),
+            moduleId = AppAccess.APP_LIST
+        )
+        return copy(pages = pages + Page(id = freeId(pages.map { it.id }), modules = listOf(module)))
+    }
+
+    fun toJson(): String = LayoutJson.encodeToString(this)
+
+    companion object {
+        /** Raise it, and add a migration with a test, when a saved layout can no longer be read as it is. */
+        const val CURRENT_VERSION = 1
+
+        /** Throws [IllegalArgumentException] when [json] is not a layout. */
+        fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)
+    }
+}
+
+/** A swipeable page or a tab. */
+@Serializable
+data class Page(
+    val id: String,
+    /** The label the user gave it, if any. */
+    val name: String? = null,
+    val modules: List<ModuleInstance> = emptyList()
+)
+
+/** A module placed on a page, with its own settings. */
+@Serializable
+data class ModuleInstance(val id: String, val moduleId: String, val settings: ModuleSettings = ModuleSettings())
+
+/** Always the same for the same layout, so repairing it again on the next read changes nothing. */
+private fun freeId(taken: List<String>): String =
+    generateSequence(1) { it + 1 }.map { "${AppAccess.APP_LIST}_$it" }.first { it !in taken }
+
+private val LayoutJson =
+    Json {
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
