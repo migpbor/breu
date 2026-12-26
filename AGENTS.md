@@ -55,6 +55,7 @@ Run all gates before saying a task is done.
 - Work only on the issue you were given. Out-of-scope findings go into the PR description under "Follow-ups".
 - Branch name: issue-<number>-<short-slug>. One PR per issue.
 - PR description: what changed, how it was verified, screenshots for UI, follow-ups.
+- App growth never blocks a merge. If the optimized app grows more than 10% compared with main (CI shows a warning), the PR description gives both sizes and explains the growth.
 - Commit messages: Conventional Commits, English, imperative.
 - When reviewing, report only blocking problems; never review your own implementation.
 

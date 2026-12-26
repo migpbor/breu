@@ -12,7 +12,7 @@ No PR merges unless every automated gate is green and the owner has checked the 
 | Unit tests | JUnit, fixture-based | Any test fails |
 | Screenshots | Roborazzi, dark and light | Pixel diff above threshold without a re-record in the PR |
 | Architecture | Konsist rules | A module imports another module or `platform`; network code outside the news module; WorkManager, AlarmManager or wake locks outside the news and tasks modules; a data source throws across a layer |
-| Size | APK size check | Optimized APK grows more than 10% in one PR, compared with main |
+| Size | APK size report | The optimized build fails. Growth is reported and explained, never blocked: CI shows the size on main, the size in the PR and the change, and warns above 10% or when there is no APK of main to compare with |
 
 GitHub may not enforce these gates on a private repository, so treat a red or missing check as a hard stop: do not merge.
 
