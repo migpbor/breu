@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "navigation": "Tabs",
+  "pages": [
+    {
+      "id": "reading",
+      "name": "Leitura",
+      "modules": [
+        { "id": "clock_1", "moduleId": "clock", "settings": {} },
+        { "id": "current_book_1", "moduleId": "current_book", "settings": {} }
+      ]
+    },
+    {
+      "id": "apps",
+      "name": null,
+      "modules": [
+        { "id": "app_search_1", "moduleId": "app_search", "settings": {} },
+        { "id": "favorites_1", "moduleId": "favorites", "settings": { "style": "dots" } },
+        { "id": "app_list_1", "moduleId": "app_list", "settings": { "style": "text" } }
+      ]
+    },
+    {
+      "id": "day",
+      "name": null,
+      "modules": [
+        { "id": "calendar_1", "moduleId": "calendar", "settings": {} },
+        { "id": "tasks_1", "moduleId": "tasks", "settings": {} }
+      ]
+    }
+  ]
+}

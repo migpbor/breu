@@ -1,0 +1,113 @@
+package dev.migpbor.breu.core.module
+
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.BreuApplication
+import dev.migpbor.breu.modules.apps.AppListModule
+import dev.migpbor.breu.modules.apps.AppSearchModule
+import dev.migpbor.breu.modules.apps.AppStyle
+import dev.migpbor.breu.modules.apps.FavoritesModule
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Protects the layouts already saved on phones. The names here are written out on purpose: when one of these tests
+ * fails, add a migration instead of changing the name or the fixture.
+ */
+@RunWith(AndroidJUnit4::class)
+class LayoutFormatTest {
+    private val registry = ApplicationProvider.getApplicationContext<BreuApplication>().modules
+
+    private fun fixture(version: Int) =
+        checkNotNull(javaClass.getResource("/layout/version_$version.json")) { "No fixture for version $version" }
+            .readText()
+
+    @Test
+    fun versionOneOpensUnchanged() {
+        val expected = Layout(
+            version = 1,
+            navigation = NavigationStyle.Tabs,
+            pages = listOf(
+                Page(
+                    "reading",
+                    name = "Leitura",
+                    modules = listOf(
+                        ModuleInstance("clock_1", "clock"),
+                        ModuleInstance("current_book_1", "current_book")
+                    )
+                ),
+                Page(
+                    "apps",
+                    modules = listOf(
+                        ModuleInstance("app_search_1", "app_search"),
+                        ModuleInstance("favorites_1", "favorites", style("dots")),
+                        ModuleInstance("app_list_1", "app_list", style("text"))
+                    )
+                ),
+                Page(
+                    "day",
+                    modules = listOf(ModuleInstance("calendar_1", "calendar"), ModuleInstance("tasks_1", "tasks"))
+                )
+            )
+        )
+        val read = Layout.fromJson(fixture(1))
+        assertEquals(expected, read)
+        assertEquals(expected, read.repaired())
+    }
+
+    private fun style(id: String) = ModuleSettings(mapOf("style" to JsonPrimitive(id)))
+
+    @Test
+    fun versionOneShowsTheSameModulesAndStyles() {
+        val placed = registry.resolve(Layout.fromJson(fixture(1)).pages[1])
+        assertEquals(
+            listOf(AppSearchModule::class, FavoritesModule::class, AppListModule::class),
+            placed.map { it.module::class }
+        )
+        assertEquals(
+            listOf(AppStyle.Dots, AppStyle.TextOnly),
+            placed.drop(1).map { AppStyle.of(it.instance.settings[AppStyle.setting]) }
+        )
+    }
+
+    /** Fails when a saved field is added or renamed. Raise the version and add a fixture that holds every field. */
+    @Test
+    fun theCurrentVersionSavesExactlyTheFieldsOfItsFixture() {
+        val saved = fixture(Layout.CURRENT_VERSION)
+        assertEquals(Json.parseToJsonElement(saved), Json.parseToJsonElement(Layout.fromJson(saved).toJson()))
+    }
+
+    /** Add new modules, settings and options here. Never rename or remove one without a migration. */
+    @Test
+    fun everyModuleIdSettingKeyAndOptionIsKnown() {
+        val style = mapOf("style" to listOf("color_icons", "gray_icons", "text", "dots"))
+        val expected = mapOf(
+            "app_search" to emptyMap(),
+            "favorites" to style,
+            "app_list" to style
+        )
+        val registered = registry.modules.associate { module ->
+            module.id to module.settings.associate { it.key to it.options() }
+        }
+        assertEquals(expected, registered)
+    }
+
+    private fun Setting<*>.options(): List<String> = when (this) {
+        is Setting.Choice -> options.map { it.id }
+        is Setting.Toggle -> emptyList()
+    }
+
+    /** Existing layouts hold the ids of modules that do not exist yet, and pages whose labels come from their id. */
+    @Test
+    fun theDefaultLayoutKeepsItsIds() {
+        val expected = listOf(
+            "reading" to listOf("clock", "current_book"),
+            "apps" to listOf("app_search", "favorites", "app_list"),
+            "day" to listOf("calendar", "tasks")
+        )
+        assertEquals(expected, DefaultLayout.pages.map { page -> page.id to page.modules.map { it.moduleId } })
+    }
+}

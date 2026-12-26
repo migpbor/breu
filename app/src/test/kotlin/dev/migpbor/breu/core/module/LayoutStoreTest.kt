@@ -21,6 +21,7 @@ class LayoutStoreTest {
 
     private lateinit var file: File
     private lateinit var corruptCopy: File
+    private lateinit var newerCopy: File
 
     private val fallback = Layout().repaired()
     private val layout = Layout(
@@ -38,6 +39,7 @@ class LayoutStoreTest {
     fun setUp() {
         file = File(folder.root, "layout.json")
         corruptCopy = File(folder.root, "layout.json.corrupt")
+        newerCopy = File(folder.root, "layout.json.newer")
     }
 
     /** Opens the store as a new app process would, and closes it at the end. */
@@ -114,7 +116,90 @@ class LayoutStoreTest {
     fun validFileIsNotCopied() {
         withStore { store -> store.update { layout } }
         withStore { it.layout.first() }
+        withStore { store -> store.update { it.copy(navigation = NavigationStyle.Pages) } }
         assertFalse(corruptCopy.exists())
+        assertFalse(newerCopy.exists())
+    }
+
+    /** Has a field that this version does not know and drops when it saves. */
+    private fun newerLayout(theme: String) =
+        """{"version":99,"theme":"$theme","navigation":"Tabs","pages":[{"id":"1","modules":[""" +
+            """{"id":"a","moduleId":"app_list","settings":{"future":1}}]}]}"""
+
+    private fun switchTo(style: NavigationStyle) = withStore { store -> store.update { it.copy(navigation = style) } }
+
+    @Test
+    fun newerLayoutIsCopiedBeforeTheFirstSaveReplacesIt() {
+        val newer = newerLayout("paper")
+        file.writeText(newer)
+        withStore { it.layout.first() }
+        assertEquals(newer, file.readText())
+
+        assertTrue(switchTo(NavigationStyle.Pages))
+        assertEquals(newer, newerCopy.readText())
+        assertEquals(Layout.fromJson(newer).copy(navigation = NavigationStyle.Pages).toJson(), file.readText())
+        assertTrue("\"version\":99" in file.readText())
+    }
+
+    @Test
+    fun laterSavesKeepTheCopyOfTheNewerLayout() {
+        val newer = newerLayout("paper")
+        file.writeText(newer)
+        withStore { store ->
+            store.update { it.copy(navigation = NavigationStyle.Pages) }
+            store.update { it.copy(navigation = NavigationStyle.Tabs) }
+        }
+        switchTo(NavigationStyle.Pages)
+        assertEquals(newer, newerCopy.readText())
+    }
+
+    @Test
+    fun layoutSavedAgainByTheNewerVersionIsCopiedAgain() {
+        file.writeText(newerLayout("paper"))
+        switchTo(NavigationStyle.Pages)
+
+        val again = newerLayout("dark")
+        file.writeText(again)
+        switchTo(NavigationStyle.Pages)
+        assertEquals(again, newerCopy.readText())
+    }
+
+    @Test
+    fun newerLayoutWithoutUnknownFieldsIsCopiedToo() {
+        val newer = layout.copy(version = 99).toJson()
+        file.writeText(newer)
+        switchTo(NavigationStyle.Pages)
+        assertEquals(newer, newerCopy.readText())
+    }
+
+    @Test
+    fun newerLayoutStaysInPlaceWhenItCannotBeCopied() {
+        val newer = newerLayout("paper")
+        file.writeText(newer)
+        File(newerCopy, "blocker").apply { parentFile?.mkdirs() }.writeText("")
+
+        assertFalse(switchTo(NavigationStyle.Pages))
+        assertEquals(newer, file.readText())
+    }
+
+    @Test
+    fun olderLayoutGetsTheCurrentVersionWhenSaved() {
+        file.writeText(layout.copy(version = 0).toJson())
+        assertTrue(switchTo(NavigationStyle.Pages))
+        assertEquals(layout.copy(navigation = NavigationStyle.Pages), Layout.fromJson(file.readText()))
+        assertFalse(newerCopy.exists())
+    }
+
+    @Test
+    fun versionOneFixtureKeepsEverythingAfterAnEdit() {
+        val fixture = checkNotNull(javaClass.getResource("/layout/version_1.json")).readText()
+        file.writeText(fixture)
+        val opened = Layout.fromJson(fixture)
+        assertEquals(opened, withStore { it.layout.first() })
+
+        switchTo(NavigationStyle.Pages)
+        val expected = opened.copy(version = Layout.CURRENT_VERSION, navigation = NavigationStyle.Pages)
+        assertEquals(expected, withStore { it.layout.first() })
     }
 
     @Test
