@@ -1,0 +1,23 @@
+package dev.migpbor.breu.core.module
+
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
+/** One feature on screen. The user places it on a page, as many times as they want. */
+interface BreuModule {
+    /** Saved in the layout, so it must never change once released. */
+    val id: String
+
+    @get:StringRes
+    val name: Int
+
+    val settings: List<Setting<*>>
+
+    /** Android runtime permissions, requested when the user adds the module. */
+    val permissions: Set<String>
+
+    /** Renders the module inside the space its page gives. */
+    @Composable
+    fun Content(settings: ModuleSettings, modifier: Modifier)
+}

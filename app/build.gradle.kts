@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.roborazzi)
 }
 
@@ -51,6 +52,8 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.datastore)
+    implementation(libs.kotlinx.serialization.json)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
@@ -58,9 +61,18 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.junit)
     testImplementation(libs.junit)
+    testImplementation(libs.konsist)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
+}
+
+// The architecture tests read the source files, so a source change must rerun them even when the bytecode is the same.
+tasks.withType<Test>().configureEach {
+    inputs
+        .dir("src/main/kotlin")
+        .withPropertyName("architectureSources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // `check` already covers lint and unit tests; add the build and screenshot gates.

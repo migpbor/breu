@@ -1,0 +1,75 @@
+package dev.migpbor.breu.core.module
+
+import androidx.datastore.core.CorruptionException
+import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.Serializer
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+
+/**
+ * Saves the layout as JSON in [file]. A layout that cannot reach the apps is never returned nor saved: it is repaired
+ * first. Create only one store per file.
+ */
+class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())) {
+    private val dataStore =
+        DataStoreFactory.create(
+            serializer = LayoutSerializer,
+            corruptionHandler = ReplaceFileCorruptionHandler {
+                keepCorruptFile()
+                FallbackLayout
+            },
+            scope = scope,
+            produceFile = { file }
+        )
+
+    /** The saved layout and every later change. If the file cannot be read, only the fallback layout. */
+    val layout: Flow<Layout> =
+        dataStore.data
+            .map { it.repaired() }
+            .catch { if (it is IOException) emit(FallbackLayout) else throw it }
+
+    /** Changes the saved layout. Returns false when it could not be saved. */
+    suspend fun update(transform: (Layout) -> Layout): Boolean = try {
+        dataStore.updateData { transform(it.repaired()).repaired() }
+        true
+    } catch (_: IOException) {
+        false
+    }
+
+    /** If the copy fails, its [IOException] stops the replacement, so the only copy is never lost. */
+    private fun keepCorruptFile() {
+        file.copyTo(File(file.path + CORRUPT_SUFFIX), overwrite = true)
+    }
+
+    companion object {
+        /** Added to the file name for the copy of the last corrupt layout. */
+        const val CORRUPT_SUFFIX = ".corrupt"
+    }
+}
+
+/** The smallest layout that works: one page with the app list. */
+private val FallbackLayout = Layout().repaired()
+
+private object LayoutSerializer : Serializer<Layout> {
+    override val defaultValue = FallbackLayout
+
+    override suspend fun readFrom(input: InputStream): Layout {
+        val json = input.readBytes().decodeToString()
+        return try {
+            Layout.fromJson(json)
+        } catch (e: IllegalArgumentException) {
+            throw CorruptionException("The saved layout is not valid", e)
+        }
+    }
+
+    override suspend fun writeTo(t: Layout, output: OutputStream) = output.write(t.toJson().encodeToByteArray())
+}
