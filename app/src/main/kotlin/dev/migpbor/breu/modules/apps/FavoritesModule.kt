@@ -44,7 +44,7 @@ class FavoritesModule(
                 style = AppStyle.of(settings[AppStyle.setting]),
                 pinned = current.value,
                 onOpen = apps::open,
-                onTogglePin = { favorites.toggle(it) },
+                favorites = favorites,
                 modifier = modifier
             )
         }

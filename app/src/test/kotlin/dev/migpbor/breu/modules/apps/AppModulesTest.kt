@@ -366,6 +366,71 @@ class AppModulesTest {
     fun unreadableFavoritesDoNotBlockTheListLight() = captureUnreadableFavorites("light")
 
     @Test
+    fun damagedFavoritesAreReportedUntilTheNextPin() {
+        installApps()
+        File(folder.root, "favorites.json").writeText("""{"pins":[{"packa""")
+        show(*pageWithFavorites)
+        waitFor("The favorites could not be read.")
+        waitFor("Notas")
+
+        pin("Notas")
+        compose.onNodeWithText("The favorites could not be read.").assertDoesNotExist()
+    }
+
+    /** A folder in place of the file that is written first. It has something in it, so it cannot be deleted. */
+    private fun blockSaving() =
+        File(folder.root, "favorites.json.tmp/blocker").apply { parentFile?.mkdirs() }.writeText("")
+
+    private fun captureFailedPin(theme: String) {
+        installApps()
+        show(*pageWithFavorites, darkTheme = theme == "dark")
+        waitFor("Notas")
+        pin("Notas")
+        blockSaving()
+
+        longPress("Banco")
+        waitForCount(SAVE_FAILED, 1)
+        assertTrue(top("Notas") < top(SAVE_FAILED))
+        assertTrue(top(SAVE_FAILED) < top("Agenda"))
+        waitForCount("Banco", 1)
+        capture("favorites_save_failed_$theme")
+
+        // The line moves to the list that was pressed last.
+        compose.onAllNodesWithText("Notas").onFirst().performTouchInput { longClick() }
+        compose.waitUntil(timeoutMillis = 5_000) { top(SAVE_FAILED) < top("Notas") }
+        waitForCount(SAVE_FAILED, 1)
+        waitForCount("Notas", 2)
+
+        File(folder.root, "favorites.json.tmp").deleteRecursively()
+        pin("Banco")
+        waitForCount(SAVE_FAILED, 0)
+    }
+
+    @Test
+    fun aPinThatCannotBeSavedShowsOneLineDark() = captureFailedPin("dark")
+
+    @Test
+    fun aPinThatCannotBeSavedShowsOneLineLight() = captureFailedPin("light")
+
+    @Test
+    fun aPinnedAppWithANewEntryStaysOnceAndOneLongPressUnpinsIt() {
+        installApps()
+        show(*pageWithFavorites)
+        waitFor("Notas")
+        pin("Notas")
+        pin("Banco")
+
+        val renamed = App("com.Notas", "com.Notas.Alternative", "Notas 2")
+        updateApp(renamed)
+        waitForCount("Notas 2", 2)
+        assertTrue(top("Notas 2") < top("Banco"))
+
+        longPress("Notas 2")
+        waitForCount("Notas 2", 1)
+        waitForCount("Banco", 2)
+    }
+
+    @Test
     fun longPressUnpinsFromTheListAndFromTheFavorites() {
         installApps()
         show(*pageWithFavorites)
@@ -413,5 +478,9 @@ class AppModulesTest {
     fun styleShowsTheBatteryNoteAndStartsInColor() {
         assertTrue(AppStyle.setting.batteryImpact)
         assertEquals(AppStyle.ColorIcons, AppStyle.of(ModuleSettings()[AppStyle.setting]))
+    }
+
+    private companion object {
+        const val SAVE_FAILED = "The change could not be saved."
     }
 }
