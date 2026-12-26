@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -48,6 +49,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -72,13 +74,12 @@ class MainActivityTest {
 
     private fun savedLayout() = runBlocking { store.layout.first() }
 
-    /** The layout is read in the background, so the first page takes a moment. */
+    /** Opens them from the Day page, which is still empty. */
     private fun openSettings(
         emptyPage: String = "Nothing here yet",
         button: String = "Launcher settings",
         settings: String = "Settings"
     ) {
-        waitForText(emptyPage)
         compose.onNodeWithText(emptyPage, substring = true).performTouchInput { longClick() }
         compose.onNodeWithText(button).performClick()
         compose.onNodeWithText(settings).assertIsDisplayed()
@@ -96,8 +97,14 @@ class MainActivityTest {
         }
     }
 
-    /** The second page has modules, so the third is the next one without any. */
+    /** The layout is read in the background, so the first page takes a moment. */
+    private fun waitForPage(position: String) = compose.waitUntil(timeoutMillis = 5_000) {
+        compose.onAllNodesWithContentDescription(position).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** The Day page, the only one without modules to show. */
     private fun openThirdPage() {
+        waitForPage("Page 1 of 3")
         compose.onRoot().performTouchInput { swipeLeft() }
         compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
         compose.onRoot().performTouchInput { swipeLeft() }
@@ -121,6 +128,7 @@ class MainActivityTest {
             }
         )
         runBlocking { store.update { before } }
+        openThirdPage()
         openSettings()
 
         choose("Bottom tabs")
@@ -133,9 +141,10 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun backClosesTheSettings() {
+        openThirdPage()
         openSettings()
         pressBack()
-        compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
     }
 
     private fun assertBackOpensTheFirstPageAndStaysThere() {
@@ -149,7 +158,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun backOpensTheFirstPageAndThenDoesNothing() {
-        waitForText("Nothing here yet")
+        waitForPage("Page 1 of 3")
         compose.onRoot().performTouchInput { swipeLeft() }
         compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
         assertBackOpensTheFirstPageAndStaysThere()
@@ -174,7 +183,6 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun backLeavesEditModeOneStepAtATime() {
-        waitForText("Nothing here yet")
         openThirdPage()
         compose.onNodeWithText("Nothing here yet", substring = true).performTouchInput { longClick() }
         compose.onNodeWithText("Add module").performClick()
@@ -219,7 +227,6 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun homeButtonClosesTheSettingsAndOpensTheFirstPage() {
-        waitForText("Nothing here yet")
         openThirdPage()
         openSettings()
 
@@ -228,8 +235,9 @@ class MainActivityTest {
     }
 
     private fun editFirstPage() {
-        waitForText("Nothing here yet")
-        compose.onNodeWithText("Nothing here yet", substring = true).performTouchInput { longClick() }
+        waitForPage("Page 1 of 3")
+        // The free space below the clock.
+        compose.onRoot().performTouchInput { longClick() }
         compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
     }
 
@@ -255,9 +263,9 @@ class MainActivityTest {
             compose.onNodeWithText(module).performClick()
             waitForText(module)
         }
-        // The modules this version does not have yet keep their place.
-        val unknown = listOf("clock_1", "current_book_1")
-        waitForSaved("Add") { it.firstPage() == unknown + listOf("app_list_2", "favorites_2") }
+        // The current book, which this version does not have yet, keeps its place.
+        val before = listOf("clock_1", "current_book_1")
+        waitForSaved("Add") { it.firstPage() == before + listOf("app_list_2", "favorites_2") }
 
         waitForText("Favorites")
         compose.onNodeWithTag("drag Favorites").performTouchInput {
@@ -265,7 +273,7 @@ class MainActivityTest {
             repeat(20) { moveBy(Offset(0f, -height / 15f)) }
             up()
         }
-        waitForSaved("Reorder") { it.firstPage() == unknown + listOf("favorites_2", "app_list_2") }
+        waitForSaved("Reorder") { it.firstPage() == before + listOf("favorites_2", "app_list_2") }
 
         compose.onNodeWithText("App list").performClick()
         choose("Text only")
@@ -273,7 +281,7 @@ class MainActivityTest {
 
         pressBack()
         compose.onNodeWithContentDescription("Remove Favorites").performClick()
-        waitForSaved("Remove") { it.firstPage() == unknown + "app_list_2" }
+        waitForSaved("Remove") { it.firstPage() == before + "app_list_2" }
     }
 
     @Test
@@ -289,10 +297,12 @@ class MainActivityTest {
 
         compose.activityRule.scenario.recreate()
         waitForText("Rename page")
-        for (screen in listOf("New page", "Edit: Reading", "Nothing here yet")) {
+        for (screen in listOf("New page", "Edit: Reading")) {
             pressBack()
             waitForText(screen)
         }
+        pressBack()
+        waitForPage("Page 1 of 4")
         compose.onNodeWithContentDescription("Page 1 of 4").assertIsDisplayed()
 
         runBlocking { store.update { it.copy(navigation = NavigationStyle.Tabs) } }
@@ -358,7 +368,7 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun deletingTheOpenPageLeadsToTheFirstOne() {
         runBlocking { store.update { it.copy(pages = it.pages + Page("page_1", name = "Travel")) } }
-        waitForText("Nothing here yet")
+        waitForPage("Page 1 of 4")
         repeat(3) { compose.onRoot().performTouchInput { swipeLeft() } }
         compose.onNodeWithContentDescription("Page 4 of 4").assertIsDisplayed()
         compose.onNodeWithText("Nothing here yet", substring = true).performTouchInput { longClick() }
@@ -427,7 +437,6 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun pageSurvivesRecreation() {
-        waitForText("Nothing here yet")
         openThirdPage()
 
         compose.activityRule.scenario.recreate()
@@ -435,10 +444,27 @@ class MainActivityTest {
         compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
     }
 
+    /** Android builds the screen again in the new language, which also decides between 12 and 24 hours. */
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun clockFollowsANewLanguageAtOnce() {
+        val twelveHours = hasText("AM", substring = true) or hasText("PM", substring = true)
+        val portugueseDate = hasText(" de ", substring = true)
+        waitForPage("Page 1 of 3")
+        compose.onNode(twelveHours).assertIsDisplayed()
+        compose.onNode(portugueseDate).assertDoesNotExist()
+
+        RuntimeEnvironment.setQualifiers("+pt-rBR")
+        waitForPage("Página 1 de 3")
+        compose.onNode(portugueseDate).assertIsDisplayed()
+        compose.onNode(hasText(":", substring = true)).assertIsDisplayed()
+        compose.onNode(twelveHours).assertDoesNotExist()
+    }
+
     @Test
     @Config(qualifiers = "en")
     fun searchSurvivesRecreationAndEndsWhenThePageIsLeft() {
-        waitForText("Nothing here yet")
+        waitForPage("Page 1 of 3")
         compose.onRoot().performTouchInput { swipeLeft() }
         compose.onNodeWithContentDescription("Search apps").performTextInput("cam")
 
@@ -446,7 +472,7 @@ class MainActivityTest {
         waitForText("cam")
 
         pressHome()
-        waitForText("Nothing here yet")
+        waitForPage("Page 1 of 3")
         compose.onRoot().performTouchInput { swipeLeft() }
         compose.onNodeWithText("cam").assertDoesNotExist()
         compose.onNodeWithText("Search apps").assertIsDisplayed()
@@ -455,6 +481,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun buttonRequestsTheHomeRole() {
+        openThirdPage()
         openSettings()
         compose.onNodeWithText("Set as Home app").performClick()
 
@@ -470,6 +497,8 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "pt")
     fun buttonIsTranslated() {
+        waitForPage("Página 1 de 3")
+        repeat(2) { compose.onRoot().performTouchInput { swipeLeft() } }
         openSettings(emptyPage = "Nada aqui ainda", button = "Configurações do launcher", settings = "Configurações")
         compose.onNodeWithText("Definir como app de início").assertIsDisplayed()
     }
@@ -477,6 +506,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun buttonGoesAwayOnceBreuIsTheHomeApp() {
+        openThirdPage()
         openSettings()
         compose.onNodeWithText("Set as Home app").assertIsDisplayed()
 

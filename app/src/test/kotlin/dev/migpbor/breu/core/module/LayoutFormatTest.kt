@@ -109,7 +109,8 @@ class LayoutFormatTest {
         val expected = mapOf(
             "app_search" to emptyMap(),
             "favorites" to style,
-            "app_list" to style
+            "app_list" to style,
+            "clock" to mapOf("show_date" to emptyList())
         )
         val registered = registry.modules.associate { module ->
             module.id to module.settings.associate { it.key to it.options() }

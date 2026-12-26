@@ -3,10 +3,12 @@ package dev.migpbor.breu.core.module
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.modules.apps.AppListModule
 import dev.migpbor.breu.modules.apps.AppSearch
 import dev.migpbor.breu.modules.apps.AppSearchModule
 import dev.migpbor.breu.modules.apps.FavoritesModule
+import dev.migpbor.breu.modules.clock.ClockModule
 
 /** The modules this version of the app knows. */
 class ModuleRegistry(val modules: List<BreuModule>) {
@@ -27,13 +29,14 @@ class ModuleRegistry(val modules: List<BreuModule>) {
 data class PlacedModule(val instance: ModuleInstance, val module: BreuModule)
 
 /** Every module of the app. Register new ones here. */
-fun appModules(apps: AppsSource, icons: AppIconSource, favorites: FavoritesSource): ModuleRegistry {
+fun appModules(apps: AppsSource, icons: AppIconSource, favorites: FavoritesSource, clock: ClockSource): ModuleRegistry {
     val search = AppSearch()
     return ModuleRegistry(
         listOf(
             AppSearchModule(apps, icons, favorites, search),
             FavoritesModule(apps, icons, favorites, search),
-            AppListModule(apps, icons, favorites, search)
+            AppListModule(apps, icons, favorites, search),
+            ClockModule(clock)
         )
     )
 }

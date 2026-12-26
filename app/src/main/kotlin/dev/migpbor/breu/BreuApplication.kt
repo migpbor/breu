@@ -6,6 +6,7 @@ import dev.migpbor.breu.core.module.appModules
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.clock.ClockSource
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -31,5 +32,7 @@ open class BreuApplication : Application() {
     /** Lives here because a file can only have one store per process. */
     private val favoritesSource by lazy { FavoritesSource(appsSource, File(filesDir, "favorites.json"), sourceScope) }
 
-    val modules by lazy { appModules(appsSource, AppIconSource(this, sourceDispatcher), favoritesSource) }
+    val modules by lazy {
+        appModules(appsSource, AppIconSource(this, sourceDispatcher), favoritesSource, ClockSource(this))
+    }
 }

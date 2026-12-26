@@ -10,10 +10,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -45,8 +48,14 @@ class WindowThemeTest {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
 
+    private fun waitForFirstPage() = compose.waitUntil(timeoutMillis = 5_000) {
+        compose.onAllNodesWithContentDescription("Page 1 of 3").fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** Opens them from the Day page, which is still empty. */
     private fun openSettings() {
-        waitForText(EMPTY_PAGE)
+        waitForFirstPage()
+        repeat(2) { compose.onRoot().performTouchInput { swipeLeft() } }
         compose.onNodeWithText(EMPTY_PAGE, substring = true).performTouchInput { longClick() }
         compose.onNodeWithText("Launcher settings").performClick()
     }
@@ -102,7 +111,7 @@ class WindowThemeTest {
             }
         )
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitForText(EMPTY_PAGE)
+            waitForFirstPage()
             compose.waitForIdle()
         }
         assertTrue("Nothing was drawn, so this test proves nothing", drawn.isNotEmpty())

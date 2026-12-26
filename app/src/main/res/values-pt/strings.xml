@@ -39,6 +39,10 @@
     <string name="app_list_description">Todos os apps do celular, em ordem alfabética.</string>
     <string name="app_search_description">Encontra um app pelo nome.</string>
     <string name="favorites_description">Os apps que você fixou, a um toque.</string>
+    <string name="clock">Relógio</string>
+    <string name="clock_description">A hora e a data.</string>
+    <string name="show_date">Mostrar a data</string>
+    <string name="clock_unreadable">Não foi possível ler a hora.</string>
     <string name="edit_page">Editar página</string>
     <string name="edit_page_title">Editar: %1$s</string>
     <string name="edit_hint">Arraste ou use as setas para reordenar. Toque em um módulo para configurar.</string>

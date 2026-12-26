@@ -40,6 +40,10 @@
     <string name="app_list_description">Every app on the phone, in alphabetical order.</string>
     <string name="app_search_description">Finds an app by its name.</string>
     <string name="favorites_description">The apps you pinned, one tap away.</string>
+    <string name="clock">Clock</string>
+    <string name="clock_description">The time and the date.</string>
+    <string name="show_date">Show the date</string>
+    <string name="clock_unreadable">The time could not be read.</string>
     <string name="edit_page">Edit page</string>
     <string name="edit_page_title">Edit: %1$s</string>
     <string name="edit_hint">Drag or use the arrows to reorder. Tap a module for its settings.</string>

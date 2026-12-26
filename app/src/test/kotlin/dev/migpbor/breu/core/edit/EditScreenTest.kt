@@ -510,7 +510,7 @@ class EditScreenTest {
         compose.onNodeWithContentDescription("Delete Reading").performClick()
         compose.onNodeWithText("Delete Reading?").assertIsDisplayed()
         compose.onNodeWithText("2 modules go with it. This cannot be undone.").assertIsDisplayed()
-        // This version has neither the clock nor the current book.
+        // The modules of this test have neither the clock nor the current book.
         compose.onNodeWithText("Modules coming in a later version: 2").assertIsDisplayed()
 
         compose.onNodeWithText("Cancel").performClick()
