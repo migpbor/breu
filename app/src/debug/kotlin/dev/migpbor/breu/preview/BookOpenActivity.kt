@@ -2,6 +2,7 @@ package dev.migpbor.breu.preview
 
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
@@ -40,6 +42,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 class BookOpenActivity : ComponentActivity() {
     private val koreader by lazy { KoreaderApp(this) }
     private val folders by lazy { (application as BreuApplication).foldersSource }
+    private val currentBook by lazy { (application as BreuApplication).currentBookSource }
     private val setup by lazy {
         SetupState(
             registry = ModuleRegistry(listOf(FoldersModule(folders))),
@@ -67,6 +70,7 @@ class BookOpenActivity : ComponentActivity() {
             }
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
+            val current by currentBook.book.collectAsStateWithLifecycle(initialValue = null)
             LaunchedEffect(visits) {
                 folders.chosen.collect {
                     shelf =
@@ -82,9 +86,10 @@ class BookOpenActivity : ComponentActivity() {
                         books = shelf?.books,
                         problem = problem,
                         folderProblems = shelf?.problems.orEmpty(),
-                        current = shelf?.current,
+                        current = (current as? DataResult.Ok)?.value,
                         onPickFolder = { setup.start(OnlyFolders.pages.single().modules.single()) },
-                        onOpen = ::open
+                        onOpen = { open(it.uri, it.type) },
+                        onOpenCurrent = { open(it.uri, it.type) }
                     )
                 }
             }
@@ -113,8 +118,8 @@ class BookOpenActivity : ComponentActivity() {
         }
     }
 
-    private fun open(book: BookFile) {
-        problem = when (koreader.open(book.uri, book.type)) {
+    private fun open(uri: Uri, type: String) {
+        problem = when (koreader.open(uri, type)) {
             is DataResult.Ok -> null
             DataResult.Missing -> OpenProblem.KoreaderMissing
             DataResult.Invalid -> OpenProblem.BookNotShared

@@ -8,8 +8,10 @@ import dev.migpbor.breu.core.module.appModules
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FoldersSource
+import dev.migpbor.breu.data.koreader.CurrentBookSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,6 +42,12 @@ open class BreuApplication : Application() {
     val foldersSource by lazy {
         FoldersSource(this, File(filesDir, "folders.json"), Environment.getExternalStorageDirectory(), sourceScope)
     }
+
+    /** Lives here because the cache of the books can only have one owner. */
+    private val epubSource by lazy { EpubSource(this, File(cacheDir, "books"), sourceDispatcher) }
+
+    /** Lives here so that what was read is kept while the screen is away. */
+    val currentBookSource by lazy { CurrentBookSource(this, foldersSource, epubSource, sourceDispatcher) }
 
     /** Only the UI tests change it. */
     open val modules: ModuleRegistry by lazy {

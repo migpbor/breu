@@ -25,4 +25,13 @@
     <string name="book_open_no_books">No EPUB in this folder.</string>
     <string name="book_open_folder_unreadable">This folder cannot be read.</string>
     <string name="book_open_current">Current book: %1$s</string>
+    <string name="book_open_cover">With a cover</string>
+    <string name="book_open_no_cover">Without a cover</string>
+    <string name="book_open_reading">reading</string>
+    <string name="book_open_on_hold">on hold</string>
+    <string name="book_open_finished">finished</string>
+    <string name="book_open_progress">%1$.1f%% read, %2$s</string>
+    <string name="book_open_progress_not_saved">KOReader has not saved any progress.</string>
+    <string name="book_open_progress_central">KOReader keeps progress in a central folder.</string>
+    <string name="book_open_progress_unreadable">The progress cannot be read.</string>
 </resources>
