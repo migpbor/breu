@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.migpbor.breu.core.module.Layout
 
 /** Where the user is in the launcher. */
 class HomeState {
@@ -22,7 +23,9 @@ class HomeState {
         settingsOpen = true
     }
 
-    fun edit() {
+    /** Keeps the page by its id, so that it stays open when the user puts another one first. */
+    fun edit(pageId: String?) {
+        this.pageId = pageId
         editing = true
     }
 
@@ -35,6 +38,11 @@ class HomeState {
     /** What Back does on a page. On the first one it changes nothing. */
     fun openFirstPage() {
         pageId = null
+    }
+
+    /** Forgets a page that was deleted, because a new one can get the same id. */
+    fun keepPageIn(layout: Layout) {
+        if (layout.pages.none { it.id == pageId }) openFirstPage()
     }
 
     /** What the Home button does: back to the first page. */

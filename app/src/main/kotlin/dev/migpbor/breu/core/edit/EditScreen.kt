@@ -14,7 +14,9 @@ import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.configuring
+import dev.migpbor.breu.core.module.deletingPage
 import dev.migpbor.breu.core.module.renaming
+import dev.migpbor.breu.core.module.reorderingPages
 import dev.migpbor.breu.ui.settings.ScreenColumn
 import dev.migpbor.breu.ui.settings.ScreenFrame
 
@@ -48,7 +50,9 @@ fun EditScreen(
     var configuredId by rememberSaveable { mutableStateOf<String?>(null) }
     var pagesOpen by rememberSaveable { mutableStateOf(false) }
     var renamedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletedId by rememberSaveable { mutableStateOf<String?>(null) }
     val renamed = layout.pages.withIndex().find { it.value.id == renamedId }
+    val deleted = layout.pages.withIndex().find { it.value.id == deletedId }
     val configured = modules.find { it.instance.id == configuredId }
 
     ScreenFrame(saveFailures, modifier) {
@@ -85,12 +89,36 @@ fun EditScreen(
                 }
             }
 
+            deleted != null -> {
+                BackHandler { deletedId = null }
+                EditColumn(screenId = "delete") {
+                    DeletePageQuestion(
+                        page = deleted.value,
+                        index = deleted.index,
+                        unknownModules = deleted.value.modules.count { registry.find(it.moduleId) == null },
+                        onDelete = {
+                            deletedId = null
+                            onChange({ it.deletingPage(deleted.value.id) }, {})
+                        },
+                        onCancel = { deletedId = null }
+                    )
+                }
+            }
+
             pagesOpen -> {
                 BackHandler { pagesOpen = false }
                 EditColumn(screenId = "pages") {
                     PageList(
-                        pages = layout.pages,
+                        layout = layout,
+                        onReorder = { ids, onFailed -> onChange({ it.reorderingPages(ids) }, onFailed) },
                         onRename = { renamedId = it },
+                        onDelete = { page ->
+                            if (page.modules.isEmpty()) {
+                                onChange({ it.deletingPage(page.id) }, {})
+                            } else {
+                                deletedId = page.id
+                            }
+                        },
                         onAdd = { onChange({ it.addingPage() }, {}) },
                         onDone = { pagesOpen = false }
                     )

@@ -300,6 +300,54 @@ class MainActivityTest {
         compose.onNode(hasText("Travel") and isSelected()).assertIsDisplayed()
     }
 
+    private fun Layout.pageIds() = pages.map { it.id }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun movedAndDeletedPagesAreTheSameAfterARestart() {
+        editFirstPage()
+        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithContentDescription("Move Apps up").performClick()
+        waitForSaved("Move") { it.pageIds() == listOf("apps", "reading", "day") }
+        compose.onNodeWithContentDescription("Delete Day").performClick()
+        compose.onNodeWithText("Delete page").performClick()
+        waitForSaved("Delete") { it.pageIds() == listOf("apps", "reading") }
+
+        compose.activityRule.scenario.recreate()
+        waitForText("New page")
+        pressBack()
+        // Another page is the first now, but the one that was being edited is still open.
+        compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
+        pressBack()
+        compose.onNodeWithContentDescription("Page 2 of 2").assertIsDisplayed()
+        pressHome()
+        compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun deletingTheOpenPageLeadsToTheFirstOne() {
+        runBlocking { store.update { it.copy(pages = it.pages + Page("page_1", name = "Travel")) } }
+        waitForText("Nothing here yet")
+        repeat(3) { compose.onRoot().performTouchInput { swipeLeft() } }
+        compose.onNodeWithContentDescription("Page 4 of 4").assertIsDisplayed()
+        compose.onNodeWithText("Nothing here yet", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithText("Edit: Travel").assertIsDisplayed()
+
+        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithContentDescription("Delete Travel").performClick()
+        waitForSaved("Delete") { it.pageIds() == DefaultLayout.pageIds() }
+        // The new page gets the id of the deleted one, and must not open in its place.
+        compose.onNodeWithText("New page").performClick()
+        waitForSaved("New page") { it.pages == DefaultLayout.pages + Page("page_1") }
+
+        pressBack()
+        compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
+        pressBack()
+        compose.onNodeWithContentDescription("Page 1 of 4").assertIsDisplayed()
+    }
+
     /** An earlier save holds the queue, so the edit is still waiting when the screen goes away. */
     @Test
     @Config(qualifiers = "en")

@@ -1,6 +1,6 @@
 package dev.migpbor.breu.core.edit
 
-import androidx.compose.foundation.clickable
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -37,9 +39,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.PageLock
+import dev.migpbor.breu.core.module.lockOf
 import dev.migpbor.breu.core.nav.automaticLabel
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.Note
@@ -47,38 +51,91 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
-/** Every page, in order. */
+/**
+ * Every page, in order.
+ *
+ * @param onReorder saves the order, and calls the second argument if it could not be saved.
+ */
 @Composable
-internal fun PageList(pages: List<Page>, onRename: (pageId: String) -> Unit, onAdd: () -> Unit, onDone: () -> Unit) {
+internal fun PageList(
+    layout: Layout,
+    onReorder: (ids: List<String>, onFailed: () -> Unit) -> Unit,
+    onRename: (pageId: String) -> Unit,
+    onDelete: (Page) -> Unit,
+    onAdd: () -> Unit,
+    onDone: () -> Unit
+) {
+    val saved = layout.pages.map { it.id }
+    // Keeps the new order on screen after a move, until the saved one replaces it.
+    val state = remember(saved) { ReorderState(saved, heights = emptyMap()) }
+    val byId = layout.pages.associateBy { it.id }
     Column {
         Title(stringResource(R.string.pages), onDone)
         Note(stringResource(R.string.pages_hint))
     }
     Column {
-        pages.forEachIndexed { index, page ->
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            onClickLabel = stringResource(R.string.rename_page),
-                            role = Role.Button,
-                            onClick = { onRename(page.id) }
-                        )
-                        .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-                        .padding(vertical = Spacing.small),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Text(
-                    text = page.label(index),
-                    style = BreuTheme.typography.body,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+        state.order.forEachIndexed { index, id ->
+            val page = byId.getValue(id)
+            val name = page.label(index)
+            val lock = layout.lockOf(id)
+            key(id) {
+                EditRow(
+                    name = name,
+                    note = lock?.let { stringResource(it.reason) },
+                    steps = listOf(-1, 1).filter { index + it in saved.indices },
+                    onMove = {
+                        state.move(id, it)
+                        if (state.changed) onReorder(state.order, state::reset)
+                    },
+                    removeLabel = if (lock == null) stringResource(R.string.delete_page_named, name) else null,
+                    onRemove = { onDelete(page) },
+                    clickLabel = stringResource(R.string.rename_page),
+                    onClick = { onRename(id) },
+                    role = Role.Button,
+                    nameMaxLines = 1
                 )
             }
         }
     }
     Button(onClick = onAdd) { Text(stringResource(R.string.new_page)) }
+}
+
+private val PageLock.reason: Int
+    @StringRes get() = when (this) {
+        PageLock.LastPage -> R.string.last_page
+        PageLock.LastAppAccess -> R.string.last_app_access_page
+    }
+
+/**
+ * Asks before deleting a page with modules, since it cannot be undone.
+ *
+ * @param unknownModules how many of the modules this version does not have. The user never saw them on the page.
+ */
+@Composable
+internal fun DeletePageQuestion(
+    page: Page,
+    index: Int,
+    unknownModules: Int,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val count = page.modules.size
+    Text(
+        text = stringResource(R.string.delete_page_question, page.label(index)),
+        style = BreuTheme.typography.pageTitle,
+        modifier = Modifier.semantics { heading() }
+    )
+    Column {
+        Text(
+            text = pluralStringResource(R.plurals.delete_page_modules, count, count),
+            style = BreuTheme.typography.body
+        )
+        if (unknownModules > 0) Note(stringResource(R.string.modules_of_later_version, unknownModules))
+    }
+    Column {
+        Button(onClick = onDelete) { Text(stringResource(R.string.delete_page)) }
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+    }
 }
 
 /**

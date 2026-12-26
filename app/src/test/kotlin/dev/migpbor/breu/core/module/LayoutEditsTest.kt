@@ -90,6 +90,41 @@ class LayoutEditsTest {
         for (name in listOf("", "  ")) assertEquals(null, layout.renaming("home", name).pages[0].name)
     }
 
+    private fun Layout.pageIds() = pages.map { it.id }
+
+    @Test
+    fun reorderingPagesKeepsTheirContentAndLeavesTheOthersInPlace() {
+        val three = layout.addingPage()
+        val reordered = three.reorderingPages(listOf("page_1", "gone", "home"))
+        assertEquals(listOf(three.pages[2], three.pages[1], three.pages[0]), reordered.pages)
+    }
+
+    @Test
+    fun deletingTakesOnlyThatPage() {
+        assertEquals(null, layout.lockOf("home"))
+        assertEquals(listOf(layout.pages[1]), layout.deletingPage("home").pages)
+        assertEquals(layout, layout.deletingPage("gone"))
+    }
+
+    @Test
+    fun onlyPageThatReachesTheAppsCannotBeDeleted() {
+        assertEquals(PageLock.LastAppAccess, layout.lockOf("apps"))
+        assertEquals(layout, layout.deletingPage("apps"))
+
+        for (access in AppAccess.moduleIds) {
+            val elsewhere = layout.adding("home", access)
+            assertEquals(null, elsewhere.lockOf("apps"))
+            assertEquals(listOf("home"), elsewhere.deletingPage("apps").pageIds())
+        }
+    }
+
+    @Test
+    fun lastPageCannotBeDeleted() {
+        val one = layout.deletingPage("home")
+        assertEquals(PageLock.LastPage, one.lockOf("apps"))
+        assertEquals(one, one.deletingPage("apps"))
+    }
+
     private companion object {
         const val SEARCH = "app_search_1"
         const val LIST = "app_list_1"

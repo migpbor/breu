@@ -17,9 +17,7 @@ fun Layout.adding(pageId: String, moduleId: String): Layout {
  * stay where they are.
  */
 fun Layout.reordering(pageId: String, instanceIds: List<String>): Layout = changingPages { page ->
-    if (page.id != pageId) return@changingPages page
-    val moving = page.modules.filter { it.id in instanceIds }.sortedBy { instanceIds.indexOf(it.id) }.iterator()
-    page.copy(modules = page.modules.map { if (it.id in instanceIds) moving.next() else it })
+    if (page.id == pageId) page.copy(modules = page.modules.inOrder(instanceIds) { it.id }) else page
 }
 
 fun Layout.configuring(instanceId: String, change: (ModuleSettings) -> ModuleSettings): Layout = changingPages { page ->
@@ -32,6 +30,32 @@ fun Layout.addingPage(): Layout = copy(pages = pages + Page(id = freeId("page", 
 /** A blank [name] brings the translated label back. */
 fun Layout.renaming(pageId: String, name: String): Layout =
     changingPages { if (it.id == pageId) it.copy(name = name.trim().ifEmpty { null }) else it }
+
+/** Puts the pages in [pageIds] in that order. Any other page stays where it is. */
+fun Layout.reorderingPages(pageIds: List<String>): Layout = copy(pages = pages.inOrder(pageIds) { it.id })
+
+/** Why a page cannot be deleted. */
+enum class PageLock { LastPage, LastAppAccess }
+
+/** Null when the page can be deleted. */
+fun Layout.lockOf(pageId: String): PageLock? {
+    val rest = withoutPage(pageId)
+    return when {
+        rest.pages.isEmpty() -> PageLock.LastPage
+        !rest.hasAppAccess -> PageLock.LastAppAccess
+        else -> null
+    }
+}
+
+/** Deletes the page and its modules. Changes nothing when [lockOf] gives a reason to keep it. */
+fun Layout.deletingPage(pageId: String): Layout = if (lockOf(pageId) == null) withoutPage(pageId) else this
+
+private fun Layout.withoutPage(pageId: String): Layout = copy(pages = pages.filter { it.id != pageId })
+
+private fun <T> List<T>.inOrder(ids: List<String>, id: (T) -> String): List<T> {
+    val moving = filter { id(it) in ids }.sortedBy { ids.indexOf(id(it)) }.iterator()
+    return map { if (id(it) in ids) moving.next() else it }
+}
 
 private fun Layout.without(instanceId: String): Layout =
     changingPages { page -> page.copy(modules = page.modules.filter { it.id != instanceId }) }
