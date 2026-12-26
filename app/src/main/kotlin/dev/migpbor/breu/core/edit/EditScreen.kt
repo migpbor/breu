@@ -28,6 +28,7 @@ import dev.migpbor.breu.ui.theme.Spacing
  * Changes the modules of one page. Every change is saved at once.
  *
  * @param pageId the page to edit; the first one when it is null or no longer exists.
+ * @param layoutWasReset shows one line about it until the user taps it.
  * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
  * @param onRequestPermissions asks for what a module needs, right after the user adds it.
  */
@@ -37,6 +38,8 @@ fun EditScreen(
     registry: ModuleRegistry,
     pageId: String?,
     saveFailed: Boolean,
+    layoutWasReset: Boolean,
+    onDismissReset: () -> Unit,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
     onRequestPermissions: (Set<String>) -> Unit,
     onOpenSettings: () -> Unit,
@@ -80,6 +83,8 @@ fun EditScreen(
                         pageIndex = index,
                         modules = modules,
                         saveFailed = saveFailed,
+                        layoutWasReset = layoutWasReset,
+                        onDismissReset = onDismissReset,
                         onChange = onChange,
                         onAdd = { adding = true },
                         onConfigure = { configuredId = it },

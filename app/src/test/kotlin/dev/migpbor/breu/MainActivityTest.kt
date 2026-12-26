@@ -3,6 +3,7 @@ package dev.migpbor.breu
 import android.app.Application
 import android.app.role.RoleManager
 import android.content.Intent
+import android.os.Looper
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -28,9 +29,16 @@ import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.modules.apps.AppStyle
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -180,6 +188,42 @@ class MainActivityTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithContentDescription("Remove Favorites").performClick()
         waitForSaved("Remove") { it.firstPage() == unknown + "app_list_2" }
+    }
+
+    /** An earlier save holds the queue, so the edit is still waiting when the screen goes away. */
+    @Test
+    @Config(qualifiers = "en")
+    fun editIsSavedWhenTheScreenIsDestroyedRightAfterIt() {
+        val file = File(compose.activity.filesDir, "layout.json")
+
+        // Nothing is saved yet, so there may be no file.
+        fun isSaved() = file.exists() && "favorites_2" in file.readText()
+        editFirstPage()
+        compose.onNodeWithText("Add module").performClick()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val earlier = CoroutineScope(Dispatchers.IO).launch {
+            store.update {
+                started.countDown()
+                release.await()
+                it
+            }
+        }
+        assertTrue(started.await(5, TimeUnit.SECONDS))
+
+        compose.onNodeWithText("Favorites").performClick()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.DESTROYED)
+        assertFalse(isSaved())
+        release.countDown()
+        runBlocking { earlier.join() }
+
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!isSaved() && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        assertTrue("The edit was lost", isSaved())
+        assertEquals(listOf("clock_1", "current_book_1", "favorites_2"), Layout.fromJson(file.readText()).firstPage())
     }
 
     @Test

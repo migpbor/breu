@@ -2,6 +2,7 @@ package dev.migpbor.breu.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -48,6 +49,15 @@ internal fun Note(text: String) = Text(
     style = BreuTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant
 )
+
+/** A quiet line that goes away when the user taps it. */
+@Composable
+internal fun DismissibleNote(text: String, onDismiss: () -> Unit) = Box(
+    modifier = Modifier.fillMaxWidth().clickable(onClick = onDismiss).minimumInteractiveComponentSize(),
+    contentAlignment = Alignment.CenterStart
+) {
+    Note(text)
+}
 
 @Composable
 private fun MarkedRow(label: String, marked: Boolean, shape: Shape, modifier: Modifier) {
