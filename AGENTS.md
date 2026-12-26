@@ -10,6 +10,7 @@ Do not add a dependency without stating why in the PR description.
 
 ## Commands
 - Build: ./gradlew assembleDebug
+- Optimized build, for daily use and measurements: ./gradlew assembleOptimized
 - Unit tests: ./gradlew testDebugUnitTest
 - Screenshot tests: ./gradlew verifyRoborazziDebug (record with recordRoborazziDebug only when the issue asks for a visual change)
 - Lint and format: ./gradlew spotlessCheck lintDebug (fix with spotlessApply)
