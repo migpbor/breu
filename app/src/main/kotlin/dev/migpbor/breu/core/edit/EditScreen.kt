@@ -15,6 +15,7 @@ import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.configuring
 import dev.migpbor.breu.core.module.deletingPage
+import dev.migpbor.breu.core.module.moving
 import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.core.module.reorderingPages
 import dev.migpbor.breu.ui.settings.ScreenColumn
@@ -48,6 +49,7 @@ fun EditScreen(
     val modules = registry.resolve(page)
     var adding by rememberSaveable { mutableStateOf(false) }
     var configuredId by rememberSaveable { mutableStateOf<String?>(null) }
+    var choosingPage by rememberSaveable { mutableStateOf(false) }
     var pagesOpen by rememberSaveable { mutableStateOf(false) }
     var renamedId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -68,12 +70,25 @@ fun EditScreen(
                 }
             }
 
+            configured != null && choosingPage -> {
+                BackHandler { choosingPage = false }
+                EditColumn(screenId = "move") {
+                    PageChoice(configured.module, layout.pages, currentPageId = page.id) { targetId ->
+                        choosingPage = false
+                        configuredId = null
+                        onChange({ it.moving(configured.instance.id, targetId) }, {})
+                    }
+                }
+            }
+
             configured != null -> {
                 BackHandler { configuredId = null }
                 EditColumn(screenId = "configure") {
-                    ModuleSettingsForm(configured) { change ->
-                        onChange({ it.configuring(configured.instance.id, change) }, {})
-                    }
+                    ModuleSettingsForm(
+                        placed = configured,
+                        onMove = if (layout.pages.size > 1) ({ choosingPage = true }) else null,
+                        onChange = { change -> onChange({ it.configuring(configured.instance.id, change) }, {}) }
+                    )
                 }
             }
 

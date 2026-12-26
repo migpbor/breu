@@ -72,5 +72,8 @@
     <string name="move_item_down">Move %1$s down</string>
     <string name="last_app_access">Cannot be removed: only way to apps</string>
     <string name="no_module_settings">This module has no settings.</string>
+    <string name="move_to_page">Move to another page</string>
+    <string name="move_module">Move %1$s</string>
+    <string name="move_module_hint">It goes to the end of the page you choose and keeps its settings.</string>
     <string name="battery_note">Can use more battery.</string>
 </resources>

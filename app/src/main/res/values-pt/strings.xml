@@ -72,5 +72,8 @@
     <string name="move_item_down">Mover %1$s para baixo</string>
     <string name="last_app_access">Não removível: único acesso aos apps</string>
     <string name="no_module_settings">Este módulo não tem configurações.</string>
+    <string name="move_to_page">Mover para outra página</string>
+    <string name="move_module">Mover %1$s</string>
+    <string name="move_module_hint">Vai para o fim da página escolhida e mantém as configurações.</string>
     <string name="battery_note">Pode gastar mais bateria.</string>
 </resources>
