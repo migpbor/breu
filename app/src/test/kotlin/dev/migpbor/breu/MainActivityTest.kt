@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.Lifecycle
@@ -71,6 +72,14 @@ class MainActivityTest {
         }
     }
 
+    /** The second page has modules, so the third is the next one without any. */
+    private fun openThirdPage() {
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
+    }
+
     private fun pressHome() = compose.runOnUiThread {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(compose.activity, home)
@@ -107,8 +116,7 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun homeButtonClosesTheSettingsAndOpensTheFirstPage() {
         waitForText("Nothing here yet")
-        compose.onRoot().performTouchInput { swipeLeft() }
-        compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
+        openThirdPage()
         openSettings()
 
         pressHome()
@@ -119,12 +127,28 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun pageSurvivesRecreation() {
         waitForText("Nothing here yet")
-        compose.onRoot().performTouchInput { swipeLeft() }
-        compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
+        openThirdPage()
 
         compose.activityRule.scenario.recreate()
         waitForText("Nothing here yet")
-        compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun searchSurvivesRecreationAndEndsWhenThePageIsLeft() {
+        waitForText("Nothing here yet")
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.onNodeWithContentDescription("Search apps").performTextInput("cam")
+
+        compose.activityRule.scenario.recreate()
+        waitForText("cam")
+
+        pressHome()
+        waitForText("Nothing here yet")
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.onNodeWithText("cam").assertDoesNotExist()
+        compose.onNodeWithText("Search apps").assertIsDisplayed()
     }
 
     @Test

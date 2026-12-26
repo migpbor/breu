@@ -40,4 +40,32 @@ class AppTest {
         assertEquals(expected, expected.reversed().sortedByLabel())
         assertEquals(expected, expected.shuffled().sortedByLabel())
     }
+
+    private fun matching(query: String) = listOf("Agenda", "Água", "CÂMERA", "İstanbul", "Maçã").map {
+        App(it, "Main", it)
+    }.matching(query).map { it.label }
+
+    @Test
+    fun matchingIgnoresCaseAndAccentsOnBothSides() {
+        assertEquals(listOf("Água"), matching("agua"))
+        assertEquals(listOf("Água"), matching("ÁGUA"))
+        assertEquals(listOf("CÂMERA"), matching("câmera"))
+        assertEquals(listOf("Agenda"), matching("àgên"))
+        assertEquals(listOf("Maçã"), matching("maca"))
+        assertEquals(listOf("İstanbul"), matching("ist"))
+        assertEquals(listOf("Água"), matching("a\u0301gua"))
+    }
+
+    @Test
+    fun matchingLooksAnywhereInTheLabelAndKeepsTheOrder() {
+        assertEquals(listOf("Agenda", "Água"), matching("ag"))
+        assertEquals(listOf("CÂMERA"), matching("mera"))
+    }
+
+    @Test
+    fun blankQueryMatchesEverythingAndSpacesAroundItDoNotCount() {
+        assertEquals(5, matching("  ").size)
+        assertEquals(listOf("Água"), matching(" agua "))
+        assertEquals(emptyList<String>(), matching("xyz"))
+    }
 }

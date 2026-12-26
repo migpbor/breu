@@ -16,4 +16,15 @@
     <string name="page_position">Page %1$d of %2$d</string>
     <string name="next_page">Next page</string>
     <string name="previous_page">Previous page</string>
+    <string name="app_list">App list</string>
+    <string name="app_search">App search</string>
+    <string name="app_style">Style</string>
+    <string name="app_style_color_icons">Color icons</string>
+    <string name="app_style_gray_icons">Grayscale icons</string>
+    <string name="app_style_text">Text only</string>
+    <string name="app_style_dots">Text with a colored dot</string>
+    <string name="search_apps">Search apps</string>
+    <string name="no_matching_apps">No app with this name.</string>
+    <string name="no_apps">No apps to show.</string>
+    <string name="apps_unreadable">The apps could not be read.</string>
 </resources>

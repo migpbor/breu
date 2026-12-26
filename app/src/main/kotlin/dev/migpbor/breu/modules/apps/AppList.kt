@@ -1,0 +1,140 @@
+package dev.migpbor.breu.modules.apps
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.migpbor.breu.R
+import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppIconSource
+import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.matching
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.ColorContent
+import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.Spacing
+
+/** The apps that match [query], one per line. A tap opens the app. */
+@Composable
+internal fun AppList(
+    apps: AppsSource,
+    icons: AppIconSource,
+    query: String,
+    style: AppStyle,
+    modifier: Modifier = Modifier
+) {
+    // Null until the list is read. Stops listening to the system while the launcher is not on screen.
+    val result by apps.apps.collectAsStateWithLifecycle(initialValue = null)
+    when (val current = result) {
+        null -> Box(modifier)
+
+        DataResult.Missing -> QuietLine(stringResource(R.string.no_apps), modifier)
+
+        DataResult.Invalid -> QuietLine(stringResource(R.string.apps_unreadable), modifier)
+
+        is DataResult.Ok -> {
+            val matches = remember(current, query) { current.value.matching(query) }
+            if (matches.isEmpty()) {
+                QuietLine(stringResource(R.string.no_matching_apps), modifier)
+            } else {
+                // Each search starts from the top.
+                val scroll = key(query) { rememberLazyListState() }
+                LazyColumn(modifier = modifier, state = scroll) {
+                    items(matches, key = { "${it.packageName}/${it.activityName}" }) { app ->
+                        AppRow(app = app, icons = icons, style = style, onClick = { apps.open(app) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuietLine(text: String, modifier: Modifier = Modifier) = Text(
+    text = text,
+    style = BreuTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = modifier.padding(vertical = Spacing.small)
+)
+
+@Composable
+private fun AppRow(app: App, icons: AppIconSource, style: AppStyle, onClick: () -> Unit) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .minimumInteractiveComponentSize()
+                .padding(vertical = Spacing.small),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        when (style) {
+            AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy)
+            AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()))
+            AppStyle.TextOnly -> Unit
+            AppStyle.Dots -> AppDot(app, icons)
+        }
+        Text(text = app.label, style = BreuTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Leaves its space empty until the icon is read, or if it cannot be. */
+@Composable
+private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
+    val icon by produceState(initialValue = icons.cachedIcon(app), app, icons) {
+        value = (icons.icon(app) as? DataResult.Ok)?.value
+    }
+    Box(Modifier.size(Spacing.extraLarge + Spacing.small)) {
+        icon?.let {
+            Image(
+                bitmap = remember(it) { it.asImageBitmap() },
+                contentDescription = null,
+                colorFilter = colorPolicy.imageFilter(ColorContent.AppIcon),
+                modifier = Modifier.matchParentSize()
+            )
+        }
+    }
+}
+
+/** The outline keeps a color close to the background visible, and stands alone when the icon has no color. */
+@Composable
+private fun AppDot(app: App, icons: AppIconSource) {
+    val color by produceState(initialValue = icons.cachedMainColor(app), app, icons) { value = icons.mainColor(app) }
+    val fill = (color as? DataResult.Ok)
+        ?.let { BreuTheme.colorPolicy.flatColor(ColorContent.AppDot, Color(it.value)) }
+        ?: Color.Transparent
+    Box(
+        Modifier
+            .size(Spacing.small + Spacing.extraSmall)
+            .background(fill, CircleShape)
+            .border(Spacing.line, MaterialTheme.colorScheme.outline, CircleShape)
+    )
+}

@@ -1,5 +1,11 @@
 package dev.migpbor.breu.core.module
 
+import dev.migpbor.breu.data.apps.AppIconSource
+import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.modules.apps.AppListModule
+import dev.migpbor.breu.modules.apps.AppSearch
+import dev.migpbor.breu.modules.apps.AppSearchModule
+
 /** The modules this version of the app knows. */
 class ModuleRegistry(val modules: List<BreuModule>) {
     private val byId = modules.associateBy { it.id }
@@ -19,4 +25,12 @@ class ModuleRegistry(val modules: List<BreuModule>) {
 data class PlacedModule(val instance: ModuleInstance, val module: BreuModule)
 
 /** Every module of the app. Register new ones here. */
-val AppModules = ModuleRegistry(emptyList())
+fun appModules(apps: AppsSource, icons: AppIconSource): ModuleRegistry {
+    val search = AppSearch()
+    return ModuleRegistry(
+        listOf(
+            AppSearchModule(apps, icons, search),
+            AppListModule(apps, icons, search)
+        )
+    )
+}
