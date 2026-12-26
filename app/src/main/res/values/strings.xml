@@ -47,6 +47,12 @@
     <string name="done">Done</string>
     <string name="add_module">Add module</string>
     <string name="launcher_settings">Launcher settings</string>
+    <string name="pages">Pages</string>
+    <string name="new_page">New page</string>
+    <string name="pages_hint">Tap a page to rename it.</string>
+    <string name="rename_page">Rename page</string>
+    <string name="page_name">Page name</string>
+    <string name="page_name_hint">Leave it empty to use the automatic name.</string>
     <string name="open_module_settings">Open module settings</string>
     <string name="remove_module">Remove %1$s</string>
     <string name="move_up">Move up</string>

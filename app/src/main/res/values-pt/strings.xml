@@ -46,6 +46,12 @@
     <string name="done">Concluir</string>
     <string name="add_module">Adicionar módulo</string>
     <string name="launcher_settings">Configurações do launcher</string>
+    <string name="pages">Páginas</string>
+    <string name="new_page">Nova página</string>
+    <string name="pages_hint">Toque em uma página para renomear.</string>
+    <string name="rename_page">Renomear página</string>
+    <string name="page_name">Nome da página</string>
+    <string name="page_name_hint">Deixe vazio para usar o nome automático.</string>
     <string name="open_module_settings">Abrir configurações do módulo</string>
     <string name="remove_module">Remover %1$s</string>
     <string name="move_up">Mover para cima</string>

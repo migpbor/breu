@@ -71,6 +71,25 @@ class LayoutEditsTest {
         assertEquals(listOf(false, false, false, true), configured.pages[0].modules.map { it.settings[toggle] })
     }
 
+    @Test
+    fun addedPageGoesLastEmptyAndWithAnIdOfItsOwn() {
+        val taken = layout.copy(pages = listOf(Page("page_2"), Page("page_1")) + layout.pages)
+        val added = taken.addingPage().addingPage()
+        assertEquals(taken.pages + Page("page_3") + Page("page_4"), added.pages)
+    }
+
+    @Test
+    fun renamingChangesOnlyTheNameOfThatPage() {
+        val renamed = layout.renaming("apps", " Meus apps ")
+        assertEquals(listOf(layout.pages[0], layout.pages[1].copy(name = "Meus apps")), renamed.pages)
+        assertEquals(layout, layout.renaming("gone", "Name"))
+    }
+
+    @Test
+    fun blankNameIsRemoved() {
+        for (name in listOf("", "  ")) assertEquals(null, layout.renaming("home", name).pages[0].name)
+    }
+
     private companion object {
         const val SEARCH = "app_search_1"
         const val LIST = "app_list_1"

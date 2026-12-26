@@ -12,7 +12,7 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | --- | --- |
 | `core.module` | Module contract, module registry, layout model and layout store |
 | `core.nav` | Navigation host: renders the layout as swipeable pages or bottom tabs |
-| `core.edit` | Edit mode: add, remove, drag modules; opens each module’s settings |
+| `core.edit` | Edit mode: add, remove, drag modules; opens each module’s settings; create, delete, rename and reorder pages, and move modules between them |
 | `ui.theme` | Grayscale tokens only (dark and light), fonts, sizes; a color policy decides where covers, icons and images may show color |
 | `ui.settings` | App settings screen: navigation style, theme, Home app |
 | `modules.apps` | App list, search and favorites modules |

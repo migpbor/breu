@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,7 +28,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
@@ -36,9 +41,12 @@ import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.adding
+import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.removing
+import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -97,12 +105,14 @@ class EditScreenTest {
     private var canSave = true
     private var asked = emptySet<String>()
     private var closed = false
+    private lateinit var focus: FocusManager
 
     private val ids
         get() = compose.runOnIdle { layout.pages.first { it.id == "apps" }.modules.map { it.id } }
 
     private fun show(pageId: String = "apps", darkTheme: Boolean = true) = compose.setContent {
         BreuTheme(darkTheme = darkTheme) {
+            focus = LocalFocusManager.current
             EditScreen(
                 layout = layout,
                 registry = registry,
@@ -409,7 +419,107 @@ class EditScreenTest {
     @Config(qualifiers = "+pt", fontScale = 2f)
     fun largeTextSettingsLight() = captureLargeTextSettings("light")
 
+    private fun openPages() = compose.onNodeWithText("Pages").performClick()
+
+    @Test
+    fun pageIsCreatedAtTheEndAndNamed() {
+        show()
+        openPages()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText("Page 4").performClick()
+        compose.onNodeWithContentDescription("Page name").performTextInput("Travel")
+        // Saved before leaving the field.
+        compose.runOnIdle { assertEquals(DefaultLayout.pages + Page("page_1", name = "Travel"), layout.pages) }
+
+        compose.onNodeWithContentDescription("Page name").performImeAction()
+        compose.onNodeWithText("New page").assertIsDisplayed()
+        assertTrue(top("Day") < top("Travel"))
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Edit: Apps").assertIsDisplayed()
+    }
+
+    @Test
+    fun renamedPageKeepsItsModulesAndAnEmptyNameBringsTheLabelBack() {
+        show(pageId = "reading")
+        openPages()
+        compose.onNodeWithText("Reading").performClick()
+        compose.onNodeWithContentDescription("Page name").performTextInput("Books")
+        compose.runOnIdle {
+            assertEquals(DefaultLayout.pages[0].copy(name = "Books"), layout.pages[0])
+        }
+        compose.onNodeWithContentDescription("Page name").performTextClearance()
+        // The hint of the field is the name the page goes back to.
+        compose.onNodeWithText("Reading").assertExists()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Reading").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(DefaultLayout, layout) }
+    }
+
+    @Test
+    fun nameThatCouldNotBeSavedStaysInTheFieldAndSaysSo() {
+        canSave = false
+        show()
+        openPages()
+        compose.onNodeWithText("Day").performClick()
+        compose.onNodeWithContentDescription("Page name").performTextInput("Work")
+        compose.onNodeWithText("Work").assertIsDisplayed()
+        compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
+    }
+
+    private val eightPages
+        get() = (1..5).fold(DefaultLayout) { layout, _ -> layout.addingPage() }.renaming("page_1", LONG_NAME)
+
+    private fun capturePages(theme: String, name: String = "pages", button: String = "Pages") {
+        layout = eightPages
+        show(darkTheme = theme == "dark")
+        compose.onNodeWithText(button).performScrollTo().performClick()
+        capture(name, theme)
+    }
+
+    @Test
+    fun pagesDark() = capturePages("dark")
+
+    @Test
+    fun pagesLight() = capturePages("light")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextPagesDark() = capturePages("dark", "pages_large_text_pt", "Páginas")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextPagesLight() = capturePages("light", "pages_large_text_pt", "Páginas")
+
+    /** The title of edit mode with a name that does not fit. */
+    private fun captureLongTitle(theme: String) {
+        layout = eightPages
+        show(pageId = "page_1", darkTheme = theme == "dark")
+        capture("long_page_name", theme)
+    }
+
+    @Test
+    fun longTitleDark() = captureLongTitle("dark")
+
+    @Test
+    fun longTitleLight() = captureLongTitle("light")
+
+    /** Without focus, so that the blinking cursor is not in the picture. */
+    private fun captureRename(theme: String) {
+        show(darkTheme = theme == "dark")
+        openPages()
+        compose.onNodeWithText("Reading").performClick()
+        compose.runOnIdle { focus.clearFocus() }
+        capture("rename_page", theme)
+    }
+
+    @Test
+    fun renameDark() = captureRename("dark")
+
+    @Test
+    fun renameLight() = captureRename("light")
+
     private companion object {
+        const val LONG_NAME = "Things to read on the train to work every morning"
         const val SAVE_FAILED = "The change could not be saved."
         const val LAST_ACCESS = "Cannot be removed: only way to apps"
     }

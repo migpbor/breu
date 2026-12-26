@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.PlacedModule
@@ -58,6 +59,7 @@ internal fun PageEditor(
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
     onAdd: () -> Unit,
     onConfigure: (instanceId: String) -> Unit,
+    onOpenPages: () -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -67,6 +69,8 @@ internal fun PageEditor(
             Text(
                 text = stringResource(R.string.edit_page_title, page.label(pageIndex)),
                 style = BreuTheme.typography.pageTitle,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() }
             )
             TextButton(onClick = onClose) { Text(stringResource(R.string.done)) }
@@ -85,6 +89,7 @@ internal fun PageEditor(
     }
     Column {
         Button(onClick = onAdd) { Text(stringResource(R.string.add_module)) }
+        TextButton(onClick = onOpenPages) { Text(stringResource(R.string.pages)) }
         TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.launcher_settings)) }
     }
 }

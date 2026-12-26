@@ -35,6 +35,7 @@ Breu is a modular, battery-light Android launcher with an e-ink look. The MVP is
 | F19 | KOReader highlights module (a quote from your books) | 5 |
 | F20 | Reading stats and daily goal modules | 5 |
 | F21 | First-run setup: a short, skippable flow with live previews where the user picks theme, app list style, color or grayscale, and pages or tabs; the defaults come preselected | 4 |
+| F22 | Page management: a Pages screen, opened from edit mode, to create, delete, rename and reorder pages, and moving a module to another page. A new page starts empty; an empty name brings back the automatic one; the first page is the one Home opens | 2 |
 
 The MVP is phases 1 to 3. Fallback rule: if a calendar or tasks feature cannot be made reliable, that piece ships as the Samsung Calendar or Samsung Reminder widget inside a widget slot instead.
 
