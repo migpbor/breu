@@ -468,10 +468,12 @@ class CurrentBookModuleTest {
         val full = setOf(RecordedProgress.Drawing(1f, finished = true, ProgressSize.Full))
         compose.onNodeWithText("Last page").assertSaysOnlyRead("Last page", "Ann Example")
         assertEquals(full, otherProgress.drawings)
+        drawsOtherProgress = false
+        compose.onNodeWithText("Last page").assertSaysOnlyRead("Last page", "Ann Example")
 
         // Compose draws again only what changed, and this progress does not, so it starts again from the line.
-        drawsOtherProgress = false
         leaveAndComeBack { readerSettings.edit("Last page.epub", "Finished.epub") }
+        compose.onNodeWithText("Finished").assertSaysOnlyRead("Finished", "Ann Example")
         otherProgress.drawings.clear()
         drawsOtherProgress = true
         compose.onNodeWithText("Finished").assertSaysOnlyRead("Finished", "Ann Example")

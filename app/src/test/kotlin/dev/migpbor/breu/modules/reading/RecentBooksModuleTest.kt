@@ -363,13 +363,14 @@ class RecentBooksModuleTest {
         )
         drawsOtherProgress = true
         show()
-        listOf("Finished", "Last page").forEach {
-            compose.onNodeWithText(it).assertSaysOnlyRead(it, "Ann Example")
-        }
+        val books = listOf("Finished", "Last page")
+        books.forEach { compose.onNodeWithText(it).assertSaysOnlyRead(it, "Ann Example") }
         assertEquals(
             setOf(RecordedProgress.Drawing(1f, finished = true, ProgressSize.Compact)),
             otherProgress.drawings
         )
+        drawsOtherProgress = false
+        books.forEach { compose.onNodeWithText(it).assertSaysOnlyRead(it, "Ann Example") }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.migpbor.breu.modules.reading
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -12,7 +13,7 @@ import dev.migpbor.breu.ui.theme.ProgressVariant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
-/** Another way to draw the progress, which only keeps what it was asked to draw. */
+/** Another way to draw the progress, which keeps what it was asked to draw and shows nothing. */
 class RecordedProgress : ProgressVariant {
     data class Drawing(val fraction: Float, val finished: Boolean, val size: ProgressSize)
 
@@ -25,6 +26,8 @@ class RecordedProgress : ProgressVariant {
     @Composable
     override fun Progress(fraction: Float, finished: Boolean, size: ProgressSize, modifier: Modifier) {
         drawings += Drawing(fraction, finished, size)
+        // Has what BreuProgress says to screen readers, as every variant does.
+        Box(modifier)
     }
 }
 
