@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private val editor by lazy { LayoutEditor(layoutStore, modules) }
     private val search by lazy { (application as BreuApplication).appSearch }
     private val suggestedApps by lazy { (application as BreuApplication).suggestedAppsSource }
+    private val webSearch by lazy { (application as BreuApplication).webSearchSource }
     private val setup by lazy {
         SetupState(modules, saveScope, openScreen = { it.open(this, SETUP_REQUEST) }, change = ::save)
     }
@@ -58,6 +59,8 @@ class MainActivity : ComponentActivity() {
     private var layoutWasReset by mutableStateOf(false)
 
     private var suggestsApps by mutableStateOf(true)
+    private var searchesWeb by mutableStateOf(false)
+    private var canSearchWeb by mutableStateOf(true)
 
     /** Null until the saved layout is read. */
     private var layout by mutableStateOf<Layout?>(null)
@@ -81,6 +84,8 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { layoutStore.wasReset.collect { layoutWasReset = it } }
                 launch { suggestedApps.enabled.collect { suggestsApps = it } }
+                launch { webSearch.enabled.collect { searchesWeb = it } }
+                launch { webSearch.available.collect { canSearchWeb = it } }
                 layoutStore.layout.collect {
                     if (it.theme != layout?.theme) showTheme(it.theme)
                     home.keepPageIn(it)
@@ -121,7 +126,10 @@ class MainActivity : ComponentActivity() {
                     isHomeApp = isHomeApp,
                     onSetAsHomeApp = ::requestHomeRole,
                     suggestsApps = suggestsApps,
-                    onSuggestAppsChange = ::suggestApps,
+                    onSuggestAppsChange = { on -> saveChoice { suggestedApps.setEnabled(on) } },
+                    searchesWeb = searchesWeb,
+                    canSearchWeb = canSearchWeb,
+                    onSearchWebChange = { on -> saveChoice { webSearch.setEnabled(on) } },
                     onOpenSearch = home::openSearch
                 )
             }
@@ -247,8 +255,9 @@ class MainActivity : ComponentActivity() {
         search.clear()
     }
 
-    private fun suggestApps(enabled: Boolean) {
-        saveScope.launch { if (suggestedApps.setEnabled(enabled)) saveFailures = 0 else saveFailures++ }
+    /** For the choices that are not in the layout. [save] returns false when it fails. */
+    private fun saveChoice(save: suspend () -> Boolean) {
+        saveScope.launch { if (save()) saveFailures = 0 else saveFailures++ }
     }
 
     private fun dismissReset() {

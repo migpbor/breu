@@ -31,6 +31,9 @@ fun SettingsScreen(
     onSetAsHomeApp: () -> Unit,
     suggestsApps: Boolean,
     onSuggestAppsChange: (Boolean) -> Unit,
+    searchesWeb: Boolean,
+    canSearchWeb: Boolean,
+    onSearchWebChange: (Boolean) -> Unit,
     onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -70,6 +73,8 @@ fun SettingsScreen(
                 )
                 Toggle(stringResource(R.string.suggest_apps), checked = suggestsApps, onChange = onSuggestAppsChange)
                 Note(stringResource(R.string.suggest_apps_note))
+                Toggle(stringResource(R.string.search_web), checked = searchesWeb, onChange = onSearchWebChange)
+                Note(stringResource(if (canSearchWeb) R.string.search_web_note else R.string.search_web_missing))
                 TextButton(onClick = onOpenSearch) { Text(text = stringResource(R.string.search_apps)) }
             }
             if (!isHomeApp) {

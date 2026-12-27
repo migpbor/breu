@@ -1,5 +1,6 @@
 package dev.migpbor.breu.modules.apps
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -20,12 +21,15 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,9 +38,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.data.DataResult
@@ -46,19 +52,22 @@ import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.SuggestedAppsSource
 import dev.migpbor.breu.data.apps.matching
+import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 import kotlin.math.abs
 
 /**
  * The screen that finds an app by its name. It is not a module: it opens over any page, so the apps are always in
- * reach. Create only one, because what is typed lives here: it survives turning the phone and is never saved.
+ * reach. When the user turned it on, it also hands the text to the app that searches the web. Create only one, because
+ * what is typed lives here: it survives turning the phone and is never saved.
  */
 class AppSearch(
     private val apps: AppsSource,
     private val icons: AppIconSource,
     private val favorites: FavoritesSource,
-    private val suggested: SuggestedAppsSource
+    private val suggested: SuggestedAppsSource,
+    private val web: WebSearchSource
 ) {
     private val input = TextFieldState()
 
@@ -72,7 +81,9 @@ class AppSearch(
         val installed by apps.apps.collectAsStateWithLifecycle(initialValue = null)
         val beforeTyping by suggested.suggestions.collectAsStateWithLifecycle(initialValue = null)
         val pinned by favorites.favorites.collectAsStateWithLifecycle(initialValue = null)
+        val offersWeb by web.offered.collectAsStateWithLifecycle(initialValue = false)
         val query = input.text.toString()
+        var webFailed by remember(query) { mutableStateOf(false) }
         val found = remember(installed, beforeTyping, query) { find(query, installed, beforeTyping) }
         // Each search starts from the top.
         val scroll = key(query) { rememberLazyListState() }
@@ -80,6 +91,7 @@ class AppSearch(
             apps.open(it)
             suggested.onOpened(it)
         }
+        val searchWeb: (String) -> Unit = { webFailed = web.search(it.trim()) !is DataResult.Ok }
         Surface(
             modifier = modifier.fillMaxSize().swipeDown(starts = { !scroll.canScrollBackward }, onSwipe = onClose),
             color = MaterialTheme.colorScheme.background
@@ -87,8 +99,15 @@ class AppSearch(
             Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = Spacing.medium)) {
                 SearchField(input) {
                     // Reads the text again, because Enter can come before the last letter is drawn.
-                    val now = find(input.text.toString(), installed, beforeTyping)
-                    (now as? DataResult.Ok)?.value?.firstOrNull()?.let(open)
+                    val text = input.text.toString()
+                    val now = find(text, installed, beforeTyping)
+                    val first = (now as? DataResult.Ok)?.value?.firstOrNull()
+                    when {
+                        first != null -> open(first)
+
+                        // Null means that the apps are still being read, so one may match.
+                        now != null && offersWeb && text.isNotBlank() -> searchWeb(text)
+                    }
                 }
                 when (found) {
                     null -> Unit
@@ -107,15 +126,35 @@ class AppSearch(
                             pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
                             onOpen = open,
                             favorites = favorites,
+                            // Leaves room for the web search, which stays on screen below a long list.
+                            modifier = Modifier.weight(1f, fill = false),
                             scroll = scroll,
                             markPinned = true
                         )
                     }
                 }
+                if (offersWeb && query.isNotBlank()) {
+                    WebSearchRow(query.trim()) { searchWeb(input.text.toString()) }
+                    if (webFailed) QuietLine(stringResource(R.string.search_web_failed))
+                }
             }
         }
     }
 }
+
+@Composable
+private fun WebSearchRow(text: String, onClick: () -> Unit) = Text(
+    text = stringResource(R.string.search_web_for, text),
+    style = BreuTheme.typography.body,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    modifier =
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .minimumInteractiveComponentSize()
+            .padding(vertical = Spacing.small)
+)
 
 private fun find(query: String, installed: DataResult<List<App>>?, beforeTyping: DataResult<List<App>>?) = when {
     query.isBlank() -> beforeTyping

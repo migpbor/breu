@@ -45,7 +45,7 @@ class SettingsScreenshotTest {
     @Config(qualifiers = "+pt", fontScale = 2f)
     fun largeTextLight() = capture(darkTheme = false, problems = true, name = "settings_large_text_pt_light")
 
-    /** [problems]: the last change was not saved and Breu is not the Home app. */
+    /** [problems]: the last change was not saved, Breu is not the Home app and no app can search the web. */
     private fun capture(darkTheme: Boolean, name: String, problems: Boolean = false, layoutWasReset: Boolean = false) {
         compose.setContent {
             BreuTheme(darkTheme = darkTheme) {
@@ -61,6 +61,9 @@ class SettingsScreenshotTest {
                     onSetAsHomeApp = {},
                     suggestsApps = !problems,
                     onSuggestAppsChange = {},
+                    searchesWeb = problems,
+                    canSearchWeb = !problems,
+                    onSearchWebChange = {},
                     onOpenSearch = {}
                 )
             }

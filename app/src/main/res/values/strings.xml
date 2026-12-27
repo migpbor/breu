@@ -31,6 +31,11 @@
     <string name="search">Search</string>
     <string name="suggest_apps">Suggest apps before typing</string>
     <string name="suggest_apps_note">The last ones you opened from search, then the newest. Only their names are kept, on this phone.</string>
+    <string name="search_web">Search the web too</string>
+    <string name="search_web_note">Offers it below the apps. Enter does it when no app matches. The text goes to your search app or browser, only when you ask.</string>
+    <string name="search_web_missing">No app on this phone can search the web.</string>
+    <string name="search_web_failed">The web search could not be opened.</string>
+    <string name="search_web_for">Search the web for “%1$s”</string>
     <string name="search_apps">Search apps</string>
     <string name="no_matching_apps">No app with this name.</string>
     <string name="no_apps">No apps to show.</string>
