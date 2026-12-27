@@ -1,43 +1,21 @@
 package dev.migpbor.breu.core.edit
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.Page
@@ -46,8 +24,6 @@ import dev.migpbor.breu.core.nav.automaticLabel
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
-import kotlinx.coroutines.launch
 
 /**
  * Every page, in order.
@@ -137,62 +113,15 @@ internal fun DeletePageQuestion(
  */
 @Composable
 internal fun PageNameForm(page: Page, index: Int, onRename: (String) -> Unit, onDone: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val state = rememberTextFieldState(page.name.orEmpty())
-    val currentOnRename by rememberUpdatedState(onRename)
-    DisposableEffect(state) {
-        var saved = state.text.toString()
-        val save = {
-            val typed = state.text.toString()
-            if (typed != saved) {
-                saved = typed
-                currentOnRename(typed)
-            }
-        }
-        val typing = scope.launch { snapshotFlow { state.text.toString() }.collect { save() } }
-        onDispose {
-            typing.cancel()
-            // The last letters, when the screen closes before the flow sees them.
-            save()
-        }
-    }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(focus) { focus.requestFocus() }
-    val description = stringResource(R.string.page_name)
-    val colors = MaterialTheme.colorScheme
-
     Title(stringResource(R.string.rename_page), onDone)
-    Column {
-        BasicTextField(
-            state = state,
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = description },
-            textStyle = BreuTheme.typography.body.copy(color = colors.onBackground),
-            cursorBrush = SolidColor(colors.onBackground),
-            lineLimits = TextFieldLineLimits.SingleLine,
-            keyboardOptions =
-                KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            onKeyboardAction = { onDone() },
-            decorator = { field ->
-                Box(
-                    modifier =
-                        Modifier
-                            .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-                            .padding(vertical = Spacing.small),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    if (state.text.isEmpty()) {
-                        Text(
-                            text = page.automaticLabel(index),
-                            style = BreuTheme.typography.body,
-                            color = colors.onSurfaceVariant
-                        )
-                    }
-                    field()
-                }
-            }
-        )
-        HorizontalDivider(thickness = Spacing.line, color = colors.outline)
-    }
+    NameField(
+        name = page.name.orEmpty(),
+        automaticName = page.automaticLabel(index),
+        description = stringResource(R.string.page_name),
+        startsFocused = true,
+        onRename = onRename,
+        onDone = onDone
+    )
     Note(stringResource(R.string.page_name_hint))
 }
 

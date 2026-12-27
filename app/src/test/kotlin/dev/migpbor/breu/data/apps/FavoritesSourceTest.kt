@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -106,10 +107,133 @@ class FavoritesSourceTest {
         assertEquals(DataResult.Ok(listOf(clock)), saved())
     }
 
+    private fun useFixture(version: Int) =
+        file.writeBytes(checkNotNull(javaClass.getResource("/apps/favorites_version_$version.json")).readBytes())
+
     @Test
     fun readsASavedFileEvenWithFieldsItDoesNotKnow() {
-        file.writeBytes(checkNotNull(javaClass.getResource("/apps/favorites.json")).readBytes())
+        useFixture(version = 1)
         assertEquals(DataResult.Ok(listOf(water, clock)), saved())
+    }
+
+    /** Also the app that is not installed now, which nobody sees until it is back. */
+    @Test
+    fun theFavoritesFromBeforeFoldersAllStayInTheirOrder() {
+        val pins = listOf(zoom, water, clock).joinToString { app ->
+            """{"packageName":"${app.packageName}","activityName":"${app.activityName}"}"""
+        }
+        file.writeText("""{"pins":[$pins]}""")
+        assertEquals(DataResult.Ok(listOf(water, clock)), saved())
+
+        change({ addFolder("uni") })
+        assertTrue(file.readText(), file.readText().startsWith("""{"version":2,"entries":["""))
+        installApp(zoom)
+        assertEquals(DataResult.Ok(pinned(zoom, water, clock) + folder("")), savedEntries())
+        assertEquals(DataResult.Ok(listOf(zoom, water, clock)), saved())
+        assertEquals(emptyMap<String, String>(), copies())
+    }
+
+    @Test
+    fun versionTwoOpensUnchanged() {
+        useFixture(version = 2)
+        installApp(zoom)
+        assertEquals(
+            DataResult.Ok(
+                pinned(water) + folder("Universidade", zoom, clock) + Favorite.Folder("empty", "", emptyList()) +
+                    pinned(clock)
+            ),
+            savedEntries()
+        )
+    }
+
+    /** Each change in a new app process. */
+    private fun change(vararg changes: FavoritesSource.() -> Job) =
+        changes.forEach { change -> withSource { it.change().join() } }
+
+    private fun savedEntries() = withSource { it.entries.first() }
+
+    private fun pinned(vararg apps: App): List<Favorite> = apps.map(Favorite::Pinned)
+
+    private fun folder(name: String, vararg apps: App): Favorite.Folder = Favorite.Folder("uni", name, apps.toList())
+
+    private fun FavoritesSource.move(app: App, step: Int) = move(Favorite.Pinned(app), step)
+
+    @Test
+    fun aFolderAndEveryChangeToItSurviveARestart() {
+        installApp(zoom)
+        change({ toggle(clock) }, { addFolder("uni") })
+        assertEquals(DataResult.Ok(pinned(clock) + folder("")), savedEntries())
+
+        change({
+            renameFolder("uni", "Universidade")
+        }, { toggleInFolder("uni", clock) }, { toggleInFolder("uni", zoom) })
+        change({ toggleInFolder("uni", water) })
+        assertEquals(DataResult.Ok(pinned(clock) + folder("Universidade", clock, zoom, water)), savedEntries())
+
+        change({ moveInFolder("uni", water, -1) }, { moveInFolder("uni", clock, 1) }, { toggleInFolder("uni", zoom) })
+        assertEquals(DataResult.Ok(pinned(clock) + folder("Universidade", water, clock)), savedEntries())
+
+        change({ move(clock, 1) })
+        assertEquals(DataResult.Ok(listOf(folder("Universidade", water, clock)) + pinned(clock)), savedEntries())
+        assertEquals(DataResult.Ok(listOf(clock)), saved())
+    }
+
+    @Test
+    fun deletingAFolderLeavesItsAppsInItsPlaceOnce() {
+        installApp(zoom)
+        change({ addFolder("uni") }, { toggle(clock) })
+        listOf(zoom, clock, water).forEach { change({ toggleInFolder("uni", it) }) }
+        change({ deleteFolder("uni") })
+        assertEquals(DataResult.Ok(pinned(zoom, water, clock)), savedEntries())
+    }
+
+    @Test
+    fun anAppInAFolderIsPinnedAndUnpinnedApart() {
+        change({ addFolder("uni") }, { toggleInFolder("uni", clock) })
+        assertEquals(DataResult.Missing, saved())
+        change({ toggle(clock) })
+        assertEquals(DataResult.Ok(listOf(folder("", clock)) + pinned(clock)), savedEntries())
+        change({ toggle(clock) })
+        assertEquals(DataResult.Ok(listOf(folder("", clock))), savedEntries())
+    }
+
+    @Test
+    fun anUninstalledAppLeavesTheFolderWhichStaysEmpty() {
+        change({ addFolder("uni") }, { toggleInFolder("uni", clock) })
+        uninstallApp(clock)
+        assertEquals(DataResult.Ok(listOf(folder(""))), savedEntries())
+        uninstallApp(water)
+        assertEquals(DataResult.Ok(listOf(folder(""))), savedEntries())
+    }
+
+    @Test
+    fun movingGoesPastTheNextOneOnScreenAndNoFurtherThanTheEnds() {
+        change({ toggle(clock) }, { toggle(zoom) }, { toggle(water) }, { addFolder("uni") })
+        listOf(clock, zoom, water).forEach { change({ toggleInFolder("uni", it) }) }
+        // Zoom is not installed, so nobody sees it between the other two.
+        change({
+            move(water, -1)
+        }, { move(water, -1) }, { moveInFolder("uni", clock, 1) }, { moveInFolder("uni", clock, 1) })
+        assertEquals(DataResult.Ok(pinned(water, clock) + folder("", water, clock)), savedEntries())
+        installApp(zoom)
+        assertEquals(DataResult.Ok(pinned(water, clock, zoom) + folder("", zoom, water, clock)), savedEntries())
+    }
+
+    /** As when the user types a name. */
+    @Test
+    fun quickChangesAreSavedInTheirOrder() {
+        val name = "Universidade Federal do Rio de Janeiro"
+        withSource { source ->
+            source.addFolder("uni")
+            name.indices.map { source.renameFolder("uni", name.take(it + 1)) }.last().join()
+        }
+        assertEquals(DataResult.Ok(listOf(folder(name))), savedEntries())
+    }
+
+    @Test
+    fun changingAFolderThatIsGoneChangesNothing() {
+        change({ toggle(clock) }, { renameFolder("uni", "Universidade") }, { deleteFolder("uni") })
+        assertEquals(DataResult.Ok(pinned(clock)), savedEntries())
     }
 
     private fun copies() = folder.root.listFiles().orEmpty()
@@ -155,12 +279,12 @@ class FavoritesSourceTest {
         withSource { source ->
             val failed = source.toggle(water)
             failed.join()
-            assertEquals(failed, source.failedToggle.value)
+            assertEquals(failed, source.failedChange.value)
             assertEquals(DataResult.Ok(listOf(clock)), source.favorites.first())
 
             blocker.parentFile?.deleteRecursively()
             source.toggle(water).join()
-            assertNull(source.failedToggle.value)
+            assertNull(source.failedChange.value)
             assertEquals(DataResult.Ok(listOf(clock, water)), source.favorites.first())
         }
     }

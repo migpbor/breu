@@ -144,7 +144,6 @@ class AlphabetIndex(
                     favorites = favorites,
                     modifier = Modifier.fillMaxSize(),
                     scroll = scroll,
-                    markPinned = true,
                     groups = groups,
                     // Lets the last letter reach the top too: a heading and an app take at least this much.
                     endSpace = (maxHeight - LocalMinimumInteractiveComponentSize.current * 2).coerceAtLeast(

@@ -48,6 +48,26 @@
     <string name="favorites">Favoritos</string>
     <string name="no_favorites">Toque e segure um app para fixá-lo aqui.</string>
     <string name="favorites_unreadable">Não foi possível ler os favoritos.</string>
+    <string name="organize_favorites">Organizar favoritos</string>
+    <string name="organize_favorites_hint">Toque em uma pasta para mudá-la. Toque e segure um app em uma lista para fixá-lo.</string>
+    <string name="folder">Pasta</string>
+    <string name="folder_name">Nome da pasta</string>
+    <string name="new_folder">Nova pasta</string>
+    <string name="open_folder">Abrir pasta</string>
+    <string name="edit_folder">Editar pasta</string>
+    <string name="edit">Editar</string>
+    <string name="empty_folder">Nenhum app nesta pasta.</string>
+    <plurals name="folder_apps">
+        <item quantity="one">Pasta com %1$d app</item>
+        <item quantity="many">Pasta com %1$d apps</item>
+        <item quantity="other">Pasta com %1$d apps</item>
+    </plurals>
+    <string name="choose_folder_apps">Escolher apps</string>
+    <string name="folder_apps_title">Apps em %1$s</string>
+    <string name="remove_from_folder">Tirar %1$s da pasta</string>
+    <string name="delete_folder">Excluir pasta</string>
+    <string name="delete_folder_question">Excluir %1$s?</string>
+    <string name="delete_folder_note">Os apps dela continuam nos favoritos.</string>
     <string name="pin_app">Fixar nos favoritos</string>
     <string name="unpin_app">Remover dos favoritos</string>
     <string name="pinned">Fixado</string>

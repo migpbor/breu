@@ -1,10 +1,11 @@
 package dev.migpbor.breu
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.View
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.fetchImage
@@ -24,12 +25,22 @@ fun ComposeTestRule.captureScreen(name: String) {
     image.recycle()
 }
 
-/** What is on the screen now. */
+/** What is on the screen now, with the windows over the page, such as an open folder, in their place. */
 fun ComposeTestRule.screenImage(): Bitmap {
     redraw()
-    return checkNotNull(onRoot().fetchSemanticsNode().fetchImage(RoborazziOptions.RecordOptions())) {
-        "The screen has no size"
+    val windows = onAllNodes(isRoot()).fetchSemanticsNodes()
+    val page = checkNotNull(windows.first().fetchImage(RoborazziOptions.RecordOptions())) { "The screen has no size" }
+    if (windows.size == 1) return page
+    return page.copy(Bitmap.Config.ARGB_8888, true).also { screen ->
+        // Only the window of the page can be copied, so the others are drawn over it.
+        windows.drop(1).forEach { (it.root as ViewRootForTest).view.rootView.drawOn(screen) }
     }
+}
+
+private fun View.drawOn(screen: Bitmap) {
+    val (left, top) = IntArray(2).also(::getLocationOnScreen)
+    val canvas = Canvas(screen).apply { translate(left.toFloat(), top.toFloat()) }
+    draw(canvas)
 }
 
 /** The color of every pixel, or null when there is more than one color. */
@@ -47,11 +58,13 @@ internal fun Bitmap.flatColor(): Int? {
  */
 internal fun ComposeTestRule.redraw() {
     waitForIdle()
-    val window = (onRoot().fetchSemanticsNode().root as ViewRootForTest).view.rootView
+    val windows = onAllNodes(isRoot()).fetchSemanticsNodes().map { (it.root as ViewRootForTest).view.rootView }
     runOnUiThread {
-        val renderer = ReflectionHelpers.callInstanceMethod<Any>(View::class.java, window, "getThreadedRenderer")
-        ReflectionHelpers.callInstanceMethod<Unit>(renderer, "forceDrawNextFrame")
-        window.invalidate()
+        windows.forEach { window ->
+            val renderer = ReflectionHelpers.callInstanceMethod<Any>(View::class.java, window, "getThreadedRenderer")
+            ReflectionHelpers.callInstanceMethod<Unit>(renderer, "forceDrawNextFrame")
+            window.invalidate()
+        }
     }
     waitForIdle()
 }
