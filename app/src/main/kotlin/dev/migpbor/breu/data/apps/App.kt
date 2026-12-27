@@ -23,10 +23,29 @@ fun List<App>.sortedByLabel(): List<App> = sortedWith(
         .thenBy { it.activityName }
 )
 
-/** The apps with [query] anywhere in the label, in the same order. Case and accents make no difference. */
+/**
+ * The apps with [query] in the label: first the labels that start with it, then the ones with a word that does, then the
+ * rest. Each group keeps the order of this list. Case and accents make no difference.
+ */
 fun List<App>.matching(query: String): List<App> {
     val wanted = query.trim().simplified()
-    return if (wanted.isEmpty()) this else filter { wanted in it.label.simplified() }
+    if (wanted.isEmpty()) return this
+    return mapNotNull { app -> app.label.simplified().placeOf(wanted)?.let { app to it } }
+        .sortedBy { (_, place) -> place }
+        .map { (app, _) -> app }
+}
+
+private enum class MatchPlace { Start, StartOfWord, InsideWord }
+
+private fun String.placeOf(wanted: String): MatchPlace? {
+    val places = generateSequence(indexOf(wanted)) { indexOf(wanted, startIndex = it + 1) }.takeWhile { it >= 0 }
+    return places.minOfOrNull {
+        when {
+            it == 0 -> MatchPlace.Start
+            !this[it - 1].isLetterOrDigit() -> MatchPlace.StartOfWord
+            else -> MatchPlace.InsideWord
+        }
+    }
 }
 
 private val Accents = Regex("\\p{M}+")

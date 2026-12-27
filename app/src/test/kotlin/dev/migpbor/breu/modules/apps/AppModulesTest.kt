@@ -35,8 +35,8 @@ import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.edit.ModuleSettingsForm
-import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -143,7 +143,7 @@ class AppModulesTest {
     }
 
     private fun show(
-        vararg moduleIds: String = arrayOf(AppAccess.APP_SEARCH, AppAccess.APP_LIST),
+        vararg moduleIds: String = arrayOf(ModuleIds.APP_LIST),
         style: AppStyle = AppStyle.ColorIcons,
         darkTheme: Boolean = true,
         context: Context = this.context,
@@ -154,19 +154,12 @@ class AppModulesTest {
         val layout = Layout(pages = listOf(first) + (2..pages).map { Page("$it") })
         val registry = modules(context)
         compose.setContent {
-            BreuTheme(darkTheme = darkTheme) { NavigationHost(layout, registry, null, {}, {}, {}) }
+            BreuTheme(darkTheme = darkTheme) { NavigationHost(layout, registry, null, {}, {}, {}, {}) }
         }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(timeoutMillis = 5_000) {
         compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
-    }
-
-    private val searchField
-        get() = compose.onNodeWithContentDescription("Search apps")
-
-    private fun assertShown(vararg labels: String) = installed.forEach { (app, _) ->
-        compose.onNodeWithText(app.label).run { if (app.label in labels) assertIsDisplayed() else assertDoesNotExist() }
     }
 
     private fun capture(name: String) = compose.captureScreen(name)
@@ -178,13 +171,6 @@ class AppModulesTest {
         waitFor("Notas")
         if (style == AppStyle.GrayDots) assertFalse(showsColor())
         capture("app_list_${style.id}_$theme")
-
-        // Enter takes the focus away, so the cursor is not in the picture.
-        searchField.performTextInput("AG")
-        searchField.performImeAction()
-        assertShown("Agenda", "Água")
-        if (style == AppStyle.GrayDots) assertFalse(showsColor())
-        capture("app_list_${style.id}_search_$theme")
     }
 
     @Test
@@ -262,7 +248,7 @@ class AppModulesTest {
 
     @Test
     fun appListOffersBothDots() =
-        assertBothDotsOffered(AppAccess.APP_LIST, "Text with a colored dot", "Text with a gray dot")
+        assertBothDotsOffered(ModuleIds.APP_LIST, "Text with a colored dot", "Text with a gray dot")
 
     @Test
     fun favoritesOfferBothDots() = assertBothDotsOffered("favorites", "Text with a colored dot", "Text with a gray dot")
@@ -270,7 +256,7 @@ class AppModulesTest {
     @Test
     @Config(qualifiers = "+pt")
     fun appListOffersBothDotsInPortuguese() =
-        assertBothDotsOffered(AppAccess.APP_LIST, "Texto com ponto colorido", "Texto com ponto cinza")
+        assertBothDotsOffered(ModuleIds.APP_LIST, "Texto com ponto colorido", "Texto com ponto cinza")
 
     @Test
     @Config(qualifiers = "+pt")
@@ -304,65 +290,6 @@ class AppModulesTest {
 
     @Test
     fun unreadableLight() = captureUnreadable("light")
-
-    private fun captureNoMatch(theme: String) {
-        installApps()
-        show(darkTheme = theme == "dark")
-        waitFor("Agenda")
-        searchField.performTextInput("xyz")
-        searchField.performImeAction()
-        compose.onNodeWithText("No app with this name.").assertIsDisplayed()
-        capture("app_list_no_match_$theme")
-    }
-
-    @Test
-    fun noMatchDark() = captureNoMatch("dark")
-
-    @Test
-    fun noMatchLight() = captureNoMatch("light")
-
-    private fun captureSearchAlone(theme: String) {
-        installApps()
-        show(AppAccess.APP_SEARCH, darkTheme = theme == "dark")
-        assertShown()
-        searchField.performTextInput("ag")
-        searchField.performImeAction()
-        waitFor("Agenda")
-        assertShown("Agenda", "Água")
-        capture("app_search_alone_$theme")
-    }
-
-    @Test
-    fun searchWithoutAListShowsItsOwnResultsDark() = captureSearchAlone("dark")
-
-    @Test
-    fun searchWithoutAListShowsItsOwnResultsLight() = captureSearchAlone("light")
-
-    @Test
-    fun typingFiltersIgnoringCaseAndAccents() {
-        installApps()
-        show()
-        waitFor("Agenda")
-        listOf("agua" to "Água", "CAMERA" to "Câmera", "bánco" to "Banco").forEach { (query, label) ->
-            searchField.performTextReplacement(query)
-            assertShown(label)
-        }
-        searchField.performTextReplacement("")
-        assertShown(*installed.map { it.first.label }.toTypedArray())
-    }
-
-    @Test
-    fun aSearchStartsFromTheTopOfTheList() {
-        installApps()
-        (1..40).forEach { installApp(app("Zoom $it")) }
-        show(style = AppStyle.TextOnly)
-        waitFor("Agenda")
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(45)
-        compose.onNodeWithText("Agenda").assertDoesNotExist()
-
-        searchField.performTextInput("o")
-        compose.onNodeWithText("Banco").assertIsDisplayed()
-    }
 
     @Test
     fun tapOpensTheApp() {
@@ -420,7 +347,7 @@ class AppModulesTest {
         waitFor("Banco")
     }
 
-    private val pageWithFavorites = arrayOf(AppAccess.APP_SEARCH, "favorites", AppAccess.APP_LIST)
+    private val pageWithFavorites = arrayOf("favorites", ModuleIds.APP_LIST)
 
     /** Long-presses [label] in the app list, which is always the last place it shows. */
     private fun longPress(label: String) = compose.onAllNodesWithText(label).onLast().performTouchInput { longClick() }
@@ -476,21 +403,20 @@ class AppModulesTest {
     @Config(qualifiers = "+pt", fontScale = 2f)
     fun largeTextLight() = captureLargeText("light")
 
-    /** The clock at full width, the favorites and the app list side by side, and the search below. */
+    /** The clock at full width, the favorites and the app list side by side. */
     private fun captureWidths(name: String, theme: String) {
         installApps()
         val half = ModuleWidth.Half
         val sizes = listOf(
             "clock" to ModuleSize(2),
             "favorites" to ModuleSize(5, half),
-            AppAccess.APP_LIST to ModuleSize(5, half),
-            AppAccess.APP_SEARCH to ModuleSize(1)
+            ModuleIds.APP_LIST to ModuleSize(5, half)
         )
         val page = Page("1", modules = sizes.map { (id, size) -> ModuleInstance(id, id, size = size) })
         val registry = modules()
         compose.setContent {
             BreuTheme(darkTheme = theme == "dark") {
-                NavigationHost(Layout(pages = listOf(page, Page("2"))), registry, null, {}, {}, {})
+                NavigationHost(Layout(pages = listOf(page, Page("2"))), registry, null, {}, {}, {}, {})
             }
         }
         waitFor("Notas")
@@ -522,27 +448,11 @@ class AppModulesTest {
     @Config(fontScale = 2f)
     fun fullAndHalfWidthWithTheLargestTextLight() = captureWidths("largest_text", "light")
 
-    /** The results need more room than the field has, wherever it is on the page. */
-    @Test
-    fun aSearchAtTheEndOfAPageHidesTheRestUntilItEnds() {
-        installApps()
-        show("clock", "favorites", AppAccess.APP_SEARCH)
-        waitFor("Touch and hold an app to pin it here.")
-        searchField.performTextInput("a")
-        waitFor("Agenda")
-        assertShown("Agenda", "Água", "Banco", "Câmera", "Mapas", "Notas")
-        compose.onNodeWithText("Touch and hold an app to pin it here.").assertDoesNotExist()
-
-        searchField.performTextReplacement("")
-        waitFor("Touch and hold an app to pin it here.")
-        assertShown()
-    }
-
     /** Only whole rows, and nothing scrolls. */
     @Test
     fun favoritesShowAsManyAsFit() {
         installApps()
-        show(AppAccess.APP_SEARCH, "favorites", AppAccess.APP_LIST)
+        show("favorites", ModuleIds.APP_LIST)
         waitFor("Notas")
         listOf("Notas", "Mapas", "Banco").forEach(::pin)
         longPress("Agenda")
@@ -661,21 +571,6 @@ class AppModulesTest {
 
         val expected = ComponentName("com.Notas", "com.Notas.Main")
         assertEquals(expected, shadowOf(context).nextStartedActivity.component)
-    }
-
-    @Test
-    fun favoritesLeaveTheRoomToASearch() {
-        installApps()
-        show(*pageWithFavorites)
-        waitFor("Notas")
-        pin("Notas")
-
-        searchField.performTextInput("notas")
-        waitForCount("Notas", 1)
-        compose.onNodeWithContentDescription("Pinned", useUnmergedTree = true).assertIsDisplayed()
-
-        searchField.performTextReplacement("")
-        waitForCount("Notas", 2)
     }
 
     @Test

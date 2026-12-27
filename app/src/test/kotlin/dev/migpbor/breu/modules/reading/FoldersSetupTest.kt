@@ -20,11 +20,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
-import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.LayoutEditor
 import dev.migpbor.breu.core.module.LayoutStore
+import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -86,7 +86,7 @@ class FoldersSetupTest {
 
     private val instances = listOf("current", "recent").map { ModuleInstance(id = it, moduleId = it) }
     private val layout = Layout(
-        pages = listOf(Page("page", modules = instances + ModuleInstance("apps", AppAccess.APP_LIST)))
+        pages = listOf(Page("page", modules = instances + ModuleInstance("apps", ModuleIds.APP_LIST)))
     )
 
     @Before

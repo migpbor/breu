@@ -1,6 +1,5 @@
 package dev.migpbor.breu.core.edit
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,8 +41,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.Page
-import dev.migpbor.breu.core.module.PageLock
-import dev.migpbor.breu.core.module.lockOf
+import dev.migpbor.breu.core.module.canDelete
 import dev.migpbor.breu.core.nav.automaticLabel
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.Note
@@ -77,17 +75,17 @@ internal fun PageList(
         state.order.forEachIndexed { index, id ->
             val page = byId.getValue(id)
             val name = page.label(index)
-            val lock = layout.lockOf(id)
+            val deletable = layout.canDelete(id)
             key(id) {
                 EditRow(
                     name = name,
-                    note = lock?.let { stringResource(it.reason) },
+                    note = if (deletable) null else stringResource(R.string.last_page),
                     steps = listOf(-1, 1).filter { index + it in saved.indices },
                     onMove = {
                         state.move(id, it)
                         if (state.changed) onReorder(state.order, state::reset)
                     },
-                    removeLabel = if (lock == null) stringResource(R.string.delete_page_named, name) else null,
+                    removeLabel = if (deletable) stringResource(R.string.delete_page_named, name) else null,
                     onRemove = { onDelete(page) },
                     clickLabel = stringResource(R.string.rename_page),
                     onClick = { onRename(id) },
@@ -99,12 +97,6 @@ internal fun PageList(
     }
     Button(onClick = onAdd) { Text(stringResource(R.string.new_page)) }
 }
-
-private val PageLock.reason: Int
-    @StringRes get() = when (this) {
-        PageLock.LastPage -> R.string.last_page
-        PageLock.LastAppAccess -> R.string.last_app_access_page
-    }
 
 /**
  * Asks before deleting a page with modules, since it cannot be undone.

@@ -8,7 +8,7 @@ Breu is a modular, battery-light Android launcher with an e-ink look. The MVP is
 
 **Problem.** Niagara puts the app list first, so the phone invites scrolling apps before reading. Existing reading launchers (InkNest, PageFlow) target e-ink, have no dark mode, and do not match the ZenOS and Niagara look.
 
-**Design principle: modular and minimal.** The home screen is built from modules the user picks, orders and configures. Nothing is hard-wired except the guarantee that apps are always reachable. The default layout is the smallest useful one; every extra function is one module away, never forced on screen.
+**Design principle: modular and minimal.** The home screen is built from modules the user picks, orders and configures. Nothing is hard-wired except the app search, which keeps the apps always reachable. The default layout is the smallest useful one; every extra function is one module away, never forced on screen.
 
 ## Features
 
@@ -19,7 +19,7 @@ Breu is a modular, battery-light Android launcher with an e-ink look. The MVP is
 | F3 | Navigation chosen by the user: swipeable pages or a bottom tab bar. Back opens the first page and does nothing when it is already open | 1 |
 | F4 | Edit mode: long-press to add, remove and drag modules; tap a module for its settings | 1 |
 | F5 | E-ink look: the whole interface in black, white and grays only, static transitions. A look is a theme (F23) plus its dark or paper version: dark (true black) by default, paper as an option with a battery note | 1 |
-| F6 | App list module with five display styles: color icons, grayscale icons, plain text, text with a bullet dot in the app icon’s main color, or text with the same dot in gray; search module; favorites module | 1 |
+| F6 | App list module with five display styles: color icons, grayscale icons, plain text, text with a bullet dot in the app icon’s main color, or text with the same dot in gray; favorites module; app search, a screen that a swipe up opens from any page (see App search below) | 1 |
 | F7 | Current book module: cover (color or grayscale), title, author, progress from KOReader, with “read” instead of the percentage for a finished book; tap opens it at the last position | 2 |
 | F8 | Recent books module (last N, N configurable), each with its progress, or “read” when finished | 2 |
 | F9 | Clock and date module | 2 |
@@ -28,7 +28,7 @@ Breu is a modular, battery-light Android launcher with an e-ink look. The MVP is
 | F12 | Tasks and notes module: tasks with due date and reminder notification, lists or categories, notes with checklists. The theme draws the checkboxes | 3 |
 | F13 | News module: RSS sources the user adds, shown as cards with title, summary and image (grayscale by default); tap opens the browser | 3 |
 | F14 | Layout and data export/import as one file (layout with the chosen theme, RSS sources, tasks, notes) | 3 |
-| F15 | Personalization: a custom theme editor (type sizes and weights, gray levels and contrast, spacing, corners and the variant of each part), theme import and export, and configurable gestures. The fonts stay Literata and Inter | 4 |
+| F15 | Personalization: a custom theme editor (type sizes and weights, gray levels and contrast, spacing, corners and the variant of each part), theme import and export, and configurable gestures, of which one always opens the search. The fonts stay Literata and Inter | 4 |
 | F16 | Notifications module: the user picks one style from previews (full list with actions, list of chosen apps only, or counts per app) | 4 |
 | F17 | Focus tools: a pause before opening marked apps; scheduled focus mode that shows only reading and essential apps | 4 |
 | F18 | Layout presets (Minimal, Reader, Everything) | 4 |
@@ -40,9 +40,11 @@ Breu is a modular, battery-light Android launcher with an e-ink look. The MVP is
 
 The MVP is phases 1 to 3 and the themes (F23), which are built after phase 2 and before phase 3. Fallback rule: if a calendar or tasks feature cannot be made reliable, that piece ships as the Samsung Calendar or Samsung Reminder widget inside a widget slot instead.
 
-**One screen per page.** A page never scrolls and never grows. Each module takes a height in rows and the full or half width, and two of half width can sit side by side. Every type of module works at its minimum size and at larger ones, also with large text. Only the app list, search results and widgets that scroll by themselves may scroll, inside their own area. When a saved page does not fit the screen, for example with large text, the rest of its modules show on a screen right after it, and nothing in the layout changes.
+**One screen per page.** A page never scrolls and never grows. Each module takes a height in rows and the full or half width, and two of half width can sit side by side. Every type of module works at its minimum size and at larger ones, also with large text. Only the app list and widgets that scroll by themselves may scroll, inside their own area. When a saved page does not fit the screen, for example with large text, the rest of its modules show on a screen right after it, and nothing in the layout changes.
 
-**Default layout.** Swipeable pages. Page 1, Reading: clock, current book. Page 2, Apps: search, favorites, app list. Page 3, Day: calendar, tasks. Everything else starts off and is added from edit mode. Interface in Portuguese and English from the first release.
+**App search.** Swiping up on any page opens a search screen with the keyboard ready. Suggestions change with each letter and ignore accents and case: names that start with the text come first, then names with a word that starts with it, then the rest. They use the style of the app list. Before typing, it shows up to five apps: the last ones opened from the search, then the last ones installed. Only the names of those apps are kept, on the phone, never the text, and the user can turn this off. Tapping an app opens it, and Enter opens the first one. Back, Home, swiping down or leaving Breu closes the search and clears the text. The launcher settings have a button for it, and screen readers an action.
+
+**Default layout.** Swipeable pages. Page 1, Reading: clock, current book. Page 2, Apps: favorites, app list. Page 3, Day: calendar, tasks. Everything else starts off and is added from edit mode. Interface in Portuguese and English from the first release.
 
 ## Non-functional requirements
 
@@ -52,7 +54,7 @@ The MVP is phases 1 to 3 and the themes (F23), which are built after phase 2 and
 - Every option that costs battery (news refresh interval, notifications module, paper version on OLED, the Persiana theme, color images, animations, live widgets) shows a one-line note in its settings saying so.
 - Color appears only in content the user lets through: book covers, app icons, app bullet dots, news images and widgets, each with a grayscale option. Book covers, app icons and app dots start in color; news images and widgets start in grayscale, with a color option. All interface chrome stays black, white and gray.
 - Only the news module uses the network; every other module works offline. No login to any account.
-- Every module is optional and independent: removing one never breaks another. At least one way to reach apps (app list or search) cannot be removed.
+- Every module is optional and independent: removing one never breaks another. The app search is not a module and is always available, so every module, the app list too, can be removed.
 - A module that cannot load its data shows one quiet line or hides itself; it never blocks the page.
 - Reads KOReader data only through folders the user picks (Storage Access Framework); never writes to them.
 - If KOReader is missing or its data cannot be read, the apps page still works.

@@ -1,0 +1,358 @@
+package dev.migpbor.breu.modules.apps
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.UiTestSources
+import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleIds
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppIconSource
+import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.SuggestedAppsSource
+import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.ui.theme.BreuTheme
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The search screen on top of the real data sources. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+class AppSearchTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val icons = AppIconSource(context, UiTestSources.dispatcher)
+    private lateinit var suggested: SuggestedAppsSource
+    private lateinit var focus: FocusManager
+    private var closes = 0
+
+    private val installed = listOf(
+        app("Agenda") to 0xFF6D4C41.toInt(),
+        app("Água") to 0xFF1E88E5.toInt(),
+        app("Banco") to 0xFFFFB300.toInt(),
+        app("Câmera") to 0xFF43A047.toInt(),
+        app("Google Agenda") to 0xFFE53935.toInt(),
+        app("Mapas") to 0xFF8E24AA.toInt(),
+        app("Viagens") to 0xFF00ACC1.toInt()
+    )
+
+    private fun app(label: String) = App("com.$label", "com.$label.Main", label)
+
+    private fun icon(color: Int) = LayerDrawable(
+        arrayOf(
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+            },
+            ColorDrawable(Color.WHITE)
+        )
+    ).apply { setLayerInset(1, 32, 32, 32, 32) }
+
+    /** Reads the icons first, so that no screenshot depends on how long that takes. */
+    private fun installApps() {
+        installed.forEach { (app, color) -> installApp(app, icon(color)) }
+        runBlocking { installed.forEach { (app, _) -> icons.icon(app) } }
+    }
+
+    private fun show(
+        style: AppStyle = AppStyle.ColorIcons,
+        darkTheme: Boolean = true,
+        context: Context = this.context,
+        prepare: suspend (SuggestedAppsSource) -> Unit = {}
+    ): AppSearch {
+        val scope = UiTestSources.scope()
+        val apps = AppsSource(context, scope)
+        suggested = SuggestedAppsSource(apps, File(folder.root, "suggested.json"), scope)
+        runBlocking { prepare(suggested) }
+        val favorites = FavoritesSource(apps, File(folder.root, "favorites.json"), scope)
+        val search = AppSearch(apps, icons, favorites, suggested)
+        compose.setContent {
+            focus = LocalFocusManager.current
+            BreuTheme(darkTheme = darkTheme) { search.Screen(style, onClose = { closes++ }) }
+        }
+        return search
+    }
+
+    private fun waitFor(text: String) = compose.waitUntil(timeoutMillis = 5_000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private val field
+        get() = compose.onNodeWithContentDescription("Search apps")
+
+    /** The apps on screen, from top to bottom. */
+    private fun shown(): List<String> = installed.map { it.first.label }
+        .filter { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        .sortedBy { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
+
+    private fun opened(): ComponentName? = shadowOf(context).nextStartedActivity?.component
+
+    private fun component(label: String) = app(label).run { ComponentName(packageName, activityName) }
+
+    /** Without focus, so that the blinking cursor is not in the picture. */
+    private fun capture(name: String, darkTheme: Boolean) {
+        compose.runOnIdle { focus.clearFocus() }
+        compose.captureScreen("search_${name}_${if (darkTheme) "dark" else "light"}")
+    }
+
+    private fun captureStates(darkTheme: Boolean) {
+        installApps()
+        show(darkTheme = darkTheme) { it.onOpened(app("Mapas")).join() }
+        waitFor("Mapas")
+        assertEquals(listOf("Mapas", "Agenda", "Água", "Banco", "Câmera"), shown())
+        capture("empty", darkTheme)
+
+        field.performTextInput("ag")
+        assertEquals(listOf("Agenda", "Água", "Google Agenda", "Viagens"), shown())
+        capture("suggestions", darkTheme)
+
+        field.performTextReplacement("xyz")
+        compose.onNodeWithText("No app with this name.").assertIsDisplayed()
+        capture("no_match", darkTheme)
+    }
+
+    @Test
+    fun statesDark() = captureStates(darkTheme = true)
+
+    @Test
+    fun statesLight() = captureStates(darkTheme = false)
+
+    private fun captureWithoutSuggestions(darkTheme: Boolean) {
+        installApps()
+        show(darkTheme = darkTheme) { it.setEnabled(false) }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), shown())
+        capture("suggestions_off", darkTheme)
+        field.performTextInput("ma")
+        waitFor("Mapas")
+    }
+
+    @Test
+    fun suggestionsOffDark() = captureWithoutSuggestions(darkTheme = true)
+
+    @Test
+    fun suggestionsOffLight() = captureWithoutSuggestions(darkTheme = false)
+
+    private fun captureUnreadable(darkTheme: Boolean) {
+        val failing = object : ContextWrapper(context) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.LAUNCHER_APPS_SERVICE) throw SecurityException("Not allowed") else null
+        }
+        show(darkTheme = darkTheme, context = failing)
+        waitFor("The apps could not be read.")
+        capture("error", darkTheme)
+    }
+
+    @Test
+    fun unreadableDark() = captureUnreadable(darkTheme = true)
+
+    @Test
+    fun unreadableLight() = captureUnreadable(darkTheme = false)
+
+    private fun captureLargeText(darkTheme: Boolean) {
+        installApps()
+        show(style = AppStyle.GrayDots, darkTheme = darkTheme)
+        compose.onNodeWithContentDescription("Buscar apps").performTextInput("ag")
+        waitFor("Google Agenda")
+        capture("large_text_pt", darkTheme)
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextDark() = captureLargeText(darkTheme = true)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextLight() = captureLargeText(darkTheme = false)
+
+    @Test
+    fun phoneWithoutAppsSaysSo() {
+        show()
+        field.performTextInput("a")
+        waitFor("No apps to show.")
+    }
+
+    @Test
+    fun theFieldIsReadyForTyping() {
+        show()
+        field.assertIsFocused()
+    }
+
+    @Test
+    fun suggestionsChangeWithEachLetterIgnoringCaseAndAccents() {
+        installApps()
+        show()
+        listOf(
+            "c" to listOf("Câmera", "Banco"),
+            "CA" to listOf("Câmera"),
+            "cam" to listOf("Câmera"),
+            "câm" to listOf("Câmera"),
+            "agua" to listOf("Água"),
+            "bánco" to listOf("Banco")
+        ).forEach { (query, expected) ->
+            field.performTextReplacement(query)
+            compose.waitForIdle()
+            assertEquals(query, expected, shown())
+        }
+    }
+
+    @Test
+    fun tapOpensTheAppAndItIsSuggestedFirstTheNextTime() {
+        installApps()
+        val search = show()
+        field.performTextInput("via")
+        waitFor("Viagens")
+        compose.onNodeWithText("Viagens").performClick()
+        assertEquals(component("Viagens"), opened())
+
+        compose.runOnIdle(search::clear)
+        compose.waitUntil(timeoutMillis = 5_000) { shown().firstOrNull() == "Viagens" }
+        assertEquals(5, shown().size)
+    }
+
+    @Test
+    fun enterOpensTheFirstOne() {
+        installApps()
+        show()
+        field.performTextInput("agenda")
+        waitFor("Google Agenda")
+        field.performImeAction()
+        assertEquals(component("Agenda"), opened())
+
+        field.performTextReplacement("xyz")
+        field.performImeAction()
+        assertNull(opened())
+    }
+
+    @Test
+    fun whatIsTypedIsNeverSaved() {
+        installApps()
+        show()
+        field.performTextInput("viag")
+        field.performImeAction()
+        val file = File(folder.root, "suggested.json")
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.waitForIdle()
+            file.exists() && "com.Viagens" in file.readText()
+        }
+        val expected =
+            """{"enabled":true,"opened":[{"packageName":"com.Viagens","activityName":"com.Viagens.Main"}]}"""
+        assertEquals(expected, file.readText())
+    }
+
+    @Test
+    fun swipeDownClosesAndOtherSwipesDoNot() {
+        installApps()
+        show()
+        waitFor("Agenda")
+        compose.onRoot().performTouchInput { swipeUp() }
+        compose.onRoot().performTouchInput { swipeDown(startY = 300f, endY = 350f) }
+        compose.runOnIdle { assertEquals(0, closes) }
+
+        // On an app, and then where there is nothing.
+        compose.onNodeWithText("Agenda").performTouchInput { swipeDown(startY = centerY, endY = centerY + 400f) }
+        compose.runOnIdle { assertEquals(1, closes) }
+        compose.onRoot().performTouchInput { swipeDown(startY = height * 0.7f, endY = height * 0.95f) }
+        compose.runOnIdle { assertEquals(2, closes) }
+        assertNull(opened())
+    }
+
+    @Test
+    fun swipeDownScrollsALongListBackFirst() {
+        (1..40).forEach { installApp(app("Zoom $it")) }
+        show(style = AppStyle.TextOnly)
+        field.performTextInput("zoom")
+        waitFor("Zoom 1")
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(30)
+        compose.onRoot().performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f) }
+        compose.runOnIdle { assertEquals(0, closes) }
+
+        // Another letter starts from the top again.
+        field.performTextInput(" ")
+        compose.onNodeWithText("Zoom 1").assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f) }
+        compose.runOnIdle { assertEquals(1, closes) }
+    }
+
+    @Test
+    fun longPressPinsAnApp() {
+        installApps()
+        show()
+        field.performTextInput("mapas")
+        waitFor("Mapas")
+        compose.onNodeWithText("Mapas").performTouchInput { longClick(center + Offset(1f, 0f)) }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("Mapas").fetchSemanticsNodes().isNotEmpty() &&
+                "com.Mapas" in File(folder.root, "favorites.json").takeIf { it.exists() }?.readText().orEmpty()
+        }
+        compose.onNodeWithContentDescription("Pinned", useUnmergedTree = true).assertIsDisplayed()
+        assertNull(opened())
+    }
+
+    @Test
+    fun theStyleIsTheOneOfTheAppListOrElseOfTheFavorites() {
+        fun layout(vararg modules: Pair<String, AppStyle>) = Layout(
+            pages = listOf(
+                Page(
+                    "1",
+                    modules = modules.map { (id, style) ->
+                        ModuleInstance(id, id, ModuleSettings().with(AppStyle.setting, style.id))
+                    }
+                )
+            )
+        )
+        val favorites = ModuleIds.FAVORITES to AppStyle.Dots
+        assertEquals(AppStyle.TextOnly, AppStyle.chosenIn(layout(favorites, ModuleIds.APP_LIST to AppStyle.TextOnly)))
+        assertEquals(AppStyle.Dots, AppStyle.chosenIn(layout(favorites)))
+        assertEquals(AppStyle.ColorIcons, AppStyle.chosenIn(layout()))
+        assertTrue(AppStyle.setting.batteryImpact)
+    }
+}

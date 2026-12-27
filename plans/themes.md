@@ -17,7 +17,7 @@ It can start now: #39 to #50 are merged. They changed the same module contract a
 | Corners | No token; Material buttons are rounded | Needs two tokens: one for buttons and one for everything else |
 | Dark and light | Saved in the layout as `theme` (version 2), chosen in the settings | Keeps its name and values; "light" is the paper version |
 | Chosen theme | Does not exist | New field in the layout, version 3 |
-| Dividers | Drawn separately in `AppSearchModule.kt`, `ScreenFrame.kt` and `PagesScreen.kt` | Move to the divider slot |
+| Dividers | Drawn separately in `AppSearch.kt`, `ScreenFrame.kt` and `PagesScreen.kt` | Move to the divider slot |
 | Checkbox and single choice | Drawn in `Controls.kt` | Move to the checkbox slot |
 | Page dots and tab mark | Drawn in `NavigationBars.kt` | Move to the page indicator slot |
 | App bullet dot | Drawn in `AppList.kt` | It is content, not a slot: it moves to the shared theme code and looks the same in every theme |
@@ -105,7 +105,7 @@ Acceptance criteria:
 - [ ] Screenshots in dark and paper show each variant in its states, such as progress at 0%, 47% and finished
 
 ### Issue: Move the existing modules to the slots (#82)
-Description: Make the search, current book and recent books modules ask for the divider and progress slots instead of drawing them. The recent books show only text today, so they gain the compact progress here. Also check the clock, favorites, app list and widget modules for the same problem. Both book modules show "read" in text instead of the percentage when the book is finished, which means 100% read or marked as finished in KOReader, also below 100%. Today a book marked as finished says "Finished" and one that is only at 100% says "100% read" (`progressText` in `ReadingContent.kt`). The 100% is the rounded percentage that the text shows today, so the text and the drawing never disagree. A book on hold below 100% keeps saying so after its percentage. The rule and the text live in the shared theme code, so every theme has them. Move the app bullet dot to the shared theme code, because it is content that looks the same in every theme, and the outline of the book covers for the same reason, also the empty one of a book without a cover. Add an architecture rule that fails when a module draws a line, border, background, shape, checkbox or progress by itself. Covers, app icons and widgets stay content of their modules.
+Description: Make the app search screen, the current book and the recent books modules ask for the divider and progress slots instead of drawing them. The recent books show only text today, so they gain the compact progress here. Also check the clock, favorites, app list and widget modules for the same problem. Both book modules show "read" in text instead of the percentage when the book is finished, which means 100% read or marked as finished in KOReader, also below 100%. Today a book marked as finished says "Finished" and one that is only at 100% says "100% read" (`progressText` in `ReadingContent.kt`). The 100% is the rounded percentage that the text shows today, so the text and the drawing never disagree. A book on hold below 100% keeps saying so after its percentage. The rule and the text live in the shared theme code, so every theme has them. Move the app bullet dot to the shared theme code, because it is content that looks the same in every theme, and the outline of the book covers for the same reason, also the empty one of a book without a cover. Add an architecture rule that fails when a module draws a line, border, background, shape, checkbox or progress by itself. Covers, app icons and widgets stay content of their modules.
 Specs: docs/ARCHITECTURE.md (Themes), docs/VERIFICATION.md (CI gates), AGENTS.md (Module rules)
 Depends on: Add the slots and their registry
 Acceptance criteria:
@@ -114,12 +114,12 @@ Acceptance criteria:
 - [ ] Tests prove that the current book and the recent books change their progress when the theme names another variant, and that both show "read" and no percentage for a book at 100% and for one marked as finished at 80%, also to screen readers
 
 ### Issue: Open and closed state in the module contract (#83)
-Description: Extend the module contract: every module gives its full content and a one-line text summary, and can say that it never closes or ask to start open. The request is part of the contract, so any module can make it. Add the page arrangement slot, which decides what each page shows, with "all open" as its first variant and today's behavior, which ignores that request. Write the summaries of the clock (the time), favorites (how many apps, or its quiet line) and search (its hint). The app list never closes. The widget and reading modules show only their name until the next issue. A closed module does not run its full content, and one that hides itself leaves no frame or gap.
+Description: Extend the module contract: every module gives its full content and a one-line text summary, and can say that it never closes or ask to start open. The request is part of the contract, so any module can make it. Add the page arrangement slot, which decides what each page shows, with "all open" as its first variant and today's behavior, which ignores that request. Write the summaries of the clock (the time) and favorites (how many apps, or its quiet line). The app list never closes. The widget and reading modules show only their name until the next issue. A closed module does not run its full content, and one that hides itself leaves no frame or gap.
 Specs: docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules)
 Depends on: Move the existing modules to the slots
 Acceptance criteria:
 - [ ] Every existing screenshot passes without being recorded again
-- [ ] Screenshots in dark and paper show the closed clock, favorites and search, including empty, error and large text, always in one line
+- [ ] Screenshots in dark and paper show the closed clock and favorites, including empty, error and large text, always in one line
 - [ ] A test proves that a closed module does not run its full content
 - [ ] A test module can ask to start open, and with "all open" nothing changes on the page
 
@@ -133,13 +133,13 @@ Acceptance criteria:
 - [ ] Tests prove that a closed book module decodes no cover, and that the current book is the only module that asks to start open
 
 ### Issue: One open at a time (#85)
-Description: Add the second page arrangement: only one closable module is open and the others show one line with their name and summary. A page starts with the first module that asks to start open, wherever it is, or else with the first one that can close. Use only the module contract for this, with no special case for the book. The page returns to that start when Home is pressed or the launcher restarts. The app list is always shown in full and does not count as the open one. Nothing is animated, and the module that opens is brought into view. Closing the search clears its text. Swiping between pages and a long press for edit mode must still work on a closed module, and one that hides itself, such as favorites during a search, takes no line. Until the theme picker exists, show this arrangement in the debug-only theme preview.
+Description: Add the second page arrangement: only one closable module is open and the others show one line with their name and summary. A page starts with the first module that asks to start open, wherever it is, or else with the first one that can close. Use only the module contract for this, with no special case for the book. The page returns to that start when Home is pressed or the launcher restarts. The app list is always shown in full and does not count as the open one. Nothing is animated, and the module that opens is brought into view. Swiping between pages, a swipe up for the search and a long press for edit mode must still work on a closed module, and one that hides itself takes no line. Until the theme picker exists, show this arrangement in the debug-only theme preview.
 Specs: docs/ARCHITECTURE.md (Themes), docs/PRD.md (F3, F4), AGENTS.md (UI rules)
 Depends on: Closed state of the widget and reading modules
 Acceptance criteria:
 - [ ] On the emulator, the current book starts open below the clock, a page without it starts with its first module that can close, and tapping another one opens it and closes the first
 - [ ] Tests prove that screen readers get "open" or "closed" for each module, and an action to open a closed one
-- [ ] On the emulator, swiping changes page and a long press opens edit mode over a closed module, and apps can be opened with the app list and with only the search
+- [ ] On the emulator, swiping changes page and a long press opens edit mode over a closed module, a swipe up opens the search, and apps can be opened with the app list and with only the search
 - [ ] Tests prove that a page with two modules that ask starts with the upper one, that Home and a restart bring the start back, and that opening and closing never changes the saved layout
 
 ## Group B: built-in themes
@@ -159,7 +159,7 @@ Specs: docs/ARCHITECTURE.md (Themes), docs/PRD.md (F7), AGENTS.md (UI rules, Bat
 Depends on: Fresta parts
 Acceptance criteria:
 - [ ] Screenshots in dark and paper show the current book not started, at 1%, 47% and 100%, marked as finished at 80%, and without known progress: the bright part goes from the top of the module down to the percentage, 1% is visible, and there is no horizontal line
-- [ ] Screenshots in dark and paper show the segment beside the search while typing, and a plain line on a page where nothing matters now
+- [ ] Screenshots in dark and paper show the segment beside a field of a test module while typing, and a plain line on a page where nothing matters now
 - [ ] On the emulator, the bright part stays beside its module when the page scrolls and with large text, and the line covers no text and no touch area
 - [ ] Screen readers read the book's percentage, or "read", once, and a test proves that this progress without its page background gives the default theme
 
@@ -180,7 +180,7 @@ Depends on: One open at a time, Fresta parts
 Acceptance criteria:
 - [ ] Screenshots in dark and paper show the Reading page in Persiana, as it starts in the default layout: the clock closed and the current book open
 - [ ] The contrast test covers the inverted colors, with text at 4.5:1 or more
-- [ ] On the emulator, every existing module is readable when open, including the search with the keyboard, a widget and each quiet line
+- [ ] On the emulator, every existing module is readable when open, including a widget and each quiet line
 
 ### Issue: Persiana parts (#90)
 Description: Add the Persiana variants for progress (lines that get thick as the book is read), checkbox (a thin bar that becomes solid) and page indicator (a row of bars). They must also work inside the inverted open slat. The month cell and the week made of slats stay in the specification.
@@ -237,6 +237,10 @@ Decided by the owner on 2026-12-26:
 Decided by the owner on 2026-12-26, after using the app on the phone (#96):
 
 - A page is exactly one screen and never scrolls. Modules must work at their minimum size and at larger ones, and the docs win where an older plan or issue, of any phase, assumes a scrolling page.
+
+Decided by the owner on 2026-12-26, after using the app on the phone (#97):
+
+- There is no search module. A swipe up on any page opens the app search, a screen of its own. No theme draws a search module; the screen uses only the tokens and the divider slot.
 
 Resolved here from those decisions:
 

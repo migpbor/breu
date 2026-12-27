@@ -44,9 +44,15 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 import kotlin.math.ceil
 
-/** Shows which page is open. Screen readers also change the page here, since they take over the swipe. */
+/** Shows which page is open. Screen readers also change the page and [search] here, since they take over the swipes. */
 @Composable
-internal fun PageDots(count: Int, current: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+internal fun PageDots(
+    count: Int,
+    current: Int,
+    onSelect: (Int) -> Unit,
+    search: CustomAccessibilityAction,
+    modifier: Modifier = Modifier
+) {
     val description = stringResource(R.string.page_position, current + 1, count)
     val next = stringResource(R.string.next_page)
     val previous = stringResource(R.string.previous_page)
@@ -63,6 +69,7 @@ internal fun PageDots(count: Int, current: Int, onSelect: (Int) -> Unit, modifie
                     customActions = buildList {
                         if (current < count - 1) add(moveTo(next, current + 1))
                         if (current > 0) add(moveTo(previous, current - 1))
+                        add(search)
                     }
                 }
                 .heightIn(min = LocalMinimumInteractiveComponentSize.current)
@@ -86,6 +93,7 @@ internal fun TabBar(
     screens: List<Screen>,
     current: Int,
     onSelect: (Int) -> Unit,
+    search: CustomAccessibilityAction,
     onLongPress: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) = BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -107,7 +115,10 @@ internal fun TabBar(
                 modifier =
                     Modifier
                         .width(tabWidth)
-                        .semantics { this.selected = selected }
+                        .semantics {
+                            this.selected = selected
+                            customActions = listOf(search)
+                        }
                         .combinedClickable(
                             role = Role.Tab,
                             onLongClickLabel = stringResource(R.string.edit_page),

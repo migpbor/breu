@@ -2,6 +2,9 @@ package dev.migpbor.breu.modules.apps
 
 import androidx.annotation.StringRes
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleIds
+import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.Setting
 
 /** How an app looks in a list. The [id] is saved in the layout, so it must never change once released. */
@@ -23,5 +26,12 @@ enum class AppStyle(val id: String, @get:StringRes val label: Int) {
         )
 
         fun of(id: String): AppStyle = entries.first { it.id == id }
+
+        /** For apps that show outside a module: the style of the first app list, or else of the first favorites. */
+        fun chosenIn(layout: Layout): AppStyle {
+            val module = listOf(ModuleIds.APP_LIST, ModuleIds.FAVORITES)
+                .firstNotNullOfOrNull { id -> layout.instances.find { it.moduleId == id } }
+            return of((module?.settings ?: ModuleSettings())[setting])
+        }
     }
 }

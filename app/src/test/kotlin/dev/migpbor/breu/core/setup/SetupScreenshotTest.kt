@@ -66,7 +66,7 @@ class SetupScreenshotTest {
                     onClose = {}
                 )
 
-                else -> NavigationHost(DefaultLayout, registry, null, {}, {}, onSetUp = setup::start)
+                else -> NavigationHost(DefaultLayout, registry, null, {}, {}, onSetUp = setup::start, onSearch = {})
             }
         }
     }

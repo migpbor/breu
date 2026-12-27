@@ -133,7 +133,8 @@ class CurrentBookModuleTest {
                     pageId = pageId,
                     onPageChange = { pageId = it },
                     onEdit = { edits++ },
-                    onSetUp = { setups++ }
+                    onSetUp = { setups++ },
+                    onSearch = {}
                 )
             }
         }

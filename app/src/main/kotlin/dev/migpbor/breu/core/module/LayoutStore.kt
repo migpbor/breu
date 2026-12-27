@@ -24,8 +24,8 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 
 /**
- * Saves the layout as JSON in [file]. A layout that cannot reach the apps, or with a page that holds more than one
- * screen, is never returned nor saved: it is repaired first. Create only one store per file.
+ * Saves the layout as JSON in [file]. A layout with a module that no longer exists, or with a page that holds more than
+ * one screen, is never returned nor saved: it is repaired first. Create only one store per file.
  *
  * @param modules gives the sizes of the modules.
  */

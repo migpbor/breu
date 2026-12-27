@@ -2,14 +2,18 @@ package dev.migpbor.breu
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,6 +33,7 @@ import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
+import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.SettingsScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -40,6 +45,8 @@ class MainActivity : ComponentActivity() {
     private val saveScope by lazy { (application as BreuApplication).saveScope }
     private val modules by lazy { (application as BreuApplication).modules }
     private val editor by lazy { LayoutEditor(layoutStore, modules) }
+    private val search by lazy { (application as BreuApplication).appSearch }
+    private val suggestedApps by lazy { (application as BreuApplication).suggestedAppsSource }
     private val setup by lazy {
         SetupState(modules, saveScope, openScreen = { it.open(this, SETUP_REQUEST) }, change = ::save)
     }
@@ -49,6 +56,8 @@ class MainActivity : ComponentActivity() {
     /** How many changes in a row could not be saved. */
     private var saveFailures by mutableIntStateOf(0)
     private var layoutWasReset by mutableStateOf(false)
+
+    private var suggestsApps by mutableStateOf(true)
 
     /** Null until the saved layout is read. */
     private var layout by mutableStateOf<Layout?>(null)
@@ -71,6 +80,7 @@ class MainActivity : ComponentActivity() {
             // Collects again on every start, because the flow ends when the file cannot be read.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { layoutStore.wasReset.collect { layoutWasReset = it } }
+                launch { suggestedApps.enabled.collect { suggestsApps = it } }
                 layoutStore.layout.collect {
                     if (it.theme != layout?.theme) showTheme(it.theme)
                     home.keepPageIn(it)
@@ -79,7 +89,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            // The settings and edit mode have their own, which come first. Without this one, Android may close the
+            // The settings, the search and edit mode have their own, which come first. Without this one, Android may close the
             // launcher and build it again.
             BackHandler(onBack = home::openFirstPage)
             layout?.let {
@@ -90,9 +100,10 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Launcher(layout: Layout) {
-        // Going back from a setup returns to the same module's settings, but edit mode always starts on the page.
-        val editState = rememberSaveableStateHolder()
-        if (!home.editing) SideEffect { editState.removeState(EDIT_MODE_KEY) }
+        // Closing the search returns to the page as it was. Going back from a setup returns to the same module's
+        // settings, but edit mode always starts on the page.
+        val states = rememberSaveableStateHolder()
+        if (!home.editing) SideEffect { states.removeState(EDIT_MODE_KEY) }
         val inSetup = setup.moduleIn(layout)
         when {
             inSetup != null -> SetupScreen(inSetup, setup, saveFailures)
@@ -108,11 +119,14 @@ class MainActivity : ComponentActivity() {
                     layoutWasReset = layoutWasReset,
                     onDismissReset = ::dismissReset,
                     isHomeApp = isHomeApp,
-                    onSetAsHomeApp = ::requestHomeRole
+                    onSetAsHomeApp = ::requestHomeRole,
+                    suggestsApps = suggestsApps,
+                    onSuggestAppsChange = ::suggestApps,
+                    onOpenSearch = home::openSearch
                 )
             }
 
-            home.editing -> editState.SaveableStateProvider(EDIT_MODE_KEY) {
+            home.editing -> states.SaveableStateProvider(EDIT_MODE_KEY) {
                 EditScreen(
                     layout = layout,
                     registry = modules,
@@ -131,17 +145,42 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            else -> NavigationHost(
-                layout = layout,
-                registry = modules,
-                pageId = home.pageId,
-                onPageChange = { home.pageId = it },
-                onEdit = {
-                    saveFailures = 0
-                    home.edit(layout.pages.getOrNull(layout.indexOfPage(home.pageId))?.id)
-                },
-                onSetUp = ::startSetup
-            )
+            home.searchOpen -> {
+                SearchBackHandler()
+                search.Screen(style = AppStyle.chosenIn(layout), onClose = ::closeSearch)
+            }
+
+            else -> states.SaveableStateProvider(PAGES_KEY) {
+                NavigationHost(
+                    layout = layout,
+                    registry = modules,
+                    pageId = home.pageId,
+                    onPageChange = { home.pageId = it },
+                    onEdit = {
+                        saveFailures = 0
+                        home.edit(layout.pages.getOrNull(layout.indexOfPage(home.pageId))?.id)
+                    },
+                    onSetUp = ::startSetup,
+                    onSearch = home::openSearch
+                )
+            }
+        }
+    }
+
+    /** One Back closes the search. Before Android 13, the first one only hides the keyboard while it is open. */
+    @Composable
+    private fun SearchBackHandler() {
+        BackHandler(onBack = ::closeSearch)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            DisposableEffect(Unit) {
+                val callback = OnBackInvokedCallback(::closeSearch)
+                // Comes before the one of the keyboard.
+                onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                    callback
+                )
+                onDispose { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback) }
+            }
         }
     }
 
@@ -149,14 +188,20 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             setup.cancel()
+            closeSearch()
             home.goHome()
-            modules.modules.forEach { it.onHome() }
         }
     }
 
     override fun onResume() {
         super.onResume()
         isHomeApp = homeRole.isHeld()
+    }
+
+    /** An app opened from the search, or anything else that covers Breu, ends the search. Turning the phone does not. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) closeSearch()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -197,6 +242,15 @@ class MainActivity : ComponentActivity() {
         if (placed.module.setup?.startsWhenAdded() == true && home.editing) startSetup(placed.instance)
     }
 
+    private fun closeSearch() {
+        if (home.searchOpen) home.close()
+        search.clear()
+    }
+
+    private fun suggestApps(enabled: Boolean) {
+        saveScope.launch { if (suggestedApps.setEnabled(enabled)) saveFailures = 0 else saveFailures++ }
+    }
+
     private fun dismissReset() {
         saveScope.launch { layoutStore.dismissReset() }
     }
@@ -212,6 +266,7 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val SETUP_KEY = "setup"
         const val EDIT_MODE_KEY = "editing"
+        const val PAGES_KEY = "pages"
 
         /** Below the codes that the registered requests above use. */
         const val SETUP_REQUEST = 1

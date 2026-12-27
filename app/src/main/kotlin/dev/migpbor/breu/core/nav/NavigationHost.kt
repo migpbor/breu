@@ -28,6 +28,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
@@ -50,6 +52,8 @@ import dev.migpbor.breu.core.module.fit
  * @param onEdit starts editing the page on screen. A long press on the dots or on a tab also calls it, because a page
  * full of apps has no free space: a long press on an app pins it.
  * @param onSetUp starts the setup of a module that asks for it on the page.
+ * @param onSearch opens the search. A swipe up calls it, also on the dots or the tabs, because an app list that fills
+ * its page keeps every swipe on it.
  */
 @Composable
 fun NavigationHost(
@@ -59,6 +63,7 @@ fun NavigationHost(
     onPageChange: (String) -> Unit,
     onEdit: () -> Unit,
     onSetUp: (ModuleInstance) -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Which screen is open of a page that needs more than one.
@@ -89,7 +94,16 @@ fun NavigationHost(
                 } ?: Unit
             }
             var bar by remember { mutableIntStateOf(0) }
-            Column {
+            val search = CustomAccessibilityAction(stringResource(R.string.search_apps)) {
+                onSearch()
+                true
+            }
+            Column(
+                Modifier.pageGestures(
+                    onSwipe = if (swipeable) ({ goTo(current + it) }) else null,
+                    onSwipeUp = onSearch
+                )
+            ) {
                 screens.getOrNull(current)?.let { screen ->
                     savedState.SaveableStateProvider("${screen.page.id}/${screen.part}") {
                         CompositionLocalProvider(LocalEditPage provides editPage) {
@@ -102,8 +116,8 @@ fun NavigationHost(
                                     Modifier
                                         .weight(1f)
                                         .fillMaxWidth()
-                                        .then(if (swipeable) Modifier.pageSwipe { goTo(current + it) } else Modifier)
                                         .longPress(stringResource(R.string.edit_page), onEdit)
+                                        .semantics { customActions = listOf(search) }
                             )
                         }
                     }
@@ -115,6 +129,7 @@ fun NavigationHost(
                                 count = screens.size,
                                 current = current,
                                 onSelect = goTo,
+                                search = search,
                                 modifier = Modifier.longPress(stringResource(R.string.edit_page), onEdit)
                             )
 
@@ -122,6 +137,7 @@ fun NavigationHost(
                                 screens = screens,
                                 current = current,
                                 onSelect = goTo,
+                                search = search,
                                 onLongPress = {
                                     goTo(it)
                                     onEdit()

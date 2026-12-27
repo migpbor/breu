@@ -20,7 +20,7 @@ class ModuleRegistryTest {
     }
 
     private val clock = FakeModule("clock")
-    private val appList = FakeModule(AppAccess.APP_LIST)
+    private val appList = FakeModule(ModuleIds.APP_LIST)
     private val registry = ModuleRegistry(listOf(clock, appList))
 
     @Test
@@ -28,7 +28,7 @@ class ModuleRegistryTest {
         val page = Page(
             "1",
             modules = listOf(
-                ModuleInstance("a", AppAccess.APP_LIST),
+                ModuleInstance("a", ModuleIds.APP_LIST),
                 ModuleInstance("b", "from_the_future"),
                 ModuleInstance("c", "clock")
             )

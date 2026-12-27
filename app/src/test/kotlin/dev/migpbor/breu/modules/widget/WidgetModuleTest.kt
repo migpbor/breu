@@ -17,12 +17,14 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
@@ -471,9 +473,28 @@ class WidgetModuleTest {
         val list = addList()
         val top = top(list)
         val start = centerOf("Forecast")
-        compose.onRoot().performTouchInput { swipeUp(startY = start.y, endY = start.y - 200) }
+        compose.onRoot().performTouchInput { swipeDown(startY = start.y, endY = start.y + 200) }
         compose.waitForIdle()
         assertEquals("The page moved", top, top(list))
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    private fun searchIsOpen() =
+        compose.onAllNodesWithContentDescription("Search apps").fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun aSwipeUpOpensTheSearchOnlyOverAWidgetThatDoesNotScroll() {
+        val list = addList()
+        val onList = centerOf(list)
+        compose.runOnUiThread { list.setSelection(49) }
+        waitUntil("The list is at its end") { !list.canScrollVertically(1) }
+        compose.onRoot().performTouchInput { swipeUp(startY = onList.y, endY = onList.y - 200) }
+        compose.waitForIdle()
+        assertFalse("The end of the list belongs to the widget", searchIsOpen())
+
+        val start = centerOf("Forecast")
+        compose.onRoot().performTouchInput { swipeUp(startY = start.y, endY = start.y - 200) }
+        waitUntil("The search is open") { searchIsOpen() }
         assertNull(shadowOf(app).nextStartedActivity)
     }
 

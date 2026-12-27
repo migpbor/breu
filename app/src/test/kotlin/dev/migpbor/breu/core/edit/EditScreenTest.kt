@@ -36,9 +36,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
 import dev.migpbor.breu.captureScreen
-import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.ModuleIds
+import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
@@ -48,7 +49,6 @@ import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.deletingPage
-import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
@@ -93,18 +93,26 @@ class EditScreenTest {
 
     private val registry = ModuleRegistry(
         listOf(
-            FakeModule(AppAccess.APP_SEARCH, R.string.app_search, R.string.app_search_description),
+            FakeModule("recent_books", R.string.recent_books, R.string.recent_books_description),
             FakeModule(
                 "favorites",
                 R.string.favorites,
                 R.string.favorites_description,
                 permissions = setOf("a.permission")
             ),
-            FakeModule(AppAccess.APP_LIST, R.string.app_list, R.string.app_list_description, listOf(style, pinned))
+            FakeModule(ModuleIds.APP_LIST, R.string.app_list, R.string.app_list_description, listOf(style, pinned))
         )
     )
 
-    private var layout by mutableStateOf(DefaultLayout)
+    /** The default layout, with a third module that this test knows on the Apps page. */
+    private val threeModules = DefaultLayout.copy(
+        pages = DefaultLayout.pages.map { page ->
+            val first = ModuleInstance("recent_books_1", "recent_books")
+            if (page.id == "apps") page.copy(modules = listOf(first) + page.modules) else page
+        }
+    )
+
+    private var layout by mutableStateOf(threeModules)
     private var saveFailures by mutableIntStateOf(0)
     private var layoutWasReset by mutableStateOf(false)
     private var canSave = true
@@ -154,38 +162,38 @@ class EditScreenTest {
     @Test
     fun draggedModuleIsSavedInItsNewPlace() {
         show()
-        drag("App search", rows = 2.5f)
-        assertEquals(listOf("favorites_1", "app_list_1", "app_search_1"), ids)
-        assertTrue(top("App list") < top("App search"))
+        drag("Recent books", rows = 2.5f)
+        assertEquals(listOf("favorites_1", "app_list_1", "recent_books_1"), ids)
+        assertTrue(top("App list") < top("Recent books"))
 
-        drag("App search", rows = -1.2f)
-        assertEquals(listOf("favorites_1", "app_search_1", "app_list_1"), ids)
+        drag("Recent books", rows = -1.2f)
+        assertEquals(listOf("favorites_1", "recent_books_1", "app_list_1"), ids)
     }
 
     @Test
     fun orderThatCouldNotBeSavedGoesBack() {
         canSave = false
         show()
-        drag("App search", rows = 2.5f)
+        drag("Recent books", rows = 2.5f)
         compose.onNodeWithText("The change could not be saved.").assertIsDisplayed()
-        assertTrue(top("App search") < top("Favorites"))
+        assertTrue(top("Recent books") < top("Favorites"))
     }
 
     @Test
     fun buttonsMoveAModuleOnePlace() {
         show()
-        compose.onNodeWithContentDescription("Move App search down").performClick()
-        assertEquals(listOf("favorites_1", "app_search_1", "app_list_1"), ids)
+        compose.onNodeWithContentDescription("Move Recent books down").performClick()
+        assertEquals(listOf("favorites_1", "recent_books_1", "app_list_1"), ids)
         compose.onNodeWithContentDescription("Move App list up").performClick()
-        assertEquals(listOf("favorites_1", "app_list_1", "app_search_1"), ids)
-        assertTrue(top("App list") < top("App search"))
+        assertEquals(listOf("favorites_1", "app_list_1", "recent_books_1"), ids)
+        assertTrue(top("App list") < top("Recent books"))
     }
 
     @Test
     fun buttonsAreDisabledAtBothEnds() {
         show()
-        compose.onNodeWithContentDescription("Move App search up").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Move App search down").assertIsEnabled()
+        compose.onNodeWithContentDescription("Move Recent books up").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Move Recent books down").assertIsEnabled()
         compose.onNodeWithContentDescription("Move App list up").assertIsEnabled()
         compose.onNodeWithContentDescription("Move App list down").assertIsNotEnabled()
     }
@@ -194,9 +202,9 @@ class EditScreenTest {
     fun moveThatCouldNotBeSavedGoesBack() {
         canSave = false
         show()
-        compose.onNodeWithContentDescription("Move App search down").performClick()
+        compose.onNodeWithContentDescription("Move Recent books down").performClick()
         compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
-        assertTrue(top("App search") < top("Favorites"))
+        assertTrue(top("Recent books") < top("Favorites"))
     }
 
     /** Compose announces a change only inside a region that was already there, and only if it has a size. */
@@ -209,7 +217,7 @@ class EditScreenTest {
         assertTrue(before.size.height > 0 && before.children.isEmpty())
 
         val lines = List(2) {
-            compose.onNodeWithContentDescription("Move App search down").performClick()
+            compose.onNodeWithContentDescription("Move Recent books down").performClick()
             val region = compose.onNode(liveRegion).fetchSemanticsNode()
             assertEquals(before.id, region.id)
             compose.onNode(hasText(SAVE_FAILED) and hasAnyAncestor(liveRegion)).fetchSemanticsNode().id
@@ -223,7 +231,7 @@ class EditScreenTest {
         canSave = false
         show()
         compose.onNodeWithText("Add module").assertIsNotDisplayed()
-        compose.onNodeWithContentDescription("Move App search down").performClick()
+        compose.onNodeWithContentDescription("Move Recent books down").performClick()
         compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
 
         compose.onNodeWithText("Add module").performScrollTo().assertIsDisplayed()
@@ -233,10 +241,10 @@ class EditScreenTest {
     @Test
     fun screenReaderMovesAModuleWithActions() {
         show()
-        val actions = compose.onNodeWithText("App search").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        val actions = compose.onNodeWithText("Recent books").fetchSemanticsNode().config[SemanticsActions.CustomActions]
         assertEquals(listOf("Move down"), actions.map { it.label })
         compose.runOnIdle { actions.single().action() }
-        assertEquals(listOf("favorites_1", "app_search_1", "app_list_1"), ids)
+        assertEquals(listOf("favorites_1", "recent_books_1", "app_list_1"), ids)
     }
 
     @Test
@@ -247,21 +255,19 @@ class EditScreenTest {
         assertEquals(emptySet<String>(), asked)
 
         compose.onNodeWithText("Favorites").performClick()
-        assertEquals(listOf("app_search_1", "favorites_1", "app_list_1", "favorites_2"), ids)
+        assertEquals(listOf("recent_books_1", "favorites_1", "app_list_1", "favorites_2"), ids)
         assertEquals(setOf("a.permission"), asked)
         compose.onNodeWithText("Edit: Apps").assertIsDisplayed()
     }
 
     @Test
-    fun lastAppAccessHasNoRemoveButtonAndSaysWhy() {
+    fun everyModuleCanBeRemoved() {
         show()
-        compose.onNodeWithText(LAST_ACCESS).assertDoesNotExist()
-        compose.onNodeWithContentDescription("Remove App search").performClick()
-        assertEquals(listOf("favorites_1", "app_list_1"), ids)
-
-        compose.onNodeWithText(LAST_ACCESS).assertIsDisplayed()
-        compose.onNodeWithContentDescription("Remove App list").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Remove Favorites").assertIsDisplayed()
+        for (name in listOf("Recent books", "App list", "Favorites")) {
+            compose.onNodeWithContentDescription("Remove $name").performClick()
+        }
+        assertEquals(emptyList<String>(), ids)
+        compose.onNodeWithText("No modules on this page yet.").assertIsDisplayed()
     }
 
     @Test
@@ -283,7 +289,7 @@ class EditScreenTest {
     @Test
     fun moduleWithoutSettingsSaysSo() {
         show()
-        compose.onNodeWithText("App search").performClick()
+        compose.onNodeWithText("Recent books").performClick()
         compose.onNodeWithText("This module has no settings.").assertIsDisplayed()
     }
 
@@ -312,19 +318,18 @@ class EditScreenTest {
     @Test
     fun pageLight() = capturePage("light")
 
-    /** The page has one way to reach the apps, and the last change was not saved. */
-    private fun captureLastAccess(theme: String) {
-        layout = layout.removing("app_search_1")
+    /** The last change was not saved. */
+    private fun captureSaveFailed(theme: String) {
         saveFailures = 1
         show(darkTheme = theme == "dark")
-        capture("last_app_access", theme)
+        capture("save_failed", theme)
     }
 
     @Test
-    fun lastAccessDark() = captureLastAccess("dark")
+    fun saveFailedDark() = captureSaveFailed("dark")
 
     @Test
-    fun lastAccessLight() = captureLastAccess("light")
+    fun saveFailedLight() = captureSaveFailed("light")
 
     @Test
     fun tapDismissesTheResetLine() {
@@ -395,12 +400,11 @@ class EditScreenTest {
     @Config(qualifiers = "+pt", fontScale = 2f)
     fun largeTextLight() = captureLargeText("light")
 
-    /** The note of the last access to apps and the line about a failed save. */
+    /** The line about a failed save. */
     private fun captureLargeTextProblems(theme: String) {
-        layout = layout.removing("app_search_1")
         saveFailures = 1
         show(darkTheme = theme == "dark")
-        capture("last_app_access_large_text_pt", theme)
+        capture("save_failed_large_text_pt", theme)
     }
 
     @Test
@@ -435,7 +439,7 @@ class EditScreenTest {
         compose.onNodeWithText("Page 4").performClick()
         compose.onNodeWithContentDescription("Page name").performTextInput("Travel")
         // Saved before leaving the field.
-        compose.runOnIdle { assertEquals(DefaultLayout.pages + Page("page_1", name = "Travel"), layout.pages) }
+        compose.runOnIdle { assertEquals(threeModules.pages + Page("page_1", name = "Travel"), layout.pages) }
 
         compose.onNodeWithContentDescription("Page name").performImeAction()
         compose.onNodeWithText("New page").assertIsDisplayed()
@@ -451,14 +455,14 @@ class EditScreenTest {
         compose.onNodeWithText("Reading").performClick()
         compose.onNodeWithContentDescription("Page name").performTextInput("Books")
         compose.runOnIdle {
-            assertEquals(DefaultLayout.pages[0].copy(name = "Books"), layout.pages[0])
+            assertEquals(threeModules.pages[0].copy(name = "Books"), layout.pages[0])
         }
         compose.onNodeWithContentDescription("Page name").performTextClearance()
         // The hint of the field is the name the page goes back to.
         compose.onNodeWithText("Reading").assertExists()
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Reading").assertIsDisplayed()
-        compose.runOnIdle { assertEquals(DefaultLayout, layout) }
+        compose.runOnIdle { assertEquals(threeModules, layout) }
     }
 
     @Test
@@ -504,7 +508,7 @@ class EditScreenTest {
         show()
         openPages()
         compose.onNodeWithContentDescription("Delete Page 4").performClick()
-        compose.runOnIdle { assertEquals(DefaultLayout, layout) }
+        compose.runOnIdle { assertEquals(threeModules, layout) }
         compose.onNodeWithText("New page").assertIsDisplayed()
     }
 
@@ -520,7 +524,7 @@ class EditScreenTest {
 
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("New page").assertIsDisplayed()
-        compose.runOnIdle { assertEquals(DefaultLayout, layout) }
+        compose.runOnIdle { assertEquals(threeModules, layout) }
 
         compose.onNodeWithContentDescription("Delete Reading").performClick()
         compose.onNodeWithText("Delete page").performClick()
@@ -542,9 +546,7 @@ class EditScreenTest {
     fun pageThatHasToStayHasNoDeleteButtonAndSaysWhy() {
         show()
         openPages()
-        compose.onNodeWithText("Cannot be deleted: only way to apps").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Delete Apps").assertDoesNotExist()
-
+        compose.onNodeWithText("Cannot be deleted: only page").assertDoesNotExist()
         for (page in listOf("Reading", "Day")) {
             compose.onNodeWithContentDescription("Delete $page").performClick()
             compose.onNodeWithText("Delete page").performClick()
@@ -605,22 +607,11 @@ class EditScreenTest {
         compose.onNodeWithText("Day").performClick()
         compose.onNodeWithText("Edit: Apps").assertIsDisplayed()
         compose.onNodeWithText("App list").assertDoesNotExist()
-        assertEquals(listOf("app_search_1", "favorites_1"), ids)
+        assertEquals(listOf("recent_books_1", "favorites_1"), ids)
         compose.runOnIdle {
             // The page has modules this version does not know, and they stay before it.
             assertEquals(before.pages[2].modules + before.pages[1].modules.last(), layout.pages[2].modules)
         }
-    }
-
-    @Test
-    fun onlyAppAccessCanBeMoved() {
-        layout = layout.removing("app_search_1")
-        show()
-        compose.onNodeWithText("App list").performClick()
-        compose.onNodeWithText(MOVE).performClick()
-        compose.onNodeWithText("Reading").performClick()
-        assertEquals(listOf("favorites_1"), ids)
-        compose.runOnIdle { assertEquals("app_list_1", layout.pages[0].modules.last().id) }
     }
 
     @Test
@@ -632,7 +623,7 @@ class EditScreenTest {
         compose.onNodeWithText("Day").performClick()
         compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
         compose.onNodeWithText("App list").assertIsDisplayed()
-        compose.runOnIdle { assertEquals(DefaultLayout, layout) }
+        compose.runOnIdle { assertEquals(threeModules, layout) }
     }
 
     @Test
@@ -667,7 +658,7 @@ class EditScreenTest {
     fun largeTextMoveLight() = captureMove("light", "move_module_large_text_pt", "Lista de apps", MOVE_PT)
 
     private val eightPages
-        get() = (1..5).fold(DefaultLayout) { layout, _ -> layout.addingPage() }.renaming("page_1", LONG_NAME)
+        get() = (1..5).fold(threeModules) { layout, _ -> layout.addingPage() }.renaming("page_1", LONG_NAME)
 
     private fun capturePages(theme: String, name: String = "pages", button: String = "Pages") {
         layout = eightPages
@@ -723,6 +714,5 @@ class EditScreenTest {
         const val MOVE = "Move to another page"
         const val MOVE_PT = "Mover para outra página"
         const val SAVE_FAILED = "The change could not be saved."
-        const val LAST_ACCESS = "Cannot be removed: only way to apps"
     }
 }

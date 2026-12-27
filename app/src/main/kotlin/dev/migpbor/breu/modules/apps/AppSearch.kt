@@ -1,27 +1,191 @@
 package dev.migpbor.breu.modules.apps
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.flow.MutableSharedFlow
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.migpbor.breu.R
+import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppIconSource
+import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.SuggestedAppsSource
+import dev.migpbor.breu.data.apps.matching
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.Spacing
+import kotlin.math.abs
 
-/** What links the search module to the app lists on the same page. */
-class AppSearch {
-    val input = TextFieldState()
+/**
+ * The screen that finds an app by its name. It is not a module: it opens over any page, so the apps are always in
+ * reach. Create only one, because what is typed lives here: it survives turning the phone and is never saved.
+ */
+class AppSearch(
+    private val apps: AppsSource,
+    private val icons: AppIconSource,
+    private val favorites: FavoritesSource,
+    private val suggested: SuggestedAppsSource
+) {
+    private val input = TextFieldState()
 
-    val query: String
-        get() = input.text.toString()
+    /** Forgets what was typed. Whoever closes the screen calls it. */
+    fun clear() = input.clearText()
 
-    /** Tells the search field on screen to give up the focus. */
-    val ended = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** @param onClose the user swiped down. An opened app covers the screen, so that is not a reason to close it here. */
+    @Composable
+    fun Screen(style: AppStyle, onClose: () -> Unit, modifier: Modifier = Modifier) {
+        // Null until they are read. Stops listening to the system while the launcher is not on screen.
+        val installed by apps.apps.collectAsStateWithLifecycle(initialValue = null)
+        val beforeTyping by suggested.suggestions.collectAsStateWithLifecycle(initialValue = null)
+        val pinned by favorites.favorites.collectAsStateWithLifecycle(initialValue = null)
+        val query = input.text.toString()
+        val found = remember(installed, beforeTyping, query) { find(query, installed, beforeTyping) }
+        // Each search starts from the top.
+        val scroll = key(query) { rememberLazyListState() }
+        val open: (App) -> Unit = {
+            apps.open(it)
+            suggested.onOpened(it)
+        }
+        Surface(
+            modifier = modifier.fillMaxSize().swipeDown(starts = { !scroll.canScrollBackward }, onSwipe = onClose),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = Spacing.medium)) {
+                SearchField(input) {
+                    // Reads the text again, because Enter can come before the last letter is drawn.
+                    val now = find(input.text.toString(), installed, beforeTyping)
+                    (now as? DataResult.Ok)?.value?.firstOrNull()?.let(open)
+                }
+                when (found) {
+                    null -> Unit
 
-    fun end() {
-        input.clearText()
-        ended.tryEmit(Unit)
+                    DataResult.Missing -> if (query.isNotBlank()) QuietLine(stringResource(R.string.no_apps))
+
+                    DataResult.Invalid -> QuietLine(stringResource(R.string.apps_unreadable))
+
+                    is DataResult.Ok -> if (found.value.isEmpty()) {
+                        QuietLine(stringResource(R.string.no_matching_apps))
+                    } else {
+                        AppColumn(
+                            apps = found.value,
+                            icons = icons,
+                            style = style,
+                            pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
+                            onOpen = open,
+                            favorites = favorites,
+                            scroll = scroll,
+                            markPinned = true
+                        )
+                    }
+                }
+            }
+        }
     }
+}
 
-    /** How many app lists are on screen. Without one, the search shows its own results. */
-    var visibleLists by mutableIntStateOf(0)
+private fun find(query: String, installed: DataResult<List<App>>?, beforeTyping: DataResult<List<App>>?) = when {
+    query.isBlank() -> beforeTyping
+    installed is DataResult.Ok -> DataResult.Ok(installed.value.matching(query))
+    else -> installed
+}
+
+/** Has the focus as soon as it shows, which opens the keyboard. */
+@Composable
+private fun SearchField(state: TextFieldState, onEnter: () -> Unit) {
+    val hint = stringResource(R.string.search_apps)
+    val colors = MaterialTheme.colorScheme
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(focus) { focus.requestFocus() }
+    Column {
+        BasicTextField(
+            state = state,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = hint },
+            textStyle = BreuTheme.typography.body.copy(color = colors.onBackground),
+            cursorBrush = SolidColor(colors.onBackground),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
+            onKeyboardAction = { onEnter() },
+            decorator = { field ->
+                Box(
+                    modifier =
+                        Modifier
+                            .heightIn(min = LocalMinimumInteractiveComponentSize.current)
+                            .padding(vertical = Spacing.small),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (state.text.isEmpty()) {
+                        Text(text = hint, style = BreuTheme.typography.body, color = colors.onSurfaceVariant)
+                    }
+                    field()
+                }
+            }
+        )
+        HorizontalDivider(thickness = Spacing.line, color = colors.outline)
+    }
+}
+
+/**
+ * Calls [onSwipe] when a finger that went down while [starts] was true moves down and is lifted. Takes the gesture before
+ * the list does, which would keep it even with nothing above to scroll to.
+ */
+@Composable
+private fun Modifier.swipeDown(starts: () -> Boolean, onSwipe: () -> Unit): Modifier {
+    val currentStarts by rememberUpdatedState(starts)
+    val currentOnSwipe by rememberUpdatedState(onSwipe)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (!currentStarts()) return@awaitEachGesture
+            var swiping = false
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.find { it.id == down.id }
+                // Android took the gesture, for example to go Home.
+                if (change == null || change.isConsumed) return@awaitEachGesture
+                val moved = change.position - down.position
+                if (!change.pressed) {
+                    if (swiping && moved.y >= Spacing.extraLarge.toPx()) currentOnSwipe()
+                    return@awaitEachGesture
+                }
+                if (!swiping && maxOf(abs(moved.x), abs(moved.y)) > viewConfiguration.touchSlop) {
+                    if (moved.y <= abs(moved.x)) return@awaitEachGesture
+                    swiping = true
+                }
+                if (swiping) change.consume()
+            }
+        }
+    }
 }

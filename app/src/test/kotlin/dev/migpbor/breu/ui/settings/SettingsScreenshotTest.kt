@@ -58,7 +58,10 @@ class SettingsScreenshotTest {
                     layoutWasReset = layoutWasReset,
                     onDismissReset = {},
                     isHomeApp = !problems,
-                    onSetAsHomeApp = {}
+                    onSetAsHomeApp = {},
+                    suggestsApps = !problems,
+                    onSuggestAppsChange = {},
+                    onOpenSearch = {}
                 )
             }
         }
