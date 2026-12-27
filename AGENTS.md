@@ -19,7 +19,8 @@ Run all gates before saying a task is done.
 
 ## Module rules
 - Every feature on screen is a module in modules.<name>, registered in core.module. Never add UI to the home screen or navigation host directly.
-- A module declares: id, display name, settings schema with defaults (each setting with batteryImpact), required permissions, one Composable.
+- A module declares: id, display name, settings schema with defaults (each setting with batteryImpact), required permissions, its full content (a Composable) and a one-line text summary for when it is closed. It may also say that it never closes, or ask to start open.
+- A closed module does not run its full content. The theme decides which modules are open and draws the closed line; a module never does.
 - Modules never import other modules. Shared data goes through data.* repositories.
 - A module that cannot load its data shows one quiet line or hides itself. It never crashes or blocks its page.
 - Permissions are requested when the user adds the module, never at app start.
@@ -36,18 +37,20 @@ Run all gates before saying a task is done.
 ## UI rules
 - All user-facing text in strings.xml with Portuguese and English. No hard-coded strings.
 - Interface colors are grayscale theme tokens only. Color may appear only in covers, app icons, app bullet dots, news images and widgets, always through the color policy, each with a grayscale option. News images and widgets start in grayscale.
-- Fonts and sizes come from theme tokens only.
+- Fonts, sizes, spacing and corners come from theme tokens only.
+- Parts come from the slots of the theme: progress, checkbox, divider, page indicator, calendar day, module frame, page background and page arrangement. Modules and screens never draw their own. See Themes in docs/ARCHITECTURE.md.
 - No animations by default. Transitions are static, like an e-ink device; an animation exists only behind a setting.
 
 ## Battery rules
 - No polling, no wake locks, no foreground services, no timers that tick while the screen is off.
 - Background work only in modules.news (WorkManager, user-set interval) and modules.tasks (exact alarms for reminders).
-- Every setting that raises battery use sets batteryImpact = true in its schema, so the settings screen shows the battery note.
+- Every setting that raises battery use sets batteryImpact = true in its schema, so the settings screen shows the battery note. The theme is not a module setting: its picker shows the same note for Persiana and for paper.
 - Expensive work (icon colors, cover decoding, feed parsing) runs once and is cached, never per frame or per recomposition.
 
 ## Testing rules
 - Every parser change ships with fixture-based unit tests in app/src/test/resources/.
-- Every module ships with screenshot tests in dark and light themes, including its empty and error states.
+- Every module ships with screenshot tests in Fresta, dark and paper, including its empty and error states and its closed line.
+- Every slot variant ships with screenshot tests of its states in dark and paper. Full pages are recorded in Fresta, plus one page in Persiana.
 - UI tests give real data sources `UiTestSources.scope()` or `UiTestSources.dispatcher`, so results arrive on the main thread. Sources take their scope or dispatcher as a parameter without a default.
 - Never delete or weaken a failing test to make CI pass. If a test is wrong, say so in the PR.
 

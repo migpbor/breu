@@ -18,26 +18,27 @@ Breu is a modular, battery-light Android launcher with an e-ink look. The MVP is
 | F2 | Module system: each page or tab is an ordered list of modules the user adds, removes, reorders and configures | 1 |
 | F3 | Navigation chosen by the user: swipeable pages or a bottom tab bar. Back opens the first page and does nothing when it is already open | 1 |
 | F4 | Edit mode: long-press to add, remove and drag modules; tap a module for its settings | 1 |
-| F5 | E-ink look: the whole interface in black, white and grays only, static transitions; dark (true black) by default, light “paper” theme as an option with a battery note | 1 |
+| F5 | E-ink look: the whole interface in black, white and grays only, static transitions. A look is a theme (F23) plus its dark or paper version: dark (true black) by default, paper as an option with a battery note | 1 |
 | F6 | App list module with five display styles: color icons, grayscale icons, plain text, text with a bullet dot in the app icon’s main color, or text with the same dot in gray; search module; favorites module | 1 |
-| F7 | Current book module: cover (color or grayscale), title, author, progress from KOReader; tap opens it at the last position | 2 |
-| F8 | Recent books module (last N, N configurable) | 2 |
+| F7 | Current book module: cover (color or grayscale), title, author, progress from KOReader, with “read” instead of the percentage for a finished book; tap opens it at the last position | 2 |
+| F8 | Recent books module (last N, N configurable), each with its progress, or “read” when finished | 2 |
 | F9 | Clock and date module | 2 |
 | F10 | Widget slot module: hosts any real Android widget | 2 |
-| F11 | Calendar module: events from the calendars Android already syncs (Google included), read-only; tapping opens the calendar app; dated tasks appear on their day | 3 |
-| F12 | Tasks and notes module: tasks with due date and reminder notification, lists or categories, notes with checklists | 3 |
+| F11 | Calendar module: events from the calendars Android already syncs (Google included), read-only; tapping opens the calendar app; dated tasks appear on their day. The theme draws the calendar days | 3 |
+| F12 | Tasks and notes module: tasks with due date and reminder notification, lists or categories, notes with checklists. The theme draws the checkboxes | 3 |
 | F13 | News module: RSS sources the user adds, shown as cards with title, summary and image (grayscale by default); tap opens the browser | 3 |
-| F14 | Layout and data export/import as one file (layout, RSS sources, tasks, notes) | 3 |
-| F15 | Personalization: fonts and sizes, gray levels and contrast, configurable gestures | 4 |
+| F14 | Layout and data export/import as one file (layout with the chosen theme, RSS sources, tasks, notes) | 3 |
+| F15 | Personalization: a custom theme editor (type sizes and weights, gray levels and contrast, spacing, corners and the variant of each part), theme import and export, and configurable gestures. The fonts stay Literata and Inter | 4 |
 | F16 | Notifications module: the user picks one style from previews (full list with actions, list of chosen apps only, or counts per app) | 4 |
 | F17 | Focus tools: a pause before opening marked apps; scheduled focus mode that shows only reading and essential apps | 4 |
 | F18 | Layout presets (Minimal, Reader, Everything) | 4 |
 | F19 | KOReader highlights module (a quote from your books) | 5 |
 | F20 | Reading stats and daily goal modules | 5 |
-| F21 | First-run setup: a short, skippable flow with live previews where the user picks theme, app list style, color or grayscale, and pages or tabs; the defaults come preselected | 4 |
+| F21 | First-run setup: a short, skippable flow with live previews where the user picks a theme and its dark or paper version, app list style, color or grayscale, and pages or tabs; the defaults come preselected | 4 |
 | F22 | Page management: a Pages screen, opened from edit mode, to create, delete, rename and reorder pages, and moving a module to another page. A new page starts empty; an empty name brings back the automatic one; the first page is the one Home opens | 2 |
+| F23 | Themes: three built-in themes, Fresta (default), Reticula and Persiana, chosen in the launcher settings from small previews, each in dark and paper. A theme changes how the interface is drawn and how a page arranges its modules, never the pages, modules, favorites or settings of the user | Before 3 |
 
-The MVP is phases 1 to 3. Fallback rule: if a calendar or tasks feature cannot be made reliable, that piece ships as the Samsung Calendar or Samsung Reminder widget inside a widget slot instead.
+The MVP is phases 1 to 3 and the themes (F23), which are built after phase 2 and before phase 3. Fallback rule: if a calendar or tasks feature cannot be made reliable, that piece ships as the Samsung Calendar or Samsung Reminder widget inside a widget slot instead.
 
 **Default layout.** Swipeable pages. Page 1, Reading: clock, current book. Page 2, Apps: search, favorites, app list. Page 3, Day: calendar, tasks. Everything else starts off and is added from edit mode. Interface in Portuguese and English from the first release.
 
@@ -46,7 +47,7 @@ The MVP is phases 1 to 3. Fallback rule: if a calendar or tasks feature cannot b
 - Home screen visible in under 500 ms after pressing Home on the S25.
 - Light on battery: with the default layout, the launcher stays under 1% of the phone’s daily battery use in Android’s battery screen (target, measured on the S25).
 - No background work by default: no polling, no wake locks, no animations. Only the news refresh and task reminders may run in the background, and only when those modules are on.
-- Every option that costs battery (news refresh interval, notifications module, light theme on OLED, color images, animations, live widgets) shows a one-line note in its settings saying so.
+- Every option that costs battery (news refresh interval, notifications module, paper version on OLED, the Persiana theme, color images, animations, live widgets) shows a one-line note in its settings saying so.
 - Color appears only in content the user lets through: book covers, app icons, app bullet dots, news images and widgets, each with a grayscale option. Book covers, app icons and app dots start in color; news images and widgets start in grayscale, with a color option. All interface chrome stays black, white and gray.
 - Only the news module uses the network; every other module works offline. No login to any account.
 - Every module is optional and independent: removing one never breaks another. At least one way to reach apps (app list or search) cannot be removed.

@@ -11,11 +11,11 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | Package | Responsibility |
 | --- | --- |
 | `core.module` | Module contract, module registry, layout model and layout store |
-| `core.nav` | Navigation host: renders the layout as swipeable pages or bottom tabs |
+| `core.nav` | Navigation host: renders the layout as swipeable pages or bottom tabs, lets the page arrangement of the theme decide which modules are open, and remembers the open module of each page |
 | `core.setup` | Runs a module’s setup: shows its steps, opens system screens, survives a restart of the launcher |
 | `core.edit` | Edit mode: add, remove, drag modules; opens each module’s settings; create, delete, rename and reorder pages, and move modules between them |
-| `ui.theme` | Grayscale tokens only (dark and light), fonts, sizes; a color policy decides where covers, icons, images and widgets may show color |
-| `ui.settings` | App settings screen: navigation style, theme, Home app |
+| `ui.theme` | Themes: tokens (grays for dark and paper, corners, spacing, type sizes and weights), the slots with the registry of their variants, the built-in themes, and the check with its fallback. Also the shared drawing of content that looks the same in every theme, such as the app bullet dot, cover outlines and calendar items. A color policy decides where covers, icons, images and widgets may show color |
+| `ui.settings` | App settings screen: navigation style, theme picker with dark or paper, Home app |
 | `modules.apps` | App list, search and favorites modules |
 | `modules.reading` | The choice of the reading folders; current book, recent books, later highlights, stats and goal modules |
 | `modules.clock` | Clock and date module |
@@ -28,7 +28,17 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 
 ## Module contract
 
-Every feature on screen is a module. A module declares an id, a display name, a one-line description, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), an optional battery note for a module that can raise battery use whatever its settings are, the permissions it needs, and one Composable that renders it inside the space its page gives. It can also react to the Home button, as the search module does to clear its text.
+Every feature on screen is a module. A module declares an id, a display name, a one-line description, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), an optional battery note for a module that can raise battery use whatever its settings are, the permissions it needs, and its two states, open and closed. It can also react to the Home button, as the search module does to clear its text.
+
+**Open and closed.** The page arrangement of the theme decides which modules are open, and the module only provides both states:
+
+- **Open.** Its full content, a Composable drawn inside the space its page gives.
+- **Closed.** A one-line summary, as text only. The theme draws the line, with the module’s name, and the full content does not run. A module that needs setup or has a problem gives the same quiet line it shows when open.
+- **Never closes.** A module may say so. Only the app list does.
+- **Request to start open.** Any module may ask to start open. Only the current book does for now. An arrangement that shows every module open ignores the request.
+- **Hidden.** A module that hides itself leaves no frame, line or gap, open or closed.
+
+A module asks the theme’s slots for its dividers, checkboxes and progress and never draws them itself, as described in Themes.
 
 A module can also declare a **setup** (`ModuleSetup`), for what it must ask before it can work, such as a widget or a folder:
 
@@ -42,7 +52,45 @@ A module can also declare a **setup** (`ModuleSetup`), for what it must ask befo
 
 **Gestures.** A sideways swipe and a long press belong to the page. A module that shows views of another app, such as a widget, must not let them take either: it opens edit mode itself with `LocalEditPage`, and gives those views only taps and scrolling up and down.
 
-The layout is a serializable tree, layout → pages or tabs → module instances with their settings, saved in DataStore and exported as JSON. Modules never import each other; they share data only through `data.*` repositories (for example, the calendar module reads dated tasks from the tasks repository). Adding a feature means adding a module and registering it, never editing the home screen.
+The layout is a serializable tree, layout → pages or tabs → module instances with their settings, saved in DataStore and exported as JSON. It also holds the navigation style, the id of the chosen theme and the choice of dark or paper. Changing the theme changes nothing else in it, and a damaged theme value resets only the theme, never the pages. Which module is open is never saved. Modules never import each other; they share data only through `data.*` repositories (for example, the calendar module reads dated tasks from the tasks repository). Adding a feature means adding a module and registering it, never editing the home screen.
+
+## Themes
+
+A theme decides how Breu draws its interface, never what the user has on each page. There are three built-in themes: Fresta, the default, Reticula and Persiana. Each has a dark and a paper version; the layout saves paper as `Light`.
+
+Issues #80 to #92 build this section, in the order of `plans/themes.md`. The calendar day slot is the exception: it is built with the calendar module in phase 3, first the month cell of the three themes and then their week form. The custom theme editor and theme import and export come in phase 4, and an imported theme goes through the same check and fallback.
+
+**Data.** An id, a name, the tokens (gray levels for dark and for paper, corner shapes for buttons and for the rest, spacing, type sizes and weights) and one variant id per slot. The built-in themes are serializable values in the app, so nothing extra is read at start. A theme is valid when every color is gray, text has at least 4.5:1, marks have at least 3:1, sizes are within limits, every variant id is registered and the variants work together: Fresta's progress needs Fresta's page background, which draws it. Otherwise the whole theme is replaced by Fresta, never mixed with it. An unknown theme id shows Fresta but stays saved.
+
+**Slots.** Progress, checkbox, divider, page indicator, calendar day marker, module frame, page background and page arrangement. The registry holds the variants of each slot. The calendar day slot joins the code in phase 3.
+
+| Slot | Fresta | Reticula | Persiana |
+| --- | --- | --- | --- |
+| Progress | Full size: the vertical line of the page, beside the module. Compact: thin horizontal line, with the read part thick and bright | Full size: grid of 100 dots, one per 1%. Compact: one row of 10 dots, one per 10% | Stack of 10 horizontal lines, one per 10%, that get thick from top to bottom |
+| Checkbox | Small square outline that is filled when on | Dot outline that is filled when on | Thin bar that becomes a solid bar |
+| Divider | Thin line | Dotted line | Thin line |
+| Page indicator | Row of short vertical lines, with the current one bright and taller | Row of dots | Row of bars |
+| Calendar day, month cell (phase 3) | Number with a bright thin line on its left on the selected day; a short mark below the number of a day with items | A ring around the number of the selected day; below the number, a dot sized by how busy the day is | A normal month grid inside the open slat: the number of the selected day in a solid block, and a short bar below a day with items |
+| Calendar day, week form (phase 3) | Number with a thin line on its left on every day, bright on the selected one; the same short mark | A dot sized by how busy the day is, with the number; the selected day also has a ring | Each day of the week is a slat, and the selected day is open |
+| Module frame | None | None, with a dotted divider between modules | Full-width slat: closed in page colors with a thin line, open in inverted colors |
+| Page background | Thin vertical line on the left, bright beside what matters now | Plain | Plain |
+| Page arrangement | All open | All open | One open at a time |
+
+**Calendar day.** One slot with two forms, and every theme has both: a cell of the month grid, which is the default view, and a day of the week view. One variant id covers the two. The slot gets the date, whether it is today, selected or in a neighboring month, how many items it has, and up to two titles. When titles are shown, they take the place of the mark, dot or bar, followed by "+N" for the rest; the week form never shows titles. Today has a bold, underlined number in every theme, so it can be told apart from the selected day, and one day can be both. Days of the neighboring months are dimmed but still readable, at 4.5:1. How an item looks is content and the same in every theme, drawn by the shared theme code: an event is a filled gray block, a task has a bar on its side, and a finished task is struck through. A screen reader reads a day once, with its full date, whether it is today or selected, and its number of items, never the titles.
+
+**Shared rules.** Corners are square in Fresta and Persiana, buttons included. Reticula has rounded corners and fully rounded buttons. A checkbox for one of several values must look different from an on or off one. Progress has a full size, for the current book, and a compact size, for lists. It always comes with its percentage in text, for screen readers too. A finished book shows "read" in text instead of the percentage, in every theme, and its progress is drawn full. Finished means 100% read or marked as finished in KOReader, also below 100%. The page background is true black in dark and the current paper gray in paper, so the start of the app, which is not part of a theme, shows no flash.
+
+**Progress in dots.** In Reticula a dot is filled when its whole share was read. In both sizes, a started book has at least one dot and only a finished book has all of them, also when KOReader marks it as finished below 100%.
+
+**Open and closed.** A module gives its full content and a one-line text summary; the theme draws the line, so the summary is text only. A closed module does not run its full content. A module may say that it never closes; only the app list does. A module may also ask to start open; only the current book does for now. An arrangement that shows every module open ignores the request. A module that hides itself leaves no frame, line or gap, open or closed.
+
+**One open at a time.** The first module from the top that asks to start open starts open, wherever it is on the page. When none asks, the first one that can close starts open. Tapping a closed one opens it and closes the other; tapping the open one does nothing. The open module is remembered per page until Home is pressed or the launcher restarts. It is never saved in the layout. The app list is always shown in full, in page colors, and does not count as the open one.
+
+**Inverted colors.** The open slat uses the grays of the other version of the same theme: paper grays on a dark page, dark grays on a paper page. They pass the same contrast checks.
+
+**Vertical line in Fresta.** Beside the current book module, the line is the progress: bright from the top of the module down to the percentage, with a small minimum so that a started book is always visible, and down to the end of the module when the book is finished. It is plain when the book was not started or its progress is unknown. It always shows the progress, because a plain line beside a started book would read as 0%. Apart from that, a page has at most one bright segment: beside the field being typed in, or else beside the first thing from the top that matters now, such as the next event in the calendar. With none of these, the line stays plain.
+
+**Fonts and battery.** The fonts are Literata and Inter in every theme; a theme chooses only sizes and weights. The theme is not a module setting, so the theme picker itself shows the battery note, for Persiana and for paper.
 
 ## KOReader integration (read-only)
 
