@@ -21,6 +21,7 @@ import dev.migpbor.breu.core.module.Shrink
 import dev.migpbor.breu.core.module.placing
 import dev.migpbor.breu.core.module.rows
 import dev.migpbor.breu.core.module.shrinking
+import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlinx.serialization.Serializable
@@ -81,7 +82,7 @@ internal fun NoRoomQuestion(
             modifier = Modifier.semantics { heading() }
         )
         shrinks.forEach { shrink ->
-            val names = shrink.cells.map { stringResource(it.placed.module.name) }
+            val names = shrink.cells.map { it.label() }
             ChoiceRow(
                 name = if (names.size == 1) names[0] else stringResource(R.string.two_modules, names[0], names[1]),
                 note = pluralStringResource(R.plurals.shrink_rows, shrink.rows, shrink.cells.rows, shrink.rows),

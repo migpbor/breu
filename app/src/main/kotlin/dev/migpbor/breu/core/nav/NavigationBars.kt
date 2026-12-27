@@ -147,7 +147,7 @@ internal fun TabBar(
 private val MinTabWidth = 80.dp
 
 @Composable
-private fun Dot(size: Dp, color: Color) = Box(Modifier.size(size).background(color, CircleShape))
+internal fun Dot(size: Dp, color: Color) = Box(Modifier.size(size).background(color, CircleShape))
 
 /**
  * Room for the dots or the tabs, also while a single screen shows none, so that the number of screens never depends on

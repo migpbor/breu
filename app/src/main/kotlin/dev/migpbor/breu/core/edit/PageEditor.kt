@@ -28,8 +28,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
-import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.Placement
 import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.nav.label
@@ -41,14 +41,14 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 internal fun PageEditor(
     layout: Layout,
     pageIndex: Int,
-    modules: List<PlacedModule>,
+    cells: List<GridCell>,
     layoutWasReset: Boolean,
     onDismissReset: () -> Unit,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
     onPlace: (Placement, onFailed: () -> Unit) -> Unit,
     onResize: () -> Unit,
     onAdd: () -> Unit,
-    onConfigure: (instanceId: String) -> Unit,
+    onConfigure: (GridCell) -> Unit,
     onOpenPages: () -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit
@@ -65,20 +65,24 @@ internal fun PageEditor(
             )
             TextButton(onClick = onClose) { Text(stringResource(R.string.done)) }
         }
-        Note(stringResource(if (modules.isEmpty()) R.string.edit_empty_page else R.string.edit_hint))
+        Note(stringResource(if (cells.isEmpty()) R.string.edit_empty_page else R.string.edit_hint))
     }
     if (layoutWasReset) DismissibleNote(stringResource(R.string.layout_reset), onDismissReset)
-    if (modules.isNotEmpty()) {
-        ModuleRows(
-            modules = modules,
+    if (cells.isNotEmpty()) {
+        OrderedRows(
+            rows = cells.map { cell ->
+                val note = if (cell.isStack) stringResource(R.string.stack) else null
+                // Its modules are removed one by one, so that no tap removes them all.
+                OrderedRow(cell.id, cell.label(), note, removable = !cell.isStack)
+            },
             onReorder = { id, ids, onFailed -> onPlace(Placement.Reorder(id, page.id, ids), onFailed) },
             onRemove = { id -> onChange({ it.removing(id) }, {}) },
-            onConfigure = onConfigure
+            onOpen = { id -> cells.find { it.id == id }?.let(onConfigure) }
         )
     }
     Column {
         Button(onClick = onAdd) { Text(stringResource(R.string.add_module)) }
-        if (modules.isNotEmpty()) {
+        if (cells.isNotEmpty()) {
             TextButton(onClick = onResize) { Text(stringResource(R.string.resize_modules)) }
         }
         TextButton(onClick = onOpenPages) { Text(stringResource(R.string.pages)) }
@@ -86,26 +90,34 @@ internal fun PageEditor(
     }
 }
 
+internal data class OrderedRow(
+    val id: String,
+    val name: String,
+    val note: String? = null,
+    val removable: Boolean = true
+)
+
+/** The places of a page or the modules of a stack, which the user puts in order by dragging or with buttons. */
 @Composable
-private fun ModuleRows(
-    modules: List<PlacedModule>,
+internal fun OrderedRows(
+    rows: List<OrderedRow>,
     onReorder: (movedId: String, ids: List<String>, onFailed: () -> Unit) -> Unit,
     onRemove: (String) -> Unit,
-    onConfigure: (String) -> Unit
+    onOpen: (String) -> Unit
 ) {
-    val saved = modules.map { it.instance.id }
+    val saved = rows.map { it.id }
     val heights = remember { mutableMapOf<String, Int>() }
     // Keeps the new order on screen after a drop, until the saved one replaces it.
     val state = remember(saved) { ReorderState(saved, heights) }
-    val byId = modules.associateBy { it.instance.id }
+    val byId = rows.associateBy { it.id }
     val save = { id: String -> if (state.changed) onReorder(id, state.order, state::reset) }
 
     Column {
         state.order.forEachIndexed { index, id ->
-            val placed = byId.getValue(id)
+            val row = byId.getValue(id)
             key(id) {
-                ModuleRow(
-                    name = stringResource(placed.module.name),
+                EditedRow(
+                    row = row,
                     dragged = state.dragged == id,
                     steps = listOf(-1, 1).filter { index + it in saved.indices },
                     onDrag = { state.drag(id, it) },
@@ -118,7 +130,7 @@ private fun ModuleRows(
                         save(id)
                     },
                     onRemove = { onRemove(id) },
-                    onConfigure = { onConfigure(id) },
+                    onOpen = { onOpen(id) },
                     modifier = Modifier.onSizeChanged { heights[id] = it.height }
                 )
             }
@@ -127,34 +139,34 @@ private fun ModuleRows(
 }
 
 @Composable
-private fun ModuleRow(
-    name: String,
+private fun EditedRow(
+    row: OrderedRow,
     dragged: Boolean,
     steps: List<Int>,
     onDrag: (Float) -> Unit,
     onDrop: () -> Unit,
     onMove: (Int) -> Unit,
     onRemove: () -> Unit,
-    onConfigure: () -> Unit,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
     EditRow(
-        name = name,
-        note = null,
+        name = row.name,
+        note = row.note,
         steps = steps,
         onMove = onMove,
-        removeLabel = stringResource(R.string.remove_module, name),
+        removeLabel = if (row.removable) stringResource(R.string.remove_module, row.name) else null,
         onRemove = onRemove,
         clickLabel = stringResource(R.string.open_module_settings),
-        onClick = onConfigure,
+        onClick = onOpen,
         modifier = modifier.background(if (dragged) colors.surfaceContainerHigh else Color.Transparent)
     ) {
         Box(
             modifier =
                 Modifier
                     .size(LocalMinimumInteractiveComponentSize.current)
-                    .testTag("drag $name")
+                    .testTag("drag ${row.name}")
                     .draggable(
                         state = rememberDraggableState(onDrag),
                         orientation = Orientation.Vertical,

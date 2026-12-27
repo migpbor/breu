@@ -17,24 +17,18 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
-import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 
-/** The pages [module] can move to: all of [pages] except the one it is on. */
+/** The pages the place [name] can move to: all of [pages] except the one it is on. */
 @Composable
-internal fun PageChoice(
-    module: BreuModule,
-    pages: List<Page>,
-    currentPageId: String,
-    onChoose: (pageId: String) -> Unit
-) {
+internal fun PageChoice(name: String, pages: List<Page>, currentPageId: String, onChoose: (pageId: String) -> Unit) {
     Column {
         Text(
-            text = stringResource(R.string.move_module, stringResource(module.name)),
+            text = stringResource(R.string.move_module, name),
             style = BreuTheme.typography.pageTitle,
             modifier = Modifier.semantics { heading() }
         )

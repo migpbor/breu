@@ -67,6 +67,8 @@ import dev.migpbor.breu.core.module.resizing
 import dev.migpbor.breu.core.module.rows
 import dev.migpbor.breu.core.module.rowsMissing
 import dev.migpbor.breu.core.nav.Grid
+import dev.migpbor.breu.core.nav.StackMarks
+import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.core.nav.readableRows
 import dev.migpbor.breu.core.nav.savedGrid
 import dev.migpbor.breu.ui.settings.Note
@@ -94,7 +96,9 @@ internal fun ResizeScreen(
     onDone: () -> Unit
 ) = BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val saved = remember(page, registry) { registry.cells(page) }
-    val selected = saved.find { it.id == selectedId } ?: saved.firstOrNull() ?: return@BoxWithConstraints
+    val selected =
+        saved.find { cell -> selectedId?.let { it in cell } == true } ?: saved.firstOrNull()
+            ?: return@BoxWithConstraints
     val grid = savedGrid(maxWidth, maxHeight, layout.navigation.takeIf { layout.pages.size > 1 }, layout.index)
     val density = LocalDensity.current
     val minimumRows = remember(selected, grid, density) { grid.minimumRows(selected, density) }
@@ -152,7 +156,7 @@ private fun SizeControls(
     onResize: (ModuleSize) -> Unit
 ) = Column(modifier = Modifier.padding(bottom = Spacing.medium)) {
     Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-        Text(text = stringResource(cell.placed.module.name), style = BreuTheme.typography.sectionTitle)
+        Text(text = cell.label(), style = BreuTheme.typography.sectionTitle)
         Note(size.label())
     }
     FlowRow {
@@ -257,11 +261,12 @@ private fun PreviewModule(
     onSelect: () -> Unit,
     modifier: Modifier
 ) = Box(modifier = modifier) {
-    val (instance, module) = cell.placed
+    val (instance, module) = cell.shown
     val colors = MaterialTheme.colorScheme
-    val description = stringResource(R.string.module_and_size, stringResource(module.name), cell.size.label())
+    val description = stringResource(R.string.module_and_size, cell.label(), cell.size.label())
     Box(modifier = Modifier.clipToBounds().scaled(contentSize, scale).clearAndSetSemantics {}) {
         module.Content(instance.settings, Modifier.fillMaxWidth())
+        if (cell.isStack) StackMarks(cell.modules.size, current = cell.modules.indexOf(cell.shown))
     }
     // Over the module, so that it gets no touches.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -344,16 +349,18 @@ private fun ModuleSize.label() = pluralStringResource(
 
 /** The fewest rows the user can give the module, which a module that is already lower keeps. */
 internal fun Grid.minimumRows(cell: GridCell, density: Density): Int {
-    val (instance, module) = cell.placed
-    val content = with(density) { module.smallestContent(instance.settings).height.toPx() }
+    val content = with(density) { cell.smallestContents().maxOf { it.height.toPx() } }
     val needed = ceil((content + gap) / row).toInt()
     return maxOf(cell.minimumRows, minOf(needed, cell.size.rows))
 }
 
 private fun Grid.fitsHalf(cell: GridCell, density: Density): Boolean {
-    val (instance, module) = cell.placed
-    val content = with(density) { module.smallestContent(instance.settings).width.toPx() }
-    return module.sizes.minimum.width == ModuleWidth.Half && content <= widthOf(ModuleWidth.Half)
+    val content = with(density) { cell.smallestContents().maxOf { it.width.toPx() } }
+    return cell.sizes.minimum.width == ModuleWidth.Half && content <= widthOf(ModuleWidth.Half)
+}
+
+private fun GridCell.smallestContents() = modules.map { (instance, module) ->
+    module.smallestContent(instance.settings)
 }
 
 /** The size of the [selected] module of [page] while its edge is dragged and until the new one is saved. */

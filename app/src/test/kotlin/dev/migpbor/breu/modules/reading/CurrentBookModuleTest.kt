@@ -430,7 +430,7 @@ class CurrentBookModuleTest {
         assertTrue(DefaultLayout.pages.first().modules.any { it.moduleId == module.id })
         val instance = ModuleInstance("book", module.id)
         compose.setContent {
-            BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, {}, null, {}) } }
+            BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, {}, null, onChange = {}) } }
         }
         compose.onNodeWithText("Show the cover in color").assertIsOn()
         assertLine("Can use more battery.")

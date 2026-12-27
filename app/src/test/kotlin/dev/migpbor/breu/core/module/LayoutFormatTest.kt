@@ -95,6 +95,17 @@ class LayoutFormatTest {
         version = 4
     )
 
+    /** The modules of the last page are a stack that shows the second one. */
+    @Test
+    fun versionFiveOpensUnchanged() {
+        val four = expected.copy(version = 5, theme = ThemeStyle.Light, index = IndexEdge.Left).withSizes(sizes)
+        val stacked = four.pages.last().modules.map { it.copy(stack = "stack_1", shown = it.id == "tasks_1") }
+        assertOpens(
+            four.copy(pages = four.pages.dropLast(1) + four.pages.last().copy(modules = stacked)),
+            version = 5
+        )
+    }
+
     /** They had no index. They get it at the right edge and keep the app list that they have. */
     @Test
     fun olderVersionsGetTheAlphabetIndex() = listOf(1, 2, 3).forEach { version ->
@@ -105,7 +116,7 @@ class LayoutFormatTest {
 
     @Test
     fun anUnknownEdgeIsTheRightOne() =
-        assertEquals(IndexEdge.Right, Layout.fromJson("""{"version":5,"index":"Top"}""").index)
+        assertEquals(IndexEdge.Right, Layout.fromJson("""{"version":6,"index":"Top"}""").index)
 
     /** Every module and setting stays on its page, because these pages fit. */
     @Test

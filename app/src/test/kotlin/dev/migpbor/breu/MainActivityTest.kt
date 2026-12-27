@@ -30,6 +30,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
@@ -42,9 +43,11 @@ import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.Placement
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.fitted
+import dev.migpbor.breu.core.module.placing
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installNewApp
 import dev.migpbor.breu.data.search.installWebSearch
@@ -647,6 +650,23 @@ class MainActivityTest {
         compose.activityRule.scenario.recreate()
         waitForText("Nothing here yet")
         compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun theVisibleModuleOfAStackIsSavedAndSurvivesRecreation() {
+        val modules = (compose.activity.application as BreuApplication).modules
+        runBlocking { store.update { it.placing(Placement.Stack("current_book_1", onto = "clock_1"), modules) } }
+        waitForPage("Current book, module 2 of 2")
+        compose.onRoot().performTouchInput {
+            swipe(Offset(centerX, height * 0.1f), Offset(right, height * 0.1f))
+        }
+        compose.onNodeWithContentDescription("Clock, module 1 of 2").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
+        waitForSaved("Visible module") { layout -> layout.pages[0].modules.single { it.shown }.id == "clock_1" }
+
+        compose.activityRule.scenario.recreate()
+        waitForPage("Clock, module 1 of 2")
     }
 
     /** Android builds the screen again in the new language, which also decides between 12 and 24 hours. */

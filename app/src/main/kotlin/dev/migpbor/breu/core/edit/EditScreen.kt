@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -13,23 +14,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Placement
+import dev.migpbor.breu.core.module.STACK_MODULES
 import dev.migpbor.breu.core.module.Shrink
 import dev.migpbor.breu.core.module.addingPage
+import dev.migpbor.breu.core.module.cells
 import dev.migpbor.breu.core.module.configuring
 import dev.migpbor.breu.core.module.deletingPage
 import dev.migpbor.breu.core.module.lacksRoomFor
 import dev.migpbor.breu.core.module.pageOf
+import dev.migpbor.breu.core.module.placeOf
+import dev.migpbor.breu.core.module.places
 import dev.migpbor.breu.core.module.placing
 import dev.migpbor.breu.core.module.placingOnNewPage
+import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.core.module.reorderingPages
+import dev.migpbor.breu.core.module.reorderingStack
 import dev.migpbor.breu.core.module.rowsMissing
+import dev.migpbor.breu.core.module.showing
 import dev.migpbor.breu.core.module.shrinks
 import dev.migpbor.breu.core.module.subjectOf
+import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.core.nav.savedGrid
 import dev.migpbor.breu.ui.settings.ScreenColumn
 import dev.migpbor.breu.ui.settings.ScreenFrame
@@ -61,7 +72,7 @@ fun EditScreen(
 ) {
     val index = layout.indexOfPage(pageId)
     val page = layout.pages.getOrNull(index) ?: return
-    val modules = registry.resolve(page)
+    val cells = remember(page, registry) { registry.cells(page) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var configuredId by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingPage by rememberSaveable { mutableStateOf(false) }
@@ -70,7 +81,15 @@ fun EditScreen(
     var deletedId by rememberSaveable { mutableStateOf<String?>(null) }
     val renamed = layout.pages.withIndex().find { it.value.id == renamedId }
     val deleted = layout.pages.withIndex().find { it.value.id == deletedId }
-    val configured = modules.find { it.instance.id == configuredId }
+    // Kept by the id of the stack, because its modules can change places and leave.
+    var stackId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The module whose place gets one more.
+    var stackingOnto by rememberSaveable { mutableStateOf<String?>(null) }
+    val configured = cells.flatMap { it.modules }.find { it.instance.id == configuredId }
+    val stack = cells.find { it.isStack && it.stackId == stackId }
+    // Once one module is left, there is no stack, and a later one can get the same id.
+    if (stack == null) SideEffect { stackId = null }
+    val stackTarget = cells.find { cell -> stackingOnto?.let { it in cell } == true }
     var resizing by rememberSaveable { mutableStateOf(false) }
     var resizedId by rememberSaveable { mutableStateOf<String?>(null) }
     var pending by rememberSaveable(stateSaver = PendingPlacement.Saver) { mutableStateOf<PendingPlacement?>(null) }
@@ -87,6 +106,13 @@ fun EditScreen(
             save(placement, { it.placing(placement, registry) }, onFailed)
         }
     }
+
+    val resize = { instanceId: String ->
+        resizedId = instanceId
+        resizing = true
+    }
+    // The place that goes to another page.
+    val moving = stack ?: cells.find { cell -> configured != null && configured.instance.id in cell }
 
     ScreenFrame(saveFailures, modifier) {
         val waiting = pending
@@ -116,7 +142,7 @@ fun EditScreen(
                 )
             }
 
-            resizing && modules.isNotEmpty() -> {
+            resizing && cells.isNotEmpty() -> {
                 BackHandler { resizing = false }
                 ResizeScreen(
                     layout = layout,
@@ -139,13 +165,33 @@ fun EditScreen(
                 }
             }
 
-            configured != null && choosingPage -> {
+            stackTarget != null -> {
+                BackHandler { stackingOnto = null }
+                val stackWith = { placement: Placement ->
+                    stackingOnto = null
+                    configuredId = null
+                    place(placement) {}
+                }
+                EditColumn(screenId = "stack_with") {
+                    StackChoice(
+                        name = stackTarget.label(),
+                        onPage = page.modules.places().mapNotNull { it.singleOrNull()?.let(registry::place) }
+                            .filter { it.instance.id !in stackTarget },
+                        modules = registry.modules,
+                        onStack = { id -> stackWith(Placement.Stack(id, onto = stackTarget.id)) },
+                        onAdd = { module -> stackWith(Placement.Add(module.id, page.id, onto = stackTarget.id)) }
+                    )
+                }
+            }
+
+            moving != null && choosingPage -> {
                 BackHandler { choosingPage = false }
                 EditColumn(screenId = "move") {
-                    PageChoice(configured.module, layout.pages, currentPageId = page.id) { targetId ->
+                    PageChoice(moving.label(), layout.pages, currentPageId = page.id) { targetId ->
                         choosingPage = false
                         configuredId = null
-                        place(Placement.Move(configured.instance.id, targetId)) {}
+                        stackId = null
+                        place(Placement.Move(moving.id, targetId)) {}
                     }
                 }
             }
@@ -153,15 +199,40 @@ fun EditScreen(
             configured != null -> {
                 BackHandler { configuredId = null }
                 EditColumn(screenId = "configure") {
+                    val id = configured.instance.id
+                    // The size and the page of a stack belong to all of it, so they are on its own screen.
+                    val stacked = cells.any { it.isStack && id in it }
                     ModuleSettingsForm(
                         placed = configured,
                         onSetUp = { onSetUp(configured.instance) },
-                        onResize = {
-                            resizedId = configured.instance.id
-                            resizing = true
+                        onResize = if (stacked) null else ({ resize(id) }),
+                        onMove = if (stacked || layout.pages.size == 1) null else ({ choosingPage = true }),
+                        onStack = if (stacked || !page.hasRoomInPlaceOf(id)) null else ({ stackingOnto = id }),
+                        onTakeOut = if (stacked) {
+                            {
+                                configuredId = null
+                                place(Placement.Unstack(id)) {}
+                            }
+                        } else {
+                            null
                         },
-                        onMove = if (layout.pages.size > 1) ({ choosingPage = true }) else null,
                         onChange = { change -> onChange({ it.configuring(configured.instance.id, change) }, {}) }
+                    )
+                }
+            }
+
+            stack != null -> {
+                BackHandler { stackId = null }
+                EditColumn(screenId = "stack") {
+                    StackEditor(
+                        cell = stack,
+                        onReorder = { ids, onFailed -> onChange({ it.reorderingStack(ids) }, onFailed) },
+                        onRemove = { id -> onChange({ it.removing(id) }, {}) },
+                        onConfigure = { configuredId = it },
+                        onShow = { id -> onChange({ it.showing(id) }, {}) },
+                        onStack = if (page.hasRoomInPlaceOf(stack.id)) ({ stackingOnto = stack.id }) else null,
+                        onResize = { resize(stack.id) },
+                        onMove = if (layout.pages.size > 1) ({ choosingPage = true }) else null
                     )
                 }
             }
@@ -220,7 +291,7 @@ fun EditScreen(
                     PageEditor(
                         layout = layout,
                         pageIndex = index,
-                        modules = modules,
+                        cells = cells,
                         layoutWasReset = layoutWasReset,
                         onDismissReset = onDismissReset,
                         onChange = onChange,
@@ -230,7 +301,7 @@ fun EditScreen(
                             resizing = true
                         },
                         onAdd = { adding = true },
-                        onConfigure = { configuredId = it },
+                        onConfigure = { if (it.isStack) stackId = it.stackId else configuredId = it.id },
                         onOpenPages = { pagesOpen = true },
                         onOpenSettings = onOpenSettings,
                         onClose = onClose
@@ -254,13 +325,14 @@ private fun NoRoom(
     val density = LocalDensity.current
     val subject = layout.subjectOf(pending.placement)
     val page = pending.applyTo(layout, registry).pageOf(subject) ?: return@BoxWithConstraints
-    val module = registry.resolve(page).find { it.instance.id == subject }?.module ?: return@BoxWithConstraints
+    val cell = registry.cells(page).find { subject in it } ?: return@BoxWithConstraints
+    val module = cell.modules.first { it.instance.id == subject }.module
     val shrinks = remember(page, grid, density) {
         registry.shrinks(page, subject, minimumRows = { grid.minimumRows(it, density) })
     }
     EditColumn(screenId = "no_room") {
         NoRoomQuestion(
-            name = stringResource(module.name),
+            name = if (pending.placement.takesWholePlace) cell.label() else stringResource(module.name),
             missing = registry.rowsMissing(page),
             shrinks = shrinks,
             onShrink = onShrink,
@@ -269,6 +341,11 @@ private fun NoRoom(
         )
     }
 }
+
+private val GridCell.stackId: String?
+    get() = modules.first().instance.stack
+
+private fun Page.hasRoomInPlaceOf(instanceId: String) = modules.placeOf(instanceId).size < STACK_MODULES
 
 /** Each screen scrolls on its own. */
 @Composable

@@ -187,6 +187,20 @@
         <item quantity="other">From %1$d to %2$d rows</item>
     </plurals>
     <string name="two_modules">%1$s and %2$s</string>
+    <string name="three_modules">%1$s, %2$s and %3$s</string>
+    <string name="stack">Stack</string>
+    <string name="stack_hint">They share one place and show one at a time. Swipe sideways on the page to see the next one. Tap a module for its settings or to take it out.</string>
+    <string name="stack_here">Stack another module here</string>
+    <string name="stack_with">Stack with %1$s</string>
+    <string name="stack_with_hint">They share one place, and a sideways swipe changes which one you see.</string>
+    <string name="modules_on_page">On this page</string>
+    <string name="new_modules">New modules</string>
+    <string name="take_out_of_stack">Take out of the stack</string>
+    <!-- The visible module of a stack, and its position in it. -->
+    <string name="stack_position">%1$s, module %2$d of %3$d</string>
+    <string name="showing_module">Showing: %1$s</string>
+    <string name="next_module">Next module</string>
+    <string name="previous_module">Previous module</string>
     <string name="nothing_to_shrink">The other modules are already as small as they can be.</string>
     <string name="put_on_new_page">Put %1$s on a new page</string>
     <string name="battery_note">Can use more battery.</string>
