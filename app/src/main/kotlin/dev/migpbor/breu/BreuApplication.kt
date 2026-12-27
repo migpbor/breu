@@ -16,6 +16,7 @@ import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.widgets.WidgetSource
+import dev.migpbor.breu.modules.apps.AlphabetIndex
 import dev.migpbor.breu.modules.apps.AppSearch
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -57,6 +58,8 @@ open class BreuApplication : Application() {
     val appSearch by lazy {
         AppSearch(appsSource, appIconSource, favoritesSource, suggestedAppsSource, webSearchSource)
     }
+
+    val alphabetIndex by lazy { AlphabetIndex(appsSource, appIconSource, favoritesSource) }
 
     /** Lives here so that every reading module uses the same folders, and because a file can only have one store. */
     val foldersSource by lazy {

@@ -8,6 +8,8 @@
     <string name="preview_book_title_sample">The Posthumous Memoirs of Brás Cubas</string>
     <string name="preview_article_title">Article title</string>
     <string name="preview_article_title_sample">Small libraries open at night again</string>
+    <string name="preview_index_letter">Letter of the alphabet index</string>
+    <string name="preview_index_letter_sample" translatable="false">B</string>
     <string name="preview_page_title">Page title</string>
     <string name="preview_page_title_sample">Reading</string>
     <string name="preview_section_title">Section title</string>

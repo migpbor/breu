@@ -1,0 +1,416 @@
+package dev.migpbor.breu.modules.apps
+
+import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.drawable.ColorDrawable
+import android.view.View
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeWithVelocity
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.UiTestSources
+import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.IndexEdge
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.NavigationStyle
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppIconSource
+import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.modules.clock.ClockModule
+import dev.migpbor.breu.ui.theme.BreuTheme
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The letters beside real pages, on top of the real data sources. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+class AlphabetIndexTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val icons = AppIconSource(context, UiTestSources.dispatcher)
+    private lateinit var view: View
+    private var pageId by mutableStateOf<String?>(null)
+    private var open by mutableStateOf(false)
+    private var searches = 0
+
+    /** Fills the page, so that its bounds are those of the page. */
+    private object Block : BreuModule {
+        override val id = "block"
+        override val name = 0
+        override val description = 0
+        override val settings = emptyList<Setting<*>>()
+        override val sizes = ModuleSizes(ModuleSize(1), default = ModuleSize(1), fillsPage = true)
+        override val permissions = emptySet<String>()
+
+        @Composable
+        override fun Content(settings: ModuleSettings, modifier: Modifier) =
+            Spacer(modifier.fillMaxHeight().testTag("block"))
+    }
+
+    private val someApps = listOf(
+        "99", "1Password", "Agenda", "Água", "Banco", "Câmera", "Drive", "Época", "Fotos", "Gmail", "Horas", "Insta",
+        "Jogos", "KOReader", "Livros", "Mapas", "Notas", "Oficina", "Player", "Quiz", "Rádio", "Spotify", "Telefone",
+        "Uber", "Viagens", "WhatsApp", "Xadrez", "YouTube", "Zoom"
+    )
+    private val letters = listOf("#") + ('A'..'Z').map { it.toString() }
+
+    private fun show(
+        edge: IndexEdge = IndexEdge.Right,
+        darkTheme: Boolean = true,
+        apps: List<String> = someApps,
+        navigation: NavigationStyle = NavigationStyle.Pages,
+        context: Context = this.context
+    ) {
+        val installed = apps.map { App("com.$it", "com.$it.Main", it) }
+        installed.forEach { installApp(it, ColorDrawable(0xFF1E88E5.toInt())) }
+        // First, so that no screenshot depends on how long that takes.
+        runBlocking { installed.forEach { icons.icon(it) } }
+        val scope = UiTestSources.scope()
+        val source = AppsSource(context, scope)
+        val index = AlphabetIndex(source, icons, FavoritesSource(source, File(folder.root, "favorites.json"), scope))
+        val pages = listOf("clock", "block").map { Page(it, modules = listOf(ModuleInstance(it, it))) }
+        val registry = ModuleRegistry(listOf(ClockModule(ClockSource(this.context)), Block))
+        compose.setContent {
+            view = LocalView.current
+            BreuTheme(darkTheme = darkTheme) {
+                index.Around(edge, navigation, AppStyle.ColorIcons, open, onOpen = { open = true }) { strip ->
+                    NavigationHost(
+                        layout = Layout(pages = pages, navigation = navigation),
+                        registry = registry,
+                        pageId = pageId,
+                        onPageChange = { pageId = it },
+                        onEdit = {},
+                        onSetUp = {},
+                        onSearch = { searches++ },
+                        strip = strip
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private val column
+        get() = compose.onNodeWithContentDescription("Alphabet index")
+
+    private val fingerLetter
+        get() = compose.onNodeWithTag("letter beside the finger")
+
+    private fun heading(letter: String) =
+        compose.onNode(hasContentDescription(if (letter == "#") "Numbers and symbols" else letter) and isHeading())
+
+    /** The middle of a letter, drawn or not. */
+    private fun androidx.compose.ui.test.TouchInjectionScope.place(letter: String) =
+        Offset(centerX, height * (letters.indexOf(letter) + 0.5f) / letters.size)
+
+    private fun touch(letter: String) = column.performTouchInput { down(place(letter)) }
+
+    private fun slideTo(letter: String) = column.performTouchInput { moveTo(place(letter)) }
+
+    private fun lift() = column.performTouchInput { up() }
+
+    private fun assertListIsAt(letter: String) {
+        compose.waitForIdle()
+        heading(letter).assertIsDisplayed()
+        assertEquals("$letter is at the top", 0f, heading(letter).getUnclippedBoundsInRoot().top.value, 1f)
+    }
+
+    private fun assertFingerIsOn(letter: String) {
+        fingerLetter.assertIsDisplayed().assertContentDescriptionEquals(letter)
+        assertListIsAt(letter)
+    }
+
+    @Test
+    fun touchOpensTheListSlidingMovesItAndLiftingKeepsIt() {
+        show()
+        assertFalse(open)
+        touch("C")
+        assertTrue(open)
+        assertFingerIsOn("C")
+        for (letter in listOf("D", "M", "Z", "B")) {
+            slideTo(letter)
+            assertFingerIsOn(letter)
+        }
+        lift()
+        fingerLetter.assertDoesNotExist()
+        assertListIsAt("B")
+
+        val before = compose.onNodeWithText("Época").getUnclippedBoundsInRoot().top
+        compose.onNodeWithText("Drive").performTouchInput {
+            swipeWithVelocity(center, center - Offset(0f, 200f), endVelocity = 0f)
+        }
+        assertTrue(compose.onNodeWithText("Época").getUnclippedBoundsInRoot().top < before - 50.dp)
+        compose.onNodeWithText("Época").performClick()
+        assertEquals("com.Época", shadowOf(context).nextStartedActivity.component?.packageName)
+        assertEquals("The list is not a page", 0 to null, searches to pageId)
+    }
+
+    @Test
+    fun namesWithAccentsAreUnderTheirLetter() {
+        show()
+        touch("E")
+        assertFingerIsOn("E")
+        compose.onNodeWithText("Época").assertIsDisplayed()
+        slideTo("A")
+        assertFingerIsOn("A")
+        assertBetween("Água", "A", "B")
+        lift()
+    }
+
+    @Test
+    fun namesWithNumbersAreUnderTheFirstSign() {
+        show()
+        touch("#")
+        assertFingerIsOn("#")
+        assertBetween("99", "#", "A")
+        assertBetween("1Password", "#", "A")
+        lift()
+    }
+
+    private fun assertBetween(app: String, first: String, next: String) {
+        val top = compose.onNodeWithText(app).getUnclippedBoundsInRoot().top
+        assertTrue(top > heading(first).getUnclippedBoundsInRoot().top)
+        assertTrue(top < heading(next).getUnclippedBoundsInRoot().top)
+    }
+
+    /** The finger only has to start on the letters. */
+    @Test
+    fun theFingerMayLeaveTheColumn() {
+        show()
+        touch("C")
+        column.performTouchInput { moveTo(place("M") - Offset(300f, 0f)) }
+        assertFingerIsOn("M")
+        column.performTouchInput { moveTo(Offset(centerX, -500f)) }
+        assertFingerIsOn("#")
+        column.performTouchInput { moveTo(Offset(centerX, height + 500f)) }
+        assertFingerIsOn("Z")
+        lift()
+        assertEquals(0 to null, searches to pageId)
+    }
+
+    @Test
+    fun aPageSwipeAwayFromTheColumnStillChangesPages() {
+        show()
+        val besideIt = column.fetchSemanticsNode().boundsInRoot.left - 4
+        compose.onRoot().performTouchInput {
+            swipeWithVelocity(Offset(besideIt, centerY), Offset(besideIt - 400f, centerY), endVelocity = 0f)
+        }
+        compose.runOnIdle { assertEquals("block" to false, pageId to open) }
+    }
+
+    @Test
+    fun aSwipeUpAwayFromTheColumnStillOpensTheSearch() {
+        show()
+        compose.onRoot().performTouchInput { swipeUp() }
+        compose.runOnIdle { assertEquals(1 to false, searches to open) }
+    }
+
+    private fun gestureAreas(pixels: Int) = compose.runOnUiThread {
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.systemGestures(), Insets.of(pixels, 0, pixels, 0))
+            .build()
+        checkNotNull(insets.toWindowInsets()).let(view.rootView::dispatchApplyWindowInsets)
+    }
+
+    private fun assertStaysClearOfTheBackGesture(edge: IndexEdge) {
+        pageId = "block"
+        show(edge)
+        gestureAreas(60)
+        compose.waitForIdle()
+        val index = column.getUnclippedBoundsInRoot()
+        val page = compose.onNodeWithTag("block").getUnclippedBoundsInRoot()
+        // 60 pixels are 30 dp here.
+        if (edge == IndexEdge.Right) {
+            assertEquals(330f, index.right.value, 1f)
+            assertEquals(16f to index.left.value - 4, page.left.value to page.right.value)
+        } else {
+            assertEquals(30f, index.left.value, 1f)
+            assertEquals(index.right.value + 4 to 344f, page.left.value to page.right.value)
+        }
+        touch("K")
+        assertFingerIsOn("K")
+        val large = fingerLetter.getUnclippedBoundsInRoot()
+        assertTrue(
+            "Beside the finger",
+            if (edge ==
+                IndexEdge.Right
+            ) {
+                large.right < index.left
+            } else {
+                large.left > index.right
+            }
+        )
+        lift()
+    }
+
+    @Test
+    fun rightEdgeStaysClearOfTheBackGesture() = assertStaysClearOfTheBackGesture(IndexEdge.Right)
+
+    @Test
+    fun leftEdgeStaysClearOfTheBackGesture() = assertStaysClearOfTheBackGesture(IndexEdge.Left)
+
+    @Test
+    fun offLeavesThePageAsItWas() {
+        pageId = "block"
+        show(IndexEdge.Off)
+        column.assertDoesNotExist()
+        val page = compose.onNodeWithTag("block").getUnclippedBoundsInRoot()
+        assertEquals(16f to 344f, page.left.value to page.right.value)
+        compose.onRoot().performTouchInput { swipeLeft(startX = right - 4, endX = left) }
+        assertFalse(open)
+    }
+
+    @Test
+    fun screenReaderOpensTheListAndFindsAHeadingForEachLetter() {
+        show()
+        val action = column.fetchSemanticsNode().config[SemanticsActions.OnClick]
+        assertEquals("Open the list of all apps", action.label)
+        column.performSemanticsAction(SemanticsActions.OnClick)
+        assertTrue(open)
+        assertListIsAt("#")
+        heading("A").assertIsDisplayed()
+        heading("B").assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutAppsThereAreNoLetters() {
+        show(apps = emptyList())
+        column.assertDoesNotExist()
+        compose.runOnIdle { open = true }
+        compose.onNodeWithText("No apps to show.").assertIsDisplayed()
+    }
+
+    private fun captureUnreadable(darkTheme: Boolean) {
+        val failing = object : ContextWrapper(context) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.LAUNCHER_APPS_SERVICE) throw SecurityException("Not allowed") else null
+        }
+        open = true
+        show(darkTheme = darkTheme, context = failing)
+        compose.onNodeWithText("The apps could not be read.").assertIsDisplayed()
+        capture("error", darkTheme)
+    }
+
+    @Test
+    fun unreadableDark() = captureUnreadable(darkTheme = true)
+
+    @Test
+    fun unreadableLight() = captureUnreadable(darkTheme = false)
+
+    private fun assertEveryLetterIsReachable() {
+        show()
+        touch(letters.first())
+        letters.forEach {
+            slideTo(it)
+            assertFingerIsOn(it)
+        }
+        lift()
+    }
+
+    @Test
+    fun everyLetterIsReachable() = assertEveryLetterIsReachable()
+
+    @Test
+    @Config(qualifiers = "w320dp-h400dp", fontScale = 2f)
+    fun everyLetterIsReachableWithLargeTextOnASmallScreen() = assertEveryLetterIsReachable()
+
+    private fun capture(name: String, darkTheme: Boolean) =
+        compose.captureScreen("alphabet_index_${name}_${if (darkTheme) "dark" else "light"}")
+
+    /** On the page with nothing but its dots, because the time on the clock changes. */
+    private fun captureStates(darkTheme: Boolean, edge: IndexEdge, name: String) {
+        pageId = "block"
+        show(edge, darkTheme)
+        capture("${name}rest", darkTheme)
+        touch("M")
+        capture("${name}in_use", darkTheme)
+        lift()
+        capture("${name}lifted", darkTheme)
+    }
+
+    @Test
+    fun rightDark() = captureStates(darkTheme = true, IndexEdge.Right, name = "")
+
+    @Test
+    fun rightLight() = captureStates(darkTheme = false, IndexEdge.Right, name = "")
+
+    @Test
+    fun leftDark() = captureStates(darkTheme = true, IndexEdge.Left, name = "left_")
+
+    @Test
+    fun leftLight() = captureStates(darkTheme = false, IndexEdge.Left, name = "left_")
+
+    private fun captureLargeText(darkTheme: Boolean) {
+        show(darkTheme = darkTheme, navigation = NavigationStyle.Tabs)
+        val index = compose.onAllNodesWithContentDescription("Índice alfabético")[0]
+        index.performTouchInput { down(place("M")) }
+        capture("large_text_pt", darkTheme)
+        index.performTouchInput { up() }
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextDark() = captureLargeText(darkTheme = true)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextLight() = captureLargeText(darkTheme = false)
+}

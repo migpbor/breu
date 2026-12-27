@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
     private val modules by lazy { (application as BreuApplication).modules }
     private val editor by lazy { LayoutEditor(layoutStore, modules) }
     private val search by lazy { (application as BreuApplication).appSearch }
+    private val index by lazy { (application as BreuApplication).alphabetIndex }
     private val suggestedApps by lazy { (application as BreuApplication).suggestedAppsSource }
     private val webSearch by lazy { (application as BreuApplication).webSearchSource }
     private val setup by lazy {
@@ -105,7 +106,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Launcher(layout: Layout) {
-        // Closing the search returns to the page as it was. Going back from a setup returns to the same module's
+        // Closing the search or the alphabet index returns to the page as it was. Going back from a setup returns to the same module's
         // settings, but edit mode always starts on the page.
         val states = rememberSaveableStateHolder()
         if (!home.editing) SideEffect { states.removeState(EDIT_MODE_KEY) }
@@ -120,6 +121,8 @@ class MainActivity : ComponentActivity() {
                     onNavigationChange = { style -> change({ it.copy(navigation = style) }) },
                     theme = layout.theme,
                     onThemeChange = { style -> change({ it.copy(theme = style) }) },
+                    index = layout.index,
+                    onIndexChange = { edge -> change({ it.copy(index = edge) }) },
                     saveFailures = saveFailures,
                     layoutWasReset = layoutWasReset,
                     onDismissReset = ::dismissReset,
@@ -158,19 +161,31 @@ class MainActivity : ComponentActivity() {
                 search.Screen(style = AppStyle.chosenIn(layout), onClose = ::closeSearch)
             }
 
-            else -> states.SaveableStateProvider(PAGES_KEY) {
-                NavigationHost(
-                    layout = layout,
-                    registry = modules,
-                    pageId = home.pageId,
-                    onPageChange = { home.pageId = it },
-                    onEdit = {
-                        saveFailures = 0
-                        home.edit(layout.pages.getOrNull(layout.indexOfPage(home.pageId))?.id)
-                    },
-                    onSetUp = ::startSetup,
-                    onSearch = home::openSearch
-                )
+            else -> {
+                if (home.indexOpen) BackHandler(onBack = home::close)
+                index.Around(
+                    edge = layout.index,
+                    navigation = layout.navigation,
+                    style = AppStyle.chosenIn(layout),
+                    open = home.indexOpen,
+                    onOpen = home::openIndex
+                ) { strip ->
+                    states.SaveableStateProvider(PAGES_KEY) {
+                        NavigationHost(
+                            layout = layout,
+                            registry = modules,
+                            pageId = home.pageId,
+                            onPageChange = { home.pageId = it },
+                            onEdit = {
+                                saveFailures = 0
+                                home.edit(layout.pages.getOrNull(layout.indexOfPage(home.pageId))?.id)
+                            },
+                            onSetUp = ::startSetup,
+                            onSearch = home::openSearch,
+                            strip = strip
+                        )
+                    }
+                }
             }
         }
     }
@@ -206,10 +221,15 @@ class MainActivity : ComponentActivity() {
         isHomeApp = homeRole.isHeld()
     }
 
-    /** An app opened from the search, or anything else that covers Breu, ends the search. Turning the phone does not. */
+    /**
+     * An app opened from the search or the alphabet index, or anything else that covers Breu, closes them. Turning the
+     * phone does not.
+     */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) closeSearch()
+        if (isChangingConfigurations) return
+        closeSearch()
+        if (home.indexOpen) home.close()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

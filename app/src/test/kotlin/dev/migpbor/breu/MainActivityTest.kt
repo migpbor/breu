@@ -9,7 +9,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelected
@@ -35,6 +38,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
@@ -288,6 +292,68 @@ class MainActivityTest {
         assertSearchIsClosedAndEmpty()
     }
 
+    private val headingM = hasContentDescription("M") and isHeading()
+
+    /** Touches the last letter, M. */
+    private fun openIndex() {
+        waitForPage(INDEX)
+        compose.onNodeWithContentDescription(INDEX).performTouchInput { click(bottomCenter - Offset(0f, 4f)) }
+        compose.onNode(headingM).assertIsDisplayed()
+    }
+
+    private fun assertIndexIsClosed(page: Int) {
+        compose.onNode(headingM).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Page $page of 3").assertIsDisplayed()
+    }
+
+    private fun installTwoApps() {
+        installApp(App("com.agua", "com.agua.Main", "Água"))
+        installApp(App("com.mapas", "com.mapas.Main", "Mapas"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+    fun backHomeAndLeavingBreuCloseTheAlphabetIndex() {
+        installTwoApps()
+        openThirdPage()
+        openIndex()
+        pressBack()
+        assertIndexIsClosed(page = 3)
+
+        openIndex()
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodes(headingM).fetchSemanticsNodes().isNotEmpty() }
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        assertIndexIsClosed(page = 3)
+
+        openIndex()
+        pressHome()
+        assertIndexIsClosed(page = 1)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+    fun settingsMoveTheAlphabetIndexAndTurnItOff() {
+        installTwoApps()
+        openThirdPage()
+        waitForPage(INDEX)
+        fun left() = compose.onNodeWithContentDescription(INDEX).fetchSemanticsNode().positionInRoot.x
+        assertTrue(left() > 360)
+
+        for ((option, edge) in listOf("Left edge" to IndexEdge.Left, "Off" to IndexEdge.Off)) {
+            openSettings()
+            compose.onNodeWithText(option).performScrollTo()
+            choose(option)
+            assertEquals(edge, savedLayout().index)
+            pressBack()
+            if (edge == IndexEdge.Left) assertTrue(left() < 360)
+        }
+        compose.onNodeWithContentDescription(INDEX).assertDoesNotExist()
+    }
+
     @Test
     @Config(qualifiers = "en")
     fun settingsOpenTheSearchAndTurnItsSuggestionsOff() {
@@ -379,7 +445,7 @@ class MainActivityTest {
         }
         // The current book, which this version does not have yet, keeps its place.
         val before = listOf("clock_1", "current_book_1")
-        waitForSaved("Add") { it.firstPage() == before + listOf("app_list_2", "favorites_2") }
+        waitForSaved("Add") { it.firstPage() == before + listOf("app_list_1", "favorites_2") }
 
         waitForText("Favorites")
         compose.onNodeWithTag("drag Favorites").performTouchInput {
@@ -387,7 +453,7 @@ class MainActivityTest {
             repeat(20) { moveBy(Offset(0f, -height / 15f)) }
             up()
         }
-        waitForSaved("Reorder") { it.firstPage() == before + listOf("favorites_2", "app_list_2") }
+        waitForSaved("Reorder") { it.firstPage() == before + listOf("favorites_2", "app_list_1") }
 
         compose.onNodeWithText("App list").performClick()
         choose("Text only")
@@ -395,7 +461,7 @@ class MainActivityTest {
 
         pressBack()
         compose.onNodeWithContentDescription("Remove Favorites").performClick()
-        waitForSaved("Remove") { it.firstPage() == before + "app_list_2" }
+        waitForSaved("Remove") { it.firstPage() == before + "app_list_1" }
     }
 
     @Test
@@ -630,5 +696,6 @@ class MainActivityTest {
 
     private companion object {
         const val SEARCH = "Search apps"
+        const val INDEX = "Alphabet index"
     }
 }

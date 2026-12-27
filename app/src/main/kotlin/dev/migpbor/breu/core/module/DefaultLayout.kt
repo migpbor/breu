@@ -7,11 +7,14 @@ object DefaultPages {
     const val DAY = "day"
 }
 
-/** What a new install starts with. Modules that do not exist yet show up as soon as a version registers them. */
+/**
+ * What a new install starts with. Modules that do not exist yet show up as soon as a version registers them. The
+ * alphabet index has every app, so there is no app list.
+ */
 val DefaultLayout = Layout(
     pages = listOf(
         page(DefaultPages.READING, "clock", "current_book"),
-        page(DefaultPages.APPS, ModuleIds.FAVORITES, ModuleIds.APP_LIST),
+        page(DefaultPages.APPS, ModuleIds.FAVORITES),
         page(DefaultPages.DAY, "calendar", "tasks")
     )
 )

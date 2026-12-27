@@ -16,6 +16,10 @@ class HomeState {
     var searchOpen by mutableStateOf(false)
         private set
 
+    /** Whether the app list of the alphabet index is over the page. */
+    var indexOpen by mutableStateOf(false)
+        private set
+
     /** Whether the page is in edit mode. */
     var editing by mutableStateOf(false)
         private set
@@ -32,6 +36,12 @@ class HomeState {
         searchOpen = true
     }
 
+    /** Over the page. */
+    fun openIndex() {
+        close()
+        indexOpen = true
+    }
+
     /** Keeps the page by its id, so that it stays open when the user puts another one first. */
     fun edit(pageId: String?) {
         this.pageId = pageId
@@ -41,6 +51,7 @@ class HomeState {
     /** Back to the page. */
     fun close() {
         searchOpen = false
+        indexOpen = false
         editing = false
         settingsOpen = false
     }
@@ -66,6 +77,7 @@ class HomeState {
         state.putBoolean(SETTINGS_OPEN_KEY, settingsOpen)
         state.putBoolean(EDITING_KEY, editing)
         state.putBoolean(SEARCH_OPEN_KEY, searchOpen)
+        state.putBoolean(INDEX_OPEN_KEY, indexOpen)
     }
 
     fun restore(state: Bundle) {
@@ -73,6 +85,7 @@ class HomeState {
         settingsOpen = state.getBoolean(SETTINGS_OPEN_KEY)
         editing = state.getBoolean(EDITING_KEY)
         searchOpen = state.getBoolean(SEARCH_OPEN_KEY)
+        indexOpen = state.getBoolean(INDEX_OPEN_KEY)
     }
 
     private companion object {
@@ -80,5 +93,6 @@ class HomeState {
         const val SETTINGS_OPEN_KEY = "settings_open"
         const val EDITING_KEY = "editing"
         const val SEARCH_OPEN_KEY = "search_open"
+        const val INDEX_OPEN_KEY = "index_open"
     }
 }

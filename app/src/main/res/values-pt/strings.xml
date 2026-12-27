@@ -19,6 +19,13 @@
     <string name="page_position">Página %1$d de %2$d</string>
     <string name="next_page">Próxima página</string>
     <string name="previous_page">Página anterior</string>
+    <string name="alphabet_index">Índice alfabético</string>
+    <string name="alphabet_index_note">Deslize o dedo pelas letras para chegar a qualquer app.</string>
+    <string name="index_right">Borda direita</string>
+    <string name="index_left">Borda esquerda</string>
+    <string name="index_off">Desligado</string>
+    <string name="open_all_apps">Abrir a lista de todos os apps</string>
+    <string name="other_initials">Números e símbolos</string>
     <string name="app_list">Lista de apps</string>
     <string name="app_style">Estilo</string>
     <string name="app_style_color_icons">Ícones coloridos</string>

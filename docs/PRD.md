@@ -19,7 +19,7 @@ Breu is a modular, battery-light Android launcher with an e-ink look. The MVP is
 | F3 | Navigation chosen by the user: swipeable pages or a bottom tab bar. Back opens the first page and does nothing when it is already open | 1 |
 | F4 | Edit mode: long-press to add, remove, resize and drag modules; tap a module for its settings. When a page has no room, Breu says so and lets the user make another module smaller or use a new page | 1 |
 | F5 | E-ink look: the whole interface in black, white and grays only, static transitions. A look is a theme (F23) plus its dark or paper version: dark (true black) by default, paper as an option with a battery note | 1 |
-| F6 | App list module with five display styles: color icons, grayscale icons, plain text, text with a bullet dot in the app icon’s main color, or text with the same dot in gray; favorites module; app search, a screen that a swipe up opens from any page (see App search below) | 1 |
+| F6 | App list module with five display styles: color icons, grayscale icons, plain text, text with a bullet dot in the app icon’s main color, or text with the same dot in gray; favorites module; app search, a screen that a swipe up opens from any page (see App search below); alphabet index, a column of letters beside every page that opens the list of all apps (see Alphabet index below) | 1 |
 | F7 | Current book module: cover (color or grayscale), title, author, progress from KOReader, with “read” instead of the percentage for a finished book; tap opens it at the last position | 2 |
 | F8 | Recent books module (last N, N configurable), each with its progress, or “read” when finished | 2 |
 | F9 | Clock and date module | 2 |
@@ -44,7 +44,9 @@ The MVP is phases 1 to 3 and the themes (F23), which are built after phase 2 and
 
 **App search.** Swiping up on any page opens a search screen with the keyboard ready. Suggestions change with each letter and ignore accents and case: names that start with the text come first, then names with a word that starts with it, then the rest. They use the style of the app list. Before typing, it shows up to five apps: the last ones opened from the search, then the last ones installed. Only the names of those apps are kept, on the phone, never the text, and the user can turn this off. Tapping an app opens it, and Enter opens the first one. A setting, off by default, also offers to search the web for the text, in a row below the apps; Enter does it when no app matches. Breu hands the text to the default search app or browser of the phone, and never uses the network, asks for a permission or keeps the text for it. When no app can do it, the row is hidden and the setting says why. Back, Home, swiping down or leaving Breu closes the search and clears the text. The launcher settings have a button for it, and screen readers an action.
 
-**Default layout.** Swipeable pages. Page 1, Reading: clock, current book. Page 2, Apps: favorites, app list. Page 3, Day: calendar, tasks. Everything else starts off and is added from edit mode. Interface in Portuguese and English from the first release.
+**Alphabet index.** A thin column on the right edge of every page has one letter for each initial in use, without accents; names that start with a number or a symbol are under #. Touching it opens a full screen list of every app at that letter, and the list follows the finger along the column, with the current letter large beside the finger. Lifting the finger keeps the list open: it scrolls, a tap opens an app and a long press pins it. Back, Home or leaving Breu closes it. The list uses the style of the app list. The column stays clear of Android’s back gesture, and the page is a little narrower to make room for it. A setting moves it to the left edge or turns it off. With large text or on a small screen some letters are not drawn, but the finger still finds them. Nothing in it is animated or in color.
+
+**Default layout.** Swipeable pages. Page 1, Reading: clock, current book. Page 2, Apps: favorites. The alphabet index has every app, so the app list is optional; a layout from before the index keeps the one it has. Page 3, Day: calendar, tasks. Everything else starts off and is added from edit mode. Interface in Portuguese and English from the first release.
 
 ## Non-functional requirements
 
@@ -54,7 +56,7 @@ The MVP is phases 1 to 3 and the themes (F23), which are built after phase 2 and
 - Every option that costs battery (news refresh interval, notifications module, paper version on OLED, the Persiana theme, color images, animations, live widgets) shows a one-line note in its settings saying so.
 - Color appears only in content the user lets through: book covers, app icons, app bullet dots, news images and widgets, each with a grayscale option. Book covers, app icons and app dots start in color; news images and widgets start in grayscale, with a color option. All interface chrome stays black, white and gray.
 - Only the news module uses the network; every other module works offline. No login to any account.
-- Every module is optional and independent: removing one never breaks another. The app search is not a module and is always available, so every module, the app list too, can be removed.
+- Every module is optional and independent: removing one never breaks another. The app search and the alphabet index are not modules. The search is always available, so every module, the app list too, can be removed.
 - A module that cannot load its data shows one quiet line or hides itself; it never blocks the page.
 - Reads KOReader data only through folders the user picks (Storage Access Framework); never writes to them.
 - If KOReader is missing or its data cannot be read, the apps page still works.

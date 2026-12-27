@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +55,7 @@ import dev.migpbor.breu.core.module.fit
  * @param onSetUp starts the setup of a module that asks for it on the page.
  * @param onSearch opens the search. A swipe up calls it, also on the dots or the tabs, because an app list that fills
  * its page keeps every swipe on it.
+ * @param strip the room to leave for the alphabet index beside the page.
  */
 @Composable
 fun NavigationHost(
@@ -64,7 +66,8 @@ fun NavigationHost(
     onEdit: () -> Unit,
     onSetUp: (ModuleInstance) -> Unit,
     onSearch: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    strip: IndexStrip = IndexStrip.None
 ) {
     // Which screen is open of a page that needs more than one.
     var partOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -81,7 +84,7 @@ fun NavigationHost(
             modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
         ) {
             val rows = LocalDensity.current.readableRows(maxHeight - barHeight(layout.navigation))
-            val halves = LocalDensity.current.halvesAreReadable(maxWidth)
+            val halves = LocalDensity.current.halvesAreReadable(maxWidth - strip.left - strip.right)
             val screens = remember(layout, registry, rows, halves) { layout.screens(registry, rows, halves) }
             val first = screens.indexOfFirst { it.pageIndex == layout.indexOfPage(pageId) }
             val parts = screens.count { it.pageIndex == layout.indexOfPage(pageId) }
@@ -118,6 +121,7 @@ fun NavigationHost(
                                         .fillMaxWidth()
                                         .longPress(stringResource(R.string.edit_page), onEdit)
                                         .semantics { customActions = listOf(search) }
+                                        .absolutePadding(left = strip.left, right = strip.right)
                             )
                         }
                     }

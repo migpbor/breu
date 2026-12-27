@@ -20,6 +20,8 @@ data class BreuTypography(
             .copy(fontFeatureSettings = "lnum, tnum"),
     val bookTitle: TextStyle = style(R.font.literata, FontWeight.Medium, size = 28.sp, lineHeight = 36.sp),
     val articleTitle: TextStyle = style(R.font.literata, FontWeight.Medium, size = 20.sp, lineHeight = 28.sp),
+    /** The letter beside the finger in the alphabet index, which must be readable at a glance. */
+    val indexLetter: TextStyle = style(R.font.inter, FontWeight.SemiBold, size = 48.sp, lineHeight = 56.sp),
     val pageTitle: TextStyle = style(R.font.inter, FontWeight.SemiBold, size = 24.sp, lineHeight = 32.sp),
     val sectionTitle: TextStyle = style(R.font.inter, FontWeight.SemiBold, size = 18.sp, lineHeight = 24.sp),
     val body: TextStyle = style(R.font.inter, FontWeight.Normal, size = 16.sp, lineHeight = 24.sp),
