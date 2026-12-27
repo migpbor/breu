@@ -22,15 +22,21 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * The settings of one placed module, drawn from its schema.
  *
  * @param onSetUp starts the module's setup, which only some modules have.
+ * The next ones are null where they do not apply, which hides their button.
+ *
  * @param onResize opens the page to change the size of the module.
- * @param onMove opens the choice of another page; null when there is no other, which hides the button.
+ * @param onMove opens the choice of another page.
+ * @param onStack opens the choice of a module to share the place of this one.
+ * @param onTakeOut gives the module a place of its own again.
  */
 @Composable
 internal fun ModuleSettingsForm(
     placed: PlacedModule,
     onSetUp: () -> Unit,
-    onResize: () -> Unit,
+    onResize: (() -> Unit)?,
     onMove: (() -> Unit)?,
+    onStack: (() -> Unit)? = null,
+    onTakeOut: (() -> Unit)? = null,
     onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit
 ) {
     val (instance, module) = placed
@@ -60,8 +66,10 @@ internal fun ModuleSettingsForm(
         }
     }
     module.setup?.let { TextButton(onClick = onSetUp) { Text(stringResource(it.name)) } }
-    TextButton(onClick = onResize) { Text(stringResource(R.string.change_size)) }
+    if (onResize != null) TextButton(onClick = onResize) { Text(stringResource(R.string.change_size)) }
     if (onMove != null) TextButton(onClick = onMove) { Text(stringResource(R.string.move_to_page)) }
+    if (onStack != null) TextButton(onClick = onStack) { Text(stringResource(R.string.stack_here)) }
+    if (onTakeOut != null) TextButton(onClick = onTakeOut) { Text(stringResource(R.string.take_out_of_stack)) }
 }
 
 @Composable

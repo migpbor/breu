@@ -5,8 +5,16 @@ import kotlinx.serialization.Serializable
 /** A change that gives a module a place or a size, for which its page may have no room. */
 @Serializable
 sealed interface Placement {
+    /** Whether it is about a whole stack, and not about one module that comes into it or leaves it. */
+    val takesWholePlace: Boolean
+        get() = true
+
+    /** @param onto a module whose place the new one shares; null for a place of its own. */
     @Serializable
-    data class Add(val moduleId: String, val pageId: String) : Placement
+    data class Add(val moduleId: String, val pageId: String, val onto: String? = null) : Placement {
+        override val takesWholePlace
+            get() = false
+    }
 
     @Serializable
     data class Move(val instanceId: String, val pageId: String) : Placement
@@ -17,14 +25,40 @@ sealed interface Placement {
 
     @Serializable
     data class Resize(val instanceId: String, val size: ModuleSize) : Placement
+
+    /** Puts a module that is already in the layout in the place of [onto]. */
+    @Serializable
+    data class Stack(val instanceId: String, val onto: String) : Placement {
+        override val takesWholePlace
+            get() = false
+    }
+
+    /** Takes a module out of its stack. */
+    @Serializable
+    data class Unstack(val instanceId: String) : Placement {
+        override val takesWholePlace
+            get() = false
+    }
 }
 
 /** This layout after [placement], also when the page then has more rows than fit. */
 fun Layout.placing(placement: Placement, registry: ModuleRegistry): Layout = when (placement) {
-    is Placement.Add -> addingWithSize(placement, registry)
+    is Placement.Add -> if (placement.onto == null) {
+        addingWithSize(placement, registry)
+    } else {
+        adding(placement.pageId, placement.moduleId)
+            .stacking(subjectOf(placement), placement.onto, sizeOf(placement.onto, registry))
+    }
+
     is Placement.Move -> moving(placement.instanceId, placement.pageId)
+
     is Placement.Reorder -> reordering(placement.pageId, placement.order)
+
     is Placement.Resize -> resizing(placement.instanceId, placement.size)
+
+    is Placement.Stack -> stacking(placement.instanceId, placement.onto, sizeOf(placement.onto, registry))
+
+    is Placement.Unstack -> unstackingWithSize(placement.instanceId, registry)
 }
 
 /** A new module starts with its default size, or lower when that is all the room there is, down to its minimum. */
@@ -32,12 +66,29 @@ private fun Layout.addingWithSize(placement: Placement.Add, registry: ModuleRegi
     val added = adding(placement.pageId, placement.moduleId)
     val id = subjectOf(placement)
     val sizes = registry.find(placement.moduleId)?.sizes
-    val page = added.pageOf(id)
-    if (sizes == null || sizes.fillsPage || page == null) return added
-    val rows = (sizes.default.rows downTo sizes.minimum.rows)
-        .find { registry.rowsMissing(page.resizing(id, sizes.default.copy(rows = it))) == 0 }
-    return added.resizing(id, sizes.default.copy(rows = rows ?: sizes.minimum.rows))
+    if (sizes == null || sizes.fillsPage) return added
+    return added.resizingToFit(id, sizes.default, sizes.minimum.rows, registry)
 }
+
+/** A module that leaves a stack keeps its size, or gets lower like a new one. */
+private fun Layout.unstackingWithSize(instanceId: String, registry: ModuleRegistry): Layout {
+    val size = sizeOf(instanceId, registry)
+    val apart = unstacking(instanceId)
+    val sizes = apart.instances.find { it.id == instanceId }?.let { registry.find(it.moduleId) }?.sizes
+    if (size == null || sizes == null) return apart
+    return apart.resizingToFit(instanceId, size, sizes.minimum.rows, registry)
+}
+
+/** Gives the module [size], or as many rows as there is room for, down to [minimum]. */
+private fun Layout.resizingToFit(id: String, size: ModuleSize, minimum: Int, registry: ModuleRegistry): Layout {
+    val page = pageOf(id) ?: return this
+    val rows = (size.rows downTo minimum).find { registry.rowsMissing(page.resizing(id, size.copy(rows = it))) == 0 }
+    return resizing(id, size.copy(rows = rows ?: minimum))
+}
+
+/** The size that the place of the module is drawn at. */
+private fun Layout.sizeOf(instanceId: String, registry: ModuleRegistry): ModuleSize? =
+    pageOf(instanceId)?.let(registry::cells)?.find { instanceId in it }?.size
 
 /** The id that the module of [placement] has after it. */
 fun Layout.subjectOf(placement: Placement): String = when (placement) {
@@ -45,6 +96,8 @@ fun Layout.subjectOf(placement: Placement): String = when (placement) {
     is Placement.Move -> placement.instanceId
     is Placement.Reorder -> placement.instanceId
     is Placement.Resize -> placement.instanceId
+    is Placement.Stack -> placement.instanceId
+    is Placement.Unstack -> placement.instanceId
 }
 
 fun Layout.pageOf(instanceId: String): Page? = pages.find { page -> page.modules.any { it.id == instanceId } }
@@ -68,7 +121,7 @@ data class Shrink(val cells: List<GridCell>, val rows: Int)
  */
 fun ModuleRegistry.shrinks(page: Page, subject: String, minimumRows: (GridCell) -> Int): List<Shrink> {
     val missing = rowsMissing(page)
-    return cells(page).lines().filter { line -> line.none { it.id == subject } }.mapNotNull { line ->
+    return cells(page).lines().filter { line -> line.none { subject in it } }.mapNotNull { line ->
         val rows = maxOf(line.rows - missing, line.maxOf(minimumRows))
         if (rows < line.rows) Shrink(line, rows) else null
     }
@@ -81,15 +134,21 @@ fun Layout.shrinking(rows: Map<String, Int>, registry: ModuleRegistry): Layout =
         if (limit == null || limit >= cell.size.rows) layout else layout.resizing(cell.id, cell.size.copy(rows = limit))
     }
 
-/** Puts the module of [placement] alone on a new page, right after the page that has no room for it. */
+/** Puts the module of [placement] alone, or its whole stack, on a new page right after the page that has no room. */
 fun Layout.placingOnNewPage(placement: Placement, registry: ModuleRegistry): Layout {
-    val after = placing(placement, registry)
     val subject = subjectOf(placement)
-    val placed = after.instances.find { it.id == subject } ?: return this
-    // Alone on its page, a new module has room for its default size.
-    val instance = if (placement is Placement.Add) placed.copy(size = null) else placed
-    val index = after.pages.indexOfFirst { placed in it.modules }
-    val page = Page(id = freeId("page", taken = pages.map { it.id }), modules = listOf(instance))
-    val others = removing(subject).pages
+    val after = placing(placement, registry)
+    val index = after.pages.indexOfFirst { page -> page.modules.any { it.id == subject } }
+    if (index < 0) return this
+    val place = after.pages[index].modules.placeOf(subject)
+    val moved = if (placement.takesWholePlace) {
+        place
+    } else {
+        // Alone on its page, a new module has room for its default size, and another one for the size it had.
+        val size = instances.find { it.id == subject }?.size
+        place.filter { it.id == subject }.map { it.alone().copy(size = size) }
+    }
+    val page = Page(id = freeId("page", taken = pages.map { it.id }), modules = moved)
+    val others = removing(moved).pages
     return copy(pages = others.take(index + 1) + page + others.drop(index + 1))
 }

@@ -10,11 +10,13 @@ fun Layout.adding(pageId: String, moduleId: String): Layout {
 internal fun Layout.newInstanceId(moduleId: String): String = freeId(moduleId, taken = instances.map { it.id })
 
 /**
- * Puts the modules in [instanceIds] in that order. The others on the page, such as the ones this version does not know,
- * stay where they are.
+ * Puts the modules in [instanceIds] in that order, each with the rest of its stack. The others on the page, such as the
+ * ones this version does not know, stay where they are.
  */
 fun Layout.reordering(pageId: String, instanceIds: List<String>): Layout = changingPages { page ->
-    if (page.id == pageId) page.copy(modules = page.modules.inOrder(instanceIds) { it.id }) else page
+    if (page.id != pageId) return@changingPages page
+    val places = page.modules.places().inOrder(instanceIds) { place -> place.find { it.id in instanceIds }?.id }
+    page.copy(modules = places.flatten())
 }
 
 fun Layout.configuring(instanceId: String, change: (ModuleSettings) -> ModuleSettings): Layout = changingPages { page ->
@@ -23,18 +25,22 @@ fun Layout.configuring(instanceId: String, change: (ModuleSettings) -> ModuleSet
 
 fun Layout.resizing(instanceId: String, size: ModuleSize): Layout = changingPages { it.resizing(instanceId, size) }
 
-fun Page.resizing(instanceId: String, size: ModuleSize): Page =
-    copy(modules = modules.map { if (it.id == instanceId) it.copy(size = size) else it })
+/** Changes the size of the place, also for the modules stacked with this one. */
+fun Page.resizing(instanceId: String, size: ModuleSize): Page {
+    val place = modules.placeOf(instanceId)
+    return copy(modules = modules.map { if (it in place) it.copy(size = size) else it })
+}
 
 /**
- * Takes the module, with its id and settings, to the end of the page. Changes nothing when the module is already there,
- * or when either of them is gone.
+ * Takes the module, with its id, its settings and the rest of its stack, to the end of the page. Changes nothing when
+ * the module is already there, or when either of them is gone.
  */
 fun Layout.moving(instanceId: String, pageId: String): Layout {
     val instance = instances.find { it.id == instanceId }
     val target = pages.find { it.id == pageId }
     if (instance == null || target == null || instance in target.modules) return this
-    return removing(instanceId).changingPages { if (it.id == pageId) it.copy(modules = it.modules + instance) else it }
+    val place = pageOf(instanceId)?.modules?.placeOf(instanceId).orEmpty()
+    return removing(place).changingPages { if (it.id == pageId) it.copy(modules = it.modules + place) else it }
 }
 
 /** Puts an empty page, with a translated label, at the end. */
@@ -54,7 +60,7 @@ fun Layout.canDelete(pageId: String): Boolean = pages.any { it.id != pageId }
 fun Layout.deletingPage(pageId: String): Layout =
     if (canDelete(pageId)) copy(pages = pages.filter { it.id != pageId }) else this
 
-private fun <T> List<T>.inOrder(ids: List<String>, id: (T) -> String): List<T> {
+internal fun <T> List<T>.inOrder(ids: List<String>, id: (T) -> String?): List<T> {
     val moving = filter { id(it) in ids }.sortedBy { ids.indexOf(id(it)) }.iterator()
     return map { if (id(it) in ids) moving.next() else it }
 }
@@ -62,4 +68,7 @@ private fun <T> List<T>.inOrder(ids: List<String>, id: (T) -> String): List<T> {
 fun Layout.removing(instanceId: String): Layout =
     changingPages { page -> page.copy(modules = page.modules.filter { it.id != instanceId }) }
 
-private fun Layout.changingPages(change: (Page) -> Page): Layout = copy(pages = pages.map(change))
+internal fun Layout.removing(instances: List<ModuleInstance>): Layout =
+    instances.fold(this) { layout, instance -> layout.removing(instance.id) }
+
+internal fun Layout.changingPages(change: (Page) -> Page): Layout = copy(pages = pages.map(change))

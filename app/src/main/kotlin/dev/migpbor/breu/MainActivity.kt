@@ -30,6 +30,7 @@ import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.core.module.showing
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
@@ -182,7 +183,8 @@ class MainActivity : ComponentActivity() {
                             },
                             onSetUp = ::startSetup,
                             onSearch = home::openSearch,
-                            strip = strip
+                            strip = strip,
+                            onShow = { id -> change({ it.showing(id) }) }
                         )
                     }
                 }

@@ -312,6 +312,7 @@ Decided by the owner on 2026-12-26, who accepted every recommendation:
 - News refresh when their page is opened, at most every three hours. Background refresh is off until the user turns it on.
 - The export includes the favorites and stays readable, without a password.
 - An import replaces what is on the phone, after asking, with one step back.
+- The calendar and the tasks modules must work inside a stack (#103): sharing one place at the top of the page, one swipe apart, with the size of the place. A sideways swipe on them belongs to the stack and then to the page, and the one that is not visible reads nothing.
 - Export and import come before the news and do not depend on them. The issue that adds the news sources also adds them to export and import, and files without news still import.
 
 ## Ambiguities

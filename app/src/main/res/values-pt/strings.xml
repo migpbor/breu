@@ -189,6 +189,20 @@
         <item quantity="other">De %1$d para %2$d linhas</item>
     </plurals>
     <string name="two_modules">%1$s e %2$s</string>
+    <string name="three_modules">%1$s, %2$s e %3$s</string>
+    <string name="stack">Pilha</string>
+    <string name="stack_hint">Dividem um só lugar e aparecem um de cada vez. Deslize para o lado na página para ver o próximo. Toque em um módulo para configurar ou tirar da pilha.</string>
+    <string name="stack_here">Empilhar outro módulo aqui</string>
+    <string name="stack_with">Empilhar com %1$s</string>
+    <string name="stack_with_hint">Dividem um só lugar, e deslizar para o lado troca o que aparece.</string>
+    <string name="modules_on_page">Nesta página</string>
+    <string name="new_modules">Módulos novos</string>
+    <string name="take_out_of_stack">Tirar da pilha</string>
+    <!-- The visible module of a stack, and its position in it. -->
+    <string name="stack_position">%1$s, módulo %2$d de %3$d</string>
+    <string name="showing_module">Aparece agora: %1$s</string>
+    <string name="next_module">Próximo módulo</string>
+    <string name="previous_module">Módulo anterior</string>
     <string name="nothing_to_shrink">Os outros módulos já estão no menor tamanho.</string>
     <string name="put_on_new_page">Colocar %1$s em uma nova página</string>
     <string name="battery_note">Pode gastar mais bateria.</string>

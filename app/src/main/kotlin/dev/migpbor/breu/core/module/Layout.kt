@@ -48,11 +48,13 @@ data class Layout(
     fun indexOfPage(id: String?): Int = pages.indexOfFirst { it.id == id }.coerceAtLeast(0)
 
     /**
-     * This layout without the modules that no longer exist, whatever version saved it. Their pages stay, even empty. A
-     * layout without pages gets one with the app list, because everything opens from a page.
+     * This layout without the modules that no longer exist, whatever version saved it, and with every stack whole. Their
+     * pages stay, even empty. A layout without pages gets one with the app list, because everything opens from a page.
      */
     fun repaired(): Layout {
-        val kept = pages.map { page -> page.copy(modules = page.modules.filter { it.moduleId !in RemovedModuleIds }) }
+        val kept = pages.map { page ->
+            page.copy(modules = page.modules.filter { it.moduleId !in RemovedModuleIds }).withWholeStacks()
+        }
         return copy(pages = kept.ifEmpty { listOf(Page("page_1", modules = listOf(FirstAppList))) })
     }
 
@@ -63,7 +65,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 4
+        const val CURRENT_VERSION = 5
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)
@@ -87,9 +89,13 @@ data class ModuleInstance(
     val settings: ModuleSettings = ModuleSettings(),
     /**
      * Null in a module that fills its page, in one that this version does not know, and in every one before version 3.
-     * [fitted] gives a size to the others.
+     * [fitted] gives a size to the others. The modules of a stack all have the size of its place.
      */
-    val size: ModuleSize? = null
+    val size: ModuleSize? = null,
+    /** The same in the modules of one page that share a place, one visible at a time. Not saved before version 5. */
+    val stack: String? = null,
+    /** Whether it is the visible module of its stack. When none is, the first one is visible. */
+    val shown: Boolean = false
 )
 
 private val FirstAppList = ModuleInstance(id = "${ModuleIds.APP_LIST}_1", moduleId = ModuleIds.APP_LIST)

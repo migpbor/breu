@@ -55,6 +55,7 @@ import dev.migpbor.breu.core.module.fit
  * @param onSetUp starts the setup of a module that asks for it on the page.
  * @param onSearch opens the search. A swipe up calls it, also on the dots or the tabs, because an app list that fills
  * its page keeps every swipe on it.
+ * @param onShow saves that a module is now the visible one of its stack.
  * @param strip the room to leave for the alphabet index beside the page.
  */
 @Composable
@@ -67,7 +68,8 @@ fun NavigationHost(
     onSetUp: (ModuleInstance) -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
-    strip: IndexStrip = IndexStrip.None
+    strip: IndexStrip = IndexStrip.None,
+    onShow: (instanceId: String) -> Unit = {}
 ) {
     // Which screen is open of a page that needs more than one.
     var partOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -76,6 +78,8 @@ fun NavigationHost(
     val currentOnEdit by rememberUpdatedState(onEdit)
     // Always the same one, because a new one would draw every module again.
     val editPage = remember { { currentOnEdit() } }
+    val currentOnShow by rememberUpdatedState(onShow)
+    val stacks = remember { Stacks(onShow = { currentOnShow(it) }) }
     val swipeable = layout.navigation == NavigationStyle.Pages
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -103,6 +107,7 @@ fun NavigationHost(
             }
             Column(
                 Modifier.pageGestures(
+                    stacks = stacks,
                     onSwipe = if (swipeable) ({ goTo(current + it) }) else null,
                     onSwipeUp = onSearch
                 )
@@ -114,6 +119,7 @@ fun NavigationHost(
                                 cells = screen.cells,
                                 rows = rows,
                                 spaceBelow = { bar },
+                                stacks = stacks,
                                 onSetUp = onSetUp,
                                 modifier =
                                     Modifier

@@ -31,28 +31,56 @@ data class ModuleSizes(val minimum: ModuleSize, val default: ModuleSize, val fil
     )
 }
 
-/** A module with the size it is drawn at. */
-data class GridCell(val placed: PlacedModule, val size: ModuleSize) {
+/** The sizes that all of these work at, as one stack: the largest minimum. */
+private fun List<ModuleSizes>.together(): ModuleSizes = singleOrNull() ?: ModuleSizes(
+    minimum = ModuleSize(
+        rows = maxOf { it.minimum.rows },
+        width = if (all { it.minimum.width == ModuleWidth.Half }) ModuleWidth.Half else ModuleWidth.Full
+    ),
+    default = ModuleSize(maxOf { it.default.rows })
+)
+
+/** A place on a page with the size it is drawn at. It has one module, or the ones of a stack in their order. */
+data class GridCell(val modules: List<PlacedModule>, val size: ModuleSize) {
+    /** The id of its first module. */
     val id: String
-        get() = placed.instance.id
+        get() = modules.first().instance.id
+
+    val isStack: Boolean
+        get() = modules.size > 1
+
+    /** The only one to draw. The others of a stack do nothing. */
+    val shown: PlacedModule
+        get() = modules.find { it.instance.shown } ?: modules.first()
+
+    /** What its modules work at together. */
+    internal val sizes: ModuleSizes
+        get() = modules.map { it.module.sizes }.together()
 
     internal val minimumRows: Int
-        get() = placed.module.sizes.minimum.rows
+        get() = sizes.minimum.rows
+
+    /** Whether it takes the rows that the others leave free. Never a stack. */
+    internal val isAutomatic: Boolean
+        get() = sizes.fillsPage && modules.all { it.instance.size == null }
+
+    operator fun contains(instanceId: String): Boolean = modules.any { it.instance.id == instanceId }
 }
 
-/** The modules that this version knows on [page], each with its own size or the default one. */
+/** The places of the modules that this version knows on [page], each with its own size or the default one. */
 fun ModuleRegistry.cells(page: Page): List<GridCell> {
-    val cells = resolve(page).map { placed ->
-        val (instance, module) = placed
-        GridCell(placed, module.sizes.closestTo(instance.size ?: module.firstSize(instance.settings)))
+    val cells = page.modules.places().map { it.mapNotNull(::place) }.filter { it.isNotEmpty() }.map { modules ->
+        val (instance, module) = modules.first()
+        val size = modules.firstNotNullOfOrNull { it.instance.size } ?: module.firstSize(instance.settings)
+        GridCell(modules, modules.map { it.module.sizes }.together().closestTo(size))
     }
     val free = PAGE_ROWS - cells.lines().sumOf { it.rows }
-    val filling = cells.lastOrNull { it.placed.module.sizes.fillsPage && it.placed.instance.size == null }
+    val filling = cells.lastOrNull { it.isAutomatic }
     if (free <= 0 || filling == null) return cells
     return cells.map { if (it === filling) it.withRows(it.size.rows + free) else it }
 }
 
-/** From top to bottom. A line has one module, or two of half width. */
+/** From top to bottom. A line has one place, or two of half width. */
 internal fun List<GridCell>.lines(): List<List<GridCell>> = fold(emptyList()) { lines, cell ->
     val last = lines.lastOrNull()?.singleOrNull()
     if (last?.size?.width == ModuleWidth.Half && cell.size.width == ModuleWidth.Half) {
@@ -122,19 +150,19 @@ fun Layout.fitted(registry: ModuleRegistry): Layout {
 
 private fun Page.fitted(registry: ModuleRegistry): List<List<ModuleInstance>> {
     val screens = registry.cells(this).fit(PAGE_ROWS)
-    val places = screens.flatMapIndexed { screen, cells -> cells.map { it.id to (screen to it) } }.toMap()
+    val cells = screens.flatMapIndexed { screen, cells ->
+        cells.flatMap { cell -> cell.modules.map { it.instance.id to (screen to cell) } }
+    }.toMap()
     val result = List(maxOf(screens.size, 1)) { mutableListOf<ModuleInstance>() }
     var screen = 0
-    modules.forEach { instance ->
-        // An unknown module stays with the one before it.
-        val place = places[instance.id]
-        if (place != null) screen = place.first
-        result[screen] += place?.second?.sized(instance) ?: instance
+    modules.places().forEach { place ->
+        // An unknown module stays with its stack, or else with the one before it.
+        val found = place.firstNotNullOfOrNull { cells[it.id] }
+        if (found != null) screen = found.first
+        result[screen] += place.map { found?.second?.sized(it) ?: it }
     }
     return result
 }
 
-private fun GridCell.sized(instance: ModuleInstance): ModuleInstance {
-    val automatic = instance.size == null && placed.module.sizes.fillsPage
-    return if (automatic) instance else instance.copy(size = size)
-}
+private fun GridCell.sized(instance: ModuleInstance): ModuleInstance =
+    if (isAutomatic) instance else instance.copy(size = size)

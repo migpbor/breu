@@ -38,6 +38,7 @@ import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.PAGE_ROWS
+import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.lines
 import dev.migpbor.breu.core.module.rows
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -56,6 +57,7 @@ internal fun PageContent(
     cells: List<GridCell>,
     rows: Int,
     spaceBelow: () -> Int,
+    stacks: Stacks,
     onSetUp: (ModuleInstance) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -83,24 +85,26 @@ internal fun PageContent(
     Layout(
         modifier = modifier.padding(horizontal = Spacing.medium).clipToBounds(),
         content = {
-            cells.forEach { (placed, _) ->
-                val (instance, module) = placed
-                key(instance.id) {
-                    CompositionLocalProvider(LocalStartSetup provides { onSetUp(instance) }) {
-                        Box(
-                            Modifier
-                                .then(CellId(instance.id))
-                                .clipToBounds()
-                                .onFocusChanged {
-                                    if (it.hasFocus) {
-                                        focused = instance.id
-                                    } else if (focused == instance.id) {
-                                        focused = null
-                                    }
+            cells.forEach { cell ->
+                key(cell.id) {
+                    Box(
+                        Modifier
+                            .then(CellId(cell.id))
+                            .clipToBounds()
+                            .onFocusChanged {
+                                if (it.hasFocus) {
+                                    focused = cell.id
+                                } else if (focused == cell.id) {
+                                    focused = null
                                 }
-                        ) {
-                            module.Content(instance.settings, Modifier.fillMaxWidth())
+                            }
+                    ) {
+                        val content = @Composable { (instance, module): PlacedModule ->
+                            CompositionLocalProvider(LocalStartSetup provides { onSetUp(instance) }) {
+                                module.Content(instance.settings, Modifier.fillMaxWidth())
+                            }
                         }
+                        if (cell.isStack) Stack(cell, stacks, content) else content(cell.shown)
                     }
                 }
             }
@@ -119,7 +123,7 @@ internal fun PageContent(
     }
 }
 
-/** @param rowsOf the id and the height of each module. The tallest one gives the [rows] of the line. */
+/** @param rowsOf the id and the height of each place. The tallest one gives the [rows] of the line. */
 private data class GridLine(val rowsOf: List<Pair<String, Int>>, val rows: Int, val width: ModuleWidth)
 
 private class PlacedCell(val id: String, val placeable: Placeable, val left: Int, val top: Int)
