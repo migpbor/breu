@@ -1,11 +1,9 @@
 package dev.migpbor.breu.modules.reading
 
 import android.app.Application
-import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -58,6 +56,8 @@ import dev.migpbor.breu.data.folders.STORAGE
 import dev.migpbor.breu.data.koreader.KOREADER_PACKAGE
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.data.koreader.inKoreaderProvider
+import dev.migpbor.breu.data.koreader.installKoreader
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.ByteArrayOutputStream
@@ -124,23 +124,7 @@ class RecentBooksModuleTest {
         KoreaderApp(context)
     )
 
-    private val koreader = ComponentName(KOREADER_PACKAGE, "$KOREADER_PACKAGE.MainActivity")
-
-    private fun installKoreader() = with(shadowOf(app.packageManager)) {
-        addActivityIfNotPresent(koreader)
-        addIntentFilterForActivity(
-            koreader,
-            IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
-        )
-        addIntentFilterForActivity(
-            koreader,
-            IntentFilter(Intent.ACTION_VIEW).apply {
-                addCategory(Intent.CATEGORY_DEFAULT)
-                addDataScheme("content")
-                addDataType("application/epub+zip")
-            }
-        )
-    }
+    private fun installKoreader() = app.installKoreader()
 
     private fun chooseFolders() = runBlocking {
         val chosen = Folders(phone.pick("koreader"), listOf(phone.pick("Books")))
@@ -335,8 +319,48 @@ class RecentBooksModuleTest {
         assertEquals(KOREADER_PACKAGE, request.`package`)
         assertEquals(Intent.ACTION_VIEW, request.action)
         assertEquals("application/epub+zip", request.type)
-        assertEquals(runBlocking { folders.find("$STORAGE/Books/Last page.epub") }, DataResult.Ok(request.data))
+        assertEquals(inKoreaderProvider("Books/Last page.epub"), request.data)
         assertEquals(0, edits)
+    }
+
+    private fun assertRowsOpenTheirOwnFiles(files: List<String>) = files.forEachIndexed { row, file ->
+        val title = TITLES[file.removePrefix("Book ").toInt()]
+        list().performScrollToIndex(row)
+        compose.onNodeWithText(title).performClick()
+        assertEquals("Row $row", inKoreaderProvider("Books/$file.epub"), shadowOf(app).nextStartedActivity.data)
+    }
+
+    @Test
+    fun eachRowOpensItsOwnFileAlsoAfterTheListChanges() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        showOnly("10")
+        show()
+        assertRowsOpenTheirOwnFiles((0..9).map { "Book $it" })
+
+        // As after reading the fourth book and going back to the one that was current.
+        leaveAndComeBack {
+            val lines = history.readLines().filter { "Book" in it }
+            val moved = listOf(lines[3]) + (lines - lines[3])
+            history.writeText(
+                moved.mapIndexed { index, line -> line.replaceBefore(" = {", "[${index + 1}]") }
+                    .joinToString("\n", prefix = "return {\n", postfix = "\n}\n")
+            )
+        }
+        assertRowsOpenTheirOwnFiles(listOf(3, 0, 1, 2, 4, 5, 6, 7, 8, 9).map { "Book $it" })
+    }
+
+    /** KOReader would open its last book instead. */
+    @Test
+    fun aBookThatIsGoneLeavesALineAndDoesNotStartKoreader() {
+        installKoreader()
+        chooseFolders()
+        show()
+        assertTrue(File(phone.root, "Books/Last page.epub").delete())
+        compose.onNodeWithText("Last page").performClick()
+        assertLine(UNREADABLE)
+        assertNull(shadowOf(app).nextStartedActivity)
     }
 
     @Test
