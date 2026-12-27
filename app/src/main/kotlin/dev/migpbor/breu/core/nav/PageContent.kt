@@ -31,12 +31,15 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalSetupAsked
 import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.PAGE_ROWS
@@ -44,9 +47,12 @@ import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.core.module.lines
 import dev.migpbor.breu.core.module.rows
+import dev.migpbor.breu.ui.theme.ArrangedModule
+import dev.migpbor.breu.ui.theme.BreuClosedLine
 import dev.migpbor.breu.ui.theme.BreuModuleFrame
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.openModules
 import dev.migpbor.breu.ui.theme.textScale
 import kotlin.math.roundToInt
 
@@ -82,11 +88,19 @@ internal fun PageContent(
     var focused by remember { mutableStateOf<String?>(null) }
     val keyboard = WindowInsets.ime
     val systemBars = WindowInsets.systemBars
+    val open = openModules(
+        cells.map {
+            val (instance, module) = stacks.shownIn(it)
+            ArrangedModule(instance.id, module.neverCloses, module.asksToStartOpen)
+        }
+    )
+    val isOpen = { cell: GridCell -> stacks.shownIn(cell).instance.id in open }
     val lines = cells.lines().map { line ->
         GridLine(
             rowsOf = line.map { it.id to it.size.rows },
             rows = line.rows,
-            width = line.first().size.width
+            width = line.first().size.width,
+            closed = line.none(isOpen)
         )
     }
     Layout(
@@ -117,11 +131,15 @@ internal fun PageContent(
                                 // Always the same one, because a new one would draw the whole module again.
                                 LocalPressMenu provides remember(menuOf, instance.id) { menuOf(instance) }
                             ) {
-                                module.Content(instance.settings, Modifier.fillMaxWidth())
+                                if (instance.id in open) {
+                                    module.Content(instance.settings, Modifier.fillMaxWidth())
+                                } else {
+                                    Closed(module, instance.settings)
+                                }
                             }
                         }
                         BreuModuleFrame {
-                            if (cell.isStack) Stack(cell, stacks, content) else content(cell.shown)
+                            if (cell.isStack) Stack(cell, stacks, isOpen(cell), content) else content(cell.shown)
                         }
                     }
                 }
@@ -141,8 +159,24 @@ internal fun PageContent(
     }
 }
 
-/** @param rowsOf the id and the height of each place. The tallest one gives the [rows] of the line. */
-private data class GridLine(val rowsOf: List<Pair<String, Int>>, val rows: Int, val width: ModuleWidth)
+/** Only the summary of [module] runs, and nothing is drawn for one that hides itself. */
+@Composable
+private fun Closed(module: BreuModule, settings: ModuleSettings) = when (val summary = module.summary(settings)) {
+    ModuleSummary.Hidden -> Unit
+    ModuleSummary.NameOnly -> BreuClosedLine(stringResource(module.name), summary = null)
+    is ModuleSummary.Line -> BreuClosedLine(stringResource(module.name), summary.text)
+}
+
+/**
+ * @param rowsOf the id and the height of each place. The tallest one gives the [rows] of the line.
+ * @param closed whether no place here is open. The line is then only as tall as what it shows.
+ */
+private data class GridLine(
+    val rowsOf: List<Pair<String, Int>>,
+    val rows: Int,
+    val width: ModuleWidth,
+    val closed: Boolean
+)
 
 private class PlacedCell(val id: String, val placeable: Placeable, val left: Int, val top: Int)
 
@@ -172,8 +206,9 @@ private fun Grid.measure(lines: List<GridLine>, measurables: List<Measurable>): 
         }
         placed += cells
         // A module that hides itself leaves no gap behind.
-        if (cells.any { it.placeable.height > 0 }) {
-            top += height + gap
+        val tallest = cells.maxOfOrNull { it.placeable.height } ?: 0
+        if (tallest > 0) {
+            top += (if (line.closed) tallest else height) + gap
         }
     }
     return placed

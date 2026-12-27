@@ -18,6 +18,7 @@ import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.tips.Gesture
@@ -60,6 +61,13 @@ class GestureTipsModule(private val tips: GestureTipsSource) : BreuModule {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+
+    @Composable
+    override fun summary(settings: ModuleSettings): ModuleSummary {
+        val next by tips.next.collectAsStateWithLifecycle(initialValue = null)
+        val gesture = (next as? DataResult.Ok)?.value ?: return ModuleSummary.Hidden
+        return ModuleSummary.Line(stringResource(gesture.tip))
     }
 }
 

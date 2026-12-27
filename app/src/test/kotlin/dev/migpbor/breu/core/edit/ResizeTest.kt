@@ -33,6 +33,7 @@ import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
@@ -65,6 +66,9 @@ class ResizeTest {
         override val settings = emptyList<Setting<*>>()
 
         override fun smallestContent(settings: ModuleSettings) = smallest
+
+        @Composable
+        override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
 
         @Composable
         override fun Content(settings: ModuleSettings, modifier: Modifier) =

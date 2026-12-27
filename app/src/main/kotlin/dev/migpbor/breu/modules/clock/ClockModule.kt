@@ -33,6 +33,7 @@ import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.DataResult
@@ -67,6 +68,20 @@ class ClockModule(private val clock: ClockSource) : BreuModule {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = modifier.padding(vertical = BreuTheme.spacing.small)
             )
+        }
+    }
+
+    @Composable
+    override fun summary(settings: ModuleSettings): ModuleSummary {
+        val result by clock.time.collectAsStateWithLifecycle(initialValue = null)
+        val locale = LocalConfiguration.current.locales[0]
+        return when (val current = result) {
+            null -> ModuleSummary.NameOnly
+
+            is DataResult.Ok ->
+                ModuleSummary.Line(remember(current.value, locale) { current.value.toText(locale).time })
+
+            DataResult.Missing, DataResult.Invalid -> ModuleSummary.Line(stringResource(R.string.clock_unreadable))
         }
     }
 

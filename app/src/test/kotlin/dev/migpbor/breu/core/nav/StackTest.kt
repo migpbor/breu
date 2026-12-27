@@ -36,6 +36,7 @@ import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
@@ -67,6 +68,9 @@ class StackTest {
         override val settings = emptyList<Setting<*>>()
         override val sizes = ModuleSizes(ModuleSize(2), default = ModuleSize(3))
         override val permissions = emptySet<String>()
+
+        @Composable
+        override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
 
         @Composable
         override fun Content(settings: ModuleSettings, modifier: Modifier) {

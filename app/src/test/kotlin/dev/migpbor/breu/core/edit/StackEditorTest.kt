@@ -27,6 +27,7 @@ import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Placement
 import dev.migpbor.breu.core.module.Setting
@@ -57,6 +58,9 @@ class StackEditorTest {
     ) : BreuModule {
         override val sizes = ModuleSizes(ModuleSize(minimum), default = ModuleSize(maxOf(minimum, 3)))
         override val settings = emptyList<Setting<*>>()
+
+        @Composable
+        override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
 
         @Composable
         override fun Content(settings: ModuleSettings, modifier: Modifier) =

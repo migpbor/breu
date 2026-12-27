@@ -35,7 +35,9 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
 import java.time.Duration
 import java.time.Instant
 import java.util.TimeZone
@@ -74,6 +76,7 @@ class ClockModuleTest {
     /** How many times the module read the time. */
     private var reads = 0
     private var darkTheme by mutableStateOf(true)
+    private var closed by mutableStateOf(false)
     private var settings by mutableStateOf(ModuleSettings())
     private var pageId by mutableStateOf<String?>(null)
 
@@ -85,7 +88,11 @@ class ClockModuleTest {
         val registry = ModuleRegistry(listOf(ClockModule(source)))
         compose.setContent {
             val pages = listOf(Page("1", modules = listOf(ModuleInstance("clock_1", "clock", settings))), Page("2"))
-            BreuTheme(darkTheme = darkTheme) {
+            BreuTheme(
+                darkTheme = darkTheme,
+                theme = if (closed) AllClosed.theme else DefaultTheme,
+                registry = AllClosed.registry
+            ) {
                 NavigationHost(layout ?: Layout(pages = pages), registry, pageId, { pageId = it }, {}, {}, {})
             }
         }
@@ -108,7 +115,9 @@ class ClockModuleTest {
         val shown = compose.onNodeWithText(expected.substringBefore(' '), substring = true)
         shown.assertIsDisplayed()
         val text = shown.fetchSemanticsNode().config[SemanticsProperties.Text]
-        assertEquals(expected, text.single().text.replace('\u202f', ' '))
+        // The closed line has the name first.
+        assertEquals(if (closed) 2 else 1, text.size)
+        assertEquals(expected, text.last().text.replace('\u202f', ' '))
     }
 
     private fun listeners() =
@@ -155,11 +164,12 @@ class ClockModuleTest {
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)
     fun largeTextLight() = captureLargeText("light")
 
+    private val failing = object : ContextWrapper(context) {
+        override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter?): Intent? =
+            throw SecurityException("Not allowed")
+    }
+
     private fun captureUnreadable(theme: String) {
-        val failing = object : ContextWrapper(context) {
-            override fun registerReceiver(receiver: BroadcastReceiver?, filter: IntentFilter?): Intent? =
-                throw SecurityException("Not allowed")
-        }
         darkTheme = theme == "dark"
         show(failing)
         compose.onNodeWithText("The time could not be read.").assertIsDisplayed()
@@ -171,6 +181,47 @@ class ClockModuleTest {
 
     @Test
     fun unreadableLight() = captureUnreadable("light")
+
+    private fun captureClosed(name: String, theme: String, context: Context = this.context) {
+        darkTheme = theme == "dark"
+        closed = true
+        show(context)
+        compose.captureScreen("clock_closed${name}_$theme")
+    }
+
+    @Test
+    fun closedDark() = captureClosed("", "dark")
+
+    @Test
+    fun closedLight() = captureClosed("", "light")
+
+    @Test
+    fun closedAndUnreadableDark() = captureClosed("_error", "dark", failing)
+
+    @Test
+    fun closedAndUnreadableLight() = captureClosed("_error", "light", failing)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun closedWithLargeTextDark() = captureClosed("_large_text_pt", "dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun closedWithLargeTextLight() = captureClosed("_large_text_pt", "light")
+
+    @Test
+    fun theClosedLineFollowsTheTimeAndTheHourFormat() {
+        closed = true
+        show()
+        assertTime("9:41 PM")
+        compose.onNodeWithText("Saturday, December 26").assertDoesNotExist()
+        now += MINUTE
+        send(Intent.ACTION_TIME_TICK)
+        assertTime("9:42 PM")
+        choose24Hours(true)
+        assertTime("21:42")
+        assertEquals(1, listeners())
+    }
 
     @Test
     fun theDateCanBeHidden() {

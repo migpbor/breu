@@ -48,6 +48,11 @@
     <string name="apps_unreadable">Não foi possível ler os apps.</string>
     <string name="favorites">Favoritos</string>
     <string name="no_favorites">Toque e segure um app para fixá-lo aqui.</string>
+    <plurals name="favorite_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="many">%1$d apps</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
     <string name="favorites_unreadable">Não foi possível ler os favoritos.</string>
     <string name="organize_favorites">Organizar favoritos</string>
     <string name="organize_favorites_hint">Toque em uma pasta para mudá-la. Toque e segure um app em uma lista para fixá-lo.</string>

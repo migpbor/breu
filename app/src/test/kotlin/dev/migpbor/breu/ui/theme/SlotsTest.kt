@@ -43,6 +43,7 @@ import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.nav.NavigationHost
@@ -71,7 +72,8 @@ class SlotsTest {
         DividerVariant,
         PageIndicatorVariant,
         ModuleFrameVariant,
-        PageBackgroundVariant {
+        PageBackgroundVariant,
+        PageArrangementVariant {
         override val id = "written"
 
         @Composable
@@ -103,6 +105,8 @@ class SlotsTest {
             Text("background")
             content()
         }
+
+        override fun open(modules: List<ArrangedModule>) = emptySet<String>()
     }
 
     private object Sample : BreuModule {
@@ -112,6 +116,9 @@ class SlotsTest {
         override val settings = emptyList<Setting<*>>()
         override val sizes = ModuleSizes(ModuleSize(2), default = ModuleSize(3))
         override val permissions = emptySet<String>()
+
+        @Composable
+        override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.Line("sample summary")
 
         @Composable
         override fun Content(settings: ModuleSettings, modifier: Modifier) = Text("sample", modifier)
@@ -124,13 +131,14 @@ class SlotsTest {
             divider = BuiltInSlots.divider + Written,
             pageIndicator = BuiltInSlots.pageIndicator + Written,
             moduleFrame = BuiltInSlots.moduleFrame + Written,
-            pageBackground = BuiltInSlots.pageBackground + Written
+            pageBackground = BuiltInSlots.pageBackground + Written,
+            pageArrangement = BuiltInSlots.pageArrangement + Written
         )
 
     private val written =
         DefaultTheme.copy(
             id = "written",
-            slots = SlotIds(Written.id, Written.id, Written.id, Written.id, Written.id, Written.id)
+            slots = SlotIds(Written.id, Written.id, Written.id, Written.id, Written.id, Written.id, Written.id)
         )
 
     /** Each slot of [this] with another id. */
@@ -140,7 +148,8 @@ class SlotsTest {
         copy(divider = id),
         copy(pageIndicator = id),
         copy(moduleFrame = id),
-        copy(pageBackground = id)
+        copy(pageBackground = id),
+        copy(pageArrangement = id)
     )
 
     private fun show(
@@ -189,7 +198,15 @@ class SlotsTest {
 
     @Test
     fun theVariantsOfASlotHaveDifferentIds() = with(BuiltInSlots) {
-        listOf(progress, checkbox, divider, pageIndicator, moduleFrame, pageBackground).forEach { variants ->
+        listOf(
+            progress,
+            checkbox,
+            divider,
+            pageIndicator,
+            moduleFrame,
+            pageBackground,
+            pageArrangement
+        ).forEach { variants ->
             assertEquals(variants.map { it.id }.distinct(), variants.map { it.id })
         }
     }
@@ -334,7 +351,7 @@ class SlotsTest {
                 )
             }
         }
-        listOf("background", "frame", "sample").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("background", "frame", "sample summary").forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithContentDescription("Page 1 of 2").assertExists()
     }
 
@@ -396,6 +413,38 @@ class SlotsTest {
     private val pageBackground = capture("page_background_plain") {
         Text("A page", style = BreuTheme.typography.body)
     }
+
+    /** Every module in full, whatever each one says about being open. */
+    private val pageArrangement = capture("page_arrangement_all_open") {
+        val modules = listOf(
+            ArrangedModule("Can close", neverCloses = false, asksToStartOpen = false),
+            ArrangedModule("Asks to start open", neverCloses = false, asksToStartOpen = true),
+            ArrangedModule("Never closes", neverCloses = true, asksToStartOpen = false)
+        )
+        val open = openModules(modules)
+        modules.forEach { module ->
+            if (module.id in open) {
+                Text("${module.id}: full content", style = BreuTheme.typography.articleTitle)
+            } else {
+                BreuClosedLine(module.id, summary = "closed")
+            }
+        }
+    }
+
+    private val closedLine = capture("closed_line") {
+        BreuClosedLine("Clock", summary = "9:41 PM")
+        BreuClosedLine("Widget", summary = null)
+        BreuClosedLine("Current book", summary = "A title that is much too long for a single line, 47% read")
+        BreuClosedLine("A module whose name is much too long for a single line", summary = "Summary")
+    }
+
+    @Test fun pageArrangementDark() = pageArrangement("dark")
+
+    @Test fun pageArrangementLight() = pageArrangement("light")
+
+    @Test fun closedLineDark() = closedLine("dark")
+
+    @Test fun closedLineLight() = closedLine("light")
 
     @Test fun progressDark() = progress("dark")
 

@@ -37,6 +37,7 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
@@ -81,6 +82,9 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
             modifier = modifier
         )
     }
+
+    @Composable
+    override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
 
     companion object {
         /** Has battery impact because color costs more on an OLED screen. */

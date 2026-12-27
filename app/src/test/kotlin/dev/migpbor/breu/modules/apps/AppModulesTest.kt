@@ -60,7 +60,9 @@ import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.isMenuOpen
 import dev.migpbor.breu.pressBackOnMenu
 import dev.migpbor.breu.screenImage
+import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -150,14 +152,19 @@ class AppModulesTest {
         style: AppStyle = AppStyle.ColorIcons,
         darkTheme: Boolean = true,
         context: Context = this.context,
-        pages: Int = 1
+        pages: Int = 1,
+        closed: Boolean = false
     ) {
         val settings = ModuleSettings().with(AppStyle.setting, style.id)
         val first = Page("1", modules = moduleIds.map { ModuleInstance(it, it, settings) })
         val layout = Layout(pages = listOf(first) + (2..pages).map { Page("$it") })
         val registry = modules(context)
         compose.setContent {
-            BreuTheme(darkTheme = darkTheme) { NavigationHost(layout, registry, null, {}, {}, {}, {}) }
+            BreuTheme(
+                darkTheme = darkTheme,
+                theme = if (closed) AllClosed.theme else DefaultTheme,
+                registry = AllClosed.registry
+            ) { NavigationHost(layout, registry, null, {}, {}, {}, {}) }
         }
     }
 
@@ -499,6 +506,78 @@ class AppModulesTest {
 
     @Test
     fun unreadableFavoritesDoNotBlockTheListLight() = captureUnreadableFavorites("light")
+
+    /** An app that is pinned and also in a folder counts once, and one that is not installed does not count. */
+    private fun saveFavorites() {
+        fun pin(label: String) = """{"packageName":"com.$label","activityName":"com.$label.Main"}"""
+        File(folder.root, "favorites.json").writeText(
+            """{"version":2,"entries":[{"type":"app","pin":${pin("Notas")}},""" +
+                """{"type":"folder","id":"day","name":"Dia","apps":[${pin("Notas")},${pin("Banco")},""" +
+                """${pin("Gone")}]},{"type":"app","pin":${pin("Mapas")}}]}"""
+        )
+    }
+
+    private fun captureClosedFavorites(name: String, line: String, theme: String) {
+        installApps()
+        show(*pageWithFavorites, darkTheme = theme == "dark", closed = true)
+        waitFor(line)
+        waitFor("Agenda")
+        capture("favorites_closed${name}_$theme")
+    }
+
+    private fun captureClosedWithApps(theme: String) {
+        saveFavorites()
+        captureClosedFavorites("", "3 apps", theme)
+    }
+
+    @Test
+    fun closedFavoritesDark() = captureClosedWithApps("dark")
+
+    @Test
+    fun closedFavoritesLight() = captureClosedWithApps("light")
+
+    @Test
+    fun closedEmptyFavoritesDark() = captureClosedFavorites("_empty", "Touch and hold an app to pin it here.", "dark")
+
+    @Test
+    fun closedEmptyFavoritesLight() = captureClosedFavorites("_empty", "Touch and hold an app to pin it here.", "light")
+
+    private fun captureClosedUnreadableFavorites(theme: String) {
+        folder.newFolder("favorites.json")
+        captureClosedFavorites("_error", "The favorites could not be read.", theme)
+    }
+
+    @Test
+    fun closedUnreadableFavoritesDark() = captureClosedUnreadableFavorites("dark")
+
+    @Test
+    fun closedUnreadableFavoritesLight() = captureClosedUnreadableFavorites("light")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun closedFavoritesWithLargeTextDark() =
+        captureClosedFavorites("_large_text_pt", "Toque e segure um app para fixá-lo aqui.", "dark")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun closedFavoritesWithLargeTextLight() =
+        captureClosedFavorites("_large_text_pt", "Toque e segure um app para fixá-lo aqui.", "light")
+
+    /** Only the app list never closes, and no module asks to start open yet. */
+    @Test
+    fun onlyTheAppListNeverCloses() {
+        val modules = modules().modules
+        assertEquals(listOf(ModuleIds.APP_LIST), modules.filter { it.neverCloses }.map { it.id })
+        assertEquals(emptyList<String>(), modules.filter { it.asksToStartOpen }.map { it.id })
+    }
+
+    /** Until their summaries exist, the reading and widget modules have only their name. */
+    @Test
+    fun closedReadingAndWidgetModulesShowTheirName() {
+        show("current_book", "recent_books", "widget", closed = true)
+        listOf("Current book", "Recent books", "Widget").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onAllNodesWithText("Tap to choose", substring = true).assertCountEquals(0)
+    }
 
     @Test
     fun damagedFavoritesAreReportedUntilTheNextPin() {

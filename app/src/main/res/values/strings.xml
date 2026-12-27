@@ -50,6 +50,10 @@
     <string name="apps_unreadable">The apps could not be read.</string>
     <string name="favorites">Favorites</string>
     <string name="no_favorites">Touch and hold an app to pin it here.</string>
+    <plurals name="favorite_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
     <string name="favorites_unreadable">The favorites could not be read.</string>
     <string name="organize_favorites">Organize favorites</string>
     <string name="organize_favorites_hint">Tap a folder to change it. Touch and hold any app in a list to pin it.</string>
