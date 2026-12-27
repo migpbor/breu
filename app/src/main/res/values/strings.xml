@@ -134,5 +134,34 @@
     <string name="move_to_page">Move to another page</string>
     <string name="move_module">Move %1$s</string>
     <string name="move_module_hint">It goes to the end of the page you choose and keeps its settings.</string>
+    <string name="resize_modules">Resize modules</string>
+    <string name="change_size">Change size</string>
+    <string name="smaller">Smaller</string>
+    <string name="larger">Larger</string>
+    <string name="use_full_width">Use full width</string>
+    <string name="use_half_width">Use half width</string>
+    <plurals name="size_full_width">
+        <item quantity="one">%1$d of %2$d row, full width</item>
+        <item quantity="other">%1$d of %2$d rows, full width</item>
+    </plurals>
+    <plurals name="size_half_width">
+        <item quantity="one">%1$d of %2$d row, half width</item>
+        <item quantity="other">%1$d of %2$d rows, half width</item>
+    </plurals>
+    <string name="module_and_size" translatable="false">%1$s, %2$s</string>
+    <string name="resize_large_text">At this screen and text size, modules can take other heights on the page.</string>
+    <string name="no_room">No room on this page</string>
+    <plurals name="rows_missing">
+        <item quantity="one">%1$s needs %2$d more row.</item>
+        <item quantity="other">%1$s needs %2$d more rows.</item>
+    </plurals>
+    <string name="shrink_another">Make another module smaller</string>
+    <plurals name="shrink_rows">
+        <item quantity="one">From %1$d to %2$d row</item>
+        <item quantity="other">From %1$d to %2$d rows</item>
+    </plurals>
+    <string name="two_modules">%1$s and %2$s</string>
+    <string name="nothing_to_shrink">The other modules are already as small as they can be.</string>
+    <string name="put_on_new_page">Put %1$s on a new page</string>
     <string name="battery_note">Can use more battery.</string>
 </resources>

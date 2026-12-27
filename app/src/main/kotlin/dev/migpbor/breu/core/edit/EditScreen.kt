@@ -1,24 +1,36 @@
 package dev.migpbor.breu.core.edit
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
-import dev.migpbor.breu.core.module.adding
+import dev.migpbor.breu.core.module.Placement
+import dev.migpbor.breu.core.module.Shrink
 import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.configuring
 import dev.migpbor.breu.core.module.deletingPage
-import dev.migpbor.breu.core.module.moving
+import dev.migpbor.breu.core.module.lacksRoomFor
+import dev.migpbor.breu.core.module.pageOf
+import dev.migpbor.breu.core.module.placing
+import dev.migpbor.breu.core.module.placingOnNewPage
 import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.core.module.reorderingPages
+import dev.migpbor.breu.core.module.rowsMissing
+import dev.migpbor.breu.core.module.shrinks
+import dev.migpbor.breu.core.module.subjectOf
+import dev.migpbor.breu.core.nav.savedGrid
 import dev.migpbor.breu.ui.settings.ScreenColumn
 import dev.migpbor.breu.ui.settings.ScreenFrame
 
@@ -59,16 +71,70 @@ fun EditScreen(
     val renamed = layout.pages.withIndex().find { it.value.id == renamedId }
     val deleted = layout.pages.withIndex().find { it.value.id == deletedId }
     val configured = modules.find { it.instance.id == configuredId }
+    var resizing by rememberSaveable { mutableStateOf(false) }
+    var resizedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pending by rememberSaveable(stateSaver = PendingPlacement.Saver) { mutableStateOf<PendingPlacement?>(null) }
+    val save = { placement: Placement, change: (Layout) -> Layout, onFailed: () -> Unit ->
+        onChange(change, onFailed)
+        val permissions = (placement as? Placement.Add)?.let { registry.find(it.moduleId)?.permissions }.orEmpty()
+        if (permissions.isNotEmpty()) onRequestPermissions(permissions)
+    }
+    // A module never pushes others out of its page nor makes them smaller by itself: the user chooses.
+    val place = { placement: Placement, onFailed: () -> Unit ->
+        if (layout.lacksRoomFor(placement, registry)) {
+            pending = PendingPlacement(placement)
+        } else {
+            save(placement, { it.placing(placement, registry) }, onFailed)
+        }
+    }
 
     ScreenFrame(saveFailures, modifier) {
+        val waiting = pending
         when {
+            waiting != null -> {
+                BackHandler { pending = null }
+                NoRoom(
+                    layout = layout,
+                    registry = registry,
+                    pending = waiting,
+                    onShrink = { shrink ->
+                        val next = waiting + shrink
+                        val page = next.applyTo(layout, registry).pageOf(layout.subjectOf(next.placement))
+                        if (page != null && registry.rowsMissing(page) > 0) {
+                            pending = next
+                        } else {
+                            pending = null
+                            save(next.placement, { next.applyTo(it, registry) }, {})
+                        }
+                    },
+                    onNewPage = {
+                        pending = null
+                        resizing = false
+                        save(waiting.placement, { it.placingOnNewPage(waiting.placement, registry) }, {})
+                    },
+                    onCancel = { pending = null }
+                )
+            }
+
+            resizing && modules.isNotEmpty() -> {
+                BackHandler { resizing = false }
+                ResizeScreen(
+                    layout = layout,
+                    page = page,
+                    registry = registry,
+                    selectedId = resizedId,
+                    onSelect = { resizedId = it },
+                    onResize = { id, size, onFailed -> place(Placement.Resize(id, size), onFailed) },
+                    onDone = { resizing = false }
+                )
+            }
+
             adding -> {
                 BackHandler { adding = false }
                 EditColumn(screenId = "add") {
                     AddModuleList(registry.modules) { module ->
                         adding = false
-                        onChange({ it.adding(page.id, module.id) }, {})
-                        if (module.permissions.isNotEmpty()) onRequestPermissions(module.permissions)
+                        place(Placement.Add(module.id, page.id)) {}
                     }
                 }
             }
@@ -79,7 +145,7 @@ fun EditScreen(
                     PageChoice(configured.module, layout.pages, currentPageId = page.id) { targetId ->
                         choosingPage = false
                         configuredId = null
-                        onChange({ it.moving(configured.instance.id, targetId) }, {})
+                        place(Placement.Move(configured.instance.id, targetId)) {}
                     }
                 }
             }
@@ -90,6 +156,10 @@ fun EditScreen(
                     ModuleSettingsForm(
                         placed = configured,
                         onSetUp = { onSetUp(configured.instance) },
+                        onResize = {
+                            resizedId = configured.instance.id
+                            resizing = true
+                        },
                         onMove = if (layout.pages.size > 1) ({ choosingPage = true }) else null,
                         onChange = { change -> onChange({ it.configuring(configured.instance.id, change) }, {}) }
                     )
@@ -154,6 +224,11 @@ fun EditScreen(
                         layoutWasReset = layoutWasReset,
                         onDismissReset = onDismissReset,
                         onChange = onChange,
+                        onPlace = place,
+                        onResize = {
+                            resizedId = null
+                            resizing = true
+                        },
                         onAdd = { adding = true },
                         onConfigure = { configuredId = it },
                         onOpenPages = { pagesOpen = true },
@@ -163,6 +238,35 @@ fun EditScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NoRoom(
+    layout: Layout,
+    registry: ModuleRegistry,
+    pending: PendingPlacement,
+    onShrink: (Shrink) -> Unit,
+    onNewPage: () -> Unit,
+    onCancel: () -> Unit
+) = BoxWithConstraints {
+    val grid = savedGrid(maxWidth, maxHeight, layout.navigation.takeIf { layout.pages.size > 1 })
+    val density = LocalDensity.current
+    val subject = layout.subjectOf(pending.placement)
+    val page = pending.applyTo(layout, registry).pageOf(subject) ?: return@BoxWithConstraints
+    val module = registry.resolve(page).find { it.instance.id == subject }?.module ?: return@BoxWithConstraints
+    val shrinks = remember(page, grid, density) {
+        registry.shrinks(page, subject, minimumRows = { grid.minimumRows(it, density) })
+    }
+    EditColumn(screenId = "no_room") {
+        NoRoomQuestion(
+            name = stringResource(module.name),
+            missing = registry.rowsMissing(page),
+            shrinks = shrinks,
+            onShrink = onShrink,
+            onNewPage = onNewPage,
+            onCancel = onCancel
+        )
     }
 }
 

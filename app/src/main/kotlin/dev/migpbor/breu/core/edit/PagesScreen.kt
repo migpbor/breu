@@ -197,7 +197,7 @@ internal fun PageNameForm(page: Page, index: Int, onRename: (String) -> Unit, on
 }
 
 @Composable
-private fun Title(text: String, onDone: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+internal fun Title(text: String, onDone: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     Text(
         text = text,
         style = BreuTheme.typography.pageTitle,

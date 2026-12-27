@@ -27,16 +27,20 @@ internal fun AddModuleList(modules: List<BreuModule>, onAdd: (BreuModule) -> Uni
     )
     Column {
         modules.forEach { module ->
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button) { onAdd(module) }
-                        .padding(vertical = Spacing.small)
-            ) {
-                Text(text = stringResource(module.name), style = BreuTheme.typography.body)
-                Note(stringResource(module.description))
-            }
+            ChoiceRow(stringResource(module.name), stringResource(module.description)) { onAdd(module) }
         }
     }
+}
+
+/** One of several things to do, with a quiet line that explains it. */
+@Composable
+internal fun ChoiceRow(name: String, note: String, onClick: () -> Unit) = Column(
+    modifier =
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = Spacing.small)
+) {
+    Text(text = name, style = BreuTheme.typography.body)
+    Note(note)
 }

@@ -2,6 +2,7 @@ package dev.migpbor.breu.modules.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.graphics.Color
 import android.os.Looper
 import android.view.View
@@ -13,12 +14,15 @@ import android.widget.TextView
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -254,6 +258,105 @@ class WidgetModuleTest {
         assertEquals(sizes.sorted().distinct(), sizes)
         assertTrue(toldHeight("b") in dp(DEFAULT) - MARGIN..dp(DEFAULT))
     }
+
+    private fun openResize() {
+        compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.9f)) }
+        compose.onNodeWithText("Resize modules").performClick()
+        waitUntil("Both widgets are drawn") { shownTexts() == listOf("Inbox", "Forecast") }
+    }
+
+    private fun pressBack() {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    /** Three rows further, in a page that is drawn smaller than it is. */
+    @Test
+    fun theWidgetIsToldItsNewSizeOnlyAfterTheDrag() {
+        addBoth()
+        openResize()
+        val before = toldHeight("a")
+        assertTrue("The page is drawn at its real size", before in dp(DEFAULT) - MARGIN..dp(DEFAULT))
+        compose.onNodeWithTag("resize handle").performTouchInput {
+            down(center)
+            repeat(20) { moveBy(Offset(0f, 10f * density)) }
+        }
+        compose.onNodeWithText("$DEFAULT of 10 rows, full width").assertDoesNotExist()
+        assertEquals("Not during the drag", before, toldHeight("a"))
+        compose.onNodeWithTag("resize handle").performTouchInput { up() }
+        waitUntil("The size is saved") { checkNotNull(sizeOf("a")).rows > DEFAULT }
+        val rows = checkNotNull(sizeOf("a")).rows
+        waitUntil("The widget knows") { toldHeight("a") in dp(rows) - MARGIN..dp(rows) }
+        val inPreview = toldHeight("a")
+        assertNull("The touch did not reach the widget", shadowOf(app).nextStartedActivity)
+
+        repeat(2) { pressBack() }
+        waitUntil("The page is back") { shownTexts() == listOf("Inbox", "Forecast") }
+        assertTrue("$inPreview, then ${toldHeight("a")}", toldHeight("a") - inPreview in 0..1)
+        compose.activityRule.scenario.recreate()
+        waitUntil("Both are back") { shownTexts() == listOf("Inbox", "Forecast") }
+        assertEquals(ModuleSize(rows), sizeOf("a"))
+    }
+
+    private fun declare(instance: String, change: AppWidgetProviderInfo.() -> Unit) =
+        AppWidgetManager.getInstance(app).getAppWidgetInfo(checkNotNull(savedWidget(instance))).change()
+
+    private fun px(dp: Int) = (dp * app.resources.displayMetrics.density).toInt()
+
+    /** The slot grows, but the widget only up to what its app declares. */
+    @Test
+    fun aWidgetNeverGetsLargerThanItsAppAllows() {
+        addBoth()
+        declare("a") {
+            resizeMode = AppWidgetProviderInfo.RESIZE_BOTH
+            minWidth = px(100)
+            minHeight = px(100)
+            maxResizeHeight = px(200)
+        }
+        resize("a", LARGE)
+        waitUntil("It stops at 200") { heightOf("Inbox") in px(200 - MARGIN)..px(200 + MARGIN) }
+        assertTrue("It has no limit in width", shown().first().width > px(300))
+
+        // It cannot be resized at all, so it keeps the size it declares.
+        declare("a") { resizeMode = AppWidgetProviderInfo.RESIZE_NONE }
+        resize("a", 4)
+        waitUntil("It stays at 100") { heightOf("Inbox") in px(100 - MARGIN)..px(100 + MARGIN) }
+        assertTrue(shown().first().width in px(100 - MARGIN)..px(100 + MARGIN))
+    }
+
+    @Test
+    fun aSlotCannotGetSmallerThanItsWidgetAllows() {
+        addBoth()
+        declare("a") {
+            resizeMode = AppWidgetProviderInfo.RESIZE_BOTH
+            minWidth = px(300)
+            minHeight = px(200)
+            minResizeWidth = px(200)
+            minResizeHeight = px(150)
+        }
+        openResize()
+        // Three rows are about 210 dp and two are 134.
+        compose.onNodeWithText("Smaller").assertIsNotEnabled()
+        compose.onNodeWithText("Use half width").assertIsNotEnabled()
+        declare("a") { minResizeHeight = px(100) }
+        pressBack()
+        compose.onNodeWithText("Resize modules").performClick()
+        compose.onNodeWithText("Smaller").assertIsEnabled()
+    }
+
+    private fun captureResize(theme: ThemeStyle) {
+        addBoth()
+        runBlocking { app.layoutStore.update { it.copy(theme = theme) } }
+        openResize()
+        compose.captureScreen("widget_resize_${theme.name.lowercase()}")
+        assertGrayscale()
+    }
+
+    @Test
+    fun resizeDark() = captureResize(ThemeStyle.Dark)
+
+    @Test
+    fun resizeLight() = captureResize(ThemeStyle.Light)
 
     /** The screen less the dots, in ten rows with a gap of 16 between them. */
     private fun dp(rows: Int) = ((780 - 48 + 16) / 10f * rows - 16).roundToInt()

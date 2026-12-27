@@ -444,7 +444,9 @@ class RecentBooksModuleTest {
     fun theModuleIsOffByDefaultAndItsColorSettingHasTheBatteryNote() {
         assertTrue(DefaultLayout.pages.flatMap { it.modules }.none { it.moduleId == module.id })
         val instance = ModuleInstance("books", module.id)
-        compose.setContent { BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, null, {}) } } }
+        compose.setContent {
+            BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, {}, null, {}) } }
+        }
         compose.onNodeWithText("5 books").assertIsSelected()
         listOf("3 books", "10 books").forEach { compose.onNodeWithText(it).assertIsNotSelected() }
         compose.onNodeWithText("Show the covers in color").assertIsOn()

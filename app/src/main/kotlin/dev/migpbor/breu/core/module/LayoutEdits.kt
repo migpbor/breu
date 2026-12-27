@@ -2,9 +2,12 @@ package dev.migpbor.breu.core.module
 
 /** Puts a new module, with its default settings, at the end of the page. */
 fun Layout.adding(pageId: String, moduleId: String): Layout {
-    val instance = ModuleInstance(id = freeId(moduleId, taken = instances.map { it.id }), moduleId = moduleId)
+    val instance = ModuleInstance(id = newInstanceId(moduleId), moduleId = moduleId)
     return changingPages { if (it.id == pageId) it.copy(modules = it.modules + instance) else it }
 }
+
+/** The id that the next module of this type gets. */
+internal fun Layout.newInstanceId(moduleId: String): String = freeId(moduleId, taken = instances.map { it.id })
 
 /**
  * Puts the modules in [instanceIds] in that order. The others on the page, such as the ones this version does not know,
@@ -17,6 +20,11 @@ fun Layout.reordering(pageId: String, instanceIds: List<String>): Layout = chang
 fun Layout.configuring(instanceId: String, change: (ModuleSettings) -> ModuleSettings): Layout = changingPages { page ->
     page.copy(modules = page.modules.map { if (it.id == instanceId) it.copy(settings = change(it.settings)) else it })
 }
+
+fun Layout.resizing(instanceId: String, size: ModuleSize): Layout = changingPages { it.resizing(instanceId, size) }
+
+fun Page.resizing(instanceId: String, size: ModuleSize): Page =
+    copy(modules = modules.map { if (it.id == instanceId) it.copy(size = size) else it })
 
 /**
  * Takes the module, with its id and settings, to the end of the page. Changes nothing when the module is already there,

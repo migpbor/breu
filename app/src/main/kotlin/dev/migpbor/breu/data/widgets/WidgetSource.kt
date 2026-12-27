@@ -124,6 +124,20 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
         emit(DataResult.Invalid)
     }
 
+    /** The smallest size, in dp, that the app of the widget in [id] lets it have. Missing when the widget is gone. */
+    fun smallestSize(id: Int): DataResult<SizeF> = reading("The widget could not be read") {
+        manager?.getAppWidgetInfo(id)?.let {
+            val padding = AppWidgetHostView.getDefaultPaddingForWidget(context, it.provider, null)
+            val density = context.resources.displayMetrics.density
+            DataResult.Ok(
+                SizeF(
+                    (it.widthLimits(density).first + padding.left + padding.right) / density,
+                    (it.heightLimits(density).first + padding.top + padding.bottom) / density
+                )
+            )
+        } ?: DataResult.Missing
+    }
+
     /** The widget in [id], drawn by its app, or an empty view if it has just gone. Needs [releaseView] at the end. */
     fun createView(context: Context, id: Int): View {
         views++
@@ -210,8 +224,29 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
         override fun onCreateView(context: Context, id: Int, info: AppWidgetProviderInfo?) = HostView(context)
     }
 
-    /** Tells the widget how big it is, because some draw nothing until they know. */
+    /**
+     * Tells the widget how big it is, because some draw nothing until they know. It never gets larger than its app
+     * allows: the rest of the slot stays empty.
+     */
     private class HostView(context: Context) : AppWidgetHostView(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val density = resources.displayMetrics.density
+            val width = appWidgetInfo?.widthLimits(density)?.last
+            val height = appWidgetInfo?.heightLimits(density)?.last
+            super.onMeasure(
+                widthMeasureSpec.atMost(width, paddingLeft + paddingRight),
+                heightMeasureSpec.atMost(height, paddingTop + paddingBottom)
+            )
+        }
+
+        private fun Int.atMost(limit: Int?, padding: Int): Int {
+            if (limit == null || limit == Int.MAX_VALUE) return this
+            return MeasureSpec.makeMeasureSpec(
+                minOf(MeasureSpec.getSize(this), limit + padding),
+                MeasureSpec.getMode(this)
+            )
+        }
+
         override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
             super.onSizeChanged(width, height, oldWidth, oldHeight)
             val density = resources.displayMetrics.density
@@ -231,6 +266,51 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
     }
 
     private companion object {
+        /** The least and the most that the widget can measure, in pixels and without the space around it. */
+        fun AppWidgetProviderInfo.widthLimits(density: Float) = limits(
+            resizable = resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0,
+            start = minWidth,
+            least = minResizeWidth,
+            most = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) maxResizeWidth else 0,
+            startCells = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) targetCellWidth else 0,
+            cell = CELL_WIDTH * density,
+            cellGap = CELL_GAP * density
+        )
+
+        fun AppWidgetProviderInfo.heightLimits(density: Float) = limits(
+            resizable = resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0,
+            start = minHeight,
+            least = minResizeHeight,
+            most = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) maxResizeHeight else 0,
+            startCells = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) targetCellHeight else 0,
+            cell = CELL_HEIGHT * density,
+            cellGap = CELL_GAP * density
+        )
+
+        /** As Android documents each field: a limit that contradicts the size the widget starts with is ignored. */
+        private fun limits(
+            resizable: Boolean,
+            start: Int,
+            least: Int,
+            most: Int,
+            startCells: Int,
+            cell: Float,
+            cellGap: Float
+        ): IntRange {
+            if (resizable) {
+                val smallest = if (least in 1..start) least else start
+                return smallest..(if (most > 0 && most >= start) most else Int.MAX_VALUE)
+            }
+            val fixed = maxOf(start, if (startCells > 0) (startCells * cell - cellGap).toInt() else 0)
+            // It declares nothing.
+            return if (fixed <= 0) 0..Int.MAX_VALUE else fixed..fixed
+        }
+
+        /** The size in dp of the cells that apps count in, as Android's guide gives it for a phone. */
+        const val CELL_WIDTH = 73
+        const val CELL_HEIGHT = 118
+        const val CELL_GAP = 16
+
         const val TAG = "Breu"
 
         /** Tells this host from others of the same app. The system saves it, so it must never change. */

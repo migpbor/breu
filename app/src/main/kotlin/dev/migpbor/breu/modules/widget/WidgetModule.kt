@@ -18,6 +18,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asAndroidColorFilter
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
@@ -54,6 +56,11 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
     override fun firstSize(settings: ModuleSettings): ModuleSize {
         val old = OldHeight.entries.find { it.id == settings[oldHeight] }
         return if (old == null) sizes.default else ModuleSize(old.rows)
+    }
+
+    override fun smallestContent(settings: ModuleSettings): DpSize {
+        val size = WidgetSetup.widgetIn(settings)?.let(widgets::smallestSize)
+        return if (size is DataResult.Ok) DpSize(size.value.width.dp, size.value.height.dp) else DpSize.Zero
     }
 
     override suspend fun onRemoved(settings: ModuleSettings) {

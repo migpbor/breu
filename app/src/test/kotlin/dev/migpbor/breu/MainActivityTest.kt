@@ -364,6 +364,9 @@ class MainActivityTest {
         for (module in listOf("App list", "Favorites")) {
             compose.onNodeWithText("Add module").performClick()
             compose.onNodeWithText(module).performClick()
+            // The page is full, so the book gives its rows.
+            compose.onNodeWithText("No room on this page").assertIsDisplayed()
+            compose.onNodeWithText("Current book").performClick()
             waitForText(module)
         }
         // The current book, which this version does not have yet, keeps its place.
@@ -385,6 +388,20 @@ class MainActivityTest {
         pressBack()
         compose.onNodeWithContentDescription("Remove Favorites").performClick()
         waitForSaved("Remove") { it.firstPage() == before + "app_list_2" }
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun aResizedModuleKeepsItsSizeAfterARestart() {
+        editFirstPage()
+        compose.onNodeWithText("Resize modules").performClick()
+        compose.onNodeWithText("Larger").performClick()
+        waitForSaved("Size") { it.pages.first().modules.map { module -> module.size?.rows } == listOf(3, 6) }
+
+        compose.activityRule.scenario.recreate()
+        waitForText("3 of 10 rows, full width")
+        pressBack()
+        compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
     }
 
     @Test
@@ -448,13 +465,13 @@ class MainActivityTest {
         compose.onNodeWithText("App list").performClick()
         choose("Text only")
         val moved = savedLayout().pages.first().modules.last()
-        compose.onNodeWithText("Move to another page").performClick()
+        compose.onNodeWithText("Move to another page").performScrollTo().performClick()
 
         compose.activityRule.scenario.recreate()
         waitForText("Move App list")
         // Back returns to the settings without moving anything.
         pressBack()
-        compose.onNodeWithText("Move to another page").performClick()
+        compose.onNodeWithText("Move to another page").performScrollTo().performClick()
         compose.onNodeWithText("Day").performClick()
         waitForSaved("Move") {
             it.firstPage() == listOf("clock_1", "current_book_1", "favorites_2") &&
