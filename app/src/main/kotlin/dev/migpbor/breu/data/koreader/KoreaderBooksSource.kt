@@ -73,12 +73,10 @@ class KoreaderBooksSource(
     fun recentSummary(count: Int): Flow<DataResult<RecentSummary>> = folders.chosen.map {
         var latest: String? = null
         readRecent(count) { uri, path, _ ->
-            if (latest ==
-                null
-            ) {
-                titleOf(uri, path).then { DataResult.Ok(it.also { latest = it }) }
-            } else {
-                DataResult.Ok("")
+            if (latest != null) return@readRecent DataResult.Ok(Unit)
+            titleOf(uri, path).then {
+                latest = it
+                DataResult.Ok(Unit)
             }
         }.then { DataResult.Ok(RecentSummary(it.size, latest.orEmpty())) }
     }.flowOn(dispatcher)
