@@ -32,21 +32,23 @@ class KoreaderBooksSource(
     private val reading = Mutex()
 
     /**
-     * The book that KOReader opened last.
+     * The book that KOReader opened last. After KOReader's own guide, it is the newest book of the history.
      *
      * Read each time someone starts to collect, and when the user chooses other folders. Nothing is watched, so collect
      * only while the screen is visible, as `collectAsStateWithLifecycle` does: coming back then reads again, and opens
      * only the files that changed.
      *
      * Missing when no folder was chosen, KOReader opened no book yet, or the book was moved, deleted or is outside the
-     * chosen folders. Invalid when KOReader's settings are damaged or a folder cannot be read.
+     * chosen folders. Invalid when KOReader's settings are damaged or a folder cannot be read, and after the guide
+     * also when the history is damaged.
      */
     val current: Flow<DataResult<KoreaderBook>> =
         folders.chosen.map { reading.withLock { readCurrent() } }.flowOn(dispatcher)
 
     /**
      * The last [count] books of KOReader's history, or fewer when it has no more, in KOReader's order: the newest first.
-     * Without the [current] one, and without those that were moved, deleted or are outside the chosen folders.
+     * Without the [current] one and KOReader's own guide, and without those that were moved, deleted or are outside the
+     * chosen folders.
      *
      * Read when [current] is. Missing when no book is left. Invalid when KOReader's settings or history are damaged, or
      * when no book is left because a folder cannot be read.
@@ -56,9 +58,20 @@ class KoreaderBooksSource(
 
     private suspend fun readSettings() = folders.findInKoreader(SETTINGS_FILE).then(settings::read)
 
+    /** The paths of the books, without KOReader's own guide. */
+    private suspend fun readHistory(): DataResult<List<String>> =
+        folders.findInKoreader(HISTORY_FILE).then(history::read).then { paths ->
+            DataResult.Ok(paths.filterNot(::isKoreaderGuide))
+        }
+
     private suspend fun readCurrent(): DataResult<KoreaderBook> = readSettings().then { settings ->
-        val path = settings.lastFile ?: return@then DataResult.Missing
-        folders.find(path).then { read(it, path, settings) }
+        val last = settings.lastFile ?: return@then DataResult.Missing
+        // The history is only opened when it is needed.
+        val books = if (isKoreaderGuide(last)) readHistory() else DataResult.Ok(listOf(last))
+        books.then { paths ->
+            val path = paths.firstOrNull() ?: return@then DataResult.Missing
+            folders.find(path).then { read(it, path, settings) }
+        }
     }
 
     /** Holds [reading] for one book at a time, so that the current book never waits for the whole list. */
@@ -68,10 +81,11 @@ class KoreaderBooksSource(
             DataResult.Missing -> ReaderSettings(lastFile = null, keepsProgressInCentralFolder = false)
             DataResult.Invalid -> return DataResult.Invalid
         }
-        return reading.withLock { folders.findInKoreader(HISTORY_FILE).then(history::read) }.then { paths ->
+        return reading.withLock { readHistory() }.then { paths ->
             // Compares documents, because one file can have two paths.
             val seen = mutableSetOf<Uri>()
-            settings.lastFile?.let { (folders.find(it) as? DataResult.Ok)?.value }?.let(seen::add)
+            val current = settings.lastFile?.let { if (isKoreaderGuide(it)) paths.firstOrNull() else it }
+            current?.let { (folders.find(it) as? DataResult.Ok)?.value }?.let(seen::add)
             val books = mutableListOf<KoreaderBook>()
             var unreadable = false
             for (path in paths) {
@@ -153,6 +167,15 @@ private fun pathsIn(file: LuaData.Table): DataResult<List<String>> {
     val paths = file.items.mapNotNull { ((it as? LuaData.Table)?.fields?.get("file") as? LuaData.Text)?.value }
     return if (paths.isEmpty() && file.items.isNotEmpty()) DataResult.Invalid else DataResult.Ok(paths)
 }
+
+/**
+ * Whether [path] is the guide that KOReader writes for itself and opens on its first start, in any language and version:
+ * `koreader/help/quickstart-en-v2026.07.1.html`. Both the folder and the name must match, because an HTML file may be a
+ * book of the user.
+ */
+internal fun isKoreaderGuide(path: String): Boolean = KOREADER_GUIDE.containsMatchIn(path)
+
+private val KOREADER_GUIDE = Regex("""/koreader/help/quickstart-[^/]*\.html$""")
 
 /** Missing when the file has neither a percentage nor a status. */
 private fun progressIn(file: LuaData.Table): DataResult<BookProgress> {

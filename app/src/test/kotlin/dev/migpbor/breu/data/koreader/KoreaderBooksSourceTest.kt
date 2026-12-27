@@ -425,6 +425,75 @@ class KoreaderBooksSourceTest {
         assertEquals("Nothing changed", emptyList<String>(), phone.opened)
     }
 
+    /** Puts KOReader's own guide on the phone, where KOReader keeps it, as the newest entry of the history. */
+    private fun openGuide(name: String = "quickstart-en-v2026.07.1.html") {
+        phone.createFile("koreader/help/$name")
+        val path = "$STORAGE/koreader/help/$name"
+        history.edit("return {", "return {\n    [0] = { [\"time\"] = 1798319500, [\"file\"] = \"$path\" },")
+        // Lua lists start at 1.
+        val entries = Regex("""^ {4}\[(\d+)]""", RegexOption.MULTILINE)
+        history.writeText(entries.replace(history.readText()) { "    [${it.groupValues[1].toInt() + 1}]" })
+        settings.edit("$STORAGE/Books/$CURRENT.epub", path)
+    }
+
+    @Test
+    fun theGuideOfKoreaderIsNotARecentBook() {
+        choose()
+        phone.createFile("koreader/help/quickstart-en-v2026.07.1.html")
+        assertEquals("The guide is the oldest entry", RECENT, recentTitles())
+    }
+
+    @Test
+    fun afterTheGuideTheCurrentBookIsTheLastRealOne() {
+        choose()
+        openGuide()
+        assertEquals(CURRENT, readBook().title)
+        assertEquals("The guide takes no place", RECENT.take(3), recentTitles(3))
+        assertEquals(RECENT, recentTitles())
+    }
+
+    @Test
+    fun withOnlyTheGuideThereIsNoBook() {
+        choose()
+        openGuide()
+        history.writeText("return { { file = \"$STORAGE/koreader/help/quickstart-en-v2026.07.1.html\" } }")
+        assertEquals(DataResult.Missing, read())
+        assertEquals(DataResult.Missing, recent(5))
+    }
+
+    @Test
+    fun afterTheGuideADamagedHistoryIsInvalid() {
+        choose()
+        openGuide()
+        history.writeText(history.readText().take(300))
+        assertEquals(DataResult.Invalid, read())
+    }
+
+    @Test
+    fun anHtmlFileOfTheUserIsABook() {
+        choose()
+        listOf("Notes.html", "quickstart-en-v2026.07.1.html").forEach { name ->
+            phone.createFile("Books/$name")
+            open(name)
+            assertEquals(name, readBook().title)
+        }
+        history.edit("$STORAGE/Books/Finished.epub", "$STORAGE/Books/Notes.html")
+        history.edit("$STORAGE/Books/Just started.epub", "$STORAGE/Books/quickstart-en-v2026.07.1.html")
+        open("$CURRENT.epub")
+        assertEquals(listOf("Notes.html", "quickstart-en-v2026.07.1.html"), recentTitles(2))
+    }
+
+    @Test
+    fun theGuideIsKnownInAnyLanguageAndVersion() = mapOf(
+        "$STORAGE/koreader/help/quickstart-en-v2026.07.1.html" to true,
+        "$STORAGE/koreader/help/quickstart-pt_BR-v2015.11-985-g88308992.html" to true,
+        "/sdcard/koreader/help/quickstart-zh_TW.Big5-v2027.01.html" to true,
+        "$STORAGE/koreader/help/Notes.html" to false,
+        "$STORAGE/koreader/quickstart-en-v2026.07.1.html" to false,
+        "$STORAGE/Books/help/quickstart-en-v2026.07.1.html" to false,
+        "$STORAGE/koreader/help/quickstart-guide.epub" to false
+    ).forEach { (path, guide) -> assertEquals(path, guide, isKoreaderGuide(path)) }
+
     @Test
     fun theProgressFileIsNamedAsKoreaderDoes() = mapOf(
         "/a/One.epub" to "/a/One.sdr/metadata.epub.lua",
@@ -435,7 +504,7 @@ class KoreaderBooksSourceTest {
     private companion object {
         const val CURRENT = "Memórias de um coração à toa"
 
-        /** The rest of the history, in its order. Its last entry, KOReader's own guide, is not among the fixtures. */
+        /** The rest of the history, in its order. Its last entry is KOReader's own guide, which is not a book. */
         val RECENT = listOf("Finished", "Just started", "Last page", "No cover", "No progress", "Damaged progress")
     }
 }
