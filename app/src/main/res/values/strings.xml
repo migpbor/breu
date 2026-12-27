@@ -207,6 +207,22 @@
     <string name="previous_module">Previous module</string>
     <string name="nothing_to_shrink">The other modules are already as small as they can be.</string>
     <string name="put_on_new_page">Put %1$s on a new page</string>
+    <string name="shortcut_button">Shortcut button</string>
+    <string name="shortcut_button_note">It sits beside the page marks or the tabs. A tap does one thing and a swipe up another.</string>
+    <!-- Read by screen readers: what a tap does and what a swipe up does. -->
+    <string name="shortcut_button_actions">Shortcut button. Tap: %1$s. Swipe up: %2$s.</string>
+    <string name="set_up_button">Set up the button</string>
+    <string name="button_off">Off</string>
+    <string name="button_right">Right side</string>
+    <string name="button_left">Left side</string>
+    <string name="button_tap">Tap</string>
+    <string name="button_swipe_up">Swipe up</string>
+    <string name="choose_action">Choose what it does</string>
+    <string name="action_nothing">Nothing</string>
+    <string name="action_open_app">Open an app</string>
+    <string name="action_app_missing">%1$s is not installed or is turned off, so nothing opens.</string>
+    <string name="app_not_installed">%1$s, not installed</string>
+    <string name="open_app">Open %1$s</string>
     <string name="battery_note">Can use more battery.</string>
     <string name="no_book_yet">Your current book</string>
     <string name="choose_reading_folders">Choose folders</string>

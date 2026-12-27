@@ -13,6 +13,10 @@ class HomeState {
     var settingsOpen by mutableStateOf(false)
         private set
 
+    /** Whether the settings of the shortcut button are open, over the page or over the settings of Breu. */
+    var buttonSettingsOpen by mutableStateOf(false)
+        private set
+
     var searchOpen by mutableStateOf(false)
         private set
 
@@ -28,6 +32,16 @@ class HomeState {
     fun openSettings() {
         close()
         settingsOpen = true
+    }
+
+    /** Leaving them goes back to where they were opened from. */
+    fun openButtonSettings() {
+        if (!settingsOpen) close()
+        buttonSettingsOpen = true
+    }
+
+    fun closeButtonSettings() {
+        buttonSettingsOpen = false
     }
 
     /** Over the page. Also ends the settings, which have a button for it. */
@@ -59,6 +73,7 @@ class HomeState {
         indexOpen = false
         editing = false
         settingsOpen = false
+        buttonSettingsOpen = false
     }
 
     /** What Back does on a page. On the first one it changes nothing. */
@@ -80,6 +95,7 @@ class HomeState {
     fun save(state: Bundle) {
         state.putString(PAGE_ID, pageId)
         state.putBoolean(SETTINGS_OPEN_KEY, settingsOpen)
+        state.putBoolean(BUTTON_SETTINGS_OPEN_KEY, buttonSettingsOpen)
         state.putBoolean(EDITING_KEY, editing)
         state.putBoolean(SEARCH_OPEN_KEY, searchOpen)
         state.putBoolean(INDEX_OPEN_KEY, indexOpen)
@@ -88,6 +104,7 @@ class HomeState {
     fun restore(state: Bundle) {
         pageId = state.getString(PAGE_ID)
         settingsOpen = state.getBoolean(SETTINGS_OPEN_KEY)
+        buttonSettingsOpen = state.getBoolean(BUTTON_SETTINGS_OPEN_KEY)
         editing = state.getBoolean(EDITING_KEY)
         searchOpen = state.getBoolean(SEARCH_OPEN_KEY)
         indexOpen = state.getBoolean(INDEX_OPEN_KEY)
@@ -96,6 +113,7 @@ class HomeState {
     private companion object {
         const val PAGE_ID = "page_id"
         const val SETTINGS_OPEN_KEY = "settings_open"
+        const val BUTTON_SETTINGS_OPEN_KEY = "button_settings_open"
         const val EDITING_KEY = "editing"
         const val SEARCH_OPEN_KEY = "search_open"
         const val INDEX_OPEN_KEY = "index_open"

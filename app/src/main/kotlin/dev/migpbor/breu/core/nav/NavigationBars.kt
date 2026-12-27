@@ -44,14 +44,19 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 import kotlin.math.ceil
 
-/** Shows which page is open. Screen readers also change the page and [search] here, since they take over the swipes. */
+/**
+ * Shows which page is open. Screen readers also change the page and [search] here, since they take over the swipes.
+ *
+ * @param margin the same at both ends, so that the dots stay in the middle.
+ */
 @Composable
 internal fun PageDots(
     count: Int,
     current: Int,
     onSelect: (Int) -> Unit,
     search: CustomAccessibilityAction,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    margin: Dp = Spacing.medium
 ) {
     val description = stringResource(R.string.page_position, current + 1, count)
     val next = stringResource(R.string.next_page)
@@ -73,7 +78,7 @@ internal fun PageDots(
                     }
                 }
                 .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-                .padding(Spacing.medium),
+                .padding(horizontal = margin, vertical = Spacing.medium),
         horizontalArrangement = Arrangement.spacedBy(Spacing.small, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {

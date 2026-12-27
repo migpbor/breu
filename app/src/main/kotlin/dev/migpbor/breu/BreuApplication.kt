@@ -10,6 +10,7 @@ import dev.migpbor.breu.core.module.appModules
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.ShortcutButtonSource
 import dev.migpbor.breu.data.apps.SuggestedAppsSource
 import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.clock.ClockSource
@@ -59,6 +60,11 @@ open class BreuApplication : Application() {
     /** Lives here because a file can only have one store per process. */
     val suggestedAppsSource by lazy {
         SuggestedAppsSource(appsSource, File(filesDir, "suggested_apps.json"), sourceScope)
+    }
+
+    /** Lives here because a file can only have one store per process. */
+    val shortcutButtonSource by lazy {
+        ShortcutButtonSource(appsSource, File(filesDir, "shortcut_button.json"), sourceScope)
     }
 
     /** Lives here because a file can only have one store per process. */

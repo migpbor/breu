@@ -23,23 +23,33 @@ import kotlin.math.abs
 
 /**
  * The swipes that belong to the page: [onSwipeUp], and [onSwipe] with 1 for the next page or -1 for the previous one,
- * unless it is null. A sideways swipe that began on one of the [stacks] goes there first. One gesture is only one of them, the direction in which it went further, and nothing moves while
- * the finger does. What scrolls inside the page takes its own drags first.
+ * unless it is null. A sideways swipe that began on one of the [stacks] goes there first, and a swipe up that began on
+ * the shortcut button, as [button] says, only calls [onButtonSwipeUp]. One gesture is only one of them, the direction in
+ * which it went further, and nothing moves while the finger does. What scrolls inside the page takes its own drags
+ * first.
  */
 @Composable
-internal fun Modifier.pageGestures(stacks: Stacks, onSwipe: ((Int) -> Unit)?, onSwipeUp: () -> Unit): Modifier {
+internal fun Modifier.pageGestures(
+    stacks: Stacks,
+    button: ButtonTouch,
+    onSwipe: ((Int) -> Unit)?,
+    onSwipeUp: () -> Unit,
+    onButtonSwipeUp: () -> Unit
+): Modifier {
     val currentOnSwipe by rememberUpdatedState(onSwipe)
     val currentOnSwipeUp by rememberUpdatedState(onSwipeUp)
+    val currentOnButtonSwipeUp by rememberUpdatedState(onButtonSwipeUp)
     val mirrored by rememberUpdatedState(LocalLayoutDirection.current == LayoutDirection.Rtl)
     // The part of Android's gesture area at the bottom edge that is above the system bars, where this is drawn.
     val systemGestures by rememberUpdatedState(
         WindowInsets.mandatorySystemGestures.exclude(WindowInsets.systemBars.union(WindowInsets.displayCutout))
     )
-    return pointerInput(stacks) {
+    return pointerInput(stacks, button) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             if (down.position.y >= size.height - systemGestures.getBottom(this)) return@awaitEachGesture
             val onStack = stacks.touchedBy(down.id)
+            val onButton = button.began(down.id)
             val moved = awaitSwipe(down) ?: return@awaitEachGesture
             val threshold = Spacing.extraLarge.toPx() + viewConfiguration.touchSlop
             if (abs(moved.x) >= abs(moved.y)) {
@@ -47,7 +57,7 @@ internal fun Modifier.pageGestures(stacks: Stacks, onSwipe: ((Int) -> Unit)?, on
                 val step = if (forward > 0) 1 else -1
                 if (abs(forward) >= threshold && onStack?.invoke(step) != true) currentOnSwipe?.invoke(step)
             } else if (moved.y <= -threshold) {
-                currentOnSwipeUp()
+                if (onButton) currentOnButtonSwipeUp() else currentOnSwipeUp()
             }
         }
     }

@@ -104,7 +104,7 @@ Acceptance criteria:
 - [ ] A layout of the version before opens with the same pages, in the normal size
 
 ### Issue: Gestures on a page
-Description: Let the user choose what three gestures do on a page: double tap on an empty place, swipe down at the top of the page, and swipe up at the end of it. The choices are nothing, open the search, open a page, open an app and turn focus on. All start at nothing, so nobody is surprised. A long press still edits and a sideways swipe still changes page. A gesture never takes a touch from a module, a widget or a list that can still scroll. An app or page that no longer exists makes its gesture do nothing, and the settings say so. An app marked for a pause is paused here too, and an app that focus hides does not open. Add the choices to the launcher settings.
+Description: Let the user choose what three gestures do on a page: double tap on an empty place, swipe down at the top of the page, and swipe up at the end of it. The choices are nothing, open the search, open a page, open an app and turn focus on. All start at nothing, so nobody is surprised. A long press still edits and a sideways swipe still changes page. A gesture never takes a touch from a module, a widget or a list that can still scroll. An app or page that no longer exists makes its gesture do nothing, and the settings say so. Reuse the action picker of the shortcut button (#106), `ActionPicker` with `QuickAction`, and add the actions that it does not have. An app marked for a pause is paused here too, and an app that focus hides does not open. Add the choices to the launcher settings.
 Specs: docs/PRD.md (F15, F3, F4), docs/ARCHITECTURE.md (Packages), AGENTS.md (UI rules, Module rules)
 Depends on: Focus mode, Pause before opening apps
 Owner decisions:
@@ -246,3 +246,7 @@ Not planned yet. Until the plan is written, this file keeps the owner decisions 
 Decided by the owner on 2026-12-26, after using the app on the phone (#97):
 
 - Configurable gestures (F15) keep one way to open the search.
+
+Decided by the owner on 2026-12-26, from daily use of another launcher (#106):
+
+- There is an optional shortcut button beside the page marks or the tabs, off by default, with one action for a tap and another for a swipe up. Configurable gestures (F15) reuse its action picker.

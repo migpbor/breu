@@ -4,14 +4,17 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -24,15 +27,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
@@ -44,6 +50,10 @@ import dev.migpbor.breu.core.module.atFullWidth
 import dev.migpbor.breu.core.module.cells
 import dev.migpbor.breu.core.module.fit
 import dev.migpbor.breu.core.module.hasSettings
+import dev.migpbor.breu.data.apps.ButtonSide
+import dev.migpbor.breu.data.apps.QuickAction
+import dev.migpbor.breu.data.apps.ShortcutButton
+import dev.migpbor.breu.ui.theme.Spacing
 
 /**
  * Renders [layout] as swipeable pages or as bottom tabs. Only the current page is composed, and it replaces the
@@ -60,6 +70,10 @@ import dev.migpbor.breu.core.module.hasSettings
  * @param onOpenSettings opens the settings of Breu, from any of those menus.
  * @param onMenuOpen a long press opened one of those menus.
  * @param strip the room to leave for the alphabet index beside the page.
+ * @param button the shortcut button at one end of the dots or the tabs. While it is on, their bar shows also for a
+ * single screen.
+ * @param onAction does what the user chose for the tap or the swipe up on that button.
+ * @param onButtonSettings opens the settings of that button, from a long press on it.
  */
 @Composable
 fun NavigationHost(
@@ -75,7 +89,10 @@ fun NavigationHost(
     onShow: (instanceId: String) -> Unit = {},
     onConfigure: (instanceId: String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
-    onMenuOpen: () -> Unit = {}
+    onMenuOpen: () -> Unit = {},
+    button: ShortcutButton = ShortcutButton(),
+    onAction: (QuickAction) -> Unit = {},
+    onButtonSettings: () -> Unit = {}
 ) {
     // Which screen is open of a page that needs more than one.
     var partOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -85,6 +102,7 @@ fun NavigationHost(
     val currentOnConfigure by rememberUpdatedState(onConfigure)
     val currentOnShow by rememberUpdatedState(onShow)
     val stacks = remember { Stacks(onShow = { currentOnShow(it) }) }
+    val buttonTouch = remember { ButtonTouch() }
     val swipeable = layout.navigation == NavigationStyle.Pages
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -123,8 +141,10 @@ fun NavigationHost(
                 Column(
                     Modifier.pageGestures(
                         stacks = stacks,
+                        button = buttonTouch,
                         onSwipe = if (swipeable) ({ goTo(current + it) }) else null,
-                        onSwipeUp = onSearch
+                        onSwipeUp = onSearch,
+                        onButtonSwipeUp = { onAction(button.swipeUp) }
                     )
                 ) {
                     screens.getOrNull(current)?.let { screen ->
@@ -146,18 +166,30 @@ fun NavigationHost(
                             )
                         }
                     }
-                    if (screens.size > 1) {
-                        Box(Modifier.onSizeChanged { bar = it.height }) {
-                            when (layout.navigation) {
-                                NavigationStyle.Pages -> PageDots(
+                    val hasButton = button.side != ButtonSide.Off
+                    if (screens.size > 1 || hasButton) {
+                        val room = if (hasButton) buttonRoom else 0.dp
+                        Box(Modifier.fillMaxWidth().onSizeChanged { bar = it.height }) {
+                            when {
+                                // Only the button. The page has the same menu for screen readers.
+                                screens.size <= 1 -> Spacer(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(LocalMinimumInteractiveComponentSize.current)
+                                        .clearAndSetSemantics {}
+                                        .opensMenu { pageMenu }
+                                )
+
+                                swipeable -> PageDots(
                                     count = screens.size,
                                     current = current,
                                     onSelect = goTo,
                                     search = search,
-                                    modifier = Modifier.opensMenu { pageMenu }
+                                    modifier = Modifier.opensMenu { pageMenu },
+                                    margin = maxOf(room, Spacing.medium)
                                 )
 
-                                NavigationStyle.Tabs -> TabBar(
+                                else -> TabBar(
                                     screens = screens,
                                     current = current,
                                     onSelect = goTo,
@@ -168,7 +200,26 @@ fun NavigationHost(
                                             onEdit()
                                         }
                                         menus.menu { listOf(edit) }.open()
-                                    }
+                                    },
+                                    modifier = Modifier.absolutePadding(
+                                        left = if (button.side == ButtonSide.Left) room else 0.dp,
+                                        right = if (button.side == ButtonSide.Right) room else 0.dp
+                                    )
+                                )
+                            }
+                            if (hasButton) {
+                                ActionButton(
+                                    button = button,
+                                    touch = buttonTouch,
+                                    onAction = onAction,
+                                    onLongPress = onButtonSettings,
+                                    modifier = Modifier.align(
+                                        if (button.side == ButtonSide.Right) {
+                                            AbsoluteAlignment.CenterRight
+                                        } else {
+                                            AbsoluteAlignment.CenterLeft
+                                        }
+                                    )
                                 )
                             }
                         }
