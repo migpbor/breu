@@ -79,6 +79,7 @@ class AppSearchTest {
     private lateinit var suggested: SuggestedAppsSource
     private lateinit var focus: FocusManager
     private var closes = 0
+    private var settings = 0
 
     private val installed = listOf(
         app("Agenda") to 0xFF6D4C41.toInt(),
@@ -127,7 +128,9 @@ class AppSearchTest {
         val search = AppSearch(apps, icons, favorites, suggested, web)
         compose.setContent {
             focus = LocalFocusManager.current
-            BreuTheme(darkTheme = darkTheme) { search.Screen(style, onClose = { closes++ }) }
+            BreuTheme(darkTheme = darkTheme) {
+                search.Screen(style, onClose = { closes++ }, onOpenSettings = { settings++ })
+            }
         }
         return search
     }
@@ -446,6 +449,73 @@ class AppSearchTest {
         compose.onRoot().performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f) }
         compose.runOnIdle { assertEquals(1, closes) }
     }
+
+    private fun settingsRow(label: String = "Breu settings") = compose.onAllNodesWithText(label).fetchSemanticsNodes()
+
+    @Test
+    fun theNameOfTheAppAndTheWordForSettingsFindTheSettings() {
+        installApps()
+        installWebSearch()
+        show(searchesWeb = true)
+        for (query in listOf("Breu", "br", "settings", "SET", "breu settings")) {
+            field.performTextReplacement(query)
+            waitFor("Breu settings")
+            compose.onNodeWithText("No app with this name.").assertDoesNotExist()
+        }
+        for (query in listOf("", " ", "agenda", "configurações")) {
+            field.performTextReplacement(query)
+            compose.waitForIdle()
+            assertEquals(query, 0, settingsRow().size)
+        }
+
+        field.performTextReplacement("breu")
+        compose.onNodeWithText("Breu settings").performClick()
+        compose.runOnIdle { assertEquals(1, settings) }
+        // No app matches, so Enter opens them too, and not the web.
+        field.performImeAction()
+        compose.runOnIdle { assertEquals(2, settings) }
+        assertNull(opened())
+    }
+
+    @Test
+    fun enterPrefersAnAppToTheSettings() {
+        installApps()
+        installApp(app("Settings"))
+        show()
+        field.performTextInput("settings")
+        waitFor("Breu settings")
+        waitFor("Settings")
+        field.performImeAction()
+        assertEquals(component("Settings"), opened())
+        compose.runOnIdle { assertEquals(0, settings) }
+    }
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun theSettingsAreFoundInPortugueseWithoutAccents() {
+        installApps()
+        show()
+        for (query in listOf("breu", "configuracoes", "Configurações", "config")) {
+            compose.onNodeWithContentDescription("Buscar apps").performTextReplacement(query)
+            waitFor("Configurações do Breu")
+        }
+    }
+
+    private fun captureSettings(darkTheme: Boolean) {
+        installApps()
+        installApp(app("Settings"), icon(0xFF546E7A.toInt()))
+        show(darkTheme = darkTheme)
+        field.performTextInput("sett")
+        waitFor("Settings")
+        waitFor("Breu settings")
+        capture("settings", darkTheme)
+    }
+
+    @Test
+    fun settingsDark() = captureSettings(darkTheme = true)
+
+    @Test
+    fun settingsLight() = captureSettings(darkTheme = false)
 
     @Test
     fun longPressPinsAnApp() {

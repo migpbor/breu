@@ -24,7 +24,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
-import dev.migpbor.breu.core.module.LocalEditPage
+import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.ModuleSize
@@ -101,7 +101,7 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
                     modifier
                         .fillMaxHeight()
                         .clipToBounds()
-                        .widgetGestures(frame = { frame }, onLongPress = LocalEditPage.current),
+                        .widgetGestures(frame = { frame }, onLongPress = LocalPressMenu.current::open),
                 onRelease = { widgets.releaseView() },
                 update = { it.drawWith(filter) }
             )

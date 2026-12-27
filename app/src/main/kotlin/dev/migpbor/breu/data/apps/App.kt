@@ -35,6 +35,12 @@ fun List<App>.matching(query: String): List<App> {
         .map { (app, _) -> app }
 }
 
+/** Whether one of [names] starts with [query], which is not blank. Case and accents make no difference. */
+fun startsOneOf(query: String, names: List<String>): Boolean {
+    val wanted = query.trim().simplified()
+    return wanted.isNotEmpty() && names.any { it.simplified().startsWith(wanted) }
+}
+
 /** The apps whose label starts with [initial], a capital letter without accents, or [OTHER_INITIALS]. */
 data class AppGroup(val initial: String, val apps: List<App>)
 

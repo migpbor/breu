@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
-import dev.migpbor.breu.core.module.LocalEditPage
+import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.ModuleSize
@@ -98,9 +98,9 @@ private fun Book(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> Uni
             .combinedClickable(
                 onClickLabel = stringResource(R.string.open_in_koreader),
                 role = Role.Button,
-                onLongClickLabel = stringResource(R.string.edit_page),
+                onLongClickLabel = stringResource(R.string.open_menu),
                 // The book fills much of the page, whose long press it must not take.
-                onLongClick = LocalEditPage.current,
+                onLongClick = LocalPressMenu.current::open,
                 onClick = onOpen
             ).padding(vertical = Spacing.small)
     ) {

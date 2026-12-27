@@ -54,6 +54,7 @@ import dev.migpbor.breu.ui.settings.ScreenFrame
  * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
  * @param onRequestPermissions asks for what a module needs, right after the user adds it.
  * @param onSetUp starts a module's setup again, from its settings.
+ * @param openModuleId starts on the settings of this module instead of the page. Back then closes edit mode.
  */
 @Composable
 fun EditScreen(
@@ -68,13 +69,20 @@ fun EditScreen(
     onSetUp: (ModuleInstance) -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    openModuleId: String? = null
 ) {
     val index = layout.indexOfPage(pageId)
     val page = layout.pages.getOrNull(index) ?: return
     val cells = remember(page, registry) { registry.cells(page) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    var configuredId by rememberSaveable { mutableStateOf<String?>(null) }
+    var configuredId by rememberSaveable { mutableStateOf(openModuleId) }
+    // Whether the settings of the module were opened from the page and not from here.
+    var cameFromPage by rememberSaveable { mutableStateOf(openModuleId != null) }
+    val configure = { instanceId: String ->
+        cameFromPage = false
+        configuredId = instanceId
+    }
     var choosingPage by rememberSaveable { mutableStateOf(false) }
     var pagesOpen by rememberSaveable { mutableStateOf(false) }
     var renamedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -197,7 +205,7 @@ fun EditScreen(
             }
 
             configured != null -> {
-                BackHandler { configuredId = null }
+                BackHandler { if (cameFromPage) onClose() else configuredId = null }
                 EditColumn(screenId = "configure") {
                     val id = configured.instance.id
                     // The size and the page of a stack belong to all of it, so they are on its own screen.
@@ -228,7 +236,7 @@ fun EditScreen(
                         cell = stack,
                         onReorder = { ids, onFailed -> onChange({ it.reorderingStack(ids) }, onFailed) },
                         onRemove = { id -> onChange({ it.removing(id) }, {}) },
-                        onConfigure = { configuredId = it },
+                        onConfigure = configure,
                         onShow = { id -> onChange({ it.showing(id) }, {}) },
                         onStack = if (page.hasRoomInPlaceOf(stack.id)) ({ stackingOnto = stack.id }) else null,
                         onResize = { resize(stack.id) },
@@ -301,7 +309,7 @@ fun EditScreen(
                             resizing = true
                         },
                         onAdd = { adding = true },
-                        onConfigure = { if (it.isStack) stackId = it.stackId else configuredId = it.id },
+                        onConfigure = { if (it.isStack) stackId = it.stackId else configure(it.id) },
                         onOpenPages = { pagesOpen = true },
                         onOpenSettings = onOpenSettings,
                         onClose = onClose

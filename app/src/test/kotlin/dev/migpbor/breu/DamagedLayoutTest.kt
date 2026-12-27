@@ -52,10 +52,11 @@ class DamagedLayoutTest {
         repeat(2) { compose.onRoot().performTouchInput { swipeLeft() } }
         compose.onNodeWithText(RESET).assertDoesNotExist()
         compose.onNodeWithText(EMPTY_PAGE, substring = true).performTouchInput { longClick() }
+        compose.chooseInMenu("Edit page")
         compose.onNodeWithText("Edit: Day").assertIsDisplayed()
         waitForText(RESET)
 
-        compose.onNodeWithText("Launcher settings").performClick()
+        compose.onNodeWithText("Breu settings").performClick()
         compose.onNodeWithText(RESET).performClick()
         waitForText(RESET, count = 0)
 

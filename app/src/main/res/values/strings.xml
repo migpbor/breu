@@ -133,7 +133,10 @@
     <string name="edit_empty_page">No modules on this page yet.</string>
     <string name="done">Done</string>
     <string name="add_module">Add module</string>
-    <string name="launcher_settings">Launcher settings</string>
+    <string name="launcher_settings">Breu settings</string>
+    <string name="settings_of_module">Settings of this module</string>
+    <string name="menu">Menu</string>
+    <string name="open_menu">Open menu</string>
     <string name="pages">Pages</string>
     <string name="new_page">New page</string>
     <string name="pages_hint">Tap a page to rename it. Home opens the first one.</string>

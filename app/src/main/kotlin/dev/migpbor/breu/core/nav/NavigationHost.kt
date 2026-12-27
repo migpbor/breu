@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
-import dev.migpbor.breu.core.module.LocalEditPage
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.NavigationStyle
@@ -44,18 +43,21 @@ import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.atFullWidth
 import dev.migpbor.breu.core.module.cells
 import dev.migpbor.breu.core.module.fit
+import dev.migpbor.breu.core.module.hasSettings
 
 /**
  * Renders [layout] as swipeable pages or as bottom tabs. Only the current page is composed, and it replaces the
  * previous one at once, as on an e-ink screen.
  *
  * @param pageId the page to show; the first one when it is null or no longer exists.
- * @param onEdit starts editing the page on screen. A long press on the dots or on a tab also calls it, because a page
- * full of apps has no free space: a long press on an app pins it.
+ * @param onEdit starts editing the page on screen, from the menu that a long press opens. The dots and the tabs have
+ * that menu too. The one of a tab is about its page, which opens only to be edited.
  * @param onSetUp starts the setup of a module that asks for it on the page.
  * @param onSearch opens the search. A swipe up calls it, also on the dots or the tabs, because an app list that fills
  * its page keeps every swipe on it.
  * @param onShow saves that a module is now the visible one of its stack.
+ * @param onConfigure opens the settings of a module of the page on screen, from the menu of a long press on it.
+ * @param onOpenSettings opens the settings of Breu, from any of those menus.
  * @param strip the room to leave for the alphabet index beside the page.
  */
 @Composable
@@ -69,90 +71,104 @@ fun NavigationHost(
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
     strip: IndexStrip = IndexStrip.None,
-    onShow: (instanceId: String) -> Unit = {}
+    onShow: (instanceId: String) -> Unit = {},
+    onConfigure: (instanceId: String) -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     // Which screen is open of a page that needs more than one.
     var partOf by rememberSaveable { mutableStateOf<String?>(null) }
     var part by rememberSaveable { mutableIntStateOf(0) }
     val savedState = rememberSaveableStateHolder()
     val currentOnEdit by rememberUpdatedState(onEdit)
-    // Always the same one, because a new one would draw every module again.
-    val editPage = remember { { currentOnEdit() } }
+    val currentOnConfigure by rememberUpdatedState(onConfigure)
     val currentOnShow by rememberUpdatedState(onShow)
     val stacks = remember { Stacks(onShow = { currentOnShow(it) }) }
     val swipeable = layout.navigation == NavigationStyle.Pages
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        // Without the keyboard, which must not change the grid. The page itself keeps what is typed above it.
-        BoxWithConstraints(
-            modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
-        ) {
-            val rows = LocalDensity.current.readableRows(maxHeight - barHeight(layout.navigation))
-            val halves = LocalDensity.current.halvesAreReadable(maxWidth - strip.left - strip.right)
-            val screens = remember(layout, registry, rows, halves) { layout.screens(registry, rows, halves) }
-            val first = screens.indexOfFirst { it.pageIndex == layout.indexOfPage(pageId) }
-            val parts = screens.count { it.pageIndex == layout.indexOfPage(pageId) }
-            val current = if (partOf == pageId) first + part.coerceIn(0, maxOf(parts - 1, 0)) else first
-            val goTo = { index: Int ->
-                screens.getOrNull(index)?.let {
-                    partOf = it.page.id
-                    part = it.part
-                    onPageChange(it.page.id)
-                } ?: Unit
+        PressMenuHost(onOpenSettings) { menus ->
+            val editItem = remember { MenuItem(R.string.edit_page) { currentOnEdit() } }
+            val pageMenu = remember(menus) { menus.menu { listOf(editItem) } }
+            val menuOf = remember(menus, registry) {
+                { instance: ModuleInstance ->
+                    val configure = MenuItem(R.string.settings_of_module) { currentOnConfigure(instance.id) }
+                    val configurable = registry.find(instance.moduleId)?.hasSettings == true
+                    menus.menu { if (configurable) listOf(editItem, configure) else listOf(editItem) }
+                }
             }
-            var bar by remember { mutableIntStateOf(0) }
-            val search = CustomAccessibilityAction(stringResource(R.string.search_apps)) {
-                onSearch()
-                true
-            }
-            Column(
-                Modifier.pageGestures(
-                    stacks = stacks,
-                    onSwipe = if (swipeable) ({ goTo(current + it) }) else null,
-                    onSwipeUp = onSearch
-                )
+            // Without the keyboard, which must not change the grid. The page itself keeps what is typed above it.
+            BoxWithConstraints(
+                modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
             ) {
-                screens.getOrNull(current)?.let { screen ->
-                    savedState.SaveableStateProvider("${screen.page.id}/${screen.part}") {
-                        CompositionLocalProvider(LocalEditPage provides editPage) {
+                val rows = LocalDensity.current.readableRows(maxHeight - barHeight(layout.navigation))
+                val halves = LocalDensity.current.halvesAreReadable(maxWidth - strip.left - strip.right)
+                val screens = remember(layout, registry, rows, halves) { layout.screens(registry, rows, halves) }
+                val first = screens.indexOfFirst { it.pageIndex == layout.indexOfPage(pageId) }
+                val parts = screens.count { it.pageIndex == layout.indexOfPage(pageId) }
+                val current = if (partOf == pageId) first + part.coerceIn(0, maxOf(parts - 1, 0)) else first
+                val goTo = { index: Int ->
+                    screens.getOrNull(index)?.let {
+                        partOf = it.page.id
+                        part = it.part
+                        onPageChange(it.page.id)
+                    } ?: Unit
+                }
+                var bar by remember { mutableIntStateOf(0) }
+                val search = CustomAccessibilityAction(stringResource(R.string.search_apps)) {
+                    onSearch()
+                    true
+                }
+                Column(
+                    Modifier.pageGestures(
+                        stacks = stacks,
+                        onSwipe = if (swipeable) ({ goTo(current + it) }) else null,
+                        onSwipeUp = onSearch
+                    )
+                ) {
+                    screens.getOrNull(current)?.let { screen ->
+                        savedState.SaveableStateProvider("${screen.page.id}/${screen.part}") {
                             PageContent(
                                 cells = screen.cells,
                                 rows = rows,
                                 spaceBelow = { bar },
                                 stacks = stacks,
                                 onSetUp = onSetUp,
+                                menuOf = menuOf,
                                 modifier =
                                     Modifier
                                         .weight(1f)
                                         .fillMaxWidth()
-                                        .longPress(stringResource(R.string.edit_page), onEdit)
+                                        .opensMenu { pageMenu }
                                         .semantics { customActions = listOf(search) }
                                         .absolutePadding(left = strip.left, right = strip.right)
                             )
                         }
                     }
-                }
-                if (screens.size > 1) {
-                    Box(Modifier.onSizeChanged { bar = it.height }) {
-                        when (layout.navigation) {
-                            NavigationStyle.Pages -> PageDots(
-                                count = screens.size,
-                                current = current,
-                                onSelect = goTo,
-                                search = search,
-                                modifier = Modifier.longPress(stringResource(R.string.edit_page), onEdit)
-                            )
+                    if (screens.size > 1) {
+                        Box(Modifier.onSizeChanged { bar = it.height }) {
+                            when (layout.navigation) {
+                                NavigationStyle.Pages -> PageDots(
+                                    count = screens.size,
+                                    current = current,
+                                    onSelect = goTo,
+                                    search = search,
+                                    modifier = Modifier.opensMenu { pageMenu }
+                                )
 
-                            NavigationStyle.Tabs -> TabBar(
-                                screens = screens,
-                                current = current,
-                                onSelect = goTo,
-                                search = search,
-                                onLongPress = {
-                                    goTo(it)
-                                    onEdit()
-                                }
-                            )
+                                NavigationStyle.Tabs -> TabBar(
+                                    screens = screens,
+                                    current = current,
+                                    onSelect = goTo,
+                                    search = search,
+                                    onLongPress = { tab ->
+                                        val edit = MenuItem(R.string.edit_page) {
+                                            goTo(tab)
+                                            onEdit()
+                                        }
+                                        menus.menu { listOf(edit) }.open()
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -173,16 +189,3 @@ internal fun Layout.screens(registry: ModuleRegistry, rows: Int, halves: Boolean
         registry.cells(page).map { if (halves) it else it.atFullWidth() }.fit(rows).ifEmpty { listOf(emptyList()) }
             .mapIndexed { part, cells -> Screen(page, index, part, cells) }
     }
-
-/** A long press that no module took. */
-@Composable
-private fun Modifier.longPress(label: String, action: () -> Unit): Modifier {
-    val currentAction by rememberUpdatedState(action)
-    return pointerInput(Unit) { detectTapGestures(onLongPress = { currentAction() }) }
-        .semantics {
-            onLongClick(label) {
-                currentAction()
-                true
-            }
-        }
-}

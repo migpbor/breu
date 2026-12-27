@@ -58,7 +58,8 @@ class WindowThemeTest {
         waitForFirstPage()
         repeat(2) { compose.onRoot().performTouchInput { swipeLeft() } }
         compose.onNodeWithText(EMPTY_PAGE, substring = true).performTouchInput { longClick() }
-        compose.onNodeWithText("Launcher settings").performClick()
+        compose.chooseInMenu("Edit page")
+        compose.onNodeWithText("Breu settings").performClick()
     }
 
     /** The option shows as selected only after the layout is saved. */

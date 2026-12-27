@@ -52,6 +52,7 @@ import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.SuggestedAppsSource
 import dev.migpbor.breu.data.apps.matching
+import dev.migpbor.breu.data.apps.startsOneOf
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
@@ -74,9 +75,12 @@ class AppSearch(
     /** Forgets what was typed. Whoever closes the screen calls it. */
     fun clear() = input.clearText()
 
-    /** @param onClose the user swiped down. An opened app covers the screen, so that is not a reason to close it here. */
+    /**
+     * @param onClose the user swiped down. An opened app covers the screen, so that is not a reason to close it here.
+     * @param onOpenSettings opens the settings of Breu, which are found by the name of the app or by the word for them.
+     */
     @Composable
-    fun Screen(style: AppStyle, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    fun Screen(style: AppStyle, onClose: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
         // Null until they are read. Stops listening to the system while the launcher is not on screen.
         val installed by apps.apps.collectAsStateWithLifecycle(initialValue = null)
         val beforeTyping by suggested.suggestions.collectAsStateWithLifecycle(initialValue = null)
@@ -85,6 +89,9 @@ class AppSearch(
         val query = input.text.toString()
         var webFailed by remember(query) { mutableStateOf(false) }
         val found = remember(installed, beforeTyping, query) { find(query, installed, beforeTyping) }
+        val settingsNames =
+            listOf(R.string.app_name, R.string.settings, R.string.launcher_settings).map { stringResource(it) }
+        val offersSettings = startsOneOf(query, settingsNames)
         // Each search starts from the top.
         val scroll = key(query) { rememberLazyListState() }
         val open: (App) -> Unit = {
@@ -105,8 +112,12 @@ class AppSearch(
                     when {
                         first != null -> open(first)
 
-                        // Null means that the apps are still being read, so one may match.
-                        now != null && offersWeb && text.isNotBlank() -> searchWeb(text)
+                        // The apps are still being read, so one may match.
+                        now == null -> Unit
+
+                        startsOneOf(text, settingsNames) -> onOpenSettings()
+
+                        offersWeb && text.isNotBlank() -> searchWeb(text)
                     }
                 }
                 when (found) {
@@ -117,7 +128,7 @@ class AppSearch(
                     DataResult.Invalid -> QuietLine(stringResource(R.string.apps_unreadable))
 
                     is DataResult.Ok -> if (found.value.isEmpty()) {
-                        QuietLine(stringResource(R.string.no_matching_apps))
+                        if (!offersSettings) QuietLine(stringResource(R.string.no_matching_apps))
                     } else {
                         AppColumn(
                             apps = found.value,
@@ -126,14 +137,17 @@ class AppSearch(
                             pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
                             onOpen = open,
                             favorites = favorites,
-                            // Leaves room for the web search, which stays on screen below a long list.
+                            // Leaves room for the rows below, which stay on screen under a long list.
                             modifier = Modifier.weight(1f, fill = false),
                             scroll = scroll
                         )
                     }
                 }
+                if (offersSettings) ActionRow(stringResource(R.string.launcher_settings), onOpenSettings)
                 if (offersWeb && query.isNotBlank()) {
-                    WebSearchRow(query.trim()) { searchWeb(input.text.toString()) }
+                    ActionRow(stringResource(R.string.search_web_for, query.trim())) {
+                        searchWeb(input.text.toString())
+                    }
                     if (webFailed) QuietLine(stringResource(R.string.search_web_failed))
                 }
             }
@@ -142,8 +156,8 @@ class AppSearch(
 }
 
 @Composable
-private fun WebSearchRow(text: String, onClick: () -> Unit) = Text(
-    text = stringResource(R.string.search_web_for, text),
+private fun ActionRow(text: String, onClick: () -> Unit) = Text(
+    text = text,
     style = BreuTheme.typography.body,
     maxLines = 2,
     overflow = TextOverflow.Ellipsis,

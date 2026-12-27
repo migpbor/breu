@@ -1,6 +1,6 @@
 package dev.migpbor.breu.core.module
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import dev.migpbor.breu.R
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /** Starts the setup of the module instance being drawn. The page provides it. */
@@ -19,7 +21,14 @@ internal val LocalStartSetup = staticCompositionLocalOf<() -> Unit> { {} }
 @Composable
 fun SetupLine(text: String, modifier: Modifier = Modifier) = Box(
     modifier =
-        modifier.clickable(role = Role.Button, onClick = LocalStartSetup.current).minimumInteractiveComponentSize(),
+        modifier
+            .combinedClickable(
+                role = Role.Button,
+                onLongClickLabel = stringResource(R.string.open_menu),
+                // Lifting the finger after a long press must not start the setup.
+                onLongClick = LocalPressMenu.current::open,
+                onClick = LocalStartSetup.current
+            ).minimumInteractiveComponentSize(),
     contentAlignment = Alignment.CenterStart
 ) {
     Text(

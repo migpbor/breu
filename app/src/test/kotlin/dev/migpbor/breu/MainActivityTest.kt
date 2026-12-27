@@ -99,10 +99,12 @@ class MainActivityTest {
     /** Opens them from the Day page, which is still empty. */
     private fun openSettings(
         emptyPage: String = "Nothing here yet",
-        button: String = "Launcher settings",
+        edit: String = "Edit page",
+        button: String = "Breu settings",
         settings: String = "Settings"
     ) {
         compose.onNodeWithText(emptyPage, substring = true).performTouchInput { longClick() }
+        compose.chooseInMenu(edit)
         compose.onNodeWithText(button).performClick()
         compose.onNodeWithText(settings).assertIsDisplayed()
     }
@@ -207,6 +209,7 @@ class MainActivityTest {
     fun backLeavesEditModeOneStepAtATime() {
         openThirdPage()
         compose.onNodeWithText("Nothing here yet", substring = true).performTouchInput { longClick() }
+        compose.chooseInMenu("Edit page")
         compose.onNodeWithText("Add module").performClick()
         compose.onNodeWithText("Favorites").performClick()
         waitForText("Favorites")
@@ -421,6 +424,7 @@ class MainActivityTest {
         waitForPage("Page 1 of 3")
         // The free space below the clock.
         compose.onRoot().performTouchInput { longClick() }
+        compose.chooseInMenu("Edit page")
         compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
     }
 
@@ -580,6 +584,7 @@ class MainActivityTest {
         repeat(3) { compose.onRoot().performTouchInput { swipeLeft() } }
         compose.onNodeWithContentDescription("Page 4 of 4").assertIsDisplayed()
         compose.onNodeWithText("Nothing here yet", substring = true).performTouchInput { longClick() }
+        compose.chooseInMenu("Edit page")
         compose.onNodeWithText("Edit: Travel").assertIsDisplayed()
 
         compose.onNodeWithText("Pages").performClick()
@@ -707,7 +712,12 @@ class MainActivityTest {
     fun buttonIsTranslated() {
         waitForPage("Página 1 de 3")
         repeat(2) { compose.onRoot().performTouchInput { swipeLeft() } }
-        openSettings(emptyPage = "Nada aqui ainda", button = "Configurações do launcher", settings = "Configurações")
+        openSettings(
+            emptyPage = "Nada aqui ainda",
+            edit = "Editar página",
+            button = "Configurações do Breu",
+            settings = "Configurações"
+        )
         compose.onNodeWithText("Definir como app de início").performScrollTo().assertIsDisplayed()
     }
 

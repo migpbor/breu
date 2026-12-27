@@ -29,6 +29,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.edit.ModuleSettingsForm
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.Layout
@@ -53,6 +54,7 @@ import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.koreader.inKoreaderProvider
 import dev.migpbor.breu.data.koreader.installKoreader
+import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.ByteArrayOutputStream
@@ -342,6 +344,8 @@ class CurrentBookModuleTest {
         chooseFolders()
         show()
         compose.onNodeWithText(CURRENT).performTouchInput { longClick() }
+        assertEquals(listOf("Edit page", "Settings of this module", "Breu settings"), compose.menuItems())
+        compose.chooseInMenu("Edit page")
         assertEquals(1, edits)
         compose.onNodeWithText(CURRENT).performTouchInput { swipeLeft() }
         assertEquals("2", pageId)
