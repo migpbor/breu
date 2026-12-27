@@ -1,0 +1,88 @@
+@file:UseSerializers(GraySerializer::class, DpSerializer::class)
+
+package dev.migpbor.breu.ui.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+
+/**
+ * How Breu draws its interface, as data. Any value can be here, so [BreuTheme] only draws one that [isValid]. The fonts
+ * are the same in every theme.
+ */
+@Immutable
+@Serializable
+data class Theme(
+    val id: String,
+    /** Null in a built-in theme, whose name comes from the string resources, as all text of the app does. */
+    val name: String? = null,
+    val dark: Grays,
+    val paper: Grays,
+    val corners: Corners,
+    val spacing: Spacing,
+    val type: TypeScale
+)
+
+/**
+ * The colors of one version of a theme. Each must have equal red, green and blue.
+ *
+ * @property faintOutline the faintest gray a shape may have, which must still reach 3:1 on [background].
+ */
+@Immutable
+@Serializable
+data class Grays(
+    val background: Color,
+    val text: Color,
+    val mutedText: Color,
+    val raised: Color,
+    val raisedMore: Color,
+    val outline: Color,
+    val faintOutline: Color
+)
+
+@Immutable
+@Serializable
+data class Corners(val buttons: Corner, val other: Corner)
+
+@Immutable
+@Serializable
+sealed interface Corner {
+    /** Half a circle at each end, whatever the size of the shape. */
+    @Serializable
+    @SerialName("full")
+    data object Full : Corner
+
+    /** Zero is a square corner. */
+    @Serializable
+    @SerialName("radius")
+    data class Radius(val size: Dp) : Corner
+}
+
+/** The only distances to use for padding, gaps and lines. */
+@Immutable
+@Serializable
+data class Spacing(val line: Dp, val extraSmall: Dp, val small: Dp, val medium: Dp, val large: Dp, val extraLarge: Dp)
+
+/** The size and weight of each style of [BreuTypography]. */
+@Immutable
+@Serializable
+data class TypeScale(
+    val clock: TypeToken,
+    val bookTitle: TypeToken,
+    val articleTitle: TypeToken,
+    val indexLetter: TypeToken,
+    val pageTitle: TypeToken,
+    val sectionTitle: TypeToken,
+    val body: TypeToken,
+    val bodySmall: TypeToken,
+    val label: TypeToken,
+    val caption: TypeToken
+)
+
+/** The [size] and [lineHeight] are in sp, so they also follow the text size of Android. */
+@Immutable
+@Serializable
+data class TypeToken(val size: Float, val lineHeight: Float, val weight: Int)

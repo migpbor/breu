@@ -30,7 +30,6 @@ import dev.migpbor.breu.data.apps.ButtonSide
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 /**
  * Where the shortcut button is and what it does.
@@ -60,7 +59,7 @@ fun ButtonSettingsScreen(
             return@ScreenFrame
         }
         ScreenColumn(scroll) {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+            Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small)) {
                 Text(
                     text = stringResource(R.string.shortcut_button),
                     style = BreuTheme.typography.pageTitle,
@@ -98,7 +97,7 @@ private fun ActionRow(gesture: ButtonGesture, action: QuickAction, onClick: () -
                 onClick = onClick
             )
             .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-            .padding(vertical = Spacing.small),
+            .padding(vertical = BreuTheme.spacing.small),
     verticalArrangement = Arrangement.Center
 ) {
     Text(text = stringResource(gesture.label), style = BreuTheme.typography.body)

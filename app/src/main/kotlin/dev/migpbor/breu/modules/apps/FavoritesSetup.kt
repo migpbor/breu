@@ -8,9 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -35,8 +33,9 @@ import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.ui.settings.Toggle
+import dev.migpbor.breu.ui.theme.BreuButton
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 import java.util.UUID
 import kotlinx.coroutines.Job
 
@@ -149,7 +148,7 @@ private enum class FolderStep { Edit, ChooseApps, Delete }
 private fun Step(id: String, content: @Composable ColumnScope.() -> Unit) = key(id) {
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(Spacing.large),
+        verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large),
         content = content
     )
 }
@@ -198,7 +197,7 @@ private fun FavoriteList(
             }
         }
     }
-    Button(onClick = onAdd) { Text(stringResource(R.string.new_folder)) }
+    BreuButton(onClick = onAdd) { Text(stringResource(R.string.new_folder)) }
 }
 
 /** Naming a new folder comes first, so the keyboard opens for it. */
@@ -238,8 +237,8 @@ private fun FolderForm(
         }
     }
     Column {
-        Button(onClick = onChooseApps) { Text(stringResource(R.string.choose_folder_apps)) }
-        TextButton(onClick = onDelete) { Text(stringResource(R.string.delete_folder)) }
+        BreuButton(onClick = onChooseApps) { Text(stringResource(R.string.choose_folder_apps)) }
+        BreuTextButton(onClick = onDelete) { Text(stringResource(R.string.delete_folder)) }
     }
 }
 
@@ -250,8 +249,8 @@ private fun DeleteFolderQuestion(name: String, hasApps: Boolean, onDelete: () ->
         if (hasApps) QuietLine(stringResource(R.string.delete_folder_note))
     }
     Column {
-        Button(onClick = onDelete) { Text(stringResource(R.string.delete_folder)) }
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        BreuButton(onClick = onDelete) { Text(stringResource(R.string.delete_folder)) }
+        BreuTextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
     }
 }
 

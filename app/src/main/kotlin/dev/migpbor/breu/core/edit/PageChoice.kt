@@ -21,7 +21,6 @@ import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 /** The pages the place [name] can move to: all of [pages] except the one it is on. */
 @Composable
@@ -48,7 +47,7 @@ private fun PageRow(name: String, onClick: () -> Unit) = Box(
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-            .padding(vertical = Spacing.small),
+            .padding(vertical = BreuTheme.spacing.small),
     contentAlignment = Alignment.CenterStart
 ) {
     Text(text = name, style = BreuTheme.typography.body, maxLines = 1, overflow = TextOverflow.Ellipsis)

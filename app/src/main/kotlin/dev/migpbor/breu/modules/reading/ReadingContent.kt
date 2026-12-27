@@ -30,7 +30,6 @@ import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
-import dev.migpbor.breu.ui.theme.Spacing
 import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -141,7 +140,7 @@ internal fun CoverImage(cover: Bitmap, colorPolicy: ColorPolicy, modifier: Modif
         modifier
             .aspectRatio(cover.width / cover.height.toFloat())
             // Separates a cover as dark or as light as the page.
-            .border(Spacing.line, MaterialTheme.colorScheme.outlineVariant)
+            .border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outlineVariant)
 )
 
 /** Null when there is nothing to say yet. */
@@ -162,7 +161,7 @@ internal fun progressText(progress: BookProgress.Known): String? {
 
 @Composable
 private fun QuietLine(text: String, modifier: Modifier = Modifier) =
-    SmallText(text, modifier.padding(vertical = Spacing.small))
+    SmallText(text, modifier.padding(vertical = BreuTheme.spacing.small))
 
 @Composable
 internal fun SmallText(text: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) = Text(

@@ -53,7 +53,7 @@ import dev.migpbor.breu.core.module.hasSettings
 import dev.migpbor.breu.data.apps.ButtonSide
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
-import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
  * Renders [layout] as swipeable pages or as bottom tabs. Only the current page is composed, and it replaces the
@@ -120,8 +120,14 @@ fun NavigationHost(
             BoxWithConstraints(
                 modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
             ) {
-                val rows = LocalDensity.current.readableRows(maxHeight - barHeight(layout.navigation))
-                val halves = LocalDensity.current.halvesAreReadable(maxWidth - strip.left - strip.right)
+                val rows = LocalDensity.current.readableRows(
+                    maxHeight - barHeight(layout.navigation),
+                    BreuTheme.spacing
+                )
+                val halves = LocalDensity.current.halvesAreReadable(
+                    maxWidth - strip.left - strip.right,
+                    BreuTheme.spacing
+                )
                 val screens = remember(layout, registry, rows, halves) { layout.screens(registry, rows, halves) }
                 val first = screens.indexOfFirst { it.pageIndex == layout.indexOfPage(pageId) }
                 val parts = screens.count { it.pageIndex == layout.indexOfPage(pageId) }
@@ -186,7 +192,7 @@ fun NavigationHost(
                                     onSelect = goTo,
                                     search = search,
                                     modifier = Modifier.opensMenu { pageMenu },
-                                    margin = maxOf(room, Spacing.medium)
+                                    margin = maxOf(room, BreuTheme.spacing.medium)
                                 )
 
                                 else -> TabBar(

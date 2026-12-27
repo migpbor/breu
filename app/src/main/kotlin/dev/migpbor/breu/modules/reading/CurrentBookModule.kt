@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,7 +53,6 @@ import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorPolicy
-import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.textScale
 
 /** The book that KOReader opened last. A tap opens it there, where the reader left it. */
@@ -108,13 +106,13 @@ private fun Book(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> Uni
                 // The book fills much of the page, whose long press it must not take.
                 onLongClick = LocalPressMenu.current::open,
                 onClick = onOpen
-            ).padding(vertical = Spacing.small)
+            ).padding(vertical = BreuTheme.spacing.small)
     ) {
         val coverSize = book.cover?.let { coverSize(it.width / it.height.toFloat()) }
         // A long line about the progress needs the place of the author when there are only a few lines.
         val compact = maxHeight < CompactHeight * LocalDensity.current.textScale()
         val explained = book.progress == BookProgress.InCentralFolder || book.progress == BookProgress.Unreadable
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.medium)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
             if (book.cover != null && coverSize != null) {
                 CoverImage(book.cover, colorPolicy, Modifier.width(coverSize.width))
             }
@@ -124,7 +122,7 @@ private fun Book(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> Uni
             ) {
                 Column(
                     modifier = Modifier.weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)
+                    verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
                 ) {
                     // Takes the height that the rest leaves.
                     Title(book.title, Modifier.weight(1f, fill = false))
@@ -149,22 +147,25 @@ private fun NoBookYet(koreaderInstalled: Boolean, modifier: Modifier = Modifier)
         )
     } else {
         modifier
-    }.padding(vertical = Spacing.small)
+    }.padding(vertical = BreuTheme.spacing.small)
 ) {
     val coverSize = coverSize(CoverWidth / CoverHeight)
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.medium)) {
-        Box(Modifier.size(coverSize).border(Spacing.line, MaterialTheme.colorScheme.outlineVariant))
+    Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+        Box(Modifier.size(coverSize).border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outlineVariant))
         Column(
             modifier = Modifier.weight(1f).heightIn(min = coverSize.height),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Title(stringResource(R.string.no_book_yet), Modifier.weight(1f, fill = false))
             if (koreaderInstalled) {
-                Surface(color = MaterialTheme.colorScheme.primary, shape = ButtonDefaults.shape) {
+                Surface(color = MaterialTheme.colorScheme.primary, shape = BreuTheme.shapes.button) {
                     Text(
                         text = stringResource(R.string.choose_reading_folders),
                         style = BreuTheme.typography.label,
-                        modifier = Modifier.padding(horizontal = Spacing.medium, vertical = Spacing.small)
+                        modifier = Modifier.padding(
+                            horizontal = BreuTheme.spacing.medium,
+                            vertical = BreuTheme.spacing.small
+                        )
                     )
                 }
             } else {
@@ -179,7 +180,7 @@ private fun NoBookYet(koreaderInstalled: Boolean, modifier: Modifier = Modifier)
 private fun BoxWithConstraintsScope.coverSize(widthToHeight: Float): DpSize {
     val textWidth = TextWidth * LocalDensity.current.textScale()
     val width = minOf(
-        (maxWidth - Spacing.medium - textWidth).coerceIn(Spacing.extraLarge, CoverWidth),
+        (maxWidth - BreuTheme.spacing.medium - textWidth).coerceIn(BreuTheme.spacing.extraLarge, CoverWidth),
         minOf(maxHeight, CoverHeight) * widthToHeight
     )
     return DpSize(width, width / widthToHeight)
@@ -211,7 +212,7 @@ private data class WholeTitle(val large: TextUnit, val small: TextUnit) : TextAu
 
 @Composable
 private fun Progress(progress: BookProgress, compact: Boolean) = when (progress) {
-    is BookProgress.Known -> KnownProgress(progress, compact, Modifier.padding(top = Spacing.small))
+    is BookProgress.Known -> KnownProgress(progress, compact, Modifier.padding(top = BreuTheme.spacing.small))
 
     // Nothing is wrong: the book was just opened for the first time.
     BookProgress.NotSaved -> Unit
@@ -222,7 +223,8 @@ private fun Progress(progress: BookProgress, compact: Boolean) = when (progress)
 }
 
 @Composable
-private fun Explanation(@StringRes text: Int) = SmallText(stringResource(text), Modifier.padding(top = Spacing.small))
+private fun Explanation(@StringRes text: Int) =
+    SmallText(stringResource(text), Modifier.padding(top = BreuTheme.spacing.small))
 
 /** The line has the text below it, or beside it when [compact], which leaves the title one more line. */
 @Composable
@@ -232,14 +234,14 @@ private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifi
     if (compact) {
         Row(
             modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.small),
+            horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small),
             verticalAlignment = Alignment.CenterVertically
         ) {
             fraction?.let { ProgressLine(it, Modifier.weight(1f)) }
             text?.let { SmallText(it) }
         }
     } else {
-        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
             fraction?.let { ProgressLine(it) }
             text?.let { SmallText(it) }
         }
@@ -250,7 +252,7 @@ private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifi
 private fun ProgressLine(fraction: Float, modifier: Modifier = Modifier) = Box(
     modifier
         .fillMaxWidth()
-        .height(Spacing.extraSmall)
+        .height(BreuTheme.spacing.extraSmall)
         .background(MaterialTheme.colorScheme.surfaceVariant)
 ) {
     Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface))

@@ -7,6 +7,8 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.toTypography
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +36,7 @@ class ThemePreviewTest {
 
     @Test
     fun showsEveryTextStyle() {
-        val typography = BreuTypography()
+        val typography = DefaultTheme.type.toTypography()
         val styles =
             BreuTypography::class.java.methods
                 .filter { it.name.startsWith("get") && it.returnType == TextStyle::class.java }

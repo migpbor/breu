@@ -37,7 +37,6 @@ import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorPolicy
-import dev.migpbor.breu.ui.theme.Spacing
 
 /** The last books opened in KOReader, without the current one. A tap opens one there, where the reader left it. */
 class RecentBooksModule(
@@ -98,7 +97,10 @@ private fun Books(
 ) = Column(modifier) {
     // Once for the whole list, because the reason is the same for every book.
     if (books.any { it.progress == BookProgress.InCentralFolder }) {
-        SmallText(stringResource(R.string.progress_in_central_folder), Modifier.padding(vertical = Spacing.small))
+        SmallText(
+            stringResource(R.string.progress_in_central_folder),
+            Modifier.padding(vertical = BreuTheme.spacing.small)
+        )
     }
     WholeItems(books, key = { it.uri.toString() }) { book -> BookRow(book, colorPolicy, onOpen = { onOpen(book) }) }
 }
@@ -116,12 +118,12 @@ private fun BookRow(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> 
                 onLongClick = LocalPressMenu.current::open,
                 onClick = onOpen
             )
-            .padding(vertical = Spacing.small),
-    horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
+            .padding(vertical = BreuTheme.spacing.small),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
     verticalAlignment = Alignment.CenterVertically
 ) {
     Cover(book.cover, colorPolicy)
-    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)) {
+    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
         Text(
             text = book.title,
             style = BreuTheme.typography.articleTitle,
@@ -132,9 +134,9 @@ private fun BookRow(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> 
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)
+            verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
         ) {
-            book.author?.let { SmallText(it, Modifier.padding(end = Spacing.small), maxLines = 1) }
+            book.author?.let { SmallText(it, Modifier.padding(end = BreuTheme.spacing.small), maxLines = 1) }
             when (book.progress) {
                 is BookProgress.Known -> progressText(book.progress)?.let { SmallText(it) }
 
@@ -155,7 +157,7 @@ private fun BookRow(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> 
 private fun Cover(cover: Bitmap?, colorPolicy: ColorPolicy) =
     Box(modifier = Modifier.size(width = CoverWidth, height = CoverHeight), contentAlignment = Alignment.Center) {
         if (cover == null) {
-            Box(Modifier.matchParentSize().border(Spacing.line, MaterialTheme.colorScheme.outlineVariant))
+            Box(Modifier.matchParentSize().border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outlineVariant))
         } else {
             CoverImage(cover, colorPolicy)
         }

@@ -23,7 +23,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
-import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
  * A screen that changes the layout. A line at the bottom, outside what scrolls, says when a change was not saved.
@@ -44,8 +44,8 @@ internal fun ScreenFrame(saveFailures: Int, modifier: Modifier = Modifier, conte
 @Composable
 internal fun ScreenColumn(scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) =
     Column(
-        modifier = Modifier.verticalScroll(scroll).padding(Spacing.large),
-        verticalArrangement = Arrangement.spacedBy(Spacing.large),
+        modifier = Modifier.verticalScroll(scroll).padding(BreuTheme.spacing.large),
+        verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large),
         content = content
     )
 
@@ -55,12 +55,17 @@ internal fun ScreenColumn(scroll: ScrollState = rememberScrollState(), content: 
  */
 @Composable
 private fun SaveFailedLine(failures: Int) = Box(
-    modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.line).semantics { liveRegion = LiveRegionMode.Polite }
+    modifier = Modifier.fillMaxWidth().heightIn(min = BreuTheme.spacing.line).semantics {
+        liveRegion =
+            LiveRegionMode.Polite
+    }
 ) {
     if (failures > 0) {
-        HorizontalDivider(thickness = Spacing.line, color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(thickness = BreuTheme.spacing.line, color = MaterialTheme.colorScheme.outline)
         key(failures) {
-            Box(modifier = Modifier.padding(horizontal = Spacing.large, vertical = Spacing.medium)) {
+            Box(
+                modifier = Modifier.padding(horizontal = BreuTheme.spacing.large, vertical = BreuTheme.spacing.medium)
+            ) {
                 Note(stringResource(R.string.save_failed))
             }
         }

@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntRect
-import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.BreuTheme
 
 /** The menu that a long press opens near the finger, for the part of the screen being drawn. */
 class PressMenu(internal val press: Press, private val show: () -> Unit) {
@@ -74,7 +74,8 @@ internal fun popupArea(): IntRect {
     val screen = LocalWindowInfo.current.containerSize
     val insets = WindowInsets.safeDrawing
     val direction = LocalLayoutDirection.current
-    val margin = with(density) { Spacing.medium.roundToPx() }
+    val space = BreuTheme.spacing.medium
+    val margin = with(density) { space.roundToPx() }
     return IntRect(
         left = insets.getLeft(density, direction) + margin,
         top = insets.getTop(density) + margin,

@@ -29,7 +29,7 @@ import dev.migpbor.breu.data.apps.ButtonSide
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.ui.settings.label
-import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.BreuTheme
 
 /** Tells the page, which decides what every swipe is, whether one began on the shortcut button. */
 internal class ButtonTouch {
@@ -46,7 +46,7 @@ internal class ButtonTouch {
 /** The room that the button takes at its end of the bar. Its outline lines up with the margin of the page. */
 internal val buttonRoom: Dp
     @Composable
-    get() = LocalMinimumInteractiveComponentSize.current + Spacing.small
+    get() = LocalMinimumInteractiveComponentSize.current + BreuTheme.spacing.small
 
 /**
  * The shortcut button. It handles the tap and the long press; a swipe belongs to the page, which asks [touch]. Screen
@@ -70,7 +70,7 @@ internal fun ActionButton(
             true
         }
     }
-    val margin = Spacing.small
+    val margin = BreuTheme.spacing.small
     val right = button.side == ButtonSide.Right
     Box(
         modifier =
@@ -94,7 +94,10 @@ internal fun ActionButton(
         contentAlignment = Alignment.Center
     ) {
         Box(
-            modifier = Modifier.size(Spacing.extraLarge).border(Spacing.line, MaterialTheme.colorScheme.outline),
+            modifier =
+                Modifier
+                    .size(BreuTheme.spacing.extraLarge)
+                    .border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline, BreuTheme.shapes.other),
             contentAlignment = Alignment.Center
         ) {
             Icon(

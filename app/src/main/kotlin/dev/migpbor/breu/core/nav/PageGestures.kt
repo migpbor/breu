@@ -18,7 +18,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import dev.migpbor.breu.ui.theme.Spacing
+import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
 /**
@@ -51,7 +51,7 @@ internal fun Modifier.pageGestures(
             val onStack = stacks.touchedBy(down.id)
             val onButton = button.began(down.id)
             val moved = awaitSwipe(down) ?: return@awaitEachGesture
-            val threshold = Spacing.extraLarge.toPx() + viewConfiguration.touchSlop
+            val threshold = SwipeDistance.toPx() + viewConfiguration.touchSlop
             if (abs(moved.x) >= abs(moved.y)) {
                 val forward = if (mirrored) moved.x else -moved.x
                 val step = if (forward > 0) 1 else -1
@@ -78,3 +78,6 @@ private suspend fun AwaitPointerEventScope.awaitSwipe(down: PointerInputChange):
         if (swiping) change.consume()
     }
 }
+
+/** How far the finger must move, the same in every theme. */
+private val SwipeDistance = 32.dp

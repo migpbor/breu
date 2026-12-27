@@ -40,7 +40,6 @@ import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.clock.ClockTime
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
-import dev.migpbor.breu.ui.theme.Spacing
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -66,7 +65,7 @@ class ClockModule(private val clock: ClockSource) : BreuModule {
                 text = stringResource(R.string.clock_unreadable),
                 style = BreuTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = modifier.padding(vertical = Spacing.small)
+                modifier = modifier.padding(vertical = BreuTheme.spacing.small)
             )
         }
     }
@@ -80,20 +79,21 @@ class ClockModule(private val clock: ClockSource) : BreuModule {
 /** The time is as large as the module allows, and the date takes the space it needs first. */
 @Composable
 private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modifier) =
-    BoxWithConstraints(modifier.padding(vertical = Spacing.small)) {
+    BoxWithConstraints(modifier.padding(vertical = BreuTheme.spacing.small)) {
         val locale = LocalConfiguration.current.locales[0]
         val density = LocalDensity.current
         val measurer = rememberTextMeasurer()
         val styles = BreuTheme.typography
+        val gap = BreuTheme.spacing.small
         val text = remember(time, locale) { time.toText(locale) }
         val date = remember(text.date, showDate, constraints, density, styles) {
             if (showDate) measurer.fitDate(text.date, styles, constraints.maxWidth) else null
         }
-        val timeStyle = remember(text, date, constraints, density, styles) {
-            val dateHeight = with(density) { date?.let { it.size.height + Spacing.small.roundToPx() } ?: 0 }
+        val timeStyle = remember(text, date, constraints, density, styles, gap) {
+            val dateHeight = with(density) { date?.let { it.size.height + gap.roundToPx() } ?: 0 }
             measurer.fitTime(text, styles, density, constraints.maxWidth, constraints.maxHeight - dateHeight)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             Text(
                 text = text.styledTime(styles),
                 style = timeStyle,

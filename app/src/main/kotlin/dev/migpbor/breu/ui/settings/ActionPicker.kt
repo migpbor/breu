@@ -17,7 +17,6 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 /**
  * Everything that a gesture can do, to choose one: nothing, a screen of Breu, or any app.
@@ -31,9 +30,9 @@ internal fun ActionPicker(
     chosen: QuickAction,
     apps: DataResult<List<App>>?,
     onChoose: (QuickAction) -> Unit
-) = LazyColumn(modifier = Modifier.selectableGroup(), contentPadding = PaddingValues(Spacing.large)) {
+) = LazyColumn(modifier = Modifier.selectableGroup(), contentPadding = PaddingValues(BreuTheme.spacing.large)) {
     item {
-        Column(Modifier.padding(bottom = Spacing.small)) {
+        Column(Modifier.padding(bottom = BreuTheme.spacing.small)) {
             Text(
                 text = title,
                 style = BreuTheme.typography.pageTitle,
@@ -49,7 +48,7 @@ internal fun ActionPicker(
         Text(
             text = stringResource(R.string.action_open_app),
             style = BreuTheme.typography.sectionTitle,
-            modifier = Modifier.padding(top = Spacing.large).semantics { heading() }
+            modifier = Modifier.padding(top = BreuTheme.spacing.large).semantics { heading() }
         )
     }
     when (apps) {

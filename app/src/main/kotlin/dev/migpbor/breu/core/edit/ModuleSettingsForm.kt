@@ -3,7 +3,6 @@ package dev.migpbor.breu.core.edit
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -17,6 +16,7 @@ import dev.migpbor.breu.core.module.hasSettings
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.settings.Option
 import dev.migpbor.breu.ui.settings.Toggle
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
@@ -66,11 +66,11 @@ internal fun ModuleSettingsForm(
             if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
         }
     }
-    module.setup?.let { TextButton(onClick = onSetUp) { Text(stringResource(it.name)) } }
-    if (onResize != null) TextButton(onClick = onResize) { Text(stringResource(R.string.change_size)) }
-    if (onMove != null) TextButton(onClick = onMove) { Text(stringResource(R.string.move_to_page)) }
-    if (onStack != null) TextButton(onClick = onStack) { Text(stringResource(R.string.stack_here)) }
-    if (onTakeOut != null) TextButton(onClick = onTakeOut) { Text(stringResource(R.string.take_out_of_stack)) }
+    module.setup?.let { BreuTextButton(onClick = onSetUp) { Text(stringResource(it.name)) } }
+    if (onResize != null) BreuTextButton(onClick = onResize) { Text(stringResource(R.string.change_size)) }
+    if (onMove != null) BreuTextButton(onClick = onMove) { Text(stringResource(R.string.move_to_page)) }
+    if (onStack != null) BreuTextButton(onClick = onStack) { Text(stringResource(R.string.stack_here)) }
+    if (onTakeOut != null) BreuTextButton(onClick = onTakeOut) { Text(stringResource(R.string.take_out_of_stack)) }
 }
 
 @Composable

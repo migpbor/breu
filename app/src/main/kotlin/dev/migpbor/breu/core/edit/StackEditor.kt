@@ -3,7 +3,6 @@ package dev.migpbor.breu.core.edit
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -16,6 +15,7 @@ import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
@@ -67,16 +67,16 @@ internal fun StackEditor(
         FlowRow {
             listOf(R.string.previous_module to -1, R.string.next_module to 1).forEach { (label, step) ->
                 val target = cell.modules.getOrNull(index + step)
-                TextButton(onClick = { target?.let { onShow(it.instance.id) } }, enabled = target != null) {
+                BreuTextButton(onClick = { target?.let { onShow(it.instance.id) } }, enabled = target != null) {
                     Text(stringResource(label))
                 }
             }
         }
     }
     Column {
-        if (onStack != null) TextButton(onClick = onStack) { Text(stringResource(R.string.stack_here)) }
-        TextButton(onClick = onResize) { Text(stringResource(R.string.change_size)) }
-        if (onMove != null) TextButton(onClick = onMove) { Text(stringResource(R.string.move_to_page)) }
+        if (onStack != null) BreuTextButton(onClick = onStack) { Text(stringResource(R.string.stack_here)) }
+        BreuTextButton(onClick = onResize) { Text(stringResource(R.string.change_size)) }
+        if (onMove != null) BreuTextButton(onClick = onMove) { Text(stringResource(R.string.move_to_page)) }
     }
 }
 

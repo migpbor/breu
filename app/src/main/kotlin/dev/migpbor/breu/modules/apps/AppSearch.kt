@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.data.DataResult
@@ -55,7 +56,6 @@ import dev.migpbor.breu.data.apps.matching
 import dev.migpbor.breu.data.apps.startsOneOf
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 import kotlin.math.abs
 
 /**
@@ -103,7 +103,7 @@ class AppSearch(
             modifier = modifier.fillMaxSize().swipeDown(starts = { !scroll.canScrollBackward }, onSwipe = onClose),
             color = MaterialTheme.colorScheme.background
         ) {
-            Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = Spacing.medium)) {
+            Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = BreuTheme.spacing.medium)) {
                 SearchField(input) {
                     // Reads the text again, because Enter can come before the last letter is drawn.
                     val text = input.text.toString()
@@ -166,7 +166,7 @@ private fun ActionRow(text: String, onClick: () -> Unit) = Text(
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
             .minimumInteractiveComponentSize()
-            .padding(vertical = Spacing.small)
+            .padding(vertical = BreuTheme.spacing.small)
 )
 
 private fun find(query: String, installed: DataResult<List<App>>?, beforeTyping: DataResult<List<App>>?) = when {
@@ -196,7 +196,7 @@ private fun SearchField(state: TextFieldState, onEnter: () -> Unit) {
                     modifier =
                         Modifier
                             .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-                            .padding(vertical = Spacing.small),
+                            .padding(vertical = BreuTheme.spacing.small),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     if (state.text.isEmpty()) {
@@ -206,7 +206,7 @@ private fun SearchField(state: TextFieldState, onEnter: () -> Unit) {
                 }
             }
         )
-        HorizontalDivider(thickness = Spacing.line, color = colors.outline)
+        HorizontalDivider(thickness = BreuTheme.spacing.line, color = colors.outline)
     }
 }
 
@@ -229,7 +229,7 @@ private fun Modifier.swipeDown(starts: () -> Boolean, onSwipe: () -> Unit): Modi
                 if (change == null || change.isConsumed) return@awaitEachGesture
                 val moved = change.position - down.position
                 if (!change.pressed) {
-                    if (swiping && moved.y >= Spacing.extraLarge.toPx()) currentOnSwipe()
+                    if (swiping && moved.y >= SwipeDistance.toPx()) currentOnSwipe()
                     return@awaitEachGesture
                 }
                 if (!swiping && maxOf(abs(moved.x), abs(moved.y)) > viewConfiguration.touchSlop) {
@@ -241,3 +241,6 @@ private fun Modifier.swipeDown(starts: () -> Boolean, onSwipe: () -> Unit): Modi
         }
     }
 }
+
+/** How far the finger must move, the same in every theme. */
+private val SwipeDistance = 32.dp
