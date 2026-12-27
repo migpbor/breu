@@ -22,7 +22,7 @@ class ArchitectureTest {
         assertEquals("Files that break $rule", emptyList<String>(), rule.violations(app))
     }
 
-    /** The other fixtures, such as NewsUsesNetwork, are allowed and must not be reported. */
+    /** The other fixtures, such as NewsUsesNetwork and ModuleUsesSlots, are allowed and must not be reported. */
     @Test
     fun everyRuleCatchesItsViolations() {
         val expected = mapOf(
@@ -36,6 +36,8 @@ class ArchitectureTest {
                 "ModuleUsesFile",
                 "ModuleUsesPackageManager"
             ),
+            ArchitectureRule.ModulesLeaveTheDrawingToTheTheme to
+                listOf("ModuleDrawsCheckbox", "ModuleDrawsDivider", "ModuleDrawsProgress"),
             ArchitectureRule.OnlyNewsUsesTheNetwork to listOf(
                 "ClockUsesDownloadManager",
                 "ClockUsesNetwork",
@@ -80,6 +82,31 @@ class ArchitectureTest {
             "context.startActivities(intents)",
             "activity.startActivityForResult(intent, 1)",
             "LocalUriHandler.current"
+        )
+        assertCaught(
+            ArchitectureRule.ModulesLeaveTheDrawingToTheTheme,
+            "modules.reading",
+            "Modifier.border(1.dp, color)",
+            "Modifier.background(color)",
+            "import androidx.compose.foundation.border as edge",
+            "Modifier.drawBehind { drawLine(color, start, end) }",
+            "Modifier.drawWithContent { drawContent() }",
+            "Modifier.clip(edges)",
+            "Modifier.shadow(1.dp)",
+            "Canvas(Modifier.size(8.dp)) { drawCircle(color) }",
+            "val edges = RoundedCornerShape(4.dp)",
+            "val edges = BreuTheme.shapes.other",
+            "BorderStroke(1.dp, color)",
+            "VerticalDivider()",
+            "Surface(color = color) {}",
+            "RadioButton(selected = true, onClick = null)",
+            "Switch(checked = true, onCheckedChange = null)",
+            "LinearProgressIndicator(progress = { 0.5f })",
+            "CircularProgressIndicator()",
+            "OutlinedCard {}",
+            "OutlinedTextField(text)",
+            "Button(onClick) {}",
+            "import androidx.compose.material3.TextButton"
         )
         assertCaught(
             ArchitectureRule.OnlyNewsUsesTheNetwork,

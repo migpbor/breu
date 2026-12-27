@@ -102,7 +102,6 @@
     <string name="book_progress">%1$d%% lido</string>
     <string name="book_progress_on_hold">%1$d%% lido, em pausa</string>
     <string name="book_on_hold">Em pausa</string>
-    <string name="book_finished">Terminado</string>
     <string name="book_read">Lido</string>
     <string name="recent_books">Livros recentes</string>
     <string name="recent_books_description">Os últimos livros que você abriu no KOReader.</string>

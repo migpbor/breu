@@ -4,7 +4,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -15,31 +14,33 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import dev.migpbor.breu.R
-import kotlin.math.roundToInt
 
 /**
- * How much of a book was read. Screen readers get the percentage, or that the book is read, from here.
+ * How much of a book was read. It is full when the book counts as finished, by the same rule as [bookProgressText].
  *
  * @param fraction from 0 to 1.
- * @param finished draws the progress full, whatever the [fraction] is.
+ * @param finished marked as finished in KOReader, whatever the [fraction] is.
+ * @param description what screen readers say, or null when the text beside it says it, so that it is read only once.
  */
 @Composable
-fun BreuProgress(fraction: Float, finished: Boolean, size: ProgressSize, modifier: Modifier = Modifier) {
-    val shown = if (finished) 1f else fraction.coerceIn(0f, 1f)
-    val description =
-        if (finished) {
-            stringResource(R.string.book_read)
-        } else {
-            stringResource(R.string.book_progress, (shown * 100).roundToInt())
-        }
+fun BreuProgress(
+    fraction: Double,
+    finished: Boolean,
+    size: ProgressSize,
+    modifier: Modifier = Modifier,
+    description: String? = bookProgressText(fraction, finished)
+) {
+    val read = isBookRead(fraction, finished)
+    val shown = if (read) 1f else fraction.coerceIn(0.0, 1.0).toFloat()
     BreuTheme.slots.progress.Progress(
         fraction = shown,
-        finished = finished,
+        finished = read,
         size = size,
         modifier = modifier.clearAndSetSemantics {
-            progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
-            stateDescription = description
+            if (description != null) {
+                progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
+                stateDescription = description
+            }
         }
     )
 }

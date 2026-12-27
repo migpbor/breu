@@ -1,8 +1,6 @@
 package dev.migpbor.breu.modules.reading
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,17 +8,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -47,12 +40,14 @@ import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
-import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.ui.theme.BreuButtonLabel
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.coverOutline
 import dev.migpbor.breu.ui.theme.textScale
 
 /** The book that KOReader opened last. A tap opens it there, where the reader left it. */
@@ -151,23 +146,14 @@ private fun NoBookYet(koreaderInstalled: Boolean, modifier: Modifier = Modifier)
 ) {
     val coverSize = coverSize(CoverWidth / CoverHeight)
     Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
-        Box(Modifier.size(coverSize).border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outlineVariant))
+        Box(Modifier.size(coverSize).coverOutline())
         Column(
             modifier = Modifier.weight(1f).heightIn(min = coverSize.height),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Title(stringResource(R.string.no_book_yet), Modifier.weight(1f, fill = false))
             if (koreaderInstalled) {
-                Surface(color = MaterialTheme.colorScheme.primary, shape = BreuTheme.shapes.button) {
-                    Text(
-                        text = stringResource(R.string.choose_reading_folders),
-                        style = BreuTheme.typography.label,
-                        modifier = Modifier.padding(
-                            horizontal = BreuTheme.spacing.medium,
-                            vertical = BreuTheme.spacing.small
-                        )
-                    )
-                }
+                BreuButtonLabel(stringResource(R.string.choose_reading_folders))
             } else {
                 SmallText(stringResource(R.string.koreader_missing))
             }
@@ -226,10 +212,9 @@ private fun Progress(progress: BookProgress, compact: Boolean) = when (progress)
 private fun Explanation(@StringRes text: Int) =
     SmallText(stringResource(text), Modifier.padding(top = BreuTheme.spacing.small))
 
-/** The line has the text below it, or beside it when [compact], which leaves the title one more line. */
+/** The drawing has the text below it, or beside it when [compact], which leaves the title one more line. */
 @Composable
 private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifier: Modifier) {
-    val fraction = progress.fraction?.takeIf { progress.status != BookStatus.Finished }?.toFloat()
     val text = progressText(progress)
     if (compact) {
         Row(
@@ -237,25 +222,15 @@ private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifi
             horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            fraction?.let { ProgressLine(it, Modifier.weight(1f)) }
+            BookProgressDrawing(progress, ProgressSize.Full, Modifier.weight(1f))
             text?.let { SmallText(it) }
         }
     } else {
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
-            fraction?.let { ProgressLine(it) }
+            BookProgressDrawing(progress, ProgressSize.Full)
             text?.let { SmallText(it) }
         }
     }
-}
-
-@Composable
-private fun ProgressLine(fraction: Float, modifier: Modifier = Modifier) = Box(
-    modifier
-        .fillMaxWidth()
-        .height(BreuTheme.spacing.extraSmall)
-        .background(MaterialTheme.colorScheme.surfaceVariant)
-) {
-    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface))
 }
 
 /** On a phone with three pixels per dp, exactly the largest size that the book cache keeps. */

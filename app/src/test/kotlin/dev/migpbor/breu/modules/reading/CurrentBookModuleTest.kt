@@ -57,6 +57,9 @@ import dev.migpbor.breu.data.koreader.installKoreader
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.BuiltInSlots
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.ProgressSize
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -89,6 +92,8 @@ class CurrentBookModuleTest {
     private lateinit var folders: FoldersSource
     private lateinit var module: CurrentBookModule
     private var settings by mutableStateOf(ModuleSettings())
+    private val otherProgress = RecordedProgress()
+    private var drawsOtherProgress by mutableStateOf(false)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
     private var edits = 0
@@ -128,7 +133,11 @@ class CurrentBookModuleTest {
     private fun show(theme: String = "dark", module: CurrentBookModule = this.module) {
         compose.setContent {
             val pages = listOf(Page("1", modules = listOf(ModuleInstance("book", "current_book", settings))), Page("2"))
-            BreuTheme(darkTheme = theme == "dark") {
+            BreuTheme(
+                darkTheme = theme == "dark",
+                theme = if (drawsOtherProgress) otherProgress.theme else DefaultTheme,
+                registry = if (drawsOtherProgress) otherProgress.registry else BuiltInSlots
+            ) {
                 NavigationHost(
                     layout = Layout(pages = pages),
                     registry = ModuleRegistry(listOf(module)),
@@ -426,9 +435,63 @@ class CurrentBookModuleTest {
         assertLine("On hold")
         leaveAndComeBack { open("Finished.epub") }
         compose.onNodeWithText("100% read").assertDoesNotExist()
-        // The title of this book, and its status.
-        compose.onAllNodesWithText("Finished", useUnmergedTree = true).assertCountEquals(2)
+        // Only the title of this book.
+        compose.onAllNodesWithText("Finished", useUnmergedTree = true).assertCountEquals(1)
+        assertLine("Read")
     }
+
+    @Test
+    fun theThemeChoosesHowTheProgressIsDrawn() {
+        installKoreader()
+        chooseFolders()
+        show()
+        assertEquals(emptySet<RecordedProgress.Drawing>(), otherProgress.drawings)
+        val before = compose.screenImage()
+        drawsOtherProgress = true
+        assertFalse("The line is still there", before.sameAs(compose.screenImage()))
+        assertEquals(
+            setOf(RecordedProgress.Drawing(0.46666666666667f, finished = false, ProgressSize.Full)),
+            otherProgress.drawings
+        )
+        assertLine("47% read")
+    }
+
+    /** At 100% without the mark of KOReader, and with it at 80%. */
+    @Test
+    fun aFinishedBookSaysReadWithoutAPercentageAndHasItsProgressFull() {
+        installKoreader()
+        chooseFolders()
+        progressFile("Finished").edit("[\"percent_finished\"] = 1", "[\"percent_finished\"] = 0.8")
+        drawsOtherProgress = true
+        open("Last page.epub")
+        show()
+        val full = setOf(RecordedProgress.Drawing(1f, finished = true, ProgressSize.Full))
+        compose.onNodeWithText("Last page").assertSaysOnlyRead("Last page", "Ann Example")
+        assertEquals(full, otherProgress.drawings)
+
+        // Compose draws again only what changed, and this progress does not, so it starts again from the line.
+        drawsOtherProgress = false
+        leaveAndComeBack { readerSettings.edit("Last page.epub", "Finished.epub") }
+        otherProgress.drawings.clear()
+        drawsOtherProgress = true
+        compose.onNodeWithText("Finished").assertSaysOnlyRead("Finished", "Ann Example")
+        assertEquals(full, otherProgress.drawings)
+    }
+
+    private fun captureFinished(theme: String) {
+        installKoreader()
+        chooseFolders()
+        open("Finished.epub")
+        show(theme)
+        assertLine("Read")
+        compose.captureScreen("current_book_finished_$theme")
+    }
+
+    @Test
+    fun finishedDark() = captureFinished("dark")
+
+    @Test
+    fun finishedLight() = captureFinished("light")
 
     @Test
     fun theDefaultLayoutHoldsTheModuleAndItsOneSettingHasTheBatteryNote() {

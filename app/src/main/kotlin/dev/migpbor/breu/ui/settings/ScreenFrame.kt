@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
@@ -23,6 +21,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.ui.theme.BreuDivider
+import dev.migpbor.breu.ui.theme.BreuScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
@@ -32,7 +31,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  */
 @Composable
 internal fun ScreenFrame(saveFailures: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    BreuScreen(modifier.fillMaxSize()) {
         Column(modifier = Modifier.safeDrawingPadding()) {
             Box(modifier = Modifier.weight(1f)) { content() }
             SaveFailedLine(saveFailures)

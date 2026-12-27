@@ -3,7 +3,6 @@ package dev.migpbor.breu.modules.reading
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -27,10 +26,13 @@ import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBook
+import dev.migpbor.breu.ui.theme.BreuProgress
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
-import kotlin.math.roundToInt
+import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.bookProgressText
+import dev.migpbor.breu.ui.theme.coverOutline
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -139,24 +141,23 @@ internal fun CoverImage(cover: Bitmap, colorPolicy: ColorPolicy, modifier: Modif
     modifier =
         modifier
             .aspectRatio(cover.width / cover.height.toFloat())
-            // Separates a cover as dark or as light as the page.
-            .border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outlineVariant)
+            .coverOutline()
 )
 
 /** Null when there is nothing to say yet. */
 @Composable
-internal fun progressText(progress: BookProgress.Known): String? {
-    // Rounded as KOReader does.
-    val percentage = progress.fraction?.let { (it * 100).roundToInt() }
-    return when (progress.status) {
-        BookStatus.Finished -> stringResource(R.string.book_finished)
+internal fun progressText(progress: BookProgress.Known): String? = bookProgressText(
+    fraction = progress.fraction,
+    finished = progress.status == BookStatus.Finished,
+    onHold = progress.status == BookStatus.OnHold
+)
 
-        BookStatus.OnHold ->
-            percentage?.let { stringResource(R.string.book_progress_on_hold, it) }
-                ?: stringResource(R.string.book_on_hold)
-
-        BookStatus.Reading -> percentage?.let { stringResource(R.string.book_progress, it) }
-    }
+/** Nothing for a book whose progress is not known. Its [progressText] must be beside it, and is what is read aloud. */
+@Composable
+internal fun BookProgressDrawing(progress: BookProgress.Known, size: ProgressSize, modifier: Modifier = Modifier) {
+    val finished = progress.status == BookStatus.Finished
+    val fraction = progress.fraction ?: if (finished) 1.0 else return
+    BreuProgress(fraction, finished, size, modifier, description = null)
 }
 
 @Composable

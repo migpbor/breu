@@ -1,6 +1,5 @@
 package dev.migpbor.breu.modules.apps
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -36,6 +34,8 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.followsPress
 import dev.migpbor.breu.core.module.popupArea
 import dev.migpbor.breu.data.apps.Favorite
+import dev.migpbor.breu.ui.theme.AppDot
+import dev.migpbor.breu.ui.theme.BreuPanel
 import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 
@@ -64,7 +64,7 @@ internal fun FolderRow(
         when (style) {
             AppStyle.ColorIcons, AppStyle.GrayIcons -> FolderIcon(name, named)
             AppStyle.TextOnly -> Unit
-            AppStyle.Dots, AppStyle.GrayDots -> Dot(MaterialTheme.colorScheme.outline)
+            AppStyle.Dots, AppStyle.GrayDots -> AppDot(MaterialTheme.colorScheme.outline)
         }
     },
     mark = if (style.hasIcon) null else ({ Mark(R.drawable.ic_folder, stringResource(R.string.folder)) }),
@@ -110,12 +110,7 @@ internal fun OpenFolder(name: String, onEdit: () -> Unit, onClose: () -> Unit, c
         properties = PopupProperties(focusable = true, clippingEnabled = false)
     ) {
         val (width, height) = with(density) { area.width.toDp() to area.height.toDp() }
-        Surface(
-            modifier = Modifier.width(width).heightIn(max = height).followsPress().semantics { paneTitle = name },
-            shape = BreuTheme.shapes.other,
-            color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline)
-        ) {
+        BreuPanel(Modifier.width(width).heightIn(max = height).followsPress().semantics { paneTitle = name }) {
             Column(Modifier.padding(horizontal = BreuTheme.spacing.medium, vertical = BreuTheme.spacing.small)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(

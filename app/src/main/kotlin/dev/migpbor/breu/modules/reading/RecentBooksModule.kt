@@ -1,7 +1,6 @@
 package dev.migpbor.breu.modules.reading
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -37,6 +35,8 @@ import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.coverOutline
 
 /** The last books opened in KOReader, without the current one. A tap opens one there, where the reader left it. */
 class RecentBooksModule(
@@ -123,31 +123,37 @@ private fun BookRow(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> 
     verticalAlignment = Alignment.CenterVertically
 ) {
     Cover(book.cover, colorPolicy)
-    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
+    val known = book.progress as? BookProgress.Known
+    // Beside a drawing, the gap below the title goes above the drawing, so that the row stays as tall as its cover.
+    val belowTitle = if (known == null) BreuTheme.spacing.extraSmall else 0.dp
+    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(belowTitle)) {
         Text(
             text = book.title,
             style = BreuTheme.typography.articleTitle,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        // On one line when both fit, so that a row is as tall as its cover and more books fit.
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
-        ) {
-            book.author?.let { SmallText(it, Modifier.padding(end = BreuTheme.spacing.small), maxLines = 1) }
-            when (book.progress) {
-                is BookProgress.Known -> progressText(book.progress)?.let { SmallText(it) }
+        Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
+            // On one line when both fit, so that a row is as tall as its cover and more books fit.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
+            ) {
+                book.author?.let { SmallText(it, Modifier.padding(end = BreuTheme.spacing.small), maxLines = 1) }
+                when (book.progress) {
+                    is BookProgress.Known -> progressText(book.progress)?.let { SmallText(it) }
 
-                // The list says it once.
-                BookProgress.InCentralFolder -> Unit
+                    // The list says it once.
+                    BookProgress.InCentralFolder -> Unit
 
-                // Nothing is wrong: KOReader saves it later.
-                BookProgress.NotSaved -> Unit
+                    // Nothing is wrong: KOReader saves it later.
+                    BookProgress.NotSaved -> Unit
 
-                BookProgress.Unreadable -> SmallText(stringResource(R.string.progress_unreadable))
+                    BookProgress.Unreadable -> SmallText(stringResource(R.string.progress_unreadable))
+                }
             }
+            known?.let { BookProgressDrawing(it, ProgressSize.Compact) }
         }
     }
 }
@@ -157,7 +163,7 @@ private fun BookRow(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> 
 private fun Cover(cover: Bitmap?, colorPolicy: ColorPolicy) =
     Box(modifier = Modifier.size(width = CoverWidth, height = CoverHeight), contentAlignment = Alignment.Center) {
         if (cover == null) {
-            Box(Modifier.matchParentSize().border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outlineVariant))
+            Box(Modifier.matchParentSize().coverOutline())
         } else {
             CoverImage(cover, colorPolicy)
         }
