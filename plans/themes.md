@@ -1,4 +1,4 @@
-Status: approved
+Status: filed
 Pre-approved by the owner on 2026-12-26: may be filed after a check against the final code, if no owner decision changes.
 
 # Themes
@@ -77,7 +77,7 @@ The first issue copies this section to docs/ARCHITECTURE.md. The owner approved 
 
 ## Group A: contract and migration
 
-### Issue: Write the theme rules in the docs
+### Issue: Write the theme rules in the docs (#79)
 Description: Update docs/PRD.md, docs/ARCHITECTURE.md, docs/VERIFICATION.md and AGENTS.md as listed under "Docs that must change" in plans/themes.md, and copy its "Theme specification" to a new Themes section of docs/ARCHITECTURE.md. The later issues and the reviewer read those docs, so this comes first. Say in the Themes section that the calendar day slot is built with the calendar module. No code changes.
 Specs: docs/PRD.md (F5, F11, F12, F14, F15, F21, Non-functional requirements), docs/ARCHITECTURE.md (Packages, Module contract), docs/VERIFICATION.md (CI gates, Battery check), AGENTS.md (Module rules, UI rules, Testing rules)
 Depends on: none
@@ -86,7 +86,7 @@ Acceptance criteria:
 - [ ] No doc still says that a module has a single Composable, or that phase 4 lets the user change fonts, and the module contract describes open, closed and the request to start open
 - [ ] docs/PRD.md places themes before phase 3, and the custom theme editor with import and export in phase 4
 
-### Issue: Make the theme data
+### Issue: Make the theme data (#80)
 Description: Turn the fixed grays, spacing, corners and type sizes into tokens of a serializable theme with a dark and a paper version, and make the whole app read them from the current theme. Add the check that decides whether a theme is valid, and the fallback to the default theme. The only theme is `fresta`, which for now holds today's values, including today's fully rounded buttons, which have their own corner token, so nothing changes on screen. Fonts stay Literata and Inter: a theme can choose sizes and weights, not a font.
 Specs: docs/ARCHITECTURE.md (Themes), AGENTS.md (UI rules)
 Depends on: Write the theme rules in the docs
@@ -95,7 +95,7 @@ Acceptance criteria:
 - [ ] A test writes the theme as JSON and reads the same theme back
 - [ ] Tests show that a color that is not gray, text below 4.5:1, a size out of limits, an unknown theme and damaged data all give the default theme, without a crash
 
-### Issue: Add the slots and their registry
+### Issue: Add the slots and their registry (#81)
 Description: Add the contract and the registry for the divider, checkbox, page indicator, progress, module frame and page background slots, and one variant id per slot in the theme. Move what the settings, edit mode and navigation draw today to the first variants, with the same look. The checkbox slot covers on or off and one of several values. The page indicator slot covers the row for swipeable pages and the mark of the current tab. Progress has a full and a compact size, and is told whether the book is finished, apart from the percentage. Today only the current book draws one, a thin horizontal line, so the first variant uses that line in both sizes. Each slot describes itself to screen readers in the same way in every variant. The page arrangement comes in its own issue, and the calendar day only in phase 3.
 Specs: docs/ARCHITECTURE.md (Themes), AGENTS.md (UI rules)
 Depends on: Make the theme data
@@ -104,7 +104,7 @@ Acceptance criteria:
 - [ ] A theme that names an unknown variant shows the default theme, proved by a test
 - [ ] Screenshots in dark and paper show each variant in its states, such as progress at 0%, 47% and finished
 
-### Issue: Move the existing modules to the slots
+### Issue: Move the existing modules to the slots (#82)
 Description: Make the search, current book and recent books modules ask for the divider and progress slots instead of drawing them. The recent books show only text today, so they gain the compact progress here. Also check the clock, favorites, app list and widget modules for the same problem. Both book modules show "read" in text instead of the percentage when the book is finished, which means 100% read or marked as finished in KOReader, also below 100%. Today a book marked as finished says "Finished" and one that is only at 100% says "100% read" (`progressText` in `ReadingContent.kt`). The 100% is the rounded percentage that the text shows today, so the text and the drawing never disagree. A book on hold below 100% keeps saying so after its percentage. The rule and the text live in the shared theme code, so every theme has them. Move the app bullet dot to the shared theme code, because it is content that looks the same in every theme, and the outline of the book covers for the same reason, also the empty one of a book without a cover. Add an architecture rule that fails when a module draws a line, border, background, shape, checkbox or progress by itself. Covers, app icons and widgets stay content of their modules.
 Specs: docs/ARCHITECTURE.md (Themes), docs/VERIFICATION.md (CI gates), AGENTS.md (Module rules)
 Depends on: Add the slots and their registry
@@ -113,7 +113,7 @@ Acceptance criteria:
 - [ ] A test proves that the rule catches a module that draws its own divider, checkbox or progress
 - [ ] Tests prove that the current book and the recent books change their progress when the theme names another variant, and that both show "read" and no percentage for a book at 100% and for one marked as finished at 80%, also to screen readers
 
-### Issue: Open and closed state in the module contract
+### Issue: Open and closed state in the module contract (#83)
 Description: Extend the module contract: every module gives its full content and a one-line text summary, and can say that it never closes or ask to start open. The request is part of the contract, so any module can make it. Add the page arrangement slot, which decides what each page shows, with "all open" as its first variant and today's behavior, which ignores that request. Write the summaries of the clock (the time), favorites (how many apps, or its quiet line) and search (its hint). The app list never closes. The widget and reading modules show only their name until the next issue. A closed module does not run its full content, and one that hides itself leaves no frame or gap.
 Specs: docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules)
 Depends on: Move the existing modules to the slots
@@ -123,7 +123,7 @@ Acceptance criteria:
 - [ ] A test proves that a closed module does not run its full content
 - [ ] A test module can ask to start open, and with "all open" nothing changes on the page
 
-### Issue: Closed state of the widget and reading modules
+### Issue: Closed state of the widget and reading modules (#84)
 Description: Write the summaries of the widget slot (the widget's name), the current book (title and percentage, or "read" when it is finished) and the recent books (how many, and the latest title). When one of them needs setup or has a problem, its summary is the same quiet line it shows when open. A closed widget stops listening for updates, and closed books decode no cover. The data sources must allow both: `WidgetSource` does not give the name of a chosen widget yet, only the names in the list to choose from, and `KoreaderBooksSource` always reads a book together with its cover. The current book asks to start open, through the module contract.
 Specs: docs/ARCHITECTURE.md (Module contract, Themes), docs/PRD.md (F7, F8, F10), AGENTS.md (Battery rules)
 Depends on: Open and closed state in the module contract
@@ -132,7 +132,7 @@ Acceptance criteria:
 - [ ] A test proves that a closed widget stops listening, and that opening it again shows the same widget
 - [ ] Tests prove that a closed book module decodes no cover, and that the current book is the only module that asks to start open
 
-### Issue: One open at a time
+### Issue: One open at a time (#85)
 Description: Add the second page arrangement: only one closable module is open and the others show one line with their name and summary. A page starts with the first module that asks to start open, wherever it is, or else with the first one that can close. Use only the module contract for this, with no special case for the book. The page returns to that start when Home is pressed or the launcher restarts. The app list is always shown in full and does not count as the open one. Nothing is animated, and the module that opens is brought into view. Closing the search clears its text. Swiping between pages and a long press for edit mode must still work on a closed module, and one that hides itself, such as favorites during a search, takes no line. Until the theme picker exists, show this arrangement in the debug-only theme preview.
 Specs: docs/ARCHITECTURE.md (Themes), docs/PRD.md (F3, F4), AGENTS.md (UI rules)
 Depends on: Closed state of the widget and reading modules
@@ -144,7 +144,7 @@ Acceptance criteria:
 
 ## Group B: built-in themes
 
-### Issue: Fresta parts
+### Issue: Fresta parts (#86)
 Description: Replace today's look with the Fresta variants for compact progress, checkbox, divider and page indicator, no module frame, and square corners everywhere, buttons included. Fresta is the default theme, so everyone gets this look after the update; the layout, favorites and settings stay as they are. The current book keeps today's full-size progress until the next issue, which puts it in the vertical line. Keep the round dots only if Reticula uses them.
 Specs: docs/ARCHITECTURE.md (Themes), docs/PRD.md (F5, F23)
 Depends on: Closed state of the widget and reading modules
@@ -153,7 +153,7 @@ Acceptance criteria:
 - [ ] Every page, the settings and edit mode are recorded again in Fresta, dark and paper, with square corners and no boxes around modules
 - [ ] On the emulator, updating over the previous version keeps pages, favorites and module settings
 
-### Issue: Fresta line and book progress
+### Issue: Fresta line and book progress (#87)
 Description: Add the Fresta page background: a thin vertical line on the left of every page. Beside the current book module this line is the full-size progress: bright from the top of the module down to the percentage, with a small minimum for a started book, the percentage in text and no horizontal line. For a finished book the whole line beside the module is bright and the text is "read". The line also has one bright segment beside the field being typed in or, in phase 3, the next event. Extend the slots so that a module gives its progress, or says which part of it matters now, without knowing how it is drawn. A theme that uses this progress without this page background is not valid and shows the default theme. The bright parts follow their module when the page scrolls and change without animation.
 Specs: docs/ARCHITECTURE.md (Themes), docs/PRD.md (F7), AGENTS.md (UI rules, Battery rules)
 Depends on: Fresta parts
@@ -163,7 +163,7 @@ Acceptance criteria:
 - [ ] On the emulator, the bright part stays beside its module when the page scrolls and with large text, and the line covers no text and no touch area
 - [ ] Screen readers read the book's percentage, or "read", once, and a test proves that this progress without its page background gives the default theme
 
-### Issue: Reticula
+### Issue: Reticula (#88)
 Description: Add the second built-in theme, all open, made of dots: full-size progress as a grid of 100 dots, compact progress as one row of 10 dots, dotted dividers, dot checkboxes and page dots. In both sizes, a started book has at least one dot and only a finished one has all of them. Corners are rounded and buttons are fully rounded. The dots are drawn in one piece, so a list with 10 books scrolls smoothly. Until the theme picker exists, show it in the debug-only theme preview. The calendar dots stay in the specification.
 Specs: docs/ARCHITECTURE.md (Themes), AGENTS.md (UI rules, Battery rules)
 Depends on: Fresta parts
@@ -173,7 +173,7 @@ Acceptance criteria:
 - [ ] Filled and empty dots can be told apart in dark and paper, checked by a contrast test of at least 3:1
 - [ ] Screen readers read the percentage, or "read", once, and never the dots one by one
 
-### Issue: Persiana slats
+### Issue: Persiana slats (#89)
 Description: Add the third built-in theme, which uses one open at a time, with every module as a full-width slat. Closed slats use the page background with a thin line between them, and the open slat has inverted colors for everything inside it, with square corners, including text, dividers and icons that follow the text color. Covers, app icons and widgets keep their own color rule. The app list keeps the page colors, because it never closes and would make the screen bright. Until the theme picker exists, show it in the debug-only theme preview.
 Specs: docs/ARCHITECTURE.md (Themes), docs/PRD.md (Non-functional requirements), AGENTS.md (UI rules)
 Depends on: One open at a time, Fresta parts
@@ -182,7 +182,7 @@ Acceptance criteria:
 - [ ] The contrast test covers the inverted colors, with text at 4.5:1 or more
 - [ ] On the emulator, every existing module is readable when open, including the search with the keyboard, a widget and each quiet line
 
-### Issue: Persiana parts
+### Issue: Persiana parts (#90)
 Description: Add the Persiana variants for progress (lines that get thick as the book is read), checkbox (a thin bar that becomes solid) and page indicator (a row of bars). They must also work inside the inverted open slat. The month cell and the week made of slats stay in the specification.
 Specs: docs/ARCHITECTURE.md (Themes), AGENTS.md (UI rules)
 Depends on: Persiana slats
@@ -193,7 +193,7 @@ Acceptance criteria:
 
 ## Group C: choosing a theme
 
-### Issue: Save the chosen theme
+### Issue: Save the chosen theme (#91)
 Description: Add the chosen theme to the saved layout, as version 3, with a fixture and a migration test. The saved dark or light choice keeps its name and values. A layout without a theme opens in Fresta. An unknown theme id shows Fresta and stays saved. A damaged theme value must not count as a damaged layout, because today that would reset every page: only the theme goes back to the default.
 Specs: docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules)
 Depends on: Fresta parts
@@ -202,7 +202,7 @@ Acceptance criteria:
 - [ ] Tests show that an unknown, empty or damaged theme value opens Fresta with every page intact
 - [ ] A test proves that changing the theme changes nothing else in the saved layout
 
-### Issue: Theme picker
+### Issue: Theme picker (#92)
 Description: Replace the theme choice in the launcher settings with a screen that shows a small preview of Fresta, Reticula and Persiana, plus the choice between dark and paper. The previews use fixed sample content and the real variants, never the user's books or apps, and follow the chosen dark or paper version. Persiana and paper each show the battery note. A tap applies the theme at once, including the status bar and window background. The app icon and splash do not change.
 Specs: docs/PRD.md (F5, F23, Non-functional requirements), docs/ARCHITECTURE.md (Themes), AGENTS.md (UI rules, Battery rules)
 Depends on: Fresta line and book progress, Reticula, Persiana parts, Save the chosen theme
