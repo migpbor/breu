@@ -1,8 +1,18 @@
 package dev.migpbor.breu.ui.theme
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -11,9 +21,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * How much of a book was read. It is full when the book counts as finished, by the same rule as [bookProgressText].
@@ -104,3 +116,47 @@ fun BreuPageBackground(modifier: Modifier = Modifier, content: @Composable () ->
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
         BreuTheme.slots.pageBackground.Background(content)
     }
+
+/** The ids of the [modules] of a page that show their full content. The others show a [BreuClosedLine]. */
+@Composable
+fun openModules(modules: List<ArrangedModule>): Set<String> {
+    val arrangement = BreuTheme.slots.pageArrangement
+    return remember(arrangement, modules) {
+        arrangement.open(modules) + modules.filter { it.neverCloses }.map { it.id }
+    }
+}
+
+/**
+ * A closed module, always in one line. Its top stays empty, as in every module, for the marks of a stack. Screen readers
+ * read it as one, with the whole [summary] also when it is cut.
+ */
+@Composable
+fun BreuClosedLine(name: String, summary: String?, modifier: Modifier = Modifier) = Box(
+    modifier =
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = LocalMinimumInteractiveComponentSize.current)
+            .padding(vertical = BreuTheme.spacing.small)
+            .semantics(mergeDescendants = true) {},
+    contentAlignment = Alignment.CenterStart
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+        Text(
+            text = name,
+            style = BreuTheme.typography.label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.alignByBaseline()
+        )
+        if (summary != null) {
+            Text(
+                text = summary,
+                style = BreuTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).alignByBaseline()
+            )
+        }
+    }
+}

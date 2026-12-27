@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,6 +21,7 @@ import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppIconSource
@@ -53,6 +55,23 @@ class FavoritesModule(
             DataResult.Missing -> QuietLine(stringResource(R.string.no_favorites), modifier)
             DataResult.Invalid -> QuietLine(stringResource(R.string.favorites_unreadable), modifier)
             is DataResult.Ok -> FavoriteRows(current.value, AppStyle.of(settings[AppStyle.setting]), modifier)
+        }
+    }
+
+    @Composable
+    override fun summary(settings: ModuleSettings): ModuleSummary {
+        val result by favorites.entries.collectAsStateWithLifecycle(initialValue = null)
+        return when (val current = result) {
+            null -> ModuleSummary.NameOnly
+
+            DataResult.Missing -> ModuleSummary.Line(stringResource(R.string.no_favorites))
+
+            DataResult.Invalid -> ModuleSummary.Line(stringResource(R.string.favorites_unreadable))
+
+            is DataResult.Ok -> {
+                val count = remember(current.value) { current.value.countApps() }
+                ModuleSummary.Line(pluralStringResource(R.plurals.favorite_apps, count, count))
+            }
         }
     }
 
@@ -118,3 +137,11 @@ class FavoritesModule(
         }
     }
 }
+
+/** Also the ones in folders. An app can be in many places and counts once. */
+private fun List<Favorite>.countApps(): Int = flatMap {
+    when (it) {
+        is Favorite.Pinned -> listOf(it.app)
+        is Favorite.Folder -> it.apps
+    }
+}.distinct().size

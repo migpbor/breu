@@ -109,3 +109,10 @@ internal object PlainPageBackground : PageBackgroundVariant {
     @Composable
     override fun Background(content: @Composable () -> Unit) = content()
 }
+
+/** Shows the full content of every module, so it ignores the ones that ask to start open. */
+internal object AllOpen : PageArrangementVariant {
+    override val id = "all_open"
+
+    override fun open(modules: List<ArrangedModule>): Set<String> = modules.map { it.id }.toSet()
+}

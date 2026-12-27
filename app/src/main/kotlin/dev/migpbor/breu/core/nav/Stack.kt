@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -60,9 +62,11 @@ internal class Stacks(private val onShow: (instanceId: String) -> Unit) {
  * The visible module of a stack, drawn by [content], with small marks of its position above it. The other modules are
  * not composed, so they read nothing. It takes its whole place, also when the module hides itself, so that the user can
  * always go on to the next one.
+ *
+ * @param open whether the visible module shows its full content. A closed one takes only the height of its line.
  */
 @Composable
-internal fun Stack(cell: GridCell, stacks: Stacks, content: @Composable (PlacedModule) -> Unit) {
+internal fun Stack(cell: GridCell, stacks: Stacks, open: Boolean, content: @Composable (PlacedModule) -> Unit) {
     val shown = stacks.shownIn(cell)
     val index = cell.modules.indexOf(shown)
     val states = rememberSaveableStateHolder()
@@ -76,8 +80,10 @@ internal fun Stack(cell: GridCell, stacks: Stacks, content: @Composable (PlacedM
     val actions = listOf(R.string.next_module to 1, R.string.previous_module to -1)
         .filter { (_, step) -> index + step in cell.modules.indices }
         .map { (label, step) -> CustomAccessibilityAction(stringResource(label)) { stacks.step(currentCell, step) } }
+    val closedHeight = LocalMinimumInteractiveComponentSize.current
+    val size = if (open) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = closedHeight)
     Box(
-        Modifier.fillMaxSize().pointerInput(stacks) {
+        size.pointerInput(stacks) {
             awaitEachGesture {
                 stacks.touch(awaitFirstDown(requireUnconsumed = false).id) { stacks.step(currentCell, it) }
             }

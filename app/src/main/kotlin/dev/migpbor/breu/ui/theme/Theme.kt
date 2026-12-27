@@ -97,5 +97,6 @@ data class SlotIds(
     val divider: String,
     val pageIndicator: String,
     val moduleFrame: String,
-    val pageBackground: String
+    val pageBackground: String,
+    val pageArrangement: String
 )

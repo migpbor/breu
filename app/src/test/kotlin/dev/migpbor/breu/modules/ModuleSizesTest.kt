@@ -70,7 +70,9 @@ import dev.migpbor.breu.modules.reading.RecentBooksModule
 import dev.migpbor.breu.modules.tips.GestureTipsModule
 import dev.migpbor.breu.modules.widget.FakeWidgetHost
 import dev.migpbor.breu.modules.widget.WidgetModule
+import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDateTime
@@ -108,6 +110,7 @@ class ModuleSizesTest {
     private var setups = mutableListOf<String>()
     private var time = LocalDateTime.of(2026, 9, 30, 21, 41)
     private var modules by mutableStateOf(emptyList<ModuleInstance>())
+    private var closed by mutableStateOf(false)
 
     @Before
     fun setUp() {
@@ -217,7 +220,11 @@ class ModuleSizesTest {
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "$hours")
         compose.setContent {
             val pages = listOf(Page("1", modules = modules), Page("2"))
-            BreuTheme(darkTheme = theme == "dark") {
+            BreuTheme(
+                darkTheme = theme == "dark",
+                theme = if (closed) AllClosed.theme else DefaultTheme,
+                registry = AllClosed.registry
+            ) {
                 NavigationHost(Layout(pages = pages), registry, null, {}, {}, {}, {})
             }
         }
@@ -440,6 +447,24 @@ class ModuleSizesTest {
 
     @Test
     fun gestureTipsLight() = captureTips("light")
+
+    private fun captureClosedTips(theme: String) {
+        closed = true
+        show(theme)
+        place("gesture_tips" to null)
+        compose.onNodeWithText("Swipe up to search your apps.").assertIsDisplayed()
+        compose.captureScreen("gesture_tips_closed_$theme")
+        Gesture.entries.forEach(tips::done)
+        compose.waitForIdle()
+        // Hidden for good, also while closed.
+        assertEquals(emptyList<ShownText>(), texts())
+    }
+
+    @Test
+    fun closedGestureTipsDark() = captureClosedTips("dark")
+
+    @Test
+    fun closedGestureTipsLight() = captureClosedTips("light")
 
     @Test
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)

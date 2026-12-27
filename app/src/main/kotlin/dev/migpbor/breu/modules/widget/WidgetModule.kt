@@ -29,6 +29,7 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.SetupAnswer
@@ -111,6 +112,9 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
             DataResult.Invalid -> QuietLine(stringResource(R.string.widget_unreadable), modifier)
         }
     }
+
+    @Composable
+    override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
 
     companion object {
         /** Has battery impact because color costs more on an OLED screen. */

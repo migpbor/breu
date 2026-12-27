@@ -17,6 +17,7 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.SetupAnswer
@@ -88,6 +89,9 @@ class SlotModule(private val picker: SystemScreen = screen(PICK)) : BreuModule {
     }
 
     @Composable
+    override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
+
+    @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
         val chosen = settings[choice]
         if (chosen == null) SetupLine(LINE, modifier) else Text("Slot: $chosen", modifier)
@@ -134,6 +138,9 @@ class SharedModule : BreuModule {
     override suspend fun onRemoved(settings: ModuleSettings) {
         removals++
     }
+
+    @Composable
+    override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) =

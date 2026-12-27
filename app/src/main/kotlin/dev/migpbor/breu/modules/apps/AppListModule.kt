@@ -9,6 +9,7 @@ import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
@@ -26,6 +27,7 @@ class AppListModule(
     override val settings = listOf(AppStyle.setting)
     override val sizes = ModuleSizes(ModuleSize(3, ModuleWidth.Half), default = ModuleSize(3), fillsPage = true)
     override val permissions = emptySet<String>()
+    override val neverCloses = true
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
@@ -37,4 +39,8 @@ class AppListModule(
             modifier = modifier.fillMaxHeight()
         )
     }
+
+    /** Never shown, because the list never closes. */
+    @Composable
+    override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
 }

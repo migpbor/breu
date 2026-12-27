@@ -31,13 +31,13 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 
 Every feature on screen is a module. A module declares an id, a display name, a one-line description, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), an optional battery note for a module that can raise battery use whatever its settings are, the permissions it needs, its minimum and default size, optionally the smallest space that the content of one instance needs, and its two states, open and closed.
 
-**Open and closed.** The page arrangement of the theme decides which modules are open, and the module only provides both states:
+**Open and closed.** The page arrangement of the theme decides which modules are open, and the module only provides both states, `Content` and `summary`:
 
 - **Open.** Its full content, a Composable drawn inside the space its page gives.
 - **Closed.** A one-line summary, as text only. The theme draws the line, with the module’s name, and the full content does not run. A module that needs setup or has a problem gives the same quiet line it shows when open.
-- **Never closes.** A module may say so. Only the app list does.
-- **Request to start open.** Any module may ask to start open. Only the current book does for now. An arrangement that shows every module open ignores the request.
-- **Hidden.** A module that hides itself leaves no frame, line or gap, open or closed.
+- **Never closes.** A module may say so (`neverCloses`). Only the app list does.
+- **Request to start open.** Any module may ask to start open (`asksToStartOpen`). Only the current book does for now. An arrangement that shows every module open ignores the request.
+- **Hidden.** A module that hides itself leaves no frame, line or gap, open or closed. Closed, its summary is `ModuleSummary.Hidden`.
 
 A module asks the theme’s slots for its dividers, checkboxes and progress and never draws them itself, as described in Themes.
 
@@ -78,7 +78,7 @@ The layout is a serializable tree, layout → pages or tabs → module instances
 
 A page is exactly one screen and never scrolls. It has 10 rows of the same height, with a gap of 16 dp between them, which always fill the area that the system bars and the dots or tabs leave.
 
-- **Size.** A module instance has a height in rows and a full or half width (`ModuleSize`). Two of half width in a row share a line, which is as tall as the taller one. A module that hides itself takes no rows. The page cuts what is taller than its place.
+- **Size.** A module instance has a height in rows and a full or half width (`ModuleSize`). Two of half width in a row share a line, which is as tall as the taller one. A module that hides itself takes no rows, and a line of the grid where every module is closed is only as tall as its text. The page cuts what is taller than its place.
 - **Declared sizes.** Each type of module declares a minimum and a default size (`ModuleSizes`), and half width only when it works there. A minimum counts on rows of at least 50 dp, times the text size of the user. The app list fills its page: until it is given a size, none is saved and it takes every row that is left.
 - **Using the space.** Content follows the size of the module, and starts at its left edge and 8 dp below its top, so that edges line up. The digits of the clock are as large as its width and height allow. The cover of the current book grows with the module up to 160 x 240 dp, the size that is cached, and its text is beside it. A recent book is as tall as its cover while its author and progress fit in one line. Favorites have two columns where a name fits in each; at the smallest size, styles with icons show only the icons. `textScale` tells how much more room large text needs.
 - **Fitting.** `Layout.fitted` runs on every read and every save, so a saved page never has more than 10 rows. Modules first shrink, the tallest one first and never below their minimum. The ones that still do not fit move, in order, to a new page right after. It is also the migration to version 3: a module without a size gets its default, and the small, medium and large heights that a widget had become 2, 3 and 5 rows. A module that this version does not know keeps its place and takes no rows.
@@ -97,7 +97,7 @@ Issues #80 to #92 build this section, in the order of `plans/themes.md`. No them
 
 **Data.** An id, a name (a built-in theme takes its own from the string resources), the tokens (gray levels for dark and for paper, corner shapes for buttons and for the rest, spacing, type sizes and weights) and one variant id per slot. The built-in themes are serializable values in the app, so nothing extra is read at start. A theme is valid when every color is gray, text has at least 4.5:1, marks have at least 3:1, sizes are within limits, every variant id is registered and the variants work together: Fresta's progress needs Fresta's page background, which draws it. Otherwise the whole theme is replaced by Fresta, never mixed with it. An unknown theme id shows Fresta but stays saved.
 
-**Slots.** Progress, checkbox, divider, page indicator, calendar day marker, module frame, page background and page arrangement. The registry holds the variants of each slot. The calendar day slot joins the code in phase 3. A variant (`SlotVariant`) only draws. Modules and screens call the shared functions, such as `BreuDivider`, `BreuCheckbox` and `BreuProgress`, which find the variant of the current theme and describe the part to screen readers, so the description is the same in every variant. A new variant is an object added to `BuiltInSlots`, and a theme names it by its id in `SlotIds`.
+**Slots.** Progress, checkbox, divider, page indicator, calendar day marker, module frame, page background and page arrangement. The registry holds the variants of each slot. The calendar day slot joins the code in phase 3. A variant (`SlotVariant`) only draws. Modules and screens call the shared functions, such as `BreuDivider`, `BreuCheckbox` and `BreuProgress`, which find the variant of the current theme and describe the part to screen readers, so the description is the same in every variant. A new variant is an object added to `BuiltInSlots`, and a theme names it by its id in `SlotIds`. The page arrangement draws nothing: it gets the modules of a page (`ArrangedModule`), with the visible one of each stack, and gives the ids of the open ones. `PageContent` draws the others with `BreuClosedLine`.
 
 | Slot | Fresta | Reticula | Persiana |
 | --- | --- | --- | --- |

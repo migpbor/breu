@@ -60,6 +60,7 @@ import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
@@ -97,6 +98,9 @@ class NavigationHostTest {
         override val settings = emptyList<Setting<*>>()
         override val sizes = ModuleSizes(minimum, default = ModuleSize(minimum.rows), fillsPage)
         override val permissions = emptySet<String>()
+
+        @Composable
+        override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
 
         @Composable
         override fun Content(settings: ModuleSettings, modifier: Modifier) = content(modifier)

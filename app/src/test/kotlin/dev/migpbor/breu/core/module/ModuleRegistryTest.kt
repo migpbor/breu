@@ -16,6 +16,9 @@ class ModuleRegistryTest {
         override val permissions = emptySet<String>()
 
         @Composable
+        override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
+
+        @Composable
         override fun Content(settings: ModuleSettings, modifier: Modifier) = Unit
     }
 

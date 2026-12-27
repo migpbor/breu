@@ -1,12 +1,13 @@
 package dev.migpbor.breu.ui.theme
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 
 /**
- * One way to draw a part of the interface. A variant only draws: what a screen reader says comes from the function that
- * modules and screens call, such as [BreuProgress], so it is the same in every variant.
+ * One way to draw a part of the interface, or to arrange a page. A variant only draws: what a screen reader says comes
+ * from the function that modules and screens call, such as [BreuProgress], so it is the same in every variant.
  */
 @Stable
 sealed interface SlotVariant {
@@ -65,6 +66,18 @@ interface PageBackgroundVariant : SlotVariant {
     fun Background(content: @Composable () -> Unit)
 }
 
+/** What a page arrangement knows about a module, or about the visible one of a stack. */
+@Immutable
+data class ArrangedModule(val id: String, val neverCloses: Boolean, val asksToStartOpen: Boolean)
+
+interface PageArrangementVariant : SlotVariant {
+    /**
+     * The ids of the open modules among [modules], which are all the ones of a page, from top to bottom. One that never
+     * closes is open whatever this gives.
+     */
+    fun open(modules: List<ArrangedModule>): Set<String>
+}
+
 /** The variant of each slot that a theme draws with. */
 @Stable
 data class SlotVariants(
@@ -73,7 +86,8 @@ data class SlotVariants(
     val divider: DividerVariant,
     val pageIndicator: PageIndicatorVariant,
     val moduleFrame: ModuleFrameVariant,
-    val pageBackground: PageBackgroundVariant
+    val pageBackground: PageBackgroundVariant,
+    val pageArrangement: PageArrangementVariant
 )
 
 /** The variants that a theme can choose from. */
@@ -84,7 +98,8 @@ data class SlotRegistry(
     val divider: List<DividerVariant>,
     val pageIndicator: List<PageIndicatorVariant>,
     val moduleFrame: List<ModuleFrameVariant>,
-    val pageBackground: List<PageBackgroundVariant>
+    val pageBackground: List<PageBackgroundVariant>,
+    val pageArrangement: List<PageArrangementVariant>
 ) {
     /** Null when any of [ids] is not registered in its slot. */
     fun find(ids: SlotIds): SlotVariants? {
@@ -94,7 +109,8 @@ data class SlotRegistry(
             divider = divider.withId(ids.divider) ?: return null,
             pageIndicator = pageIndicator.withId(ids.pageIndicator) ?: return null,
             moduleFrame = moduleFrame.withId(ids.moduleFrame) ?: return null,
-            pageBackground = pageBackground.withId(ids.pageBackground) ?: return null
+            pageBackground = pageBackground.withId(ids.pageBackground) ?: return null,
+            pageArrangement = pageArrangement.withId(ids.pageArrangement) ?: return null
         )
     }
 
@@ -109,5 +125,6 @@ val BuiltInSlots =
         divider = listOf(LineDivider),
         pageIndicator = listOf(DotsPageIndicator),
         moduleFrame = listOf(NoModuleFrame),
-        pageBackground = listOf(PlainPageBackground)
+        pageBackground = listOf(PlainPageBackground),
+        pageArrangement = listOf(AllOpen)
     )

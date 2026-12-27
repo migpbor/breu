@@ -26,6 +26,7 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.data.folders.FoldersSource
@@ -68,6 +69,9 @@ class RecentBooksModule(
             Books(recent, coverPolicy(inColor = settings[coverColor]), onOpen, modifier)
         }
     }
+
+    @Composable
+    override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
 
     companion object {
         val count = Setting.Choice(

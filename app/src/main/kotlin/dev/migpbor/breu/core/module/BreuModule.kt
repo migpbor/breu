@@ -23,6 +23,14 @@ interface BreuModule {
     val canBeAdded: Boolean
         get() = true
 
+    /** Whether every page arrangement shows its full content, as for a list of apps that the user must always reach. */
+    val neverCloses: Boolean
+        get() = false
+
+    /** Asks to be open when its page is first shown. A page arrangement that shows every module open ignores it. */
+    val asksToStartOpen: Boolean
+        get() = false
+
     /** How small the module can be on its page, and how large it starts. */
     val sizes: ModuleSizes
 
@@ -68,10 +76,29 @@ interface BreuModule {
     /**
      * Renders the module inside the space its page gives, which has the size of the instance. The page does not scroll
      * and cuts what is taller, so the module must work at its minimum size and at larger ones. While it needs its setup,
-     * it shows a [SetupLine].
+     * it shows a [SetupLine]. It does not run while the module is closed.
      */
     @Composable
     fun Content(settings: ModuleSettings, modifier: Modifier)
+
+    /**
+     * What the module says in one line while it is closed. The theme draws the line, with the [name] of the module. It
+     * only runs then, so it must not read more than it needs. A module that needs its setup or has a problem gives the
+     * same quiet line that its [Content] shows.
+     */
+    @Composable
+    fun summary(settings: ModuleSettings): ModuleSummary
+}
+
+/** The closed state of a module. */
+sealed interface ModuleSummary {
+    /** The module hides itself, so it leaves no line and no gap. */
+    data object Hidden : ModuleSummary
+
+    /** There is nothing to add to the name, also while the module still reads its data. */
+    data object NameOnly : ModuleSummary
+
+    data class Line(val text: String) : ModuleSummary
 }
 
 /** Whether the user can change more than the size and the place of the module. */
