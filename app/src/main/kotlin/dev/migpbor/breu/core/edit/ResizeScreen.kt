@@ -304,7 +304,7 @@ private fun Handle(onDrag: (Float) -> Unit, onDrop: () -> Unit, modifier: Modifi
         painter = painterResource(R.drawable.ic_drag_handle),
         contentDescription = null,
         tint = colors.background,
-        modifier = Modifier.background(colors.onBackground)
+        modifier = Modifier.background(colors.onBackground, BreuTheme.shapes.other)
     )
 }
 

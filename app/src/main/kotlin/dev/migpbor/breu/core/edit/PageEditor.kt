@@ -160,7 +160,11 @@ private fun EditedRow(
         onRemove = onRemove,
         clickLabel = stringResource(R.string.open_module_settings),
         onClick = onOpen,
-        modifier = modifier.background(if (dragged) colors.surfaceContainerHigh else Color.Transparent)
+        modifier =
+            modifier.background(
+                color = if (dragged) colors.surfaceContainerHigh else Color.Transparent,
+                shape = BreuTheme.shapes.other
+            )
     ) {
         Box(
             modifier =
