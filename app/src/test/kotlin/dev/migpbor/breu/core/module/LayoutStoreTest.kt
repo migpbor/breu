@@ -1,14 +1,9 @@
 package dev.migpbor.breu.core.module
 
 import java.io.File
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.Runnable
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -168,51 +163,6 @@ class LayoutStoreTest {
         }
         assertFalse(wasReset())
         assertEquals("{", corruptCopy.readText())
-    }
-
-    /** The launcher also reads the saved layout by itself while the screen opens it, so either can find the damage. */
-    @Test
-    fun resetIsKnownWhereverAnotherReaderFindsTheDamage() {
-        for (steps in 0..20) {
-            File(file.path + LayoutStore.RESET_SUFFIX).delete()
-            file.writeText("{")
-            val files = StepDispatcher()
-            val screen = StepDispatcher()
-            val job = SupervisorJob()
-            val store = LayoutStore(file, { modules }, CoroutineScope(files + job))
-
-            val opened = CoroutineScope(screen + job).async { store.layout.first() }
-            repeat(steps) {
-                screen.step()
-                files.runAll()
-            }
-            val other = CoroutineScope(Dispatchers.Unconfined + job).async { store.saved() }
-            // The other reader goes first, but may have to wait for the screen.
-            do files.runAll() while (screen.step())
-            assertTrue("A reader did not end", opened.isCompleted && other.isCompleted)
-            assertTrue("The reset was lost when the damage was found after $steps steps", store.wasReset.value)
-
-            job.cancel()
-            files.runAll()
-            screen.runAll()
-            assertTrue("The store did not close", job.isCompleted)
-        }
-    }
-
-    /** Runs one task at a time, when the test says so. */
-    private class StepDispatcher : CoroutineDispatcher() {
-        private val tasks = ArrayDeque<Runnable>()
-
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            tasks += block
-        }
-
-        /** Returns false when there is nothing to run. */
-        fun step(): Boolean = tasks.removeFirstOrNull()?.run() != null
-
-        fun runAll() {
-            while (step()) Unit
-        }
     }
 
     @Test

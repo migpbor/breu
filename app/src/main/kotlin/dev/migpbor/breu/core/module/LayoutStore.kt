@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.withContext
 
 /**
@@ -63,13 +62,11 @@ class LayoutStore(
     /** The saved layout and every later change. If the file cannot be read, only the default layout. */
     val layout: Flow<Layout> =
         dataStore.data
-            .withIndex()
-            .map { (index, saved) ->
-                // Only now, because until the file is read, another reader may find that it is damaged.
-                if (index == 0) readResetMarker()
-                ready(saved)
+            .map(::ready)
+            .onStart {
+                saveFirst()
+                readResetMarker()
             }
-            .onStart { saveFirst() }
             .catch {
                 if (it !is IOException) throw it
                 mutableWasReset.value = true
