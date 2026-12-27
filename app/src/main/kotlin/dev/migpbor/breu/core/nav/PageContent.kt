@@ -34,6 +34,7 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.LocalPressMenu
+import dev.migpbor.breu.core.module.LocalSetupAsked
 import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleWidth
@@ -107,6 +108,10 @@ internal fun PageContent(
                         val content = @Composable { (instance, module): PlacedModule ->
                             CompositionLocalProvider(
                                 LocalStartSetup provides { onSetUp(instance) },
+                                LocalSetupAsked provides cells.takeWhile { it.id != cell.id }.any {
+                                    val shared = module.setup?.sharedId
+                                    shared != null && stacks.shownIn(it).module.setup?.sharedId == shared
+                                },
                                 // Always the same one, because a new one would draw the whole module again.
                                 LocalPressMenu provides remember(menuOf, instance.id) { menuOf(instance) }
                             ) {

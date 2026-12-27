@@ -1,0 +1,72 @@
+package dev.migpbor.breu.modules.tips
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LocalPressMenu
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.tips.Gesture
+import dev.migpbor.breu.data.tips.GestureTipsSource
+import dev.migpbor.breu.ui.theme.BreuTheme
+
+/**
+ * One quiet line about one gesture at a time. Making the gesture, or a tap on the line, goes on to the next one, and
+ * after the last one the module hides itself for good.
+ */
+class GestureTipsModule(private val tips: GestureTipsSource) : BreuModule {
+    override val id = "gesture_tips"
+    override val name = R.string.gesture_tips
+    override val description = R.string.gesture_tips_description
+    override val settings = emptyList<Setting<*>>()
+    override val sizes = ModuleSizes(minimum = ModuleSize(1), default = ModuleSize(1))
+    override val permissions = emptySet<String>()
+
+    /** Someone who already knows the gestures would add a module that shows nothing. */
+    override val canBeAdded = false
+
+    @Composable
+    override fun Content(settings: ModuleSettings, modifier: Modifier) {
+        val next by tips.next.collectAsStateWithLifecycle(initialValue = null)
+        val gesture = (next as? DataResult.Ok)?.value ?: return
+        Box(
+            modifier =
+                modifier
+                    .combinedClickable(
+                        onClickLabel = stringResource(R.string.dismiss_tip),
+                        onLongClickLabel = stringResource(R.string.open_menu),
+                        onLongClick = LocalPressMenu.current::open,
+                        onClick = { tips.done(gesture) }
+                    ).minimumInteractiveComponentSize(),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = stringResource(gesture.tip),
+                style = BreuTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@get:StringRes
+private val Gesture.tip: Int
+    get() = when (this) {
+        Gesture.Search -> R.string.tip_search
+        Gesture.Index -> R.string.tip_index
+        Gesture.LongPress -> R.string.tip_long_press
+    }

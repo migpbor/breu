@@ -30,6 +30,13 @@ interface ModuleSetup {
     val savesAtOnce: Boolean
         get() = false
 
+    /**
+     * The same in the modules whose setups save one shared answer. On a page only the first of them asks for it: the
+     * others see [LocalSetupAsked] and hide.
+     */
+    val sharedId: String?
+        get() = null
+
     /** Whether to start right after the user adds the module. False when a shared answer already exists. */
     suspend fun startsWhenAdded(): Boolean = true
 

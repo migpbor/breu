@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.edit.EditScreen
-import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.SystemScreen
@@ -48,12 +48,12 @@ class SetupScreenshotTest {
             SetupState(registry, scope, openScreen = { _: SystemScreen -> false }, change = { _, _ -> })
         }
         BreuTheme(darkTheme = theme == "dark") {
-            val placed = setup.moduleIn(DefaultLayout)
+            val placed = setup.moduleIn(EarlierDefaultLayout)
             when {
                 placed != null -> SetupScreen(placed, setup, saveFailures)
 
                 editing -> EditScreen(
-                    layout = DefaultLayout,
+                    layout = EarlierDefaultLayout,
                     registry = registry,
                     pageId = null,
                     saveFailures = 0,
@@ -66,7 +66,15 @@ class SetupScreenshotTest {
                     onClose = {}
                 )
 
-                else -> NavigationHost(DefaultLayout, registry, null, {}, {}, onSetUp = setup::start, onSearch = {})
+                else -> NavigationHost(
+                    layout = EarlierDefaultLayout,
+                    registry = registry,
+                    pageId = null,
+                    onPageChange = {},
+                    onEdit = {},
+                    onSetUp = setup::start,
+                    onSearch = {}
+                )
             }
         }
     }

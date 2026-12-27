@@ -1,5 +1,6 @@
 package dev.migpbor.breu.ui.settings
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,11 +42,12 @@ internal fun ScreenFrame(saveFailures: Int, modifier: Modifier = Modifier, conte
 
 /** The scrolling part of a [ScreenFrame]. */
 @Composable
-internal fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) = Column(
-    modifier = Modifier.verticalScroll(rememberScrollState()).padding(Spacing.large),
-    verticalArrangement = Arrangement.spacedBy(Spacing.large),
-    content = content
-)
+internal fun ScreenColumn(scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) =
+    Column(
+        modifier = Modifier.verticalScroll(scroll).padding(Spacing.large),
+        verticalArrangement = Arrangement.spacedBy(Spacing.large),
+        content = content
+    )
 
 /**
  * Compose tells screen readers about a live region only when something changes inside one that is already on screen. So

@@ -140,7 +140,8 @@ class AppModulesTest {
             WidgetSource(context, UiTestSources.dispatcher),
             app.foldersSource,
             app.koreaderBooksSource,
-            KoreaderApp(context)
+            KoreaderApp(context),
+            app.gestureTipsSource
         )
     }
 

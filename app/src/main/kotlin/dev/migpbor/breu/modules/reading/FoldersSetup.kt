@@ -44,6 +44,8 @@ import kotlinx.serialization.json.Json
 class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
     override val name = R.string.reading_folders
 
+    override val sharedId = "reading_folders"
+
     override suspend fun startsWhenAdded() = folders.chosen.first() !is DataResult.Ok
 
     @Composable

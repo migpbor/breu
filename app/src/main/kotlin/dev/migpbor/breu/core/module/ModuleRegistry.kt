@@ -7,17 +7,22 @@ import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AppListModule
 import dev.migpbor.breu.modules.apps.FavoritesModule
 import dev.migpbor.breu.modules.clock.ClockModule
 import dev.migpbor.breu.modules.reading.CurrentBookModule
 import dev.migpbor.breu.modules.reading.RecentBooksModule
+import dev.migpbor.breu.modules.tips.GestureTipsModule
 import dev.migpbor.breu.modules.widget.WidgetModule
 
 /** The modules this version of the app knows. */
 class ModuleRegistry(val modules: List<BreuModule>) {
     private val byId = modules.associateBy { it.id }
+
+    /** The ones that the user can add to a page. */
+    val addable: List<BreuModule> = modules.filter { it.canBeAdded }
 
     init {
         require(byId.size == modules.size) { "Two modules have the same id" }
@@ -43,7 +48,8 @@ fun appModules(
     widgets: WidgetSource,
     folders: FoldersSource,
     books: KoreaderBooksSource,
-    koreader: KoreaderApp
+    koreader: KoreaderApp,
+    tips: GestureTipsSource
 ): ModuleRegistry = ModuleRegistry(
     listOf(
         FavoritesModule(apps, icons, favorites),
@@ -51,6 +57,7 @@ fun appModules(
         ClockModule(clock),
         CurrentBookModule(folders, books, koreader),
         RecentBooksModule(folders, books, koreader),
-        WidgetModule(widgets)
+        WidgetModule(widgets),
+        GestureTipsModule(tips)
     )
 )

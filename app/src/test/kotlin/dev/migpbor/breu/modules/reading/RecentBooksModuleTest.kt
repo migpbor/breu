@@ -445,8 +445,8 @@ class RecentBooksModuleTest {
     }
 
     @Test
-    fun theModuleIsOffByDefaultAndItsColorSettingHasTheBatteryNote() {
-        assertTrue(DefaultLayout.pages.flatMap { it.modules }.none { it.moduleId == module.id })
+    fun theDefaultLayoutHoldsTheModuleAndItsColorSettingHasTheBatteryNote() {
+        assertTrue(DefaultLayout.pages.first().modules.any { it.moduleId == module.id })
         val instance = ModuleInstance("books", module.id)
         compose.setContent {
             BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, {}, null, onChange = {}) } }

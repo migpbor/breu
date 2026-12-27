@@ -52,7 +52,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.module.BreuModule
-import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
@@ -126,7 +126,7 @@ class NavigationHostTest {
     )
 
     /** With an app list, which fills its page and scrolls. */
-    private val threePages = DefaultLayout.adding("apps", ModuleIds.APP_LIST)
+    private val threePages = EarlierDefaultLayout.adding("apps", ModuleIds.APP_LIST)
     private var layout by mutableStateOf(threePages)
     private var pageId by mutableStateOf<String?>(null)
     private var edits = 0

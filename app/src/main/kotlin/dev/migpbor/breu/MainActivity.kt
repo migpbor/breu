@@ -24,17 +24,22 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.migpbor.breu.core.edit.EditScreen
+import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.LayoutEditor
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.core.module.isDefault
+import dev.migpbor.breu.core.module.restoringDefault
 import dev.migpbor.breu.core.module.showing
+import dev.migpbor.breu.core.module.undoingRestore
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.core.nav.PressMenuHost
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
+import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.SettingsScreen
@@ -50,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private val search by lazy { (application as BreuApplication).appSearch }
     private val index by lazy { (application as BreuApplication).alphabetIndex }
     private val suggestedApps by lazy { (application as BreuApplication).suggestedAppsSource }
+    private val tips by lazy { (application as BreuApplication).gestureTipsSource }
     private val webSearch by lazy { (application as BreuApplication).webSearchSource }
     private val setup by lazy {
         SetupState(modules, saveScope, openScreen = { it.open(this, SETUP_REQUEST) }, change = ::save)
@@ -92,6 +98,8 @@ class MainActivity : ComponentActivity() {
                 layoutStore.layout.collect {
                     if (it.theme != layout?.theme) showTheme(it.theme)
                     home.keepPageIn(it)
+                    // Without the letters there is nothing to show about them.
+                    if (it.index == IndexEdge.Off) tips.done(Gesture.Index)
                     layout = it
                 }
             }
@@ -135,7 +143,11 @@ class MainActivity : ComponentActivity() {
                     searchesWeb = searchesWeb,
                     canSearchWeb = canSearchWeb,
                     onSearchWebChange = { on -> saveChoice { webSearch.setEnabled(on) } },
-                    onOpenSearch = home::openSearch
+                    onOpenSearch = home::openSearch,
+                    isDefaultLayout = layout.isDefault(),
+                    onRestoreLayout = { change(Layout::restoringDefault) },
+                    canUndoRestore = layout.previous != null,
+                    onUndoRestore = { change(Layout::undoingRestore) }
                 )
             }
 
@@ -175,7 +187,10 @@ class MainActivity : ComponentActivity() {
                         navigation = layout.navigation,
                         style = AppStyle.chosenIn(layout),
                         open = home.indexOpen,
-                        onOpen = home::openIndex
+                        onOpen = {
+                            home.openIndex()
+                            tips.done(Gesture.Index)
+                        }
                     ) { strip ->
                         states.SaveableStateProvider(PAGES_KEY) {
                             NavigationHost(
@@ -185,11 +200,15 @@ class MainActivity : ComponentActivity() {
                                 onPageChange = { home.pageId = it },
                                 onEdit = { edit(layout) },
                                 onSetUp = ::startSetup,
-                                onSearch = home::openSearch,
+                                onSearch = {
+                                    home.openSearch()
+                                    tips.done(Gesture.Search)
+                                },
                                 strip = strip,
                                 onShow = { id -> change({ it.showing(id) }) },
                                 onConfigure = { id -> edit(layout, moduleId = id) },
-                                onOpenSettings = ::openSettings
+                                onOpenSettings = ::openSettings,
+                                onMenuOpen = { tips.done(Gesture.LongPress) }
                             )
                         }
                     }

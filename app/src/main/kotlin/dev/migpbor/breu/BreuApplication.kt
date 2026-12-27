@@ -2,6 +2,8 @@ package dev.migpbor.breu
 
 import android.app.Application
 import android.os.Environment
+import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.LayoutStore
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.appModules
@@ -15,9 +17,11 @@ import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.search.WebSearchSource
+import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AlphabetIndex
 import dev.migpbor.breu.modules.apps.AppSearch
+import dev.migpbor.breu.platform.wasUsedBeforeUpdate
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +39,13 @@ open class BreuApplication : Application() {
     val saveScope by lazy { MainScope() }
 
     /** Lives here because a file can only have one store per process. */
-    val layoutStore by lazy { LayoutStore(File(filesDir, "layout.json"), { modules }) }
+    val layoutStore by lazy {
+        LayoutStore(
+            File(filesDir, "layout.json"),
+            { modules },
+            first = { if (wasUsedBeforeUpdate()) EarlierDefaultLayout else DefaultLayout }
+        )
+    }
 
     /** Lives here so that every module shares the same list. */
     val appsSource by lazy { AppsSource(this, sourceScope) }
@@ -53,6 +63,9 @@ open class BreuApplication : Application() {
 
     /** Lives here because a file can only have one store per process. */
     val webSearchSource by lazy { WebSearchSource(this, File(filesDir, "web_search.json"), sourceScope) }
+
+    /** Lives here because a file can only have one store per process. */
+    val gestureTipsSource by lazy { GestureTipsSource(File(filesDir, "gesture_tips.json"), sourceScope) }
 
     /** Lives here so that turning the phone keeps what was typed. */
     val appSearch by lazy {
@@ -82,7 +95,8 @@ open class BreuApplication : Application() {
             widgets = WidgetSource(this, sourceDispatcher),
             folders = foldersSource,
             books = koreaderBooksSource,
-            koreader = KoreaderApp(this)
+            koreader = KoreaderApp(this),
+            tips = gestureTipsSource
         )
     }
 }

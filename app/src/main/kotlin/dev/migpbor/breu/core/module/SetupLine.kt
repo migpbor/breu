@@ -17,6 +17,9 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 /** Starts the setup of the module instance being drawn. The page provides it. */
 internal val LocalStartSetup = staticCompositionLocalOf<() -> Unit> { {} }
 
+/** Whether a module before this one on the same screen has a setup with the same [ModuleSetup.sharedId]. */
+internal val LocalSetupAsked = staticCompositionLocalOf { false }
+
 /** The quiet line of a module that needs its setup, or needs it again. A tap starts it. */
 @Composable
 fun SetupLine(text: String, modifier: Modifier = Modifier) = Box(

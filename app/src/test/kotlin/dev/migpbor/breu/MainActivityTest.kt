@@ -38,7 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.NavigationStyle
@@ -72,6 +72,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** On an install from before the current default layout, with an empty third page. [NewInstallTest] has a new one. */
 @RunWith(AndroidJUnit4::class)
 class MainActivityTest {
     private val roleManager =
@@ -85,6 +86,15 @@ class MainActivityTest {
             override fun before() = shadowOf(roleManager).addAvailableRole(RoleManager.ROLE_HOME)
         }
 
+    @get:Rule(order = 0)
+    val savedLayout =
+        object : ExternalResource() {
+            override fun before() {
+                val app = ApplicationProvider.getApplicationContext<Application>()
+                File(app.filesDir, "layout.json").writeText(EarlierDefaultLayout.toJson())
+            }
+        }
+
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
@@ -92,7 +102,7 @@ class MainActivityTest {
 
     /** As they are saved, with the sizes of their modules. */
     private val defaultPages
-        get() = DefaultLayout.fitted((compose.activity.application as BreuApplication).modules).pages
+        get() = EarlierDefaultLayout.fitted((compose.activity.application as BreuApplication).modules).pages
 
     private fun savedLayout() = runBlocking { store.layout.first() }
 
@@ -146,8 +156,8 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun switchingTheNavigationKeepsEveryModuleAndItsSettings() {
         val grayscale = Setting.Toggle("grayscale", label = 0, default = false, batteryImpact = false)
-        val before = DefaultLayout.copy(
-            pages = DefaultLayout.pages.map { page ->
+        val before = EarlierDefaultLayout.copy(
+            pages = EarlierDefaultLayout.pages.map { page ->
                 page.copy(modules = page.modules.map { it.copy(settings = it.settings.with(grayscale, true)) })
             }
         ).fitted((compose.activity.application as BreuApplication).modules)
@@ -194,7 +204,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun backOpensTheFirstTab() {
-        runBlocking { store.update { DefaultLayout.copy(navigation = NavigationStyle.Tabs) } }
+        runBlocking { store.update { EarlierDefaultLayout.copy(navigation = NavigationStyle.Tabs) } }
         waitForText("Day")
         compose.onNodeWithText("Day").performClick()
         compose.onNode(hasText("Day") and isSelected()).assertIsDisplayed()
@@ -589,7 +599,7 @@ class MainActivityTest {
 
         compose.onNodeWithText("Pages").performClick()
         compose.onNodeWithContentDescription("Delete Travel").performClick()
-        waitForSaved("Delete") { it.pageIds() == DefaultLayout.pageIds() }
+        waitForSaved("Delete") { it.pageIds() == EarlierDefaultLayout.pageIds() }
         // The new page gets the id of the deleted one, and must not open in its place.
         compose.onNodeWithText("New page").performClick()
         waitForSaved("New page") { it.pages == defaultPages + Page("page_1") }

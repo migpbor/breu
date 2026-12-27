@@ -20,10 +20,11 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | `modules.reading` | The choice of the reading folders; current book, recent books, later highlights, stats and goal modules |
 | `modules.clock` | Clock and date module |
 | `modules.widget` | Widget slot module: shows one widget of another app, chosen in its setup, with its own color setting. `data.widgets` hosts it |
+| `modules.tips` | The line of the default layout that shows each gesture once |
 | `modules.calendar` | Calendar module: reads `CalendarContract`, merges dated tasks |
 | `modules.tasks` | Tasks and notes module: lists, checklists, reminders |
 | `modules.news` | News module: RSS sources, cards, refresh |
-| `data.*` | One data source per external system: apps, web search (`data.search`), clock, widgets (`AppWidgetHost`), folders (the KOReader and books folders the user picked), KOReader, books (EPUB files, with their cache), calendar, tasks DB, RSS, notifications |
+| `data.*` | One data source per external system: apps, web search (`data.search`), clock, the gestures the user knows (`data.tips`), widgets (`AppWidgetHost`), folders (the KOReader and books folders the user picked), KOReader, books (EPUB files, with their cache), calendar, tasks DB, RSS, notifications |
 | `platform` | Intents (open book, launch app, open calendar, open browser), Home role, alarms, permissions |
 
 ## Module contract
@@ -42,7 +43,7 @@ A module asks the theme’s slots for its dividers, checkboxes and progress and 
 
 A module can also declare a **setup** (`ModuleSetup`), for what it must ask before it can work, such as a widget or a folder:
 
-- **Start.** It starts right after the user adds the module, unless the module says that a shared answer already exists. A module that still needs it shows one quiet `SetupLine` on the page, and a tap starts it. This also covers modules of the default layout, which are never added. The module’s settings have a button to start it again.
+- **Start.** It starts right after the user adds the module, unless the module says that a shared answer already exists. A module that still needs it shows one quiet `SetupLine` on the page, and a tap starts it. This also covers modules of the default layout, which are never added. The module’s settings have a button to start it again. Modules whose setups save one shared answer give the same `sharedId`: on a screen only the first of them asks, and the others see `LocalSetupAsked` and hide.
 - **Steps.** The module draws its own steps in Breu’s setup screen. For a screen of Android or of another app it opens a `SystemScreen`, which a data source creates and which starts itself with the activity and a request code. So a step can be a plain intent or a call such as `AppWidgetHost.startAppWidgetConfigureActivityForResult`. The module gets back whether the user accepted and what was picked, and never starts an activity itself.
 - **Draft.** What the user chose so far is a draft that survives Android closing Breu behind a system screen.
 - **Answer.** An answer of one instance is a `SetupAnswer` saved in that instance’s settings when the setup finishes. An answer that several modules share is saved by their data source instead, and stays when one of them is removed.
@@ -64,6 +65,12 @@ A module can also declare a **setup** (`ModuleSetup`), for what it must ask befo
 **Alphabet index.** It is not a module either. `AlphabetIndex.Around` draws the page, or the list of every app in its place, and the letters over both. The letters are always the same node, because the finger that opens the list there also moves it. `IndexStrip` is the room it takes: 24 dp for the letters, just inside the area of Android’s back gesture (`systemGestures`), so nothing has to be reserved from Android and the gesture works along the whole edge. With button navigation that area is empty and the letters are at the edge. `NavigationHost` and the resize screen make the page narrower by the strip, less the margin that the page already has. A touch on the letters never reaches the page, and only starts there; after that the finger can be anywhere. When the letters do not fit, some are not drawn and the places stay. The open list is not saved in the layout, survives turning the phone and closes when Breu is left. The edge is in the layout (`index`, since version 4), and an older layout gets the right one and keeps its app list.
 
 The layout is a serializable tree, layout → pages or tabs → module instances with their settings, saved in DataStore and exported as JSON. It also holds the navigation style, the edge of the alphabet index, the id of the chosen theme and the choice of dark or paper. Changing the theme changes nothing else in it, and a damaged theme value resets only the theme, never the pages. Each module instance also saves its size, as described in Page grid, and its stack. Which module is open is never saved, but the visible module of a stack is. Modules never import each other; they share data only through `data.*` repositories (for example, the calendar module reads dated tasks from the tasks repository). The search was a module until version 3 of the layout: `Layout.repaired` drops it on every read, whatever version saved it, and keeps its page. The id of a removed module is never used again. Adding a feature means adding a module and registering it, never editing the home screen.
+
+**First layout.** `DefaultLayout` is saved as soon as it is first shown, so another default in a later version changes no layout. Before version 6 it was saved only with the first change, so an updated install may have no file. `InstallHistory` recognizes that one, and it gets `EarlierDefaultLayout`, which must never change. A damaged file still gives `DefaultLayout`.
+
+**Restore and undo.** `Layout.restoringDefault` puts the replaced layout in `previous` (since version 6) and `undoingRestore` brings it back, so each is one save and nothing is lost halfway. Only one is kept, and restoring what is already the default changes nothing. The theme is not part of either. No two modules share an id, the kept ones included. Cleanup counts the modules in `previous` as still there: a widget that is kept stays reserved, and `onRemoved` runs for it only when another restore replaces the kept layout.
+
+**Gesture tips.** `GestureTipsModule` is an ordinary module with `canBeAdded = false`, so the list of modules to add leaves it out. `MainActivity` tells `GestureTipsSource` when a gesture is made, whether or not the line is on screen, and it saves the known ones in a file of its own, which restoring the layout does not touch. With the alphabet index off, its gesture counts as known.
 
 ## Page grid
 

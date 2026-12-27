@@ -1,13 +1,20 @@
 package dev.migpbor.breu.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -17,6 +24,7 @@ import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.Spacing
 
 /** The settings of the whole launcher. Each module has its own in edit mode. */
 @Composable
@@ -38,10 +46,33 @@ fun SettingsScreen(
     canSearchWeb: Boolean,
     onSearchWebChange: (Boolean) -> Unit,
     onOpenSearch: () -> Unit,
+    isDefaultLayout: Boolean,
+    onRestoreLayout: () -> Unit,
+    canUndoRestore: Boolean,
+    onUndoRestore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var question by rememberSaveable { mutableStateOf<LayoutQuestion?>(null) }
+    // Kept here, so that an answer returns to the buttons that asked.
+    val scroll = rememberScrollState()
     ScreenFrame(saveFailures, modifier) {
-        ScreenColumn {
+        val asked = question
+        if (asked != null) {
+            BackHandler { question = null }
+            ScreenColumn {
+                LayoutQuestionForm(
+                    question = asked,
+                    losesOlder = canUndoRestore,
+                    onConfirm = {
+                        question = null
+                        if (asked == LayoutQuestion.Restore) onRestoreLayout() else onUndoRestore()
+                    },
+                    onCancel = { question = null }
+                )
+            }
+            return@ScreenFrame
+        }
+        ScreenColumn(scroll) {
             Text(
                 text = stringResource(R.string.settings),
                 style = BreuTheme.typography.pageTitle,
@@ -89,10 +120,60 @@ fun SettingsScreen(
                 Note(stringResource(if (canSearchWeb) R.string.search_web_note else R.string.search_web_missing))
                 TextButton(onClick = onOpenSearch) { Text(text = stringResource(R.string.search_apps)) }
             }
+            Column {
+                Text(
+                    text = stringResource(R.string.layout),
+                    style = BreuTheme.typography.sectionTitle,
+                    modifier = Modifier.semantics { heading() }
+                )
+                TextButton(onClick = { question = LayoutQuestion.Restore }, enabled = !isDefaultLayout) {
+                    Text(text = stringResource(R.string.restore_layout))
+                }
+                if (canUndoRestore) {
+                    TextButton(onClick = { question = LayoutQuestion.Undo }) {
+                        Text(text = stringResource(R.string.undo_restore))
+                    }
+                    Note(stringResource(R.string.undo_restore_note))
+                }
+            }
             if (!isHomeApp) {
                 Button(onClick = onSetAsHomeApp) { Text(text = stringResource(R.string.set_as_home_app)) }
             }
         }
+    }
+}
+
+private enum class LayoutQuestion { Restore, Undo }
+
+/** @param losesOlder whether a layout is already kept, which a new restore replaces. */
+@Composable
+private fun LayoutQuestionForm(
+    question: LayoutQuestion,
+    losesOlder: Boolean,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val restoring = question == LayoutQuestion.Restore
+    Text(
+        text = stringResource(if (restoring) R.string.restore_layout_question else R.string.undo_restore_question),
+        style = BreuTheme.typography.pageTitle,
+        modifier = Modifier.semantics { heading() }
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+        Text(
+            text = stringResource(if (restoring) R.string.restore_layout_effect else R.string.undo_restore_effect),
+            style = BreuTheme.typography.body
+        )
+        if (restoring) {
+            Note(stringResource(R.string.restore_layout_note))
+            if (losesOlder) Note(stringResource(R.string.restore_layout_loses_older))
+        }
+    }
+    Column {
+        Button(onClick = onConfirm) {
+            Text(stringResource(if (restoring) R.string.restore else R.string.undo_restore))
+        }
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
     }
 }
 

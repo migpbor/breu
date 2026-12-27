@@ -58,6 +58,7 @@ import dev.migpbor.breu.core.module.hasSettings
  * @param onShow saves that a module is now the visible one of its stack.
  * @param onConfigure opens the settings of a module of the page on screen, from the menu of a long press on it.
  * @param onOpenSettings opens the settings of Breu, from any of those menus.
+ * @param onMenuOpen a long press opened one of those menus.
  * @param strip the room to leave for the alphabet index beside the page.
  */
 @Composable
@@ -73,7 +74,8 @@ fun NavigationHost(
     strip: IndexStrip = IndexStrip.None,
     onShow: (instanceId: String) -> Unit = {},
     onConfigure: (instanceId: String) -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onMenuOpen: () -> Unit = {}
 ) {
     // Which screen is open of a page that needs more than one.
     var partOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -86,7 +88,7 @@ fun NavigationHost(
     val swipeable = layout.navigation == NavigationStyle.Pages
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        PressMenuHost(onOpenSettings) { menus ->
+        PressMenuHost(onOpenSettings, onMenuOpen) { menus ->
             val editItem = remember { MenuItem(R.string.edit_page) { currentOnEdit() } }
             val pageMenu = remember(menus) { menus.menu { listOf(editItem) } }
             val menuOf = remember(menus, registry) {

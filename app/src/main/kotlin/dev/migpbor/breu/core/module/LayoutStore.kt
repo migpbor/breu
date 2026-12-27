@@ -28,11 +28,14 @@ import kotlinx.coroutines.withContext
  * one screen, is never returned nor saved: it is repaired first. Create only one store per file.
  *
  * @param modules gives the sizes of the modules.
+ * @param first what to start with while there is no file. It is saved as soon as [layout] is collected, so that a later
+ * version with another default never changes it.
  */
 class LayoutStore(
     private val file: File,
     private val modules: () -> ModuleRegistry,
-    scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+    private val first: () -> Layout = { DefaultLayout }
 ) {
     /** Exists from a reset until [dismissReset], so the notice is not lost when the app closes. */
     private val resetMarker = File(file.path + RESET_SUFFIX)
@@ -44,7 +47,7 @@ class LayoutStore(
 
     private val dataStore =
         DataStoreFactory.create(
-            serializer = LayoutSerializer,
+            serializer = LayoutSerializer(first),
             corruptionHandler = ReplaceFileCorruptionHandler {
                 file.keepCorruptCopy(file.readBytes())
                 // Also stops the replacement when it fails, so the layout is never reset without a notice.
@@ -60,7 +63,10 @@ class LayoutStore(
     val layout: Flow<Layout> =
         dataStore.data
             .map(::ready)
-            .onStart { readResetMarker() }
+            .onStart {
+                saveFirst()
+                readResetMarker()
+            }
             .catch {
                 if (it !is IOException) throw it
                 mutableWasReset.value = true
@@ -88,6 +94,18 @@ class LayoutStore(
         true
     } catch (_: IOException) {
         false
+    }
+
+    /** When it cannot be saved, the next start tries again. */
+    private suspend fun saveFirst() {
+        if (withContext(fileContext) { file.exists() }) return
+        try {
+            dataStore.updateData {
+                if (it.version == UNSAVED_VERSION) ready(it).copy(version = Layout.CURRENT_VERSION) else it
+            }
+        } catch (_: IOException) {
+            // The layout is shown all the same.
+        }
     }
 
     private fun ready(layout: Layout) = layout.repaired().fitted(modules())
@@ -121,8 +139,12 @@ class LayoutStore(
     }
 }
 
-private object LayoutSerializer : Serializer<Layout> {
-    override val defaultValue = DefaultLayout
+/** Of the first layout until it is in the file. DataStore writes only what differs from what it read. */
+private const val UNSAVED_VERSION = 0
+
+private class LayoutSerializer(private val first: () -> Layout) : Serializer<Layout> {
+    override val defaultValue
+        get() = first().copy(version = UNSAVED_VERSION)
 
     override suspend fun readFrom(input: InputStream): Layout {
         val json = input.readBytes().decodeToString()

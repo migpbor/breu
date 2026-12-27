@@ -37,7 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.BreuModule
-import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -105,8 +105,8 @@ class EditScreenTest {
     )
 
     /** The default layout, with the three modules that this test knows on the Apps page. */
-    private val threeModules = DefaultLayout.copy(
-        pages = DefaultLayout.pages.map { page ->
+    private val threeModules = EarlierDefaultLayout.copy(
+        pages = EarlierDefaultLayout.pages.map { page ->
             val first = ModuleInstance("recent_books_1", "recent_books")
             val last = ModuleInstance("app_list_1", ModuleIds.APP_LIST)
             if (page.id == "apps") page.copy(modules = listOf(first) + page.modules + last) else page

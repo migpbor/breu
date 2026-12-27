@@ -166,7 +166,7 @@ fun EditScreen(
             adding -> {
                 BackHandler { adding = false }
                 EditColumn(screenId = "add") {
-                    AddModuleList(registry.modules) { module ->
+                    AddModuleList(registry.addable) { module ->
                         adding = false
                         place(Placement.Add(module.id, page.id)) {}
                     }
@@ -185,7 +185,7 @@ fun EditScreen(
                         name = stackTarget.label(),
                         onPage = page.modules.places().mapNotNull { it.singleOrNull()?.let(registry::place) }
                             .filter { it.instance.id !in stackTarget },
-                        modules = registry.modules,
+                        modules = registry.addable,
                         onStack = { id -> stackWith(Placement.Stack(id, onto = stackTarget.id)) },
                         onAdd = { module -> stackWith(Placement.Add(module.id, page.id, onto = stackTarget.id)) }
                     )
@@ -358,5 +358,5 @@ private fun Page.hasRoomInPlaceOf(instanceId: String) = modules.placeOf(instance
 /** Each screen scrolls on its own. */
 @Composable
 private fun EditColumn(screenId: String, content: @Composable ColumnScope.() -> Unit) = key(screenId) {
-    ScreenColumn(content)
+    ScreenColumn(content = content)
 }

@@ -106,6 +106,18 @@ class LayoutFormatTest {
         )
     }
 
+    /** It keeps what the user had before going back to the default layout. */
+    @Test
+    fun versionSixOpensUnchanged() {
+        val kept = expected.copy(version = 5, theme = ThemeStyle.Light, index = IndexEdge.Left).withSizes(sizes)
+        val default = DefaultLayout.pages.map { page ->
+            page.copy(modules = page.modules.map { it.copy(id = it.id.replace("_1", "_2")) })
+        }
+        val read = Layout.fromJson(fixture(6))
+        assertEquals(Layout(version = 6, theme = ThemeStyle.Light, pages = default, previous = kept), read)
+        assertEquals(read, read.repaired().fitted(registry))
+    }
+
     /** They had no index. They get it at the right edge and keep the app list that they have. */
     @Test
     fun olderVersionsGetTheAlphabetIndex() = listOf(1, 2, 3).forEach { version ->
@@ -116,7 +128,7 @@ class LayoutFormatTest {
 
     @Test
     fun anUnknownEdgeIsTheRightOne() =
-        assertEquals(IndexEdge.Right, Layout.fromJson("""{"version":6,"index":"Top"}""").index)
+        assertEquals(IndexEdge.Right, Layout.fromJson("""{"version":7,"index":"Top"}""").index)
 
     /** Every module and setting stays on its page, because these pages fit. */
     @Test
@@ -215,6 +227,7 @@ class LayoutFormatTest {
             "clock" to mapOf("show_date" to emptyList()),
             "current_book" to mapOf("cover_color" to emptyList()),
             "recent_books" to mapOf("count" to listOf("3", "5", "10"), "cover_color" to emptyList()),
+            "gesture_tips" to emptyMap(),
             "widget" to mapOf(
                 "color" to emptyList(),
                 "widget_id" to emptyList()
@@ -234,12 +247,28 @@ class LayoutFormatTest {
 
     /** Existing layouts hold the ids of modules that do not exist yet, and pages whose labels come from their id. */
     @Test
-    fun theDefaultLayoutKeepsItsIds() {
-        val expected = listOf(
-            "reading" to listOf("clock", "current_book"),
-            "apps" to listOf("favorites"),
-            "day" to listOf("calendar", "tasks")
+    fun theDefaultLayoutsKeepTheirIds() {
+        fun Layout.ids() = pages.map { page -> page.id to page.modules.map { it.moduleId } }
+        assertEquals(
+            listOf(
+                "reading" to listOf("clock", "current_book"),
+                "apps" to listOf("favorites"),
+                "day" to listOf("calendar", "tasks")
+            ),
+            EarlierDefaultLayout.ids()
         )
-        assertEquals(expected, DefaultLayout.pages.map { page -> page.id to page.modules.map { it.moduleId } })
+        assertEquals(
+            listOf(
+                "reading" to listOf("clock", "current_book", "recent_books"),
+                "everyday" to listOf("favorites", "gesture_tips")
+            ),
+            DefaultLayout.ids()
+        )
+    }
+
+    @Test
+    fun everyPageOfTheDefaultLayoutFillsOneScreen() {
+        assertEquals("Nothing moves or shrinks", DefaultLayout, DefaultLayout.fitted(registry))
+        DefaultLayout.pages.forEach { assertEquals(it.id, 10, registry.cells(it).lines().sumOf { line -> line.rows }) }
     }
 }
