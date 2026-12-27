@@ -22,7 +22,12 @@ internal class InstalledEntries(apps: List<App>) {
 }
 
 /** Each entry once. One that is pinned itself keeps its own place, whatever older pins also stand for it. */
-internal fun List<Pin>.shownIn(installed: InstalledEntries): List<App> {
+internal fun List<Pin>.shownIn(installed: InstalledEntries): List<App> = shownPins(installed).values.toList()
+
+/** The pins that [shownIn] shows, in order, each with its entry. */
+internal fun List<Pin>.shownPins(installed: InstalledEntries): Map<Pin, App> {
     val pinned = toSet()
-    return mapNotNull { pin -> installed.entryOf(pin)?.takeIf { it.pin == pin || it.pin !in pinned } }.distinct()
+    return mapNotNull { pin ->
+        installed.entryOf(pin)?.takeIf { it.pin == pin || it.pin !in pinned }?.let { pin to it }
+    }.distinctBy { (_, app) -> app }.toMap()
 }

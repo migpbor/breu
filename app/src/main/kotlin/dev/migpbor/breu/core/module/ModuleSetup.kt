@@ -23,6 +23,13 @@ interface ModuleSetup {
     val answers: List<SetupAnswer>
         get() = emptyList()
 
+    /**
+     * Whether a data source saves each change as the user makes it, as edit mode does. There is nothing to cancel then,
+     * so the button that closes the setup says that the user is done.
+     */
+    val savesAtOnce: Boolean
+        get() = false
+
     /** Whether to start right after the user adds the module. False when a shared answer already exists. */
     suspend fun startsWhenAdded(): Boolean = true
 

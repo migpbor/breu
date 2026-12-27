@@ -128,8 +128,7 @@ class AppSearch(
                             favorites = favorites,
                             // Leaves room for the web search, which stays on screen below a long list.
                             modifier = Modifier.weight(1f, fill = false),
-                            scroll = scroll,
-                            markPinned = true
+                            scroll = scroll
                         )
                     }
                 }

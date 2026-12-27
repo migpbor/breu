@@ -10,6 +10,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,89 +22,234 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 
-/** The apps the user pinned, saved as JSON in [file], which is read and written in [scope]. Create only one per file. */
+/** One place among the favorites. */
+sealed interface Favorite {
+    /** Tells it apart from every other favorite. */
+    val key: String
+
+    data class Pinned(val app: App) : Favorite {
+        override val key = "${app.packageName}/${app.activityName}"
+    }
+
+    /** @param name blank until the user gives it one. */
+    data class Folder(val id: String, val name: String, val apps: List<App>) : Favorite {
+        override val key = "folder/$id"
+    }
+}
+
+/**
+ * The apps the user pinned and the folders with more of them, saved as JSON in [file], which is read and written in
+ * [scope]. Create only one per file.
+ *
+ * Every change finishes even if the screen that asked for it is gone. If it cannot be saved, it shows up in
+ * [failedChange].
+ */
 class FavoritesSource(private val apps: AppsSource, file: File, private val scope: CoroutineScope) {
     private val dataStore =
         DataStoreFactory.create(serializer = FavoritesSerializer(file), scope = scope, produceFile = { file })
 
-    private val pins: Flow<DataResult<List<Pin>>> =
+    private val saved: Flow<DataResult<List<Entry>>> =
         dataStore.data
-            .map<Favorites, DataResult<List<Pin>>> { if (it.damaged) DataResult.Invalid else DataResult.Ok(it.pins) }
-            .catch {
+            .map<SavedFavorites, DataResult<List<Entry>>> {
+                if (it.damaged) DataResult.Invalid else DataResult.Ok(it.entries)
+            }.catch {
                 Log.w("Breu", "The favorites could not be read", it)
                 emit(DataResult.Invalid)
             }
 
-    private val mutableFailedToggle = MutableStateFlow<Job?>(null)
+    /** Saves the changes in the order the user made them, such as the letters of a name. */
+    private val changes = Mutex()
 
-    /** What the last [toggle] returned if it could not be saved, or null if it was saved. */
-    val failedToggle: StateFlow<Job?> = mutableFailedToggle.asStateFlow()
+    private val mutableFailedChange = MutableStateFlow<Job?>(null)
+
+    /** What the last change returned if it could not be saved, or null if it was saved. */
+    val failedChange: StateFlow<Job?> = mutableFailedChange.asStateFlow()
 
     /**
-     * The pinned apps, the first pinned first. An app that is not installed is left out but keeps its place, so it is
-     * back after a reinstall. Missing when there is none to show. Invalid when the file is damaged, until the next pin.
+     * The pinned apps and the folders, in the order of the user. An app that is not installed is left out, also of its
+     * folder, but keeps its place, so it is back after a reinstall. A folder stays even when it is empty. Missing when
+     * there is none to show. Invalid when the file is damaged, until the next change.
      */
-    val favorites: Flow<DataResult<List<App>>> = combine(apps.apps, pins) { apps, pins ->
+    val entries: Flow<DataResult<List<Favorite>>> = combine(apps.apps, saved) { apps, saved ->
         when {
-            apps is DataResult.Ok && pins is DataResult.Ok -> {
-                val pinned = pins.value.shownIn(InstalledEntries(apps.value))
+            apps is DataResult.Invalid || saved !is DataResult.Ok -> DataResult.Invalid
+
+            else -> {
+                val installed = InstalledEntries((apps as? DataResult.Ok)?.value.orEmpty())
+                val shown = saved.value.shown(installed).map { (_, favorite) -> favorite }
+                if (shown.isEmpty()) DataResult.Missing else DataResult.Ok(shown)
+            }
+        }
+    }
+
+    /** Only the pinned apps of [entries], without the ones that are just in a folder. */
+    val favorites: Flow<DataResult<List<App>>> = entries.map { entries ->
+        when (entries) {
+            is DataResult.Ok -> {
+                val pinned = entries.value.filterIsInstance<Favorite.Pinned>().map { it.app }
                 if (pinned.isEmpty()) DataResult.Missing else DataResult.Ok(pinned)
             }
 
-            apps is DataResult.Invalid || pins is DataResult.Invalid -> DataResult.Invalid
+            DataResult.Missing -> DataResult.Missing
 
-            else -> DataResult.Missing
+            DataResult.Invalid -> DataResult.Invalid
         }
     }
 
-    /**
-     * Pins [app] after the others, or unpins it. Finishes even if the screen that asked for it is gone. If it cannot be
-     * saved, it shows up in [failedToggle].
-     */
-    fun toggle(app: App): Job = scope.launch {
-        try {
-            dataStore.updateData { saved ->
-                val installed = InstalledEntries((apps.apps.first() as? DataResult.Ok)?.value.orEmpty())
-                // Every pin that shows as this app goes, so that none of them brings it back.
-                val others = saved.pins.filterNot { it == app.pin || installed.entryOf(it)?.pin == app.pin }
-                Favorites(pins = if (others.size < saved.pins.size) others else saved.pins + app.pin)
+    /** Pins [app] after the others, or unpins it. The folders it is in do not change. */
+    fun toggle(app: App): Job = change { entries, installed ->
+        // Every pin that shows as this app goes, so that none of them brings it back.
+        val others = entries.filterNot { it is Entry.Pinned && installed.standsFor(it.pin, app) }
+        if (others.size < entries.size) others else entries + Entry.Pinned(app.pin)
+    }
+
+    /** Moves [favorite] by one place, up with -1 or down with 1. */
+    fun move(favorite: Favorite, step: Int): Job = change { entries, installed ->
+        val shown = entries.shown(installed)
+        val moved = shown.find { (_, shownAs) -> shownAs.key == favorite.key }?.first
+        entries.moving(moved, step, among = shown.map { (entry, _) -> entry })
+    }
+
+    /** Adds an empty folder after the others. */
+    fun addFolder(id: String): Job = change { entries, _ -> entries + Entry.Folder(id) }
+
+    fun renameFolder(id: String, name: String): Job = changeFolder(id) { folder, _ -> folder.copy(name = name) }
+
+    /** Puts [app] at the end of the folder, or takes it out. It stays among the favorites if it was pinned. */
+    fun toggleInFolder(id: String, app: App): Job = changeFolder(id) { folder, installed ->
+        val others = folder.apps.filterNot { installed.standsFor(it, app) }
+        folder.copy(apps = if (others.size < folder.apps.size) others else folder.apps + app.pin)
+    }
+
+    /** Moves [app] by one place inside the folder, up with -1 or down with 1. */
+    fun moveInFolder(id: String, app: App, step: Int): Job = changeFolder(id) { folder, installed ->
+        val shown = folder.apps.shownPins(installed)
+        val moved = shown.keys.find { shown[it]?.pin == app.pin }
+        folder.copy(apps = folder.apps.moving(moved, step, among = shown.keys.toList()))
+    }
+
+    /** Deletes the folder and leaves its apps in its place, except the ones that are already pinned. */
+    fun deleteFolder(id: String): Job = change { entries, _ ->
+        val pinned = entries.filterIsInstance<Entry.Pinned>().toSet()
+        entries.flatMap { entry ->
+            if (entry is Entry.Folder && entry.id == id) {
+                entry.apps.distinct().map(Entry::Pinned) - pinned
+            } else {
+                listOf(entry)
             }
-            mutableFailedToggle.value = null
-        } catch (e: IOException) {
-            Log.w("Breu", "The favorites could not be saved", e)
-            mutableFailedToggle.value = coroutineContext.job
         }
     }
+
+    private fun changeFolder(id: String, change: (Entry.Folder, InstalledEntries) -> Entry.Folder): Job =
+        change { entries, installed ->
+            entries.map { if (it is Entry.Folder && it.id == id) change(it, installed) else it }
+        }
+
+    /** Starts at once in the thread of the caller, so that the changes line up in the order of the calls. */
+    private fun change(change: (List<Entry>, InstalledEntries) -> List<Entry>): Job =
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            changes.withLock {
+                try {
+                    dataStore.updateData { saved ->
+                        val installed = InstalledEntries((apps.apps.first() as? DataResult.Ok)?.value.orEmpty())
+                        val changed = change(saved.entries, installed)
+                        if (changed == saved.entries) saved else SavedFavorites(entries = changed)
+                    }
+                    mutableFailedChange.value = null
+                } catch (e: IOException) {
+                    Log.w("Breu", "The favorites could not be saved", e)
+                    mutableFailedChange.value = coroutineContext.job
+                }
+            }
+        }
+}
+
+private fun InstalledEntries.standsFor(pin: Pin, app: App) = pin == app.pin || entryOf(pin)?.pin == app.pin
+
+/** The entries to show, each with what it shows. */
+private fun List<Entry>.shown(installed: InstalledEntries): List<Pair<Entry, Favorite>> {
+    val pinned = filterIsInstance<Entry.Pinned>().map { it.pin }.shownPins(installed)
+    return mapNotNull { entry ->
+        when (entry) {
+            is Entry.Pinned -> pinned[entry.pin]?.let { entry to Favorite.Pinned(it) }
+            is Entry.Folder -> entry to Favorite.Folder(entry.id, entry.name, entry.apps.shownIn(installed))
+        }
+    }.distinctBy { (_, favorite) -> favorite.key }
+}
+
+/** This list with [item] past the next one the user sees, which can be further away than the next one saved. */
+private fun <T> List<T>.moving(item: T?, step: Int, among: List<T>): List<T> {
+    val place = among.indexOf(item ?: return this)
+    val next = among.getOrNull(place + step) ?: return this
+    if (place < 0) return this
+    val to = indexOf(next)
+    return toMutableList().apply { add(to, removeAt(indexOf(item))) }
 }
 
 @Serializable
-private data class Favorites(
-    val pins: List<Pin> = emptyList(),
-    /** Whether the file is not valid. It stays as it is until the next pin replaces it. */
+private sealed interface Entry {
+    @Serializable
+    @SerialName("app")
+    data class Pinned(val pin: Pin) : Entry
+
+    @Serializable
+    @SerialName("folder")
+    data class Folder(val id: String, val name: String = "", val apps: List<Pin> = emptyList()) : Entry
+}
+
+@Serializable
+private data class SavedFavorites(
+    val version: Int = CURRENT_VERSION,
+    val entries: List<Entry> = emptyList(),
+    /** Whether the file is not valid. It stays as it is until the next change replaces it. */
     @Transient val damaged: Boolean = false
-)
+) {
+    companion object {
+        /** Raise it, with a migration, a fixture and a test, when an older file can no longer be read as it is. */
+        const val CURRENT_VERSION = 2
+    }
+}
 
-private val FavoritesJson = Json { ignoreUnknownKeys = true }
+/** The file before there were folders. It had no version. */
+@Serializable
+private data class FavoritesVersion1(val pins: List<Pin> = emptyList()) {
+    fun migrated() = SavedFavorites(entries = pins.map(Entry::Pinned))
+}
 
-private class FavoritesSerializer(private val file: File) : Serializer<Favorites> {
-    override val defaultValue = Favorites()
+private val FavoritesJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
+private class FavoritesSerializer(private val file: File) : Serializer<SavedFavorites> {
+    override val defaultValue = SavedFavorites()
 
     /** A file that is not valid is copied and counts as empty, so the user can pin again. */
-    override suspend fun readFrom(input: InputStream): Favorites {
+    override suspend fun readFrom(input: InputStream): SavedFavorites {
         val content = input.readBytes()
         return try {
-            FavoritesJson.decodeFromString(content.decodeToString())
+            val json = FavoritesJson.parseToJsonElement(content.decodeToString())
+            if ("version" in json.jsonObject) {
+                FavoritesJson.decodeFromJsonElement<SavedFavorites>(json)
+            } else {
+                FavoritesJson.decodeFromJsonElement<FavoritesVersion1>(json).migrated()
+            }
         } catch (e: IllegalArgumentException) {
             Log.w("Breu", "The saved favorites are not valid", e)
             file.keepCorruptCopy(content)
-            Favorites(damaged = true)
+            SavedFavorites(damaged = true)
         }
     }
 
-    override suspend fun writeTo(t: Favorites, output: OutputStream) =
+    override suspend fun writeTo(t: SavedFavorites, output: OutputStream) =
         output.write(FavoritesJson.encodeToString(t).encodeToByteArray())
 }

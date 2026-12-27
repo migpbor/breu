@@ -1,0 +1,369 @@
+package dev.migpbor.breu.modules.apps
+
+import android.app.Application
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.migpbor.breu.BreuApplication
+import dev.migpbor.breu.MainActivity
+import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleWidth
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.apps.uninstallApp
+import dev.migpbor.breu.screenImage
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Folders in the whole launcher, from the page to the screen that changes them. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+class FavoriteFoldersTest {
+    private val app = ApplicationProvider.getApplicationContext<BreuApplication>()
+    private val labels = listOf(
+        "Agenda", "Biblioteca", "Calculadora", "Dicionário", "E-mail",
+        "Fórum", "Grade de horários", "Horário dos ônibus", "Moodle", "Notas"
+    )
+
+    private fun app(label: String) = App("com.$label", "com.$label.Main", label)
+
+    private fun pin(label: String) = app(label).run {
+        """{"packageName":"$packageName","activityName":"$activityName"}"""
+    }
+
+    /** One app before the folders and one after: ten apps in the first and none in the second. */
+    private val saved = labels.joinToString { pin(it) }.let { ten ->
+        """{"version":2,"entries":[{"type":"app","pin":${pin("Notas")}},""" +
+            """{"type":"folder","id":"uni","name":"Universidade","apps":[$ten]},""" +
+            """{"type":"folder","id":"empty","name":"Vazia","apps":[]},{"type":"app","pin":${pin("Agenda")}}]}"""
+    }
+
+    /** Before the activity starts, since it reads the apps and the favorites at once. */
+    @get:Rule(order = 0)
+    val favorites = object : ExternalResource() {
+        override fun before() {
+            labels.forEach { installApp(app(it), ColorDrawable(Color.RED)) }
+            File(app.filesDir, "favorites.json").writeText(saved)
+        }
+    }
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun show(
+        style: AppStyle = AppStyle.GrayIcons,
+        theme: ThemeStyle = ThemeStyle.Dark,
+        size: ModuleSize = ModuleSize(5)
+    ) {
+        val settings = ModuleSettings().with(AppStyle.setting, style.id)
+        val page = Page("1", modules = listOf(ModuleInstance("favorites_1", "favorites", settings, size)))
+        runBlocking { assertTrue(app.layoutStore.update { Layout(theme = theme, pages = listOf(page)) }) }
+        waitFor(if (size.width == ModuleWidth.Half) hasContentDescription("Universidade") else hasText("Universidade"))
+    }
+
+    private fun waitFor(matcher: SemanticsMatcher) = compose.waitUntil(timeoutMillis = 5_000) {
+        compose.waitForIdle()
+        compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun tap(text: String) {
+        waitFor(hasText(text))
+        compose.onNodeWithText(text).performClick()
+    }
+
+    private val inFolder = hasAnyAncestor(isPopup())
+
+    private fun isFolderOpen(): Boolean {
+        compose.waitForIdle()
+        return compose.onAllNodes(isPopup()).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun open(folder: String = "Universidade") {
+        tap(folder)
+        assertTrue(isFolderOpen())
+    }
+
+    private fun pressBack() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+    /** The folder has a window of its own, which gets the keys and the taps outside it. */
+    private fun inFolderWindow(action: (View) -> Unit) {
+        val folder = (compose.onNode(isPopup()).fetchSemanticsNode().root as ViewRootForTest).view.rootView
+        compose.runOnUiThread { action(folder) }
+    }
+
+    private fun pressBackOnFolder() = inFolderWindow { folder ->
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            folder.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_BACK))
+        }
+    }
+
+    private fun tapAboveFolder() = inFolderWindow { folder ->
+        val now = SystemClock.uptimeMillis()
+        folder.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 10f, -20f, 0))
+    }
+
+    /** Android pauses the launcher to give it the intent. */
+    private fun pressHome() {
+        val scenario = compose.activityRule.scenario
+        scenario.moveToState(Lifecycle.State.STARTED)
+        compose.runOnUiThread {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(compose.activity, home)
+        }
+        scenario.moveToState(Lifecycle.State.RESUMED)
+    }
+
+    private fun String.of(theme: ThemeStyle) = this + if (theme == ThemeStyle.Dark) "_dark" else "_light"
+
+    private fun captureRows(theme: ThemeStyle) {
+        for (style in listOf(AppStyle.GrayIcons, AppStyle.TextOnly, AppStyle.Dots)) {
+            show(style, theme)
+            compose.captureScreen("folder_row_${style.id}".of(theme))
+        }
+        show(AppStyle.GrayIcons, theme, ModuleSize(2, ModuleWidth.Half))
+        compose.captureScreen("folder_row_smallest".of(theme))
+    }
+
+    @Test
+    fun rowsDark() = captureRows(ThemeStyle.Dark)
+
+    @Test
+    fun rowsLight() = captureRows(ThemeStyle.Light)
+
+    private fun captureOpen(theme: ThemeStyle) {
+        show(theme = theme)
+        open()
+        compose.captureScreen("folder_open".of(theme))
+        tapAboveFolder()
+        open("Vazia")
+        compose.captureScreen("folder_open_empty".of(theme))
+    }
+
+    @Test
+    fun openDark() = captureOpen(ThemeStyle.Dark)
+
+    @Test
+    fun openLight() = captureOpen(ThemeStyle.Light)
+
+    private fun captureLargeText(theme: ThemeStyle) {
+        show(theme = theme)
+        open()
+        compose.captureScreen("folder_open_large_text".of(theme))
+        val screen = compose.screenImage()
+        val folder = compose.onNode(isPopup()).fetchSemanticsNode().size
+        assertTrue("$folder", folder.width <= screen.width && folder.height <= screen.height)
+        labels.forEach { label ->
+            compose.onNode(hasScrollToIndexAction() and inFolder).performScrollToNode(hasText(label))
+            compose.onNode(hasText(label) and inFolder).assertIsDisplayed()
+        }
+        compose.onNode(hasText("Notas") and inFolder).performClick()
+        assertEquals("com.Notas", shadowOf(app as Application).nextStartedActivity.component?.packageName)
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun tenAppsWithLargeTextDark() = captureLargeText(ThemeStyle.Dark)
+
+    @Test
+    @Config(fontScale = 2f)
+    fun tenAppsWithLargeTextLight() = captureLargeText(ThemeStyle.Light)
+
+    @Test
+    fun openingAFolderMovesNothingOnThePage() {
+        show()
+        fun places() = labels.filter { it in listOf("Agenda", "Notas") }.map { label ->
+            compose.onAllNodesWithText(label).onFirst().fetchSemanticsNode().boundsInRoot
+        }
+        val before = places()
+        open("Vazia")
+        assertEquals(before, places())
+    }
+
+    @Test
+    fun aTapOutsideBackAndHomeCloseTheFolder() {
+        show()
+        open()
+        tapAboveFolder()
+        assertTrue(!isFolderOpen())
+
+        open()
+        pressBackOnFolder()
+        assertTrue(!isFolderOpen())
+
+        open()
+        pressHome()
+        assertTrue(!isFolderOpen())
+        assertEquals(null, shadowOf(app as Application).nextStartedActivity)
+    }
+
+    @Test
+    fun anUninstalledAppLeavesAnOpenFolder() {
+        show()
+        open()
+        uninstallApp(app("Biblioteca"))
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("Biblioteca")).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNode(hasText("Calculadora") and inFolder).assertIsDisplayed()
+    }
+
+    @Test
+    fun aLongPressOnAnAppInAFolderPinsIt() {
+        show()
+        open()
+        compose.onNode(hasText("Biblioteca") and inFolder).performTouchInput { longClick() }
+        waitFor(hasText("Biblioteca") and hasContentDescription("Pinned"))
+    }
+
+    private fun organize() {
+        waitFor(hasText("Universidade"))
+        compose.onNodeWithText("Universidade").performTouchInput { longClick() }
+        waitFor(hasText("New folder"))
+    }
+
+    private fun captureOrganizing(theme: ThemeStyle) {
+        show(theme = theme)
+        organize()
+        compose.captureScreen("organize_favorites".of(theme))
+        tap("Universidade")
+        compose.captureScreen("organize_folder".of(theme))
+        compose.onNodeWithText("Choose apps").performScrollTo()
+        tap("Choose apps")
+        compose.captureScreen("organize_folder_apps".of(theme))
+        pressBack()
+        waitFor(hasText("Delete folder"))
+        compose.onNodeWithText("Delete folder").performScrollTo()
+        tap("Delete folder")
+        compose.captureScreen("organize_delete_folder".of(theme))
+    }
+
+    @Test
+    fun organizingDark() = captureOrganizing(ThemeStyle.Dark)
+
+    @Test
+    fun organizingLight() = captureOrganizing(ThemeStyle.Light)
+
+    /** The row above another one on screen, without the text of the page or the buttons. */
+    private fun top(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().positionInRoot.y
+
+    @Test
+    fun createsNamesFillsOrdersAndDeletesAFolder() {
+        show()
+        organize()
+        tap("New folder")
+        waitFor(hasContentDescription("Folder name"))
+        compose.onNodeWithContentDescription("Folder name").assertIsFocused().performTextInput("Leitura")
+        tap("Choose apps")
+        for (label in listOf("Moodle", "Biblioteca")) {
+            tap(label)
+            waitFor(hasText(label) and isOn())
+            compose.onNodeWithText(label).assertIsOn()
+        }
+        pressBack()
+        waitFor(hasContentDescription("Move Biblioteca up"))
+        assertTrue(top("Moodle") < top("Biblioteca"))
+        compose.onNodeWithContentDescription("Move Biblioteca up").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { top("Biblioteca") < top("Moodle") }
+        compose.onNodeWithContentDescription("Take Moodle out of the folder").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText("Moodle").fetchSemanticsNodes().isEmpty()
+        }
+
+        // To the list, where the new folder is last.
+        pressBack()
+        waitFor(hasText("Folder with 1 app"))
+        assertTrue(top("Agenda") < top("Leitura"))
+        compose.onNodeWithContentDescription("Move Leitura up").performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { top("Leitura") < top("Agenda") }
+
+        tap("Leitura")
+        compose.onNodeWithText("Delete folder").performScrollTo().performClick()
+        waitFor(hasText("Delete Leitura?"))
+        tap("Cancel")
+        waitFor(hasContentDescription("Folder name"))
+        compose.onNodeWithText("Delete folder").performScrollTo().performClick()
+        tap("Delete folder")
+        waitFor(hasText("New folder"))
+        compose.onNodeWithText("Leitura").assertDoesNotExist()
+        compose.onNodeWithText("Biblioteca").assertExists()
+        tap("Done")
+        waitFor(hasText("Biblioteca"))
+        compose.onNodeWithText("New folder").assertDoesNotExist()
+    }
+
+    @Test
+    fun editInAnOpenFolderAndTheSettingsOfTheModuleOpenTheSameScreen() {
+        show()
+        open("Vazia")
+        tap("Edit")
+        waitFor(hasText("New folder"))
+        assertTrue(!isFolderOpen())
+        tap("Done")
+
+        waitFor(hasText("Vazia"))
+        // Free space below the module.
+        compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.8f)) }
+        tap("Favorites")
+        waitFor(hasText("Organize favorites"))
+        compose.onNodeWithText("Organize favorites").performScrollTo().performClick()
+        waitFor(hasText("New folder"))
+    }
+
+    @Test
+    fun aFolderThatCannotBeSavedShowsOneLine() {
+        show()
+        organize()
+        // A folder in place of the file that is written first. It has something in it, so it cannot be deleted.
+        File(app.filesDir, "favorites.json.tmp/blocker").apply { parentFile?.mkdirs() }.writeText("")
+        tap("New folder")
+        waitFor(hasText("The change could not be saved."))
+        compose.captureScreen("organize_favorites_save_failed_dark")
+    }
+}

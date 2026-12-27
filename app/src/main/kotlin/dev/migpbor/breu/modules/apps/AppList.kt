@@ -1,5 +1,6 @@
 package dev.migpbor.breu.modules.apps
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -53,6 +55,7 @@ import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppGroup
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.OTHER_INITIALS
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -88,18 +91,15 @@ internal fun AppList(
             pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
             onOpen = apps::open,
             favorites = favorites,
-            modifier = modifier,
-            scroll = rememberLazyListState(),
-            markPinned = true
+            modifier = modifier
         )
     }
 }
 
 /**
- * The apps, by default one per line. A tap opens one, a long press pins or unpins it. A line above says when that could not be saved, until
- * a later one is saved or the launcher is left.
+ * The apps, one per line. A tap opens one, a long press pins or unpins it. A line above says when that could not be
+ * saved.
  *
- * @param scroll null shows only the apps that fit, in as many columns as there is room for.
  * @param groups the same apps by letter, to show a heading above each group, or null for a plain list. A heading is an
  * item of the list, as an app is.
  * @param endSpace the empty space after the last app of a list that scrolls.
@@ -113,58 +113,69 @@ internal fun AppColumn(
     onOpen: (App) -> Unit,
     favorites: FavoritesSource,
     modifier: Modifier = Modifier,
-    scroll: LazyListState? = null,
-    markPinned: Boolean = false,
+    scroll: LazyListState = rememberLazyListState(),
     groups: List<AppGroup>? = null,
     endSpace: Dp = 0.dp
 ) {
-    val failedToggle by favorites.failedToggle.collectAsStateWithLifecycle()
-    // Only the list that was pressed shows the line, because the same page can have two.
-    var lastToggle by remember { mutableStateOf<Job?>(null) }
-    LifecycleStartEffect(favorites) {
-        onStopOrDispose { lastToggle = null }
-    }
+    val change = rememberFavoritesChange(favorites)
     Column(modifier) {
-        if (lastToggle != null && lastToggle == failedToggle) QuietLine(stringResource(R.string.save_failed))
+        if (change.failed) QuietLine(stringResource(R.string.save_failed))
         val key = { app: App -> "${app.packageName}/${app.activityName}" }
-        val row = @Composable { app: App, named: Boolean, modifier: Modifier ->
+        val row = @Composable { app: App ->
             val isPinned = app in pinned
             AppRow(
                 app = app,
                 icons = icons,
                 style = style,
-                named = named,
-                marked = isPinned && markPinned,
+                named = true,
+                marked = isPinned,
                 longClickLabel = stringResource(if (isPinned) R.string.unpin_app else R.string.pin_app),
                 onClick = { onOpen(app) },
-                onLongClick = { lastToggle = favorites.toggle(app) },
-                modifier = modifier
+                onLongClick = { change.last = favorites.toggle(app) },
+                modifier = Modifier.fillMaxWidth()
             )
         }
-        if (scroll == null) {
-            AppColumns(apps, key, canHideNames = style.hasIcon, row)
-        } else {
-            LazyColumn(state = scroll, contentPadding = PaddingValues(bottom = endSpace)) {
-                if (groups == null) items(apps, key) { row(it, true, Modifier.fillMaxWidth()) }
-                groups?.forEach { group ->
-                    item(key = group.initial, contentType = AppGroup::class) { InitialHeading(group.initial) }
-                    items(group.apps, key) { row(it, true, Modifier.fillMaxWidth()) }
-                }
+        LazyColumn(state = scroll, contentPadding = PaddingValues(bottom = endSpace)) {
+            if (groups == null) items(apps, key) { row(it) }
+            groups?.forEach { group ->
+                item(key = group.initial, contentType = AppGroup::class) { InitialHeading(group.initial) }
+                items(group.apps, key) { row(it) }
             }
         }
     }
 }
 
 /**
- * As many whole [apps] as fit, from left to right and then down. At full width there are two columns, which line up with
- * two modules of half width. At the smallest size an app is only its icon, when it has one, so that more of them fit.
+ * The last change that one list or screen made to the favorites. Only the one that made it says when it could not be
+ * saved, because the same page can have two.
+ */
+internal class FavoritesChange(private val source: State<Job?>) {
+    var last by mutableStateOf<Job?>(null)
+
+    /** Until a later change is saved or the launcher is left. */
+    val failed: Boolean
+        get() = last != null && last == source.value
+}
+
+@Composable
+internal fun rememberFavoritesChange(favorites: FavoritesSource): FavoritesChange {
+    val failed = favorites.failedChange.collectAsStateWithLifecycle()
+    val change = remember(failed) { FavoritesChange(failed) }
+    LifecycleStartEffect(change) {
+        onStopOrDispose { change.last = null }
+    }
+    return change
+}
+
+/**
+ * As many whole [favorites] as fit, from left to right and then down. At full width there are two columns, which line up with
+ * two modules of half width. At the smallest size each one is only its icon, when it has one, so that more of them fit.
  */
 @Composable
-private fun AppColumns(
-    apps: List<App>,
-    key: (App) -> String,
+internal fun FavoriteColumns(
+    favorites: List<Favorite>,
     canHideNames: Boolean,
-    app: @Composable (App, named: Boolean, Modifier) -> Unit
+    row: @Composable (Favorite, named: Boolean, Modifier) -> Unit
 ) = BoxWithConstraints {
     val nameWidth = NameWidth * LocalDensity.current.textScale()
     val twoColumns = (maxWidth - Spacing.medium) / 2 >= nameWidth
@@ -174,9 +185,9 @@ private fun AppColumns(
         twoColumns -> 2
         else -> 1
     }
-    WholeItems(apps.chunked(columns), key = { key(it.first()) }) { line ->
+    WholeItems(favorites.chunked(columns), key = { it.first().key }) { line ->
         Row(horizontalArrangement = Arrangement.spacedBy(if (named) Spacing.medium else 0.dp)) {
-            line.forEach { app(it, named, Modifier.weight(1f)) }
+            line.forEach { row(it, named, Modifier.weight(1f)) }
             repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
         }
     }
@@ -208,7 +219,7 @@ internal fun QuietLine(text: String, modifier: Modifier = Modifier) = Text(
 )
 
 @Composable
-private fun AppRow(
+internal fun AppRow(
     app: App,
     icons: AppIconSource,
     style: AppStyle,
@@ -218,22 +229,14 @@ private fun AppRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier
-) {
-    Row(
-        modifier =
-            modifier
-                .combinedClickable(
-                    role = Role.Button,
-                    onLongClickLabel = longClickLabel,
-                    onLongClick = onLongClick,
-                    onClick = onClick
-                )
-                .then(if (named) Modifier else Modifier.semantics { contentDescription = app.label })
-                .minimumInteractiveComponentSize()
-                .padding(vertical = Spacing.small),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+) = ListRow(
+    name = app.label,
+    named = named,
+    clickLabel = null,
+    longClickLabel = longClickLabel,
+    onClick = onClick,
+    onLongClick = onLongClick,
+    start = {
         when (style) {
             AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy)
             AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()))
@@ -241,25 +244,60 @@ private fun AppRow(
             AppStyle.Dots -> AppDot(app, icons, BreuTheme.colorPolicy)
             AppStyle.GrayDots -> AppDot(app, icons, ColorPolicy(inColor = emptySet()))
         }
-        if (named) {
-            Text(
-                text = app.label,
-                style = BreuTheme.typography.body,
-                // Large text needs the second line for names that fit in one otherwise.
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
+    },
+    mark = if (marked) ({ Mark(R.drawable.ic_pinned, stringResource(R.string.pinned)) }) else null,
+    modifier = modifier
+)
+
+/** One item of a list of apps. Without its name on screen, screen readers still read it. */
+@Composable
+internal fun ListRow(
+    name: String,
+    named: Boolean,
+    clickLabel: String?,
+    longClickLabel: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    start: @Composable () -> Unit,
+    mark: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier
+) = Row(
+    modifier =
+        modifier
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = clickLabel,
+                onLongClickLabel = longClickLabel,
+                onLongClick = onLongClick,
+                onClick = onClick
             )
-        }
-        if (marked) {
-            Icon(
-                painter = painterResource(R.drawable.ic_pinned),
-                contentDescription = stringResource(R.string.pinned),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+            .then(if (named) Modifier else Modifier.semantics { contentDescription = name })
+            .minimumInteractiveComponentSize()
+            .padding(vertical = Spacing.small),
+    horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
+    verticalAlignment = Alignment.CenterVertically
+) {
+    start()
+    if (named) {
+        Text(
+            text = name,
+            style = BreuTheme.typography.body,
+            // Large text needs the second line for names that fit in one otherwise.
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        mark?.invoke()
     }
 }
+
+/** A quiet mark after a name. */
+@Composable
+internal fun Mark(@DrawableRes icon: Int, description: String) = Icon(
+    painter = painterResource(icon),
+    contentDescription = description,
+    tint = MaterialTheme.colorScheme.onSurfaceVariant
+)
 
 /** Leaves its space empty until the icon is read, or if it cannot be. */
 @Composable
@@ -286,15 +324,18 @@ private fun AppDot(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
     val fill = (color as? DataResult.Ok)
         ?.let { colorPolicy.flatColor(ColorContent.AppDot, Color(it.value)) }
         ?: Color.Transparent
-    Box(
-        Modifier
-            .size(Spacing.small + Spacing.extraSmall)
-            .background(fill, CircleShape)
-            .border(Spacing.line, MaterialTheme.colorScheme.outline, CircleShape)
-    )
+    Dot(fill)
 }
 
-private val IconSize = Spacing.extraLarge + Spacing.small
+@Composable
+internal fun Dot(fill: Color) = Box(
+    Modifier
+        .size(Spacing.small + Spacing.extraSmall)
+        .background(fill, CircleShape)
+        .border(Spacing.line, MaterialTheme.colorScheme.outline, CircleShape)
+)
+
+internal val IconSize = Spacing.extraLarge + Spacing.small
 
 /** A line of the list with an icon. */
 private val RowHeight = IconSize + Spacing.small * 2

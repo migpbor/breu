@@ -24,7 +24,8 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 
 /**
- * The current step of a module's setup. Back and Cancel leave it without changing anything.
+ * The current step of a module's setup. Back and Cancel leave it without changing anything, unless the setup saves each
+ * change at once.
  *
  * @param saveFailures how many times in a row the answer could not be saved.
  */
@@ -45,7 +46,9 @@ fun SetupScreen(placed: PlacedModule, state: SetupState, saveFailures: Int, modi
                     style = BreuTheme.typography.pageTitle,
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )
-                TextButton(onClick = state::cancel) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = state::cancel) {
+                    Text(stringResource(if (setup.savesAtOnce) R.string.done else R.string.cancel))
+                }
             }
             Box(modifier = Modifier.weight(1f)) { setup.Content(session, Modifier.fillMaxWidth()) }
         }

@@ -36,6 +36,7 @@ import dev.migpbor.breu.ui.theme.Spacing
  * @param steps where the item can go from here: -1 for up, 1 for down. Screen readers also offer them as actions on
  * the name.
  * @param removeLabel what the remove button does; null when the item has to stay, which hides the button.
+ * @param onClick null when the item has nothing to open.
  * @param start what comes before the name.
  */
 @Composable
@@ -46,8 +47,8 @@ internal fun EditRow(
     onMove: (Int) -> Unit,
     removeLabel: String?,
     onRemove: () -> Unit,
-    clickLabel: String,
-    onClick: () -> Unit,
+    clickLabel: String?,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     role: Role? = null,
     nameMaxLines: Int = Int.MAX_VALUE,
@@ -74,8 +75,13 @@ internal fun EditRow(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .clickable(onClickLabel = clickLabel, role = role, onClick = onClick)
-                        .semantics { customActions = moves }
+                        .then(
+                            if (onClick == null) {
+                                Modifier
+                            } else {
+                                Modifier.clickable(onClickLabel = clickLabel, role = role, onClick = onClick)
+                            }
+                        ).semantics(mergeDescendants = true) { customActions = moves }
                         .heightIn(min = LocalMinimumInteractiveComponentSize.current)
                         .padding(vertical = Spacing.small),
                 verticalArrangement = Arrangement.Center

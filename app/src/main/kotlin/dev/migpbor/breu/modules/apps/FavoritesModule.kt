@@ -1,12 +1,20 @@
 package dev.migpbor.breu.modules.apps
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
@@ -15,9 +23,13 @@ import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
 
-/** The pinned apps, in the order they were pinned. */
+/**
+ * The pinned apps and the folders, in the order of the user. A folder opens over the page, and Back, Home, a tap outside
+ * or opening an app closes it.
+ */
 class FavoritesModule(
     private val apps: AppsSource,
     private val icons: AppIconSource,
@@ -29,27 +41,75 @@ class FavoritesModule(
     override val settings = listOf(AppStyle.setting)
     override val sizes = ModuleSizes(minimum = ModuleSize(2, ModuleWidth.Half), default = ModuleSize(3))
     override val permissions = emptySet<String>()
+    override val setup = FavoritesSetup(apps, favorites)
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
         // Null until the favorites are read. Stops listening while the launcher is not on screen.
-        val result by favorites.favorites.collectAsStateWithLifecycle(initialValue = null)
+        val result by favorites.entries.collectAsStateWithLifecycle(initialValue = null)
         when (val current = result) {
             null -> Unit
-
             DataResult.Missing -> QuietLine(stringResource(R.string.no_favorites), modifier)
-
             DataResult.Invalid -> QuietLine(stringResource(R.string.favorites_unreadable), modifier)
+            is DataResult.Ok -> FavoriteRows(current.value, AppStyle.of(settings[AppStyle.setting]), modifier)
+        }
+    }
 
-            is DataResult.Ok -> AppColumn(
-                apps = current.value,
-                icons = icons,
-                style = AppStyle.of(settings[AppStyle.setting]),
-                pinned = current.value,
-                onOpen = apps::open,
-                favorites = favorites,
-                modifier = modifier
-            )
+    /** A line above says when a change made here could not be saved. */
+    @Composable
+    private fun FavoriteRows(entries: List<Favorite>, style: AppStyle, modifier: Modifier) {
+        val change = rememberFavoritesChange(favorites)
+        var openFolder by remember { mutableStateOf<String?>(null) }
+        // Home pauses the launcher before it brings it back, and an app that opens does too.
+        LifecycleResumeEffect(Unit) {
+            onPauseOrDispose { openFolder = null }
+        }
+        val organize = LocalStartSetup.current
+        val pinned = entries.filterIsInstance<Favorite.Pinned>().map { it.app }
+        Column(modifier) {
+            if (change.failed) QuietLine(stringResource(R.string.save_failed))
+            FavoriteColumns(entries, canHideNames = style.hasIcon) { favorite, named, rowModifier ->
+                when (favorite) {
+                    is Favorite.Pinned -> AppRow(
+                        app = favorite.app,
+                        icons = icons,
+                        style = style,
+                        named = named,
+                        marked = false,
+                        longClickLabel = stringResource(R.string.unpin_app),
+                        onClick = { apps.open(favorite.app) },
+                        onLongClick = { change.last = favorites.toggle(favorite.app) },
+                        modifier = rowModifier
+                    )
+
+                    is Favorite.Folder -> Box(rowModifier) {
+                        FolderRow(
+                            name = favorite.label,
+                            style = style,
+                            named = named,
+                            onOpen = { openFolder = favorite.id },
+                            onOrganize = organize,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (openFolder == favorite.id) {
+                            OpenFolder(
+                                name = favorite.label,
+                                onEdit = {
+                                    openFolder = null
+                                    organize()
+                                },
+                                onClose = { openFolder = null }
+                            ) {
+                                if (favorite.apps.isEmpty()) {
+                                    QuietLine(stringResource(R.string.empty_folder))
+                                } else {
+                                    AppColumn(favorite.apps, icons, style, pinned, apps::open, favorites)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
