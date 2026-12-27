@@ -53,11 +53,11 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
     /** Android's folder picker, open where the folder usually is. */
     fun picker(use: FolderUse) = SystemScreen { activity, requestCode ->
         val usual = when (use) {
-            FolderUse.Koreader -> "$INTERNAL:koreader"
-            FolderUse.Books -> "$INTERNAL:Books"
+            FolderUse.Koreader -> documentId("koreader")
+            FolderUse.Books -> documentId("Books")
         }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(AUTHORITY, usual))
+            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(STORAGE_AUTHORITY, usual))
         try {
             activity.startActivityForResult(intent, requestCode)
             true
@@ -212,14 +212,8 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
 
     /** Null when the folder is not in the internal storage. */
     private fun pathOf(folder: Uri): File? {
-        if (folder.authority != AUTHORITY || !DocumentsContract.isTreeUri(folder)) return null
-        val id = DocumentsContract.getTreeDocumentId(folder)
-        val root = when (id.substringBefore(':')) {
-            INTERNAL -> storage
-            DOCUMENTS -> storage.resolve("Documents")
-            else -> return null
-        }
-        return root.resolve(id.substringAfter(':')).normalize()
+        if (folder.authority != STORAGE_AUTHORITY || !DocumentsContract.isTreeUri(folder)) return null
+        return pathInStorage(DocumentsContract.getTreeDocumentId(folder))?.let { storage.resolve(it).normalize() }
     }
 
     /** Without `..`, which could lead out of a folder, and without the other name of the internal storage. */
@@ -238,15 +232,6 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
         }
 
     private companion object {
-        /** Android's own files. */
-        const val AUTHORITY = "com.android.externalstorage.documents"
-
-        /** How the ids of documents in the internal storage start. */
-        const val INTERNAL = "primary"
-
-        /** Some Android versions list the folder Documents apart. */
-        const val DOCUMENTS = "home"
-
         /** One is enough. KOReader makes the folder on its first start, and writes the file only later. */
         val KOREADER_CONTENT = listOf("settings.reader.lua", "styletweaks")
 

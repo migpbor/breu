@@ -1,11 +1,9 @@
 package dev.migpbor.breu.modules.reading
 
 import android.app.Application
-import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -49,9 +47,12 @@ import dev.migpbor.breu.data.folders.FolderUse
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.folders.STORAGE
+import dev.migpbor.breu.data.koreader.KOREADER_ACTIVITY
 import dev.migpbor.breu.data.koreader.KOREADER_PACKAGE
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.data.koreader.inKoreaderProvider
+import dev.migpbor.breu.data.koreader.installKoreader
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.ByteArrayOutputStream
@@ -113,23 +114,7 @@ class CurrentBookModuleTest {
         KoreaderApp(context)
     )
 
-    private val koreader = ComponentName(KOREADER_PACKAGE, "$KOREADER_PACKAGE.MainActivity")
-
-    private fun installKoreader() = with(shadowOf(app.packageManager)) {
-        addActivityIfNotPresent(koreader)
-        addIntentFilterForActivity(
-            koreader,
-            IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
-        )
-        addIntentFilterForActivity(
-            koreader,
-            IntentFilter(Intent.ACTION_VIEW).apply {
-                addCategory(Intent.CATEGORY_DEFAULT)
-                addDataScheme("content")
-                addDataType("application/epub+zip")
-            }
-        )
-    }
+    private fun installKoreader() = app.installKoreader()
 
     private fun chooseFolders() = runBlocking {
         val chosen = Folders(phone.pick("koreader"), listOf(phone.pick("Books")))
@@ -334,8 +319,20 @@ class CurrentBookModuleTest {
         assertEquals(KOREADER_PACKAGE, request.`package`)
         assertEquals(Intent.ACTION_VIEW, request.action)
         assertEquals("application/epub+zip", request.type)
-        assertEquals(runBlocking { folders.find("$STORAGE/Books/$CURRENT.epub") }, DataResult.Ok(request.data))
+        assertEquals(inKoreaderProvider("Books/$CURRENT.epub"), request.data)
         assertEquals(0, edits)
+    }
+
+    /** KOReader would open its last book instead. */
+    @Test
+    fun aBookThatIsGoneLeavesItsLineAndDoesNotStartKoreader() {
+        installKoreader()
+        chooseFolders()
+        show()
+        assertTrue(File(phone.root, "Books/$CURRENT.epub").delete())
+        compose.onNodeWithText(CURRENT).performClick()
+        assertLine(UNREADABLE)
+        assertNull(shadowOf(app).nextStartedActivity)
     }
 
     @Test
@@ -382,7 +379,7 @@ class CurrentBookModuleTest {
         installKoreader()
         chooseFolders()
         show()
-        shadowOf(app.packageManager).removeActivity(koreader)
+        shadowOf(app.packageManager).removeActivity(KOREADER_ACTIVITY)
         compose.onNodeWithText(CURRENT).performClick()
         assertLine("KOReader is not installed.")
 
