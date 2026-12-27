@@ -9,7 +9,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import dev.migpbor.breu.ui.theme.BreuDivider
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlinx.coroutines.launch
 
@@ -101,6 +101,6 @@ internal fun NameField(
                 }
             }
         )
-        HorizontalDivider(thickness = BreuTheme.spacing.line, color = colors.outline)
+        BreuDivider()
     }
 }

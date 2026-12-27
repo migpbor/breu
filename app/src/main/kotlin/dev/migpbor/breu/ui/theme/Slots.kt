@@ -1,0 +1,113 @@
+package dev.migpbor.breu.ui.theme
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.Modifier
+
+/**
+ * One way to draw a part of the interface. A variant only draws: what a screen reader says comes from the function that
+ * modules and screens call, such as [BreuProgress], so it is the same in every variant.
+ */
+@Stable
+sealed interface SlotVariant {
+    /** Themes name the variant with it, also in files, so it must never change. */
+    val id: String
+}
+
+/** [Full] is for the book of the current book module and [Compact] for lists. */
+enum class ProgressSize { Full, Compact }
+
+interface ProgressVariant : SlotVariant {
+    /**
+     * @param fraction from 0 to 1, and always 1 for a finished book.
+     * @param finished tells a finished book from one that is almost at its end.
+     */
+    @Composable
+    fun Progress(fraction: Float, finished: Boolean, size: ProgressSize, modifier: Modifier)
+}
+
+/** The two must look different in every variant. */
+enum class CheckboxKind { OnOff, OneOfSeveral }
+
+interface CheckboxVariant : SlotVariant {
+    @Composable
+    fun Checkbox(checked: Boolean, kind: CheckboxKind, modifier: Modifier)
+}
+
+interface DividerVariant : SlotVariant {
+    /** Takes the whole width. */
+    @Composable
+    fun Divider(modifier: Modifier)
+}
+
+/** [Page] is the row for the pages. [Stack] fits in the space that every module leaves empty at its top. */
+enum class PageIndicatorSize { Page, Stack }
+
+interface PageIndicatorVariant : SlotVariant {
+    /** One mark for each page, in the middle of the space that [modifier] gives. */
+    @Composable
+    fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier)
+
+    /** Takes the same space when the tab is not the current one, so that the names of the tabs line up. */
+    @Composable
+    fun Tab(current: Boolean, modifier: Modifier)
+}
+
+interface ModuleFrameVariant : SlotVariant {
+    /** Draws nothing around a [content] without height, which is a module that hides itself. */
+    @Composable
+    fun Frame(content: @Composable () -> Unit)
+}
+
+interface PageBackgroundVariant : SlotVariant {
+    /** Draws on the background color, which is already there, and puts the page over it. */
+    @Composable
+    fun Background(content: @Composable () -> Unit)
+}
+
+/** The variant of each slot that a theme draws with. */
+@Stable
+data class SlotVariants(
+    val progress: ProgressVariant,
+    val checkbox: CheckboxVariant,
+    val divider: DividerVariant,
+    val pageIndicator: PageIndicatorVariant,
+    val moduleFrame: ModuleFrameVariant,
+    val pageBackground: PageBackgroundVariant
+)
+
+/** The variants that a theme can choose from. */
+@Stable
+data class SlotRegistry(
+    val progress: List<ProgressVariant>,
+    val checkbox: List<CheckboxVariant>,
+    val divider: List<DividerVariant>,
+    val pageIndicator: List<PageIndicatorVariant>,
+    val moduleFrame: List<ModuleFrameVariant>,
+    val pageBackground: List<PageBackgroundVariant>
+) {
+    /** Null when any of [ids] is not registered in its slot. */
+    fun find(ids: SlotIds): SlotVariants? {
+        return SlotVariants(
+            progress = progress.withId(ids.progress) ?: return null,
+            checkbox = checkbox.withId(ids.checkbox) ?: return null,
+            divider = divider.withId(ids.divider) ?: return null,
+            pageIndicator = pageIndicator.withId(ids.pageIndicator) ?: return null,
+            moduleFrame = moduleFrame.withId(ids.moduleFrame) ?: return null,
+            pageBackground = pageBackground.withId(ids.pageBackground) ?: return null
+        )
+    }
+
+    private fun <T : SlotVariant> List<T>.withId(id: String): T? = find { it.id == id }
+}
+
+/** Every variant of the app. A new one only has to be added here. */
+val BuiltInSlots =
+    SlotRegistry(
+        progress = listOf(LineProgress),
+        checkbox = listOf(OutlineCheckbox),
+        divider = listOf(LineDivider),
+        pageIndicator = listOf(DotsPageIndicator),
+        moduleFrame = listOf(NoModuleFrame),
+        pageBackground = listOf(PlainPageBackground)
+    )

@@ -1,0 +1,377 @@
+package dev.migpbor.breu.ui.theme
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.SemanticsMatcher.Companion.keyIsDefined
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.R
+import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.ui.settings.Option
+import dev.migpbor.breu.ui.settings.Toggle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-w360dp-h400dp-xhdpi")
+class SlotsTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    /** Writes what it was asked to draw, so that a test sees that the theme chose it. */
+    private object Written :
+        ProgressVariant,
+        CheckboxVariant,
+        DividerVariant,
+        PageIndicatorVariant,
+        ModuleFrameVariant,
+        PageBackgroundVariant {
+        override val id = "written"
+
+        @Composable
+        override fun Progress(fraction: Float, finished: Boolean, size: ProgressSize, modifier: Modifier) =
+            Text("progress $fraction $finished $size", modifier)
+
+        @Composable
+        override fun Checkbox(checked: Boolean, kind: CheckboxKind, modifier: Modifier) =
+            Text("checkbox $checked $kind", modifier)
+
+        @Composable
+        override fun Divider(modifier: Modifier) = Text("divider", modifier)
+
+        @Composable
+        override fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier) =
+            Text("pages $current of $count $size", modifier)
+
+        @Composable
+        override fun Tab(current: Boolean, modifier: Modifier) = Text("tab $current", modifier)
+
+        @Composable
+        override fun Frame(content: @Composable () -> Unit) = Column {
+            Text("frame")
+            content()
+        }
+
+        @Composable
+        override fun Background(content: @Composable () -> Unit) = Column {
+            Text("background")
+            content()
+        }
+    }
+
+    private object Sample : BreuModule {
+        override val id = "sample"
+        override val name = R.string.clock
+        override val description = R.string.clock
+        override val settings = emptyList<Setting<*>>()
+        override val sizes = ModuleSizes(ModuleSize(2), default = ModuleSize(3))
+        override val permissions = emptySet<String>()
+
+        @Composable
+        override fun Content(settings: ModuleSettings, modifier: Modifier) = Text("sample", modifier)
+    }
+
+    private val registry =
+        SlotRegistry(
+            progress = BuiltInSlots.progress + Written,
+            checkbox = BuiltInSlots.checkbox + Written,
+            divider = BuiltInSlots.divider + Written,
+            pageIndicator = BuiltInSlots.pageIndicator + Written,
+            moduleFrame = BuiltInSlots.moduleFrame + Written,
+            pageBackground = BuiltInSlots.pageBackground + Written
+        )
+
+    private val written =
+        DefaultTheme.copy(
+            id = "written",
+            slots = SlotIds(Written.id, Written.id, Written.id, Written.id, Written.id, Written.id)
+        )
+
+    /** Each slot of [this] with another id. */
+    private fun SlotIds.eachWith(id: String) = listOf(
+        copy(progress = id),
+        copy(checkbox = id),
+        copy(divider = id),
+        copy(pageIndicator = id),
+        copy(moduleFrame = id),
+        copy(pageBackground = id)
+    )
+
+    private fun show(
+        darkTheme: Boolean = true,
+        theme: Theme = DefaultTheme,
+        registry: SlotRegistry = this.registry,
+        content: @Composable ColumnScope.() -> Unit
+    ) = compose.setContent {
+        BreuTheme(darkTheme = darkTheme, theme = theme, registry = registry) {
+            BreuPageBackground(Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.padding(BreuTheme.spacing.medium),
+                    verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+                    content = content
+                )
+            }
+        }
+    }
+
+    @Test
+    fun anUnknownVariantInAnySlotGivesTheDefaultTheme() {
+        val named = DefaultTheme.copy(id = "named", spacing = DefaultTheme.spacing.copy(medium = 12.dp))
+        assertEquals(named, named.orDefault())
+        listOf("", "unknown", "Line").forEach { id ->
+            named.slots.eachWith(id).forEach { slots ->
+                val theme = named.copy(slots = slots)
+                assertEquals("$slots", DefaultTheme, theme.orDefault())
+                assertEquals("$slots, read from JSON", DefaultTheme, themeFromJson(theme.toJson()))
+            }
+        }
+    }
+
+    @Test
+    fun aThemeWithoutASlotGivesTheDefaultTheme() {
+        val json = DefaultTheme.copy(id = "named").toJson()
+        val without = json.replace("\"divider\":\"line\",", "")
+        assertEquals(json.length - "\"divider\":\"line\",".length, without.length)
+        assertEquals(DefaultTheme, themeFromJson(without))
+    }
+
+    @Test
+    fun aVariantCountsOnlyInItsOwnSlot() {
+        assertNotNull(BuiltInSlots.find(DefaultTheme.slots))
+        assertNull(BuiltInSlots.find(DefaultTheme.slots.copy(checkbox = DotsPageIndicator.id)))
+    }
+
+    @Test
+    fun theVariantsOfASlotHaveDifferentIds() = with(BuiltInSlots) {
+        listOf(progress, checkbox, divider, pageIndicator, moduleFrame, pageBackground).forEach { variants ->
+            assertEquals(variants.map { it.id }.distinct(), variants.map { it.id })
+        }
+    }
+
+    @Test
+    fun anUnknownVariantDrawsTheWholeDefaultTheme() {
+        var spacing: Spacing? = null
+        val unknown = written.copy(
+            spacing = written.spacing.copy(medium = 12.dp),
+            slots = written.slots.copy(divider = "unknown")
+        )
+        show(theme = unknown) {
+            spacing = BreuTheme.spacing
+            BreuModuleFrame { Text("module") }
+        }
+        compose.onNodeWithText("module").assertExists()
+        // The frame that the theme names is registered, but nothing of the theme is mixed with the default one.
+        compose.onNodeWithText("frame").assertDoesNotExist()
+        assertEquals(DefaultTheme.spacing, spacing)
+    }
+
+    private val everyPart: @Composable ColumnScope.() -> Unit = {
+        BreuProgress(0.47f, finished = false, ProgressSize.Full, Modifier.testTag("started"))
+        BreuProgress(0.8f, finished = true, ProgressSize.Compact, Modifier.testTag("finished"))
+        BreuCheckbox(checked = true, CheckboxKind.OnOff, Modifier.testTag("on"))
+        BreuCheckbox(checked = false, CheckboxKind.OnOff, Modifier.testTag("off"))
+        BreuCheckbox(checked = true, CheckboxKind.OneOfSeveral, Modifier.testTag("one"))
+        BreuDivider(Modifier.testTag("divider"))
+        BreuPageIndicator(3, current = 1, "Page 2 of 3", PageIndicatorSize.Page)
+        BreuTabMark(current = true, Modifier.testTag("tab"))
+        BreuModuleFrame { Text("module") }
+    }
+
+    private fun assertEveryPartDescribesItself() {
+        fun progress(tag: String, fraction: Float, state: String) = compose.onNodeWithTag(tag)
+            .assert(expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(fraction, 0f..1f)))
+            .assert(expectValue(SemanticsProperties.StateDescription, state))
+        progress("started", 0.47f, "47% read")
+        progress("finished", 1f, "Read")
+        fun SemanticsNodeInteraction.assertRole(role: Role) = assert(expectValue(SemanticsProperties.Role, role))
+        compose.onNodeWithTag("on").assertRole(Role.Checkbox).assertIsOn()
+        compose.onNodeWithTag("off").assertRole(Role.Checkbox).assertIsOff()
+        compose.onNodeWithTag("one").assertRole(Role.RadioButton).assertIsSelected()
+        compose.onNodeWithContentDescription("Page 2 of 3").assertExists()
+        listOf("divider", "tab").forEach { tag ->
+            val spoken = compose.onNodeWithTag(tag).fetchSemanticsNode().config.map { it.key }
+            assertEquals(tag, listOf(SemanticsProperties.TestTag), spoken)
+        }
+        compose.onNodeWithText("module").assertExists()
+    }
+
+    @Test
+    fun theFirstVariantsDescribeThemselves() {
+        show(content = everyPart)
+        assertEveryPartDescribesItself()
+    }
+
+    @Test
+    fun anotherVariantDescribesItselfInTheSameWay() {
+        show(theme = written, content = everyPart)
+        assertEveryPartDescribesItself()
+        // Its own text never reaches a screen reader.
+        listOf("progress", "checkbox", "divider", "pages", "tab").forEach {
+            compose.onAllNodesWithText(it, substring = true, useUnmergedTree = true).assertCountEquals(0)
+        }
+        // These two only surround what the module and the page say.
+        compose.onNodeWithText("frame").assertExists()
+        compose.onNodeWithText("background").assertExists()
+    }
+
+    @Test
+    fun aRowIsReadOnceWithItsMark() {
+        show {
+            Toggle("Suggest apps", checked = true, onChange = {})
+            Option("Pages", selected = true, onSelect = {})
+        }
+        compose.onNodeWithText("Suggest apps")
+            .assert(expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+            .assert(keyIsDefined(SemanticsActions.OnClick))
+        compose.onNodeWithText("Pages").assertIsSelected()
+        compose.onAllNodes(keyIsDefined(SemanticsProperties.Role)).assertCountEquals(2)
+    }
+
+    @Test
+    fun theNavigationDrawsWhatTheThemeNames() {
+        compose.setContent {
+            BreuTheme(theme = written, registry = registry) {
+                NavigationHost(
+                    Layout(pages = listOf(Page("one", modules = listOf(ModuleInstance("1", Sample.id))), Page("two"))),
+                    ModuleRegistry(listOf(Sample)),
+                    null,
+                    {},
+                    {},
+                    {},
+                    {}
+                )
+            }
+        }
+        listOf("background", "frame", "sample").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithContentDescription("Page 1 of 2").assertExists()
+    }
+
+    /** @param name of the slot and its variant. */
+    private fun capture(name: String, content: @Composable ColumnScope.() -> Unit) = { theme: String ->
+        show(darkTheme = theme == "dark", registry = BuiltInSlots, content = content)
+        compose.captureScreen("slot_${name}_$theme")
+    }
+
+    @Composable
+    private fun Labeled(label: String, content: @Composable () -> Unit) = Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.weight(1f), style = BreuTheme.typography.bodySmall)
+        Box(Modifier.weight(1f)) { content() }
+    }
+
+    private val progress = capture("progress_line") {
+        ProgressSize.entries.forEach { size ->
+            Labeled("$size, 0%") { BreuProgress(0f, finished = false, size) }
+            Labeled("$size, 47%") { BreuProgress(0.47f, finished = false, size) }
+            Labeled("$size, 100%") { BreuProgress(1f, finished = false, size) }
+            Labeled("$size, finished at 80%") { BreuProgress(0.8f, finished = true, size) }
+        }
+    }
+
+    private val checkbox = capture("checkbox_outline") {
+        CheckboxKind.entries.forEach { kind ->
+            listOf(false, true).forEach { checked -> Labeled("$kind, $checked") { BreuCheckbox(checked, kind) } }
+        }
+    }
+
+    private val divider = capture("divider_line") {
+        Text("Above", style = BreuTheme.typography.body)
+        BreuDivider()
+        Text("Below", style = BreuTheme.typography.body)
+    }
+
+    private val pageIndicator = capture("page_indicator_dots") {
+        PageIndicatorSize.entries.forEach { size ->
+            repeat(3) { current ->
+                Labeled("$size, ${current + 1} of 3") {
+                    BreuPageIndicator(3, current, description = null, size, Modifier.fillMaxWidth())
+                }
+            }
+        }
+        listOf(true, false).forEach { current -> Labeled("Tab, $current") { BreuTabMark(current) } }
+    }
+
+    private val moduleFrame = capture("module_frame_none") {
+        BreuModuleFrame { Text("A module", style = BreuTheme.typography.body) }
+        // One that hides itself.
+        BreuModuleFrame { Box(Modifier.size(0.dp)) }
+        BreuModuleFrame { Text("The next module", style = BreuTheme.typography.body) }
+    }
+
+    private val pageBackground = capture("page_background_plain") {
+        Text("A page", style = BreuTheme.typography.body)
+    }
+
+    @Test fun progressDark() = progress("dark")
+
+    @Test fun progressLight() = progress("light")
+
+    @Test fun checkboxDark() = checkbox("dark")
+
+    @Test fun checkboxLight() = checkbox("light")
+
+    @Test fun dividerDark() = divider("dark")
+
+    @Test fun dividerLight() = divider("light")
+
+    @Test fun pageIndicatorDark() = pageIndicator("dark")
+
+    @Test fun pageIndicatorLight() = pageIndicator("light")
+
+    @Test fun moduleFrameDark() = moduleFrame("dark")
+
+    @Test fun moduleFrameLight() = moduleFrame("light")
+
+    @Test fun pageBackgroundDark() = pageBackground("dark")
+
+    @Test fun pageBackgroundLight() = pageBackground("light")
+}

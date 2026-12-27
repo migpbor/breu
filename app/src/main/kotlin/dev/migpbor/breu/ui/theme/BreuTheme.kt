@@ -13,6 +13,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 private val LocalTypography = staticCompositionLocalOf { DefaultTheme.type.toTypography() }
 private val LocalSpacing = staticCompositionLocalOf { DefaultTheme.spacing }
 private val LocalShapes = staticCompositionLocalOf { DefaultTheme.corners.toShapes() }
+private val LocalSlots = staticCompositionLocalOf { BuiltInSlots.variantsOf(DefaultTheme) }
 private val LocalColorPolicy = staticCompositionLocalOf { ColorPolicy() }
 
 /** Reads the tokens Material has no place for. Colors are in `MaterialTheme.colorScheme`. */
@@ -29,6 +30,11 @@ object BreuTheme {
         @Composable @ReadOnlyComposable
         get() = LocalShapes.current
 
+    /** Only for the parts themselves, such as [BreuDivider], which modules and screens use. */
+    internal val slots: SlotVariants
+        @Composable @ReadOnlyComposable
+        get() = LocalSlots.current
+
     val colorPolicy: ColorPolicy
         @Composable @ReadOnlyComposable
         get() = LocalColorPolicy.current
@@ -38,6 +44,7 @@ object BreuTheme {
  * Draws [content] with [theme], or with the default one when it is not valid.
  *
  * @param darkTheme the dark version, whatever the system uses; the light paper version is the user's choice.
+ * @param registry the variants that [theme] can name. It must have the ones of the default theme.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,11 +52,13 @@ fun BreuTheme(
     darkTheme: Boolean = true,
     theme: Theme = DefaultTheme,
     colorPolicy: ColorPolicy = ColorPolicy(),
+    registry: SlotRegistry = BuiltInSlots,
     content: @Composable () -> Unit
 ) {
-    val shown = remember(theme) { theme.orDefault() }
+    val shown = remember(theme, registry) { theme.orDefault(registry) }
     val colors = remember(shown, darkTheme) { (if (darkTheme) shown.dark else shown.paper).toColorScheme() }
     val typography = remember(shown) { shown.type.toTypography() }
+    val slots = remember(shown, registry) { registry.variantsOf(shown) }
     val shapes = remember(shown) { shown.corners.toShapes() }
     MaterialTheme(
         colorScheme = colors,
@@ -60,6 +69,7 @@ fun BreuTheme(
             LocalTypography provides typography,
             LocalSpacing provides shown.spacing,
             LocalShapes provides shapes,
+            LocalSlots provides slots,
             LocalColorPolicy provides colorPolicy,
             // The ripple and the overscroll stretch are animations; the interface is static by default.
             LocalRippleConfiguration provides null,
@@ -68,3 +78,7 @@ fun BreuTheme(
         )
     }
 }
+
+/** For a [theme] that is already checked. */
+private fun SlotRegistry.variantsOf(theme: Theme): SlotVariants =
+    checkNotNull(find(theme.slots)) { "No variants for the theme ${theme.id}" }

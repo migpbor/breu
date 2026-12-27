@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -23,6 +22,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
+import dev.migpbor.breu.ui.theme.BreuDivider
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
@@ -61,7 +61,7 @@ private fun SaveFailedLine(failures: Int) = Box(
     }
 ) {
     if (failures > 0) {
-        HorizontalDivider(thickness = BreuTheme.spacing.line, color = MaterialTheme.colorScheme.outline)
+        BreuDivider()
         key(failures) {
             Box(
                 modifier = Modifier.padding(horizontal = BreuTheme.spacing.large, vertical = BreuTheme.spacing.medium)

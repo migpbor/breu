@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -53,6 +51,7 @@ import dev.migpbor.breu.core.module.hasSettings
 import dev.migpbor.breu.data.apps.ButtonSide
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
+import dev.migpbor.breu.ui.theme.BreuPageBackground
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
@@ -105,7 +104,7 @@ fun NavigationHost(
     val buttonTouch = remember { ButtonTouch() }
     val swipeable = layout.navigation == NavigationStyle.Pages
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    BreuPageBackground(modifier.fillMaxSize()) {
         PressMenuHost(onOpenSettings, onMenuOpen) { menus ->
             val editItem = remember { MenuItem(R.string.edit_page) { currentOnEdit() } }
             val pageMenu = remember(menus) { menus.menu { listOf(editItem) } }
