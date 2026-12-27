@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Review a pull request with Gemini through the Antigravity CLI.
 # Usage: scripts/review-pr.sh <pr-number> [--post]
+# A PR must close an issue. For one without an issue, set REVIEW_TASK to the text it is reviewed against.
 set -euo pipefail
 
 pr="${1:?usage: scripts/review-pr.sh <pr-number> [--post]}"
@@ -13,27 +14,35 @@ if [ -z "${REVIEW_SKIP_CI:-}" ] && ! gh pr checks "$pr" >/dev/null; then
   exit 1
 fi
 
-issue="$(gh api graphql -F owner='{owner}' -F name='{repo}' -F pr="$pr" -f query='
-  query($owner: String!, $name: String!, $pr: Int!) {
-    repository(owner: $owner, name: $name) {
-      pullRequest(number: $pr) {
-        closingIssuesReferences(first: 1) { nodes { number } }
+if [ -z "${REVIEW_TASK:-}" ]; then
+  issue="$(gh api graphql -F owner='{owner}' -F name='{repo}' -F pr="$pr" -f query='
+    query($owner: String!, $name: String!, $pr: Int!) {
+      repository(owner: $owner, name: $name) {
+        pullRequest(number: $pr) {
+          closingIssuesReferences(first: 1) { nodes { number } }
+        }
       }
-    }
-  }' --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[0].number // empty')"
-if [ -z "$issue" ]; then
-  echo "PR #$pr does not close an issue. Add \"Closes #N\" to its body." >&2
-  exit 1
+    }' --jq '.data.repository.pullRequest.closingIssuesReferences.nodes[0].number // empty')"
+  if [ -z "$issue" ]; then
+    echo "PR #$pr does not close an issue. Add \"Closes #N\" to its body." >&2
+    exit 1
+  fi
 fi
 
 # The reviewer cannot run commands, so collect everything it needs first.
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-gh issue view "$issue" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$work/issue.md"
+if [ -n "${REVIEW_TASK:-}" ]; then
+  subject="the task in issue.md, which has no issue on GitHub"
+  printf '%s\n' "$REVIEW_TASK" > "$work/issue.md"
+else
+  subject="issue #$issue"
+  gh issue view "$issue" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$work/issue.md"
+fi
 gh pr view "$pr" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$work/pr.md"
 gh pr diff "$pr" > "$work/pr.diff"
 
-prompt="You are reviewing PR #$pr for issue #$issue.
+prompt="You are reviewing PR #$pr for $subject.
 Read AGENTS.md, $work/issue.md, $work/pr.md and $work/pr.diff in full.
 The repository on disk is the main branch, without this PR.
 You have no shell. Do not run commands. Open files only with your file reading tool, and only inside $PWD and $work.

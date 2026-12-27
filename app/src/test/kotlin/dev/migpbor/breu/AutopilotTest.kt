@@ -9,7 +9,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Runs the autopilot on one open, green PR, with a fake `gh` that decides what CI on main says. */
+/** Runs the autopilot on one open, green PR, with a fake `gh` that decides what CI on main says, and fake agents. */
 class AutopilotTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -21,9 +21,11 @@ class AutopilotTest {
     @Before
     fun createRepo() {
         fake.mkdirs()
-        script(File(fake, "gh"), File("src/test/resources/autopilot/gh").readText())
+        for (tool in listOf("gh", "claude", "agy")) {
+            script(File(fake, tool), File("src/test/resources/autopilot/$tool").readText())
+        }
         script(File(repo, "scripts/autopilot.sh"), File("../scripts/autopilot.sh").readText())
-        script(File(repo, "scripts/review-pr.sh"), "echo 'No blocking problems'")
+        script(File(repo, "scripts/review-pr.sh"), File("../scripts/review-pr.sh").readText())
         val setup =
             """
             git init -q --bare -b main ../origin.git
@@ -51,10 +53,94 @@ class AutopilotTest {
     }
 
     @Test
-    fun mainThatFailsTwiceStopsBeforeTheMerge() {
-        assertEquals(1, autopilot("1 completed failure", "2 in_progress", "2 completed failure"))
-        assertEquals(listOf("run rerun 99 --failed"), calls())
-        assertStopped("main is broken: CI failed again after a rerun, see https://ci/99")
+    fun mainThatFailsTwiceIsRepairedAndTheRunGoesOn() {
+        // GitHub may still list the old run right after the repair was merged: "none" stands for that.
+        val exit =
+            autopilot("1 completed failure", "2 in_progress", "2 completed failure", "none", "1 completed success")
+        assertEquals(0, exit)
+        assertEquals(listOf("run rerun 99 --failed", "claude repair-99", "merge repair", "merge"), calls())
+        val report = report()
+        assertTrue(report, report.contains("- CI failed twice on main: https://ci/99"))
+        assertTrue(report, report.contains("- repair of main merged: fix: main (PR #9)"))
+    }
+
+    @Test
+    fun mainBrokenByTheLastMergeIsRepaired() {
+        val exit =
+            autopilot("1 completed success", "1 completed failure", "2 completed failure", "1 completed success")
+        assertEquals(0, exit)
+        assertEquals(listOf("merge", "run rerun 99 --failed", "claude repair-99", "merge repair"), calls())
+    }
+
+    @Test
+    fun repairSessionAndReviewerGetTheRunAndTheRules() {
+        assertEquals(0, autopilot("2 completed failure", "1 completed success"))
+        val session = File(fake, "claude-args").readText()
+        assertTrue(session, session.contains("https://ci/99"))
+        assertTrue(session, session.contains("Never weaken, retry, skip or delete a test"))
+        assertTrue(session, session.contains("never raise a tolerance"))
+        assertTrue(
+            session,
+            session.contains("Do not change a reference image unless the new picture is really correct")
+        )
+        val review = File(fake, "review-9").readText()
+        assertTrue(review, review.contains("CI failed twice on main: https://ci/99"))
+        assertTrue(review, review.contains("weakens, retries, skips or deletes a test"))
+        val issueReview = File(fake, "review-8").readText()
+        assertTrue(issueReview, issueReview.contains("for issue #7."))
+        assertTrue(issueReview, !issueReview.contains("CI failed twice on main"))
+    }
+
+    @Test
+    fun repairWithABlockingReviewIsFixedBeforeTheMerge() {
+        File(fake, "reviews").writeText("The cause is not fixed\n")
+        assertEquals(0, autopilot("2 completed failure", "1 completed success"))
+        assertEquals(listOf("claude repair-99", "claude resumed", "merge repair", "merge"), calls())
+        val fix = File(fake, "claude-args").readText().substringAfter("The reviewer found blocking problems")
+        assertTrue(fix, fix.contains("The cause is not fixed"))
+        assertTrue(fix, fix.contains("Never weaken, retry, skip or delete a test"))
+    }
+
+    @Test
+    fun repairSessionThatFailsStopsTheRun() {
+        File(fake, "claude-result").writeText("error")
+        assertEquals(1, autopilot("2 completed failure"))
+        assertEquals(listOf("claude repair-99"), calls())
+        assertStopped("repair of main: Claude ended with an error")
+    }
+
+    @Test
+    fun repairWithoutAPullRequestStopsTheRun() {
+        File(fake, "claude-result").writeText("no pr")
+        assertEquals(1, autopilot("2 completed failure"))
+        assertEquals(listOf("claude repair-99"), calls())
+        assertStopped("repair of main: no PR was opened")
+    }
+
+    @Test
+    fun repairThatStaysRedStopsAfterThreeFixes() {
+        File(fake, "red").createNewFile()
+        assertEquals(1, autopilot("2 completed failure"))
+        assertEquals(listOf("claude repair-99") + List(3) { "claude resumed" }, calls())
+        assertStopped("repair of main: PR #9 still has problems after three fixes")
+    }
+
+    @Test
+    fun mainStillRedAfterTheRepairStopsWithoutASecondOne() {
+        val exit = autopilot("2 completed failure", "1 completed failure", "2 completed failure")
+        assertEquals(1, exit)
+        assertEquals(listOf("claude repair-99", "merge repair", "run rerun 100 --failed"), calls())
+        assertStopped("main is still broken after the repair, see https://ci/100")
+    }
+
+    @Test
+    fun newFailureAfterAGreenMainIsRepairedAgain() {
+        val exit =
+            autopilot("2 completed failure", "1 completed success", "2 completed failure", "2 completed failure")
+        assertEquals(1, exit)
+        val repairs = listOf("claude repair-99", "merge repair", "merge", "claude repair-100", "merge repair")
+        assertEquals(repairs, calls())
+        assertStopped("main is still broken after the repair, see https://ci/101")
     }
 
     @Test
@@ -79,13 +165,6 @@ class AutopilotTest {
     }
 
     @Test
-    fun mainBrokenByTheLastMergeStopsTheRun() {
-        assertEquals(1, autopilot("1 completed success", "1 completed failure", "2 completed failure"))
-        assertEquals(listOf("merge", "run rerun 99 --failed"), calls())
-        assertStopped("main is broken")
-    }
-
-    @Test
     fun onlyPullRequestRunsShareAConcurrencyGroup() {
         val group =
             File("../.github/workflows/ci.yml").readLines().map { it.trim() }.single { it.startsWith("group:") }
@@ -100,8 +179,10 @@ class AutopilotTest {
 
     private fun calls(): List<String> = File(fake, "calls").takeIf { it.exists() }?.readLines().orEmpty()
 
+    private fun report(): String = File(repo, ".git/autopilot/report.md").readText()
+
     private fun assertStopped(message: String) {
-        val report = File(repo, ".git/autopilot/report.md").readText()
+        val report = report()
         assertTrue(report, report.contains("- Stopped: ") && report.contains(message))
     }
 

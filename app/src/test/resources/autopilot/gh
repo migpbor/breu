@@ -2,6 +2,8 @@
 # A fake gh for AutopilotTest: issue 7 has the open PR 8, which is green.
 # $FAKE/main holds one state of the main run per line, "<attempt> <status> <conclusion>" or "none".
 # Each request takes the next line, and the last one repeats. Changes are written to $FAKE/calls.
+# The fake claude opens PR 9 by writing its branch to $FAKE/repair. CI on PR 9 fails while $FAKE/red exists.
+# The main run is 99 at first, and the next number after each merged repair.
 set -euo pipefail
 
 answer() { # <json> <gh args...>: print the JSON through the --jq filter, like gh does.
@@ -13,26 +15,55 @@ answer() { # <json> <gh args...>: print the JSON through the --jq filter, like g
   printf '%s\n' "$json"
 }
 
-case "$1 $2" in
-  "issue view") answer '{"state":"OPEN"}' "$@" ;;
-  "pr list") answer '[{"number":8,"headRefName":"issue-7-test"}]' "$@" ;;
-  "pr view") answer '{"headRefOid":"abc","title":"feat: test","headRefName":"issue-7-test"}' "$@" ;;
-  "pr checks") echo "check pass" ;;
-  "pr merge")
-    echo merge >> "$FAKE/calls"
+case "$1 $2 ${3:-}" in
+  "issue view "*) answer '{"state":"OPEN","title":"Test","body":"Text"}' "$@" ;;
+  "pr list "*)
+    prs='{"number":8,"headRefName":"issue-7-test"}'
+    [ ! -f "$FAKE/repair" ] || prs="$prs,{\"number\":9,\"headRefName\":\"$(cat "$FAKE/repair")\"}"
+    answer "[$prs]" "$@"
+    ;;
+  "pr view 8") answer '{"headRefOid":"abc","title":"feat: test","headRefName":"issue-7-test"}' "$@" ;;
+  "pr view 9")
+    answer "{\"headRefOid\":\"def\",\"title\":\"fix: main\",\"headRefName\":\"$(cat "$FAKE/repair")\"}" "$@"
+    ;;
+  "pr checks 9")
+    [ ! -f "$FAKE/red" ] || { echo "check fail"; exit 1; }
+    echo "check pass"
+    ;;
+  "pr checks 8") echo "check pass" ;;
+  "pr diff "*) echo "a diff" ;;
+  "pr comment "*) cat > /dev/null ;;
+  "pr merge "*)
+    commit=abc
+    if [ "$3" = 9 ]; then
+      commit=def
+      rm "$FAKE/repair"
+      echo "merge repair" >> "$FAKE/calls"
+    else
+      echo merge >> "$FAKE/calls"
+    fi
+    [[ "$*" == *"--match-head-commit $commit "* ]] || { echo "wrong commit: gh $*" >&2; exit 1; }
     git push -q origin "$(git commit-tree 'HEAD^{tree}' -p HEAD -m merged):refs/heads/main"
     ;;
-  "run rerun") echo "$*" >> "$FAKE/calls" ;;
+  "run rerun "*) echo "$*" >> "$FAKE/calls" ;;
+  "api graphql "*)
+    # Only PR 8 closes an issue.
+    issue=""
+    [[ "$*" != *"pr=8 "* ]] || issue='{"number":7}'
+    answer "{\"data\":{\"repository\":{\"pullRequest\":{\"closingIssuesReferences\":{\"nodes\":[$issue]}}}}}" "$@"
+    ;;
   "api repos/{owner}/{repo}/actions/workflows/ci.yml/runs?"*)
     sha="$(git ls-remote origin refs/heads/main | cut -f 1)"
     [[ "$2" == *"head_sha=$sha&"* ]] || { echo "not the latest commit of main: $2" >&2; exit 1; }
     read -r attempt status conclusion < "$FAKE/main" || true
     [ "$(wc -l < "$FAKE/main")" -le 1 ] || sed -i 1d "$FAKE/main"
+    touch "$FAKE/calls"
+    id=$((99 + $(grep -cx "merge repair" "$FAKE/calls" || true)))
     if [ "$attempt" = none ]; then
       answer '{"workflow_runs":[]}' "$@"
     else
-      answer "{\"workflow_runs\":[{\"id\":99,\"run_attempt\":$attempt,\"status\":\"$status\",\
-\"conclusion\":${conclusion:+\"}${conclusion:-null}${conclusion:+\"},\"html_url\":\"https://ci/99\"}]}" "$@"
+      answer "{\"workflow_runs\":[{\"id\":$id,\"run_attempt\":$attempt,\"status\":\"$status\",\
+\"conclusion\":${conclusion:+\"}${conclusion:-null}${conclusion:+\"},\"html_url\":\"https://ci/$id\"}]}" "$@"
     fi
     ;;
   *) echo "unexpected: gh $*" >&2; exit 1 ;;
