@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.migpbor.breu.core.edit.EditScreen
@@ -39,9 +40,12 @@ import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.core.nav.PressMenuHost
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
+import dev.migpbor.breu.data.apps.QuickAction
+import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.platform.HomeRole
+import dev.migpbor.breu.ui.settings.ButtonSettingsScreen
 import dev.migpbor.breu.ui.settings.SettingsScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlinx.coroutines.launch
@@ -57,6 +61,8 @@ class MainActivity : ComponentActivity() {
     private val suggestedApps by lazy { (application as BreuApplication).suggestedAppsSource }
     private val tips by lazy { (application as BreuApplication).gestureTipsSource }
     private val webSearch by lazy { (application as BreuApplication).webSearchSource }
+    private val apps by lazy { (application as BreuApplication).appsSource }
+    private val buttonSource by lazy { (application as BreuApplication).shortcutButtonSource }
     private val setup by lazy {
         SetupState(modules, saveScope, openScreen = { it.open(this, SETUP_REQUEST) }, change = ::save)
     }
@@ -70,6 +76,9 @@ class MainActivity : ComponentActivity() {
     private var suggestsApps by mutableStateOf(true)
     private var searchesWeb by mutableStateOf(false)
     private var canSearchWeb by mutableStateOf(true)
+
+    /** Null until it is read. */
+    private var button by mutableStateOf<ShortcutButton?>(null)
 
     /** Null until the saved layout is read. */
     private var layout by mutableStateOf<Layout?>(null)
@@ -86,8 +95,8 @@ class MainActivity : ComponentActivity() {
         savedInstanceState?.getString(SETUP_KEY)?.let(setup::restore)
         // With a saved state, a setup may be open or its answer may be on its way to the file.
         if (savedInstanceState == null) saveScope.launch { editor.freeLeftovers() }
-        // The theme is in the layout, so nothing is drawn until it is read.
-        window.holdFirstFrameUntil { layout != null }
+        // The theme is in the layout, so nothing is drawn until it is read. The button must not come after the page.
+        window.holdFirstFrameUntil { layout != null && button != null }
         lifecycleScope.launch {
             // Collects again on every start, because the flow ends when the file cannot be read.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -95,6 +104,7 @@ class MainActivity : ComponentActivity() {
                 launch { suggestedApps.enabled.collect { suggestsApps = it } }
                 launch { webSearch.enabled.collect { searchesWeb = it } }
                 launch { webSearch.available.collect { canSearchWeb = it } }
+                launch { buttonSource.button.collect { button = it } }
                 layoutStore.layout.collect {
                     if (it.theme != layout?.theme) showTheme(it.theme)
                     home.keepPageIn(it)
@@ -120,11 +130,28 @@ class MainActivity : ComponentActivity() {
         // settings, but edit mode always starts on the page.
         val states = rememberSaveableStateHolder()
         if (!home.editing) SideEffect { states.removeState(EDIT_MODE_KEY) }
+        if (!home.settingsOpen) SideEffect { states.removeState(SETTINGS_KEY) }
         val inSetup = setup.moduleIn(layout)
         when {
             inSetup != null -> SetupScreen(inSetup, setup, saveFailures)
 
-            home.settingsOpen -> {
+            home.buttonSettingsOpen -> {
+                BackHandler(onBack = home::closeButtonSettings)
+                // Null until they are read.
+                val installed by apps.apps.collectAsStateWithLifecycle(initialValue = null)
+                ButtonSettingsScreen(
+                    button = button ?: ShortcutButton(),
+                    apps = installed,
+                    onSideChange = { side -> saveChoice { buttonSource.setSide(side) } },
+                    onActionChange = { gesture, action ->
+                        saveChoice { buttonSource.setAction(gesture, action) }
+                    },
+                    saveFailures = saveFailures
+                )
+            }
+
+            // Keeps its place while the settings of the button are over it.
+            home.settingsOpen -> states.SaveableStateProvider(SETTINGS_KEY) {
                 BackHandler(onBack = home::close)
                 SettingsScreen(
                     navigation = layout.navigation,
@@ -144,6 +171,7 @@ class MainActivity : ComponentActivity() {
                     canSearchWeb = canSearchWeb,
                     onSearchWebChange = { on -> saveChoice { webSearch.setEnabled(on) } },
                     onOpenSearch = home::openSearch,
+                    onOpenButtonSettings = ::openButtonSettings,
                     isDefaultLayout = layout.isDefault(),
                     onRestoreLayout = { change(Layout::restoringDefault) },
                     canUndoRestore = layout.previous != null,
@@ -208,7 +236,10 @@ class MainActivity : ComponentActivity() {
                                 onShow = { id -> change({ it.showing(id) }) },
                                 onConfigure = { id -> edit(layout, moduleId = id) },
                                 onOpenSettings = ::openSettings,
-                                onMenuOpen = { tips.done(Gesture.LongPress) }
+                                onMenuOpen = { tips.done(Gesture.LongPress) },
+                                button = button ?: ShortcutButton(),
+                                onAction = ::run,
+                                onButtonSettings = ::openButtonSettings
                             )
                         }
                     }
@@ -308,6 +339,21 @@ class MainActivity : ComponentActivity() {
         home.openSettings()
     }
 
+    private fun openButtonSettings() {
+        saveFailures = 0
+        home.openButtonSettings()
+    }
+
+    /** Does what the user chose for a gesture. */
+    private fun run(action: QuickAction) {
+        when (action) {
+            QuickAction.Nothing -> Unit
+            QuickAction.Search -> home.openSearch()
+            QuickAction.Settings -> openSettings()
+            is QuickAction.OpenApp -> action.app?.let(apps::open)
+        }
+    }
+
     private fun closeSearch() {
         if (home.searchOpen) home.close()
         search.clear()
@@ -334,6 +380,7 @@ class MainActivity : ComponentActivity() {
         const val SETUP_KEY = "setup"
         const val EDIT_MODE_KEY = "editing"
         const val PAGES_KEY = "pages"
+        const val SETTINGS_KEY = "settings"
 
         /** Below the codes that the registered requests above use. */
         const val SETUP_REQUEST = 1

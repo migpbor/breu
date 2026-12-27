@@ -115,6 +115,7 @@ class SettingsScreenshotTest {
                     canSearchWeb = !problems,
                     onSearchWebChange = {},
                     onOpenSearch = {},
+                    onOpenButtonSettings = {},
                     isDefaultLayout = false,
                     onRestoreLayout = { restores++ },
                     canUndoRestore = canUndo,

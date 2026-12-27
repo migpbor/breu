@@ -46,6 +46,7 @@ fun SettingsScreen(
     canSearchWeb: Boolean,
     onSearchWebChange: (Boolean) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenButtonSettings: () -> Unit,
     isDefaultLayout: Boolean,
     onRestoreLayout: () -> Unit,
     canUndoRestore: Boolean,
@@ -119,6 +120,15 @@ fun SettingsScreen(
                 Toggle(stringResource(R.string.search_web), checked = searchesWeb, onChange = onSearchWebChange)
                 Note(stringResource(if (canSearchWeb) R.string.search_web_note else R.string.search_web_missing))
                 TextButton(onClick = onOpenSearch) { Text(text = stringResource(R.string.search_apps)) }
+            }
+            Column {
+                Text(
+                    text = stringResource(R.string.shortcut_button),
+                    style = BreuTheme.typography.sectionTitle,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Note(stringResource(R.string.shortcut_button_note))
+                TextButton(onClick = onOpenButtonSettings) { Text(text = stringResource(R.string.set_up_button)) }
             }
             Column {
                 Text(
