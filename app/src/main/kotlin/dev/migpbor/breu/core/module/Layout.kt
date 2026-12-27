@@ -3,13 +3,17 @@ package dev.migpbor.breu.core.module
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The ids of the modules that reach every app. A layout must always hold at least one of them. */
-object AppAccess {
+/** The ids of the modules that the rest of the app needs to know. */
+object ModuleIds {
     const val APP_LIST = "app_list"
-    const val APP_SEARCH = "app_search"
-
-    val moduleIds = setOf(APP_LIST, APP_SEARCH)
+    const val FAVORITES = "favorites"
 }
+
+/**
+ * The ids of modules that no longer exist. An id must never be used again. The search was one until it became a screen
+ * that opens from any page.
+ */
+private val RemovedModuleIds = setOf("app_search")
 
 @Serializable
 enum class NavigationStyle { Pages, Tabs }
@@ -30,9 +34,6 @@ data class Layout(
     val theme: ThemeStyle = ThemeStyle.Dark,
     val pages: List<Page> = emptyList()
 ) {
-    val hasAppAccess: Boolean
-        get() = instances.any { it.moduleId in AppAccess.moduleIds }
-
     /** The modules of every page. */
     internal val instances: List<ModuleInstance>
         get() = pages.flatMap { it.modules }
@@ -40,17 +41,13 @@ data class Layout(
     /** The first page when [id] is null or no longer exists. */
     fun indexOfPage(id: String?): Int = pages.indexOfFirst { it.id == id }.coerceAtLeast(0)
 
-    /** This layout, plus a last page with the app list when nothing else reaches the apps. */
+    /**
+     * This layout without the modules that no longer exist, whatever version saved it. Their pages stay, even empty. A
+     * layout without pages gets one with the app list, because everything opens from a page.
+     */
     fun repaired(): Layout {
-        if (hasAppAccess) return this
-        val module = ModuleInstance(
-            id = freeId(AppAccess.APP_LIST, taken = instances.map { it.id }),
-            moduleId = AppAccess.APP_LIST
-        )
-        return copy(
-            pages =
-                pages + Page(id = freeId(AppAccess.APP_LIST, taken = pages.map { it.id }), modules = listOf(module))
-        )
+        val kept = pages.map { page -> page.copy(modules = page.modules.filter { it.moduleId !in RemovedModuleIds }) }
+        return copy(pages = kept.ifEmpty { listOf(Page("page_1", modules = listOf(FirstAppList))) })
     }
 
     fun toJson(): String = LayoutJson.encodeToString(this)
@@ -88,6 +85,8 @@ data class ModuleInstance(
      */
     val size: ModuleSize? = null
 )
+
+private val FirstAppList = ModuleInstance(id = "${ModuleIds.APP_LIST}_1", moduleId = ModuleIds.APP_LIST)
 
 /** Always the same for the same layout, so repairing it again on the next read changes nothing. */
 internal fun freeId(prefix: String, taken: List<String>): String =

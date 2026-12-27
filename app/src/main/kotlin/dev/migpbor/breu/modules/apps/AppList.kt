@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -44,20 +43,18 @@ import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
-import dev.migpbor.breu.data.apps.matching
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.Spacing
 import kotlinx.coroutines.Job
 
-/** The apps that match [query], one per line. A star marks the pinned ones. */
+/** Every app, one per line. A star marks the pinned ones. */
 @Composable
 internal fun AppList(
     apps: AppsSource,
     icons: AppIconSource,
     favorites: FavoritesSource,
-    query: String,
     style: AppStyle,
     modifier: Modifier = Modifier
 ) {
@@ -71,27 +68,17 @@ internal fun AppList(
 
         DataResult.Invalid -> QuietLine(stringResource(R.string.apps_unreadable), modifier)
 
-        is DataResult.Ok -> {
-            val matches = remember(current, query) { current.value.matching(query) }
-            if (matches.isEmpty()) {
-                QuietLine(stringResource(R.string.no_matching_apps), modifier)
-            } else {
-                // Each search starts from the top.
-                val scroll = key(query) { rememberLazyListState() }
-                val pinnedApps = (pinned as? DataResult.Ok)?.value.orEmpty()
-                AppColumn(
-                    apps = matches,
-                    icons = icons,
-                    style = style,
-                    pinned = pinnedApps,
-                    onOpen = apps::open,
-                    favorites = favorites,
-                    modifier = modifier,
-                    scroll = scroll,
-                    markPinned = true
-                )
-            }
-        }
+        is DataResult.Ok -> AppColumn(
+            apps = current.value,
+            icons = icons,
+            style = style,
+            pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
+            onOpen = apps::open,
+            favorites = favorites,
+            modifier = modifier,
+            scroll = rememberLazyListState(),
+            markPinned = true
+        )
     }
 }
 

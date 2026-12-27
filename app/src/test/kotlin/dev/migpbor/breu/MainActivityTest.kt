@@ -6,8 +6,10 @@ import android.content.Intent
 import android.os.Looper
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -18,9 +20,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -208,25 +215,90 @@ class MainActivityTest {
         compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
     }
 
+    private val searchField
+        get() = compose.onNodeWithContentDescription(SEARCH)
+
+    private fun openSearch() {
+        compose.onRoot().performTouchInput { swipeUp() }
+        searchField.assertIsDisplayed().assertIsFocused()
+    }
+
+    /** From the page with the clock and the current book. */
+    private fun assertSearchIsClosedAndEmpty() {
+        searchField.assertDoesNotExist()
+        compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
+        openSearch()
+        compose.onNodeWithText("cam").assertDoesNotExist()
+        compose.onNodeWithText(SEARCH).assertIsDisplayed()
+    }
+
     /** Android replaces a label it cannot draw with the package name, so the labels need the real graphics. */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "en-w360dp-h780dp-xhdpi")
-    fun homeButtonEndsASearchOnTheFirstPage() {
-        installApp(App("com.camera", "com.camera.Main", "Camera"))
-        installApp(App("com.maps", "com.maps.Main", "Maps"))
-        runBlocking { store.update { layout -> layout.copy(pages = layout.pages.sortedBy { it.id != "apps" }) } }
-        val noFavorites = "Touch and hold an app to pin it here."
-        waitForText("Maps")
-        waitForText(noFavorites)
-        compose.onNodeWithContentDescription("Search apps").performTextInput("cam")
-        compose.onNodeWithText("Maps").assertDoesNotExist()
-        compose.onNodeWithText(noFavorites).assertDoesNotExist()
+    fun appIsFoundFromAPageWithoutAnAppList() {
+        installApp(App("com.agua", "com.agua.Main", "Água"))
+        installApp(App("com.instagram", "com.instagram.Main", "Instagram"))
+        waitForPage("Page 1 of 3")
+        openSearch()
+        for ((query, name) in listOf("agua" to "Água", "ÁGU" to "Água", "instagram" to "Instagram")) {
+            searchField.performTextReplacement(query)
+            waitForText(name)
+            compose.onNodeWithText(if (name == "Água") "Instagram" else "Água").assertDoesNotExist()
+        }
+        searchField.performImeAction()
+        assertEquals("com.instagram", shadowOf(compose.activity.application).nextStartedActivity.component?.packageName)
+    }
 
-        pressHome()
-        compose.onNodeWithContentDescription("Search apps").assertIsNotFocused()
-        compose.onNodeWithText("cam").assertDoesNotExist()
-        listOf("Search apps", noFavorites, "Camera", "Maps").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+    @Test
+    @Config(qualifiers = "en")
+    fun backHomeAndASwipeDownCloseTheSearchAndClearIt() {
+        waitForPage("Page 1 of 3")
+        openSearch()
+        for (close in listOf(::pressBack, ::pressHome, { compose.onRoot().performTouchInput { swipeDown() } })) {
+            searchField.performTextInput("cam")
+            close()
+            assertSearchIsClosedAndEmpty()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun backFromTheSearchReturnsToTheSamePage() {
+        openThirdPage()
+        openSearch()
+        pressBack()
+        compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun searchSurvivesRecreationAndEndsWhenBreuIsLeft() {
+        waitForPage("Page 1 of 3")
+        openSearch()
+        searchField.performTextInput("cam")
+        compose.activityRule.scenario.recreate()
+        waitForText("cam")
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        assertSearchIsClosedAndEmpty()
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun settingsOpenTheSearchAndTurnItsSuggestionsOff() {
+        openThirdPage()
+        openSettings()
+        val suggest = compose.onNodeWithText("Suggest apps before typing")
+        suggest.performScrollTo().assertIsOn().performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("Suggest apps before typing") and isOff()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(SEARCH).performScrollTo().performClick()
+        searchField.assertIsFocused()
+        pressBack()
+        compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
     }
 
     @Test
@@ -338,7 +410,7 @@ class MainActivityTest {
         compose.onNodeWithContentDescription("Page 2 of 2").assertIsDisplayed()
         pressHome()
         compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Search apps").assertIsDisplayed()
+        compose.onNodeWithText("Touch and hold an app to pin it here.").assertIsDisplayed()
     }
 
     @Test
@@ -468,27 +540,10 @@ class MainActivityTest {
 
     @Test
     @Config(qualifiers = "en")
-    fun searchSurvivesRecreationAndEndsWhenThePageIsLeft() {
-        waitForPage("Page 1 of 3")
-        compose.onRoot().performTouchInput { swipeLeft() }
-        compose.onNodeWithContentDescription("Search apps").performTextInput("cam")
-
-        compose.activityRule.scenario.recreate()
-        waitForText("cam")
-
-        pressHome()
-        waitForPage("Page 1 of 3")
-        compose.onRoot().performTouchInput { swipeLeft() }
-        compose.onNodeWithText("cam").assertDoesNotExist()
-        compose.onNodeWithText("Search apps").assertIsDisplayed()
-    }
-
-    @Test
-    @Config(qualifiers = "en")
     fun buttonRequestsTheHomeRole() {
         openThirdPage()
         openSettings()
-        compose.onNodeWithText("Set as Home app").performClick()
+        compose.onNodeWithText("Set as Home app").performScrollTo().performClick()
 
         val expected = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
         val started = shadowOf(compose.activity).nextStartedActivityForResult.intent
@@ -505,7 +560,7 @@ class MainActivityTest {
         waitForPage("Página 1 de 3")
         repeat(2) { compose.onRoot().performTouchInput { swipeLeft() } }
         openSettings(emptyPage = "Nada aqui ainda", button = "Configurações do launcher", settings = "Configurações")
-        compose.onNodeWithText("Definir como app de início").assertIsDisplayed()
+        compose.onNodeWithText("Definir como app de início").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -513,12 +568,16 @@ class MainActivityTest {
     fun buttonGoesAwayOnceBreuIsTheHomeApp() {
         openThirdPage()
         openSettings()
-        compose.onNodeWithText("Set as Home app").assertIsDisplayed()
+        compose.onNodeWithText("Set as Home app").performScrollTo().assertIsDisplayed()
 
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         shadowOf(roleManager).addHeldRole(RoleManager.ROLE_HOME)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
 
         compose.onNodeWithText("Set as Home app").assertDoesNotExist()
+    }
+
+    private companion object {
+        const val SEARCH = "Search apps"
     }
 }

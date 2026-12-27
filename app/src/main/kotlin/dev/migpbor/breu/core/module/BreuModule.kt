@@ -55,12 +55,6 @@ interface BreuModule {
     suspend fun freeLeftovers(inUse: List<ModuleSettings>) = Unit
 
     /**
-     * The user pressed Home with the launcher on screen. The first page may have been open already, so a module that
-     * keeps something the user typed drops it here.
-     */
-    fun onHome() = Unit
-
-    /**
      * Renders the module inside the space its page gives, which has the size of the instance. The page does not scroll
      * and cuts what is taller, so the module must work at its minimum size and at larger ones. While it needs its setup,
      * it shows a [SetupLine].

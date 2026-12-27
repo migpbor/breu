@@ -11,7 +11,7 @@ object DefaultPages {
 val DefaultLayout = Layout(
     pages = listOf(
         page(DefaultPages.READING, "clock", "current_book"),
-        page(DefaultPages.APPS, AppAccess.APP_SEARCH, "favorites", AppAccess.APP_LIST),
+        page(DefaultPages.APPS, ModuleIds.FAVORITES, ModuleIds.APP_LIST),
         page(DefaultPages.DAY, "calendar", "tasks")
     )
 )

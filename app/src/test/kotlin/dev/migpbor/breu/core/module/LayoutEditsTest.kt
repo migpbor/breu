@@ -12,7 +12,7 @@ class LayoutEditsTest {
         navigation = NavigationStyle.Tabs,
         pages = listOf(
             Page("home", name = "Home", modules = modules("clock_1", "future_1", "favorites_1", "clock_2")),
-            Page("apps", modules = modules(SEARCH, LIST))
+            Page("apps", modules = modules(BOOK, LIST))
         )
     )
 
@@ -23,7 +23,7 @@ class LayoutEditsTest {
     @Test
     fun addedModuleGoesLastWithAnIdOfItsOwn() {
         val added = layout.adding("apps", "clock")
-        assertEquals(listOf(SEARCH, LIST, "clock_3"), added.ids(1))
+        assertEquals(listOf(BOOK, LIST, "clock_3"), added.ids(1))
         assertEquals(ModuleInstance("clock_3", "clock"), added.pages[1].modules.last())
         assertEquals(layout.pages[0], added.pages[0])
     }
@@ -32,24 +32,12 @@ class LayoutEditsTest {
     fun removingTakesOnlyThatModule() =
         assertEquals(listOf("clock_1", "future_1", "favorites_1"), layout.removing("clock_2").ids(0))
 
+    /** The search reaches every app, so nothing on a page has to stay. */
     @Test
-    fun lastAppAccessCannotBeRemoved() {
-        for ((first, last) in listOf(SEARCH to LIST, LIST to SEARCH)) {
-            assertTrue(layout.canRemove(last))
-            val one = layout.removing(first)
-            assertEquals(listOf(last), one.ids(1))
-            assertFalse(one.canRemove(last))
-            assertEquals(one, one.removing(last))
-            assertTrue(one.canRemove("clock_1"))
-        }
-    }
-
-    @Test
-    fun appAccessOnAnotherPageCounts() {
-        val elsewhere = layout.adding("home", AppAccess.APP_LIST)
-        val emptied = elsewhere.removing(SEARCH).removing(LIST)
-        assertEquals(emptyList<String>(), emptied.ids(1))
-        assertFalse(emptied.canRemove("app_list_2"))
+    fun theLastAppListCanBeRemoved() {
+        val removed = layout.removing(LIST)
+        assertEquals(listOf(BOOK), removed.ids(1))
+        assertEquals(removed, removed.repaired())
     }
 
     @Test
@@ -61,8 +49,8 @@ class LayoutEditsTest {
 
     @Test
     fun reorderingSkipsAModuleThatIsGone() {
-        val reordered = layout.reordering("apps", listOf("gone", LIST, SEARCH))
-        assertEquals(listOf(LIST, SEARCH), reordered.ids(1))
+        val reordered = layout.reordering("apps", listOf("gone", LIST, BOOK))
+        assertEquals(listOf(LIST, BOOK), reordered.ids(1))
     }
 
     @Test
@@ -82,20 +70,10 @@ class LayoutEditsTest {
     @Test
     fun movingLeavesUnknownModulesInPlaceOnBothPages() {
         val both = layout.adding("apps", "future").adding("apps", "clock")
-        assertEquals(listOf(SEARCH, LIST, "future_2", "clock_3"), both.ids(1))
-        val moved = both.moving("favorites_1", "apps").moving(SEARCH, "home")
-        assertEquals(listOf("clock_1", "future_1", "clock_2", SEARCH), moved.ids(0))
+        assertEquals(listOf(BOOK, LIST, "future_2", "clock_3"), both.ids(1))
+        val moved = both.moving("favorites_1", "apps").moving(BOOK, "home")
+        assertEquals(listOf("clock_1", "future_1", "clock_2", BOOK), moved.ids(0))
         assertEquals(listOf(LIST, "future_2", "clock_3", "favorites_1"), moved.ids(1))
-    }
-
-    @Test
-    fun onlyAppAccessCanMove() {
-        for ((other, only) in listOf(SEARCH to LIST, LIST to SEARCH)) {
-            val moved = layout.removing(other).moving(only, "home")
-            assertEquals(listOf("clock_1", "future_1", "favorites_1", "clock_2", only), moved.ids(0))
-            assertEquals(emptyList<String>(), moved.ids(1))
-            assertEquals(moved, moved.repaired())
-        }
     }
 
     @Test
@@ -135,32 +113,26 @@ class LayoutEditsTest {
 
     @Test
     fun deletingTakesOnlyThatPage() {
-        assertEquals(null, layout.lockOf("home"))
+        assertTrue(layout.canDelete("home"))
         assertEquals(listOf(layout.pages[1]), layout.deletingPage("home").pages)
         assertEquals(layout, layout.deletingPage("gone"))
     }
 
     @Test
-    fun onlyPageThatReachesTheAppsCannotBeDeleted() {
-        assertEquals(PageLock.LastAppAccess, layout.lockOf("apps"))
-        assertEquals(layout, layout.deletingPage("apps"))
-
-        for (access in AppAccess.moduleIds) {
-            val elsewhere = layout.adding("home", access)
-            assertEquals(null, elsewhere.lockOf("apps"))
-            assertEquals(listOf("home"), elsewhere.deletingPage("apps").pageIds())
-        }
+    fun thePageWithTheOnlyAppListCanBeDeleted() {
+        assertTrue(layout.canDelete("apps"))
+        assertEquals(listOf("home"), layout.deletingPage("apps").pageIds())
     }
 
     @Test
     fun lastPageCannotBeDeleted() {
         val one = layout.deletingPage("home")
-        assertEquals(PageLock.LastPage, one.lockOf("apps"))
+        assertFalse(one.canDelete("apps"))
         assertEquals(one, one.deletingPage("apps"))
     }
 
     private companion object {
-        const val SEARCH = "app_search_1"
+        const val BOOK = "current_book_1"
         const val LIST = "app_list_1"
     }
 }

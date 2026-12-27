@@ -61,7 +61,8 @@ private fun View.scrolls(direction: Int, x: Float, y: Float): Boolean = when {
 
 /**
  * Shares the touches on a widget: a long press is Breu's, a sideways swipe goes to the page, and a move up or down goes
- * to the widget when it scrolls there and to nobody when it does not. A tap is always the widget's.
+ * to the widget when it scrolls there, to nobody when it only scrolls the other way, and to the page when it does not
+ * scroll at all. A tap is always the widget's.
  */
 @Composable
 internal fun Modifier.widgetGestures(frame: () -> WidgetFrame?, onLongPress: () -> Unit): Modifier {
@@ -75,9 +76,15 @@ internal fun Modifier.widgetGestures(frame: () -> WidgetFrame?, onLongPress: () 
             try {
                 val moved = withTimeout(viewConfiguration.longPressTimeoutMillis) { awaitMove(down) }
                 if (moved != null && abs(moved.y) > abs(moved.x)) {
-                    val scrolling = frame()?.takeIf { it.scrolls(down.position, moved.y) }
-                    // Lifting the finger inside the widget would count as a tap.
-                    if (scrolling != null) scrolling.keepGesture() else consumeUntilUp(PointerEventPass.Main)
+                    val widget = frame()
+                    when {
+                        widget == null -> Unit
+
+                        widget.scrolls(down.position, moved.y) -> widget.keepGesture()
+
+                        // The end of a list. Lifting the finger inside the widget would count as a tap.
+                        widget.scrolls(down.position, -moved.y) -> consumeUntilUp(PointerEventPass.Main)
+                    }
                 }
             } catch (_: PointerEventTimeoutCancellationException) {
                 currentLongPress()

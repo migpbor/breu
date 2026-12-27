@@ -1,7 +1,6 @@
 package dev.migpbor.breu.core.module
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -10,7 +9,7 @@ import org.junit.Test
 class LayoutTest {
     private val toggle = Setting.Toggle(key = "seconds", label = 0, default = false, batteryImpact = true)
     private val clock = ModuleInstance("a", "clock", ModuleSettings().with(toggle, true))
-    private val appList = ModuleInstance("b", AppAccess.APP_LIST)
+    private val appList = ModuleInstance("b", ModuleIds.APP_LIST)
 
     @Test
     fun roundTripsThroughJson() = NavigationStyle.entries.forEach { style ->
@@ -46,33 +45,36 @@ class LayoutTest {
     }
 
     @Test
-    fun layoutWithoutAppAccessGetsTheAppListOnANewPage() {
-        val layout = Layout(pages = listOf(Page("1", modules = listOf(clock, ModuleInstance("f", "favorites")))))
-        assertFalse(layout.hasAppAccess)
-
-        val repaired = layout.repaired()
-        assertTrue(repaired.hasAppAccess)
-        assertEquals(layout.pages, repaired.pages.dropLast(1))
-        assertEquals(listOf(AppAccess.APP_LIST), repaired.pages.last().modules.map { it.moduleId })
-    }
-
-    @Test
-    fun emptyLayoutGetsTheAppList() = assertTrue(Layout().repaired().hasAppAccess)
-
-    @Test
-    fun repairNeverReusesAnId() {
-        val once = Layout().repaired()
-        val emptied = once.copy(
-            pages = once.pages.map { page -> page.copy(modules = page.modules.map { it.copy(moduleId = "clock") }) }
-        )
-        val again = emptied.repaired()
-        assertEquals(2, again.pages.map { it.id }.toSet().size)
-        assertEquals(2, again.pages.flatMap { it.modules }.map { it.id }.toSet().size)
-    }
-
-    @Test
-    fun eitherAppAccessModuleIsEnough() = AppAccess.moduleIds.forEach { id ->
-        val layout = Layout(pages = listOf(Page("1", modules = listOf(ModuleInstance("a", id)))))
+    fun layoutWithoutAWayToTheAppsStaysAsItIs() {
+        val layout = Layout(pages = listOf(Page("1", modules = listOf(clock)), Page("2")))
         assertEquals(layout, layout.repaired())
+    }
+
+    @Test
+    fun layoutWithoutPagesGetsOneWithTheAppList() {
+        val repaired = Layout(theme = ThemeStyle.Light).repaired()
+        assertEquals(listOf(ModuleIds.APP_LIST), repaired.pages.single().modules.map { it.moduleId })
+        assertEquals(ThemeStyle.Light, repaired.theme)
+        assertEquals(repaired, repaired.repaired())
+    }
+
+    /** The page of a search alone stays, empty, and so does everything around it. */
+    @Test
+    fun onlyTheOldSearchModuleIsLost() {
+        val layout = Layout(
+            version = 2,
+            navigation = NavigationStyle.Tabs,
+            theme = ThemeStyle.Light,
+            pages = listOf(
+                Page("1", name = "Busca", modules = listOf(ModuleInstance("s1", "app_search"))),
+                Page("2", modules = listOf(clock, ModuleInstance("s2", "app_search"), appList)),
+                Page("3", modules = listOf(ModuleInstance("c", "from_the_future")))
+            )
+        )
+        val expected = layout.copy(
+            pages = listOf(Page("1", name = "Busca"), Page("2", modules = listOf(clock, appList)), layout.pages[2])
+        )
+        assertEquals(expected, layout.repaired())
+        assertEquals(expected, expected.repaired())
     }
 }

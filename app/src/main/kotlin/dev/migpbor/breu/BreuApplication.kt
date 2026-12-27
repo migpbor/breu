@@ -8,12 +8,14 @@ import dev.migpbor.breu.core.module.appModules
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.SuggestedAppsSource
 import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.widgets.WidgetSource
+import dev.migpbor.breu.modules.apps.AppSearch
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,17 @@ open class BreuApplication : Application() {
     /** Lives here because a file can only have one store per process. */
     private val favoritesSource by lazy { FavoritesSource(appsSource, File(filesDir, "favorites.json"), sourceScope) }
 
+    /** Lives here so that each icon is read once. */
+    private val appIconSource by lazy { AppIconSource(this, sourceDispatcher) }
+
+    /** Lives here because a file can only have one store per process. */
+    val suggestedAppsSource by lazy {
+        SuggestedAppsSource(appsSource, File(filesDir, "suggested_apps.json"), sourceScope)
+    }
+
+    /** Lives here so that turning the phone keeps what was typed. */
+    val appSearch by lazy { AppSearch(appsSource, appIconSource, favoritesSource, suggestedAppsSource) }
+
     /** Lives here so that every reading module uses the same folders, and because a file can only have one store. */
     val foldersSource by lazy {
         FoldersSource(this, File(filesDir, "folders.json"), Environment.getExternalStorageDirectory(), sourceScope)
@@ -54,7 +67,7 @@ open class BreuApplication : Application() {
     open val modules: ModuleRegistry by lazy {
         appModules(
             apps = appsSource,
-            icons = AppIconSource(this, sourceDispatcher),
+            icons = appIconSource,
             favorites = favoritesSource,
             clock = ClockSource(this),
             widgets = WidgetSource(this, sourceDispatcher),

@@ -30,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.PlacedModule
-import dev.migpbor.breu.core.module.canRemove
 import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.module.reordering
 import dev.migpbor.breu.core.nav.label
@@ -70,7 +69,6 @@ internal fun PageEditor(
     if (modules.isNotEmpty()) {
         ModuleRows(
             modules = modules,
-            canRemove = layout::canRemove,
             onReorder = { ids, onFailed -> onChange({ it.reordering(page.id, ids) }, onFailed) },
             onRemove = { id -> onChange({ it.removing(id) }, {}) },
             onConfigure = onConfigure
@@ -86,7 +84,6 @@ internal fun PageEditor(
 @Composable
 private fun ModuleRows(
     modules: List<PlacedModule>,
-    canRemove: (String) -> Boolean,
     onReorder: (ids: List<String>, onFailed: () -> Unit) -> Unit,
     onRemove: (String) -> Unit,
     onConfigure: (String) -> Unit
@@ -105,7 +102,6 @@ private fun ModuleRows(
                 ModuleRow(
                     name = stringResource(placed.module.name),
                     dragged = state.dragged == id,
-                    removable = canRemove(id),
                     steps = listOf(-1, 1).filter { index + it in saved.indices },
                     onDrag = { state.drag(id, it) },
                     onDrop = {
@@ -129,7 +125,6 @@ private fun ModuleRows(
 private fun ModuleRow(
     name: String,
     dragged: Boolean,
-    removable: Boolean,
     steps: List<Int>,
     onDrag: (Float) -> Unit,
     onDrop: () -> Unit,
@@ -141,10 +136,10 @@ private fun ModuleRow(
     val colors = MaterialTheme.colorScheme
     EditRow(
         name = name,
-        note = if (removable) null else stringResource(R.string.last_app_access),
+        note = null,
         steps = steps,
         onMove = onMove,
-        removeLabel = if (removable) stringResource(R.string.remove_module, name) else null,
+        removeLabel = stringResource(R.string.remove_module, name),
         onRemove = onRemove,
         clickLabel = stringResource(R.string.open_module_settings),
         onClick = onConfigure,

@@ -4,7 +4,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.modules.apps.AppListModule
-import dev.migpbor.breu.modules.apps.AppSearchModule
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.FavoritesModule
 import kotlinx.serialization.json.Json
@@ -57,11 +56,15 @@ class LayoutFormatTest {
 
     private fun style(id: String) = ModuleSettings(mapOf("style" to JsonPrimitive(id)))
 
+    /** Every fixture has the search module, which is now a screen of its own. It is all that is lost. */
     private fun assertOpens(expected: Layout, version: Int) {
         val read = Layout.fromJson(fixture(version))
         assertEquals(expected, read)
-        assertEquals(expected, read.repaired())
+        assertEquals(expected.withoutSearch(), read.repaired())
     }
+
+    private fun Layout.withoutSearch() =
+        copy(pages = pages.map { page -> page.copy(modules = page.modules.filter { it.id != "app_search_1" }) })
 
     /** Version 1 had no theme, so it opens dark. */
     @Test
@@ -89,7 +92,7 @@ class LayoutFormatTest {
     /** Every module and setting stays on its page, because these pages fit. */
     @Test
     fun olderVersionsOnlyGainTheDefaultSizes() = listOf(1, 2).forEach { version ->
-        val read = Layout.fromJson(fixture(version))
+        val read = Layout.fromJson(fixture(version)).repaired()
         assertEquals(read.withSizes(sizes + ("clock_1" to ModuleSize(2))), read.fitted(registry))
     }
 
@@ -140,14 +143,14 @@ class LayoutFormatTest {
 
     @Test
     fun versionOneShowsTheSameModulesAndStyles() {
-        val placed = registry.resolve(Layout.fromJson(fixture(1)).pages[1])
+        val placed = registry.resolve(Layout.fromJson(fixture(1)).repaired().pages[1])
         assertEquals(
-            listOf(AppSearchModule::class, FavoritesModule::class, AppListModule::class),
+            listOf(FavoritesModule::class, AppListModule::class),
             placed.map { it.module::class }
         )
         assertEquals(
             listOf(AppStyle.Dots, AppStyle.TextOnly),
-            placed.drop(1).map { AppStyle.of(it.instance.settings[AppStyle.setting]) }
+            placed.map { AppStyle.of(it.instance.settings[AppStyle.setting]) }
         )
     }
 
@@ -175,7 +178,6 @@ class LayoutFormatTest {
     fun everyModuleIdSettingKeyAndOptionIsKnown() {
         val style = mapOf("style" to listOf("color_icons", "gray_icons", "text", "dots", "gray_dots"))
         val expected = mapOf(
-            "app_search" to emptyMap(),
             "favorites" to style,
             "app_list" to style,
             "clock" to mapOf("show_date" to emptyList()),
@@ -203,7 +205,7 @@ class LayoutFormatTest {
     fun theDefaultLayoutKeepsItsIds() {
         val expected = listOf(
             "reading" to listOf("clock", "current_book"),
-            "apps" to listOf("app_search", "favorites", "app_list"),
+            "apps" to listOf("favorites", "app_list"),
             "day" to listOf("calendar", "tasks")
         )
         assertEquals(expected, DefaultLayout.pages.map { page -> page.id to page.modules.map { it.moduleId } })

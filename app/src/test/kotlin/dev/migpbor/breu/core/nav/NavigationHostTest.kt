@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -36,20 +37,23 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
-import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -102,7 +106,7 @@ class NavigationHostTest {
                     Text("Machado de Assis · 47%", style = BreuTheme.typography.bodySmall)
                 }
             },
-            FakeModule(AppAccess.APP_LIST, ModuleSize(3), fillsPage = true) {
+            FakeModule(ModuleIds.APP_LIST, ModuleSize(3), fillsPage = true) {
                 LazyColumn(it.fillMaxHeight().testTag("list")) {
                     items(100) { index -> Text("App $index", style = BreuTheme.typography.body) }
                 }
@@ -119,6 +123,7 @@ class NavigationHostTest {
     private var layout by mutableStateOf(DefaultLayout)
     private var pageId by mutableStateOf<String?>(null)
     private var edits = 0
+    private var searches = 0
     private lateinit var view: View
 
     private fun show(layout: Layout = DefaultLayout, darkTheme: Boolean = true) {
@@ -126,7 +131,7 @@ class NavigationHostTest {
         compose.setContent {
             view = LocalView.current
             BreuTheme(darkTheme = darkTheme) {
-                NavigationHost(this.layout, registry, pageId, { pageId = it }, { edits++ }, {})
+                NavigationHost(this.layout, registry, pageId, { pageId = it }, { edits++ }, {}, { searches++ })
             }
         }
     }
@@ -234,7 +239,7 @@ class NavigationHostTest {
     fun swipeIsMirroredInRightToLeftLanguages() {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                BreuTheme { NavigationHost(layout, registry, pageId, { pageId = it }, {}, {}) }
+                BreuTheme { NavigationHost(layout, registry, pageId, { pageId = it }, {}, {}, {}) }
             }
         }
         compose.onRoot().performTouchInput { swipeRight() }
@@ -246,8 +251,8 @@ class NavigationHostTest {
         show()
         val actions = compose.onNodeWithContentDescription("Page 1 of 3").fetchSemanticsNode()
             .config[SemanticsActions.CustomActions]
-        assertEquals(listOf("Next page"), actions.map { it.label })
-        compose.runOnIdle { actions.single().action() }
+        assertEquals(listOf("Next page", "Search apps"), actions.map { it.label })
+        compose.runOnIdle { actions.first().action() }
         compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
     }
 
@@ -305,6 +310,109 @@ class NavigationHostTest {
         compose.onNodeWithText("Page 2").assertIsDisplayed()
     }
 
+    private fun assertSearches(count: Int) = compose.runOnIdle { assertEquals(count, searches) }
+
+    private fun swipeUpFrom(tag: String) =
+        compose.onNodeWithTag(tag).performTouchInput { swipeUp(startY = centerY, endY = centerY - 400f) }
+
+    @Test
+    fun swipeUpOnAnEmptyAreaOpensTheSearch() {
+        show()
+        compose.onRoot().performTouchInput { swipeUp() }
+        assertSearches(1)
+        compose.onNodeWithText("Dom Casmurro").performTouchInput { swipeUp(startY = centerY, endY = centerY - 400f) }
+        assertSearches(2)
+        compose.runOnIdle { assertEquals(null to 0, pageId to edits) }
+    }
+
+    @Test
+    fun swipeUpWorksOnAnEmptyPageAndInTabs() {
+        pageId = "day"
+        show(tabs)
+        compose.onRoot().performTouchInput { swipeUp() }
+        assertSearches(1)
+        compose.onNodeWithText("Apps").performTouchInput { swipeUp(startY = centerY, endY = centerY - 400f) }
+        assertSearches(2)
+        compose.runOnIdle { assertEquals("day", pageId) }
+    }
+
+    /** Also when it is at its end, where a swipe up has nothing more to scroll. */
+    @Test
+    fun swipeUpOverTheAppListOnlyScrollsIt() {
+        pageId = "apps"
+        show()
+        swipeUpFrom("list")
+        compose.onNodeWithText("App 0").assertDoesNotExist()
+        compose.onNodeWithTag("list").performScrollToIndex(99)
+        swipeUpFrom("list")
+        assertSearches(0)
+
+        // The dots are the way in on a page that the list fills.
+        compose.onNodeWithContentDescription("Page 2 of 3")
+            .performTouchInput { swipeUp(startY = centerY, endY = centerY - 400f) }
+        assertSearches(1)
+    }
+
+    /** The direction in which the finger went further decides, even when it first moved the other way. */
+    @Test
+    fun aPageSwipeThatAlsoGoesUpOnlyChangesThePage() {
+        show()
+        compose.onRoot().performTouchInput {
+            swipeWithVelocity(center, center + Offset(-300f, -200f), endVelocity = 0f)
+        }
+        compose.runOnIdle { assertEquals("apps" to 0, pageId to searches) }
+        compose.runOnIdle { pageId = null }
+        compose.onRoot().performTouchInput {
+            down(center)
+            repeat(3) { moveBy(Offset(0f, -20f)) }
+            repeat(10) { moveBy(Offset(-30f, 0f)) }
+            up()
+        }
+        compose.runOnIdle { assertEquals("apps" to 0, pageId to searches) }
+    }
+
+    @Test
+    fun otherVerticalMovesDoNotOpenTheSearch() {
+        show()
+        compose.onRoot().performTouchInput { swipeDown() }
+        compose.onRoot().performTouchInput { swipeUp(startY = centerY, endY = centerY - 40f) }
+        compose.onRoot().performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -30f)) }
+            cancel()
+        }
+        assertSearches(0)
+    }
+
+    /** Android's own gesture starts a little above the bar that it draws. */
+    @Test
+    fun aSwipeFromTheBottomEdgeBelongsToAndroid() {
+        show()
+        compose.runOnUiThread {
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 48))
+                .setInsets(WindowInsetsCompat.Type.mandatorySystemGestures(), Insets.of(0, 0, 0, 64))
+                .build()
+            checkNotNull(insets.toWindowInsets()).let(view.rootView::dispatchApplyWindowInsets)
+        }
+        compose.waitForIdle()
+        for ((start, expected) in listOf(20f to 0, 56f to 0, 72f to 1)) {
+            compose.onRoot().performTouchInput { swipeUp(startY = height - start, endY = height - start - 400f) }
+            assertSearches(expected)
+        }
+    }
+
+    @Test
+    fun screenReaderOpensTheSearchFromAPageWithoutDots() {
+        showModules("clock")
+        val search = SemanticsMatcher("has the search action") { node ->
+            node.config.getOrNull(SemanticsActions.CustomActions).orEmpty().any { it.label == "Search apps" }
+        }
+        val action = compose.onNode(search).fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
+        compose.runOnIdle { action.action() }
+        assertSearches(1)
+    }
+
     @Test
     fun longPressStartsEditing() {
         show()
@@ -330,7 +438,7 @@ class NavigationHostTest {
     /** The list takes every long press on it, and a single page has no dots, so the margins are what is left. */
     @Test
     fun longPressOnTheMarginOfASinglePageStartsEditing() {
-        showModules(AppAccess.APP_LIST)
+        showModules(ModuleIds.APP_LIST)
         compose.onRoot().performTouchInput { longClick(centerLeft + Offset(4f, 0f)) }
         compose.runOnIdle { assertEquals(1, edits) }
     }
@@ -339,7 +447,7 @@ class NavigationHostTest {
 
     @Test
     fun listFillsTheRestOfThePageAndAHiddenModuleLeavesNoGap() {
-        showModules("clock", "hidden", AppAccess.APP_LIST)
+        showModules("clock", "hidden", ModuleIds.APP_LIST)
         val list = compose.onNodeWithTag("list").getUnclippedBoundsInRoot()
         // Ten rows with nine gaps of 16. The hidden module gives its row to nobody.
         val row = (780 + 16) / 10f
@@ -380,7 +488,7 @@ class NavigationHostTest {
         pages = listOf(
             Page(
                 "1",
-                modules = listOf("clock", "current_book", AppAccess.APP_LIST, "last").map {
+                modules = listOf("clock", "current_book", ModuleIds.APP_LIST, "last").map {
                     ModuleInstance(it, it)
                 }
             ),

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -28,6 +29,9 @@ fun SettingsScreen(
     onDismissReset: () -> Unit,
     isHomeApp: Boolean,
     onSetAsHomeApp: () -> Unit,
+    suggestsApps: Boolean,
+    onSuggestAppsChange: (Boolean) -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     ScreenFrame(saveFailures, modifier) {
@@ -57,6 +61,16 @@ fun SettingsScreen(
                         note = if (style == ThemeStyle.Light) stringResource(R.string.battery_note) else null
                     )
                 }
+            }
+            Column {
+                Text(
+                    text = stringResource(R.string.search),
+                    style = BreuTheme.typography.sectionTitle,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Toggle(stringResource(R.string.suggest_apps), checked = suggestsApps, onChange = onSuggestAppsChange)
+                Note(stringResource(R.string.suggest_apps_note))
+                TextButton(onClick = onOpenSearch) { Text(text = stringResource(R.string.search_apps)) }
             }
             if (!isHomeApp) {
                 Button(onClick = onSetAsHomeApp) { Text(text = stringResource(R.string.set_as_home_app)) }

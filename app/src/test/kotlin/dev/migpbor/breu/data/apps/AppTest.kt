@@ -57,6 +57,13 @@ class AppTest {
     }
 
     @Test
+    fun startOfTheNameComesFirstThenStartOfAWordThenTheRest() {
+        val labels = listOf("Bumper", "Google Maps", "Maçã", "Open-Map", "Roadmap: map", "Zmap", "mapas")
+        val found = labels.map { App(it, "Main", it) }.matching("MÁ").map { it.label }
+        assertEquals(listOf("Maçã", "mapas", "Google Maps", "Open-Map", "Roadmap: map", "Zmap"), found)
+    }
+
+    @Test
     fun matchingLooksAnywhereInTheLabelAndKeepsTheOrder() {
         assertEquals(listOf("Agenda", "Água"), matching("ag"))
         assertEquals(listOf("CÂMERA"), matching("mera"))

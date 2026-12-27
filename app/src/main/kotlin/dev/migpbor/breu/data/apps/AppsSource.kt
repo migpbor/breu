@@ -2,6 +2,7 @@ package dev.migpbor.breu.data.apps
 
 import android.content.Context
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -35,6 +36,24 @@ class AppsSource(private val context: Context, scope: CoroutineScope) {
             }
             .shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
             .distinctUntilChanged()
+
+    /**
+     * One entry of each of [apps], from the last installed to the first. An update does not count, and Breu itself is
+     * left out.
+     */
+    internal fun newestFirst(apps: List<App>): List<App> = apps
+        .filter { it.packageName != context.packageName }
+        .distinctBy { it.packageName }
+        .map { it to installTime(it) }
+        .sortedByDescending { (_, time) -> time }
+        .map { (app, _) -> app }
+
+    /** Zero, so the last place, for an app that is already gone. */
+    private fun installTime(app: App): Long = try {
+        context.packageManager.getPackageInfo(app.packageName, 0).firstInstallTime
+    } catch (_: PackageManager.NameNotFoundException) {
+        0
+    }
 
     /** Opens [app], or does nothing if it is already gone. */
     fun open(app: App) = AppLauncher(context).open(app.packageName, app.activityName)

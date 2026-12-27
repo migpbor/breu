@@ -13,6 +13,9 @@ class HomeState {
     var settingsOpen by mutableStateOf(false)
         private set
 
+    var searchOpen by mutableStateOf(false)
+        private set
+
     /** Whether the page is in edit mode. */
     var editing by mutableStateOf(false)
         private set
@@ -23,6 +26,12 @@ class HomeState {
         settingsOpen = true
     }
 
+    /** Over the page. Also ends the settings, which have a button for it. */
+    fun openSearch() {
+        close()
+        searchOpen = true
+    }
+
     /** Keeps the page by its id, so that it stays open when the user puts another one first. */
     fun edit(pageId: String?) {
         this.pageId = pageId
@@ -31,6 +40,7 @@ class HomeState {
 
     /** Back to the page. */
     fun close() {
+        searchOpen = false
         editing = false
         settingsOpen = false
     }
@@ -55,17 +65,20 @@ class HomeState {
         state.putString(PAGE_ID, pageId)
         state.putBoolean(SETTINGS_OPEN_KEY, settingsOpen)
         state.putBoolean(EDITING_KEY, editing)
+        state.putBoolean(SEARCH_OPEN_KEY, searchOpen)
     }
 
     fun restore(state: Bundle) {
         pageId = state.getString(PAGE_ID)
         settingsOpen = state.getBoolean(SETTINGS_OPEN_KEY)
         editing = state.getBoolean(EDITING_KEY)
+        searchOpen = state.getBoolean(SEARCH_OPEN_KEY)
     }
 
     private companion object {
         const val PAGE_ID = "page_id"
         const val SETTINGS_OPEN_KEY = "settings_open"
         const val EDITING_KEY = "editing"
+        const val SEARCH_OPEN_KEY = "search_open"
     }
 }

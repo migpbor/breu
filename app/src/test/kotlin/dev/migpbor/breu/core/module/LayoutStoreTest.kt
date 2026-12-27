@@ -32,7 +32,7 @@ class LayoutStoreTest {
             Page(
                 "1",
                 name = "Apps",
-                modules = listOf(ModuleInstance("a", AppAccess.APP_SEARCH), ModuleInstance("b", "from_the_future"))
+                modules = listOf(ModuleInstance("a", ModuleIds.FAVORITES), ModuleInstance("b", "from_the_future"))
             )
         )
     )
@@ -69,7 +69,7 @@ class LayoutStoreTest {
         val grayscale = Setting.Toggle("grayscale", label = 0, default = false, batteryImpact = false)
         val pages = listOf(
             Page("1", modules = listOf(ModuleInstance("a", "clock", ModuleSettings().with(grayscale, true)))),
-            Page("2", name = "Apps", modules = listOf(ModuleInstance("b", AppAccess.APP_LIST)))
+            Page("2", name = "Apps", modules = listOf(ModuleInstance("b", ModuleIds.APP_LIST)))
         )
         withStore { store -> store.update { Layout(navigation = NavigationStyle.Pages, pages = pages) } }
 
@@ -80,17 +80,24 @@ class LayoutStoreTest {
     }
 
     @Test
-    fun updateThatRemovesTheLastAppAccessIsRepaired() {
+    fun layoutWithoutAWayToTheAppsIsSavedAsItIs() {
         val withoutApps = Layout(pages = listOf(Page("1", modules = listOf(ModuleInstance("a", "clock")))))
         withStore { store -> store.update { withoutApps } }
-        assertEquals(withoutApps.repaired(), Layout.fromJson(file.readText()))
+        assertEquals(withoutApps, Layout.fromJson(file.readText()))
+        assertEquals(withoutApps, withStore { it.layout.first() })
     }
 
+    /** The file changes only with the next save. */
     @Test
-    fun savedLayoutWithoutAppAccessIsRepairedWhenRead() {
-        val withoutApps = Layout(pages = listOf(Page("1", modules = listOf(ModuleInstance("a", "clock")))))
-        file.writeText(withoutApps.toJson())
-        assertEquals(withoutApps.repaired(), withStore { it.layout.first() })
+    fun theOldSearchModuleIsLeftOutWhenReadAndWhenSaved() {
+        val search = ModuleInstance("s", "app_search")
+        val old = layout.copy(pages = layout.pages.map { it.copy(modules = it.modules + search) })
+        file.writeText(old.toJson())
+        assertEquals(layout, withStore { it.layout.first() })
+        assertEquals(old, Layout.fromJson(file.readText()))
+
+        switchTo(NavigationStyle.Pages)
+        assertEquals(layout.copy(navigation = NavigationStyle.Pages), Layout.fromJson(file.readText()))
     }
 
     @Test
@@ -240,7 +247,7 @@ class LayoutStoreTest {
     fun versionOneFixtureKeepsEverythingAfterAnEdit() {
         val fixture = checkNotNull(javaClass.getResource("/layout/version_1.json")).readText()
         file.writeText(fixture)
-        val opened = Layout.fromJson(fixture)
+        val opened = Layout.fromJson(fixture).repaired()
         assertEquals(opened, withStore { it.layout.first() })
 
         switchTo(NavigationStyle.Pages)
@@ -254,7 +261,9 @@ class LayoutStoreTest {
         file.writeText(fixture)
 
         assertTrue(withStore { store -> store.update { it.copy(theme = ThemeStyle.Light) } })
-        val expected = Layout.fromJson(fixture).copy(version = Layout.CURRENT_VERSION, theme = ThemeStyle.Light)
+        val expected = Layout.fromJson(
+            fixture
+        ).repaired().copy(version = Layout.CURRENT_VERSION, theme = ThemeStyle.Light)
         assertEquals(expected, withStore { it.layout.first() })
         assertFalse(newerCopy.exists())
     }
