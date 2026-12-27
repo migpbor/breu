@@ -7,7 +7,11 @@ import androidx.compose.ui.Modifier
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.HoldPage
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
@@ -23,6 +27,7 @@ class AppListModule(
     override val name = R.string.app_list
     override val description = R.string.app_list_description
     override val settings = listOf(AppStyle.setting)
+    override val sizes = ModuleSizes(ModuleSize(3, ModuleWidth.Half), default = ModuleSize(3), fillsPage = true)
     override val permissions = emptySet<String>()
 
     @Composable
@@ -31,6 +36,7 @@ class AppListModule(
             search.visibleLists++
             onDispose { search.visibleLists-- }
         }
+        if (search.query.isNotBlank()) HoldPage(grows = true)
         AppList(
             apps = apps,
             icons = icons,

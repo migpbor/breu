@@ -16,6 +16,8 @@
     <string name="page_apps">Apps</string>
     <string name="page_day">Day</string>
     <string name="page_number">Page %1$d</string>
+    <!-- The second screen, or a later one, of a page that does not fit in one. -->
+    <string name="page_part">%1$s (%2$d)</string>
     <string name="page_position">Page %1$d of %2$d</string>
     <string name="next_page">Next page</string>
     <string name="previous_page">Previous page</string>
@@ -53,10 +55,6 @@
     <string name="widget_unreadable">The widget could not be shown.</string>
     <string name="widget_gone">Widget unavailable. Tap to choose another.</string>
     <string name="use_widget">Use this widget</string>
-    <string name="widget_height">Height</string>
-    <string name="widget_height_small">Small</string>
-    <string name="widget_height_medium">Medium</string>
-    <string name="widget_height_large">Large</string>
     <string name="widget_color">Show in color</string>
     <string name="live_widgets_note">Live widgets can use more battery.</string>
     <string name="current_book">Current book</string>

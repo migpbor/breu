@@ -24,10 +24,16 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 
 /**
- * Saves the layout as JSON in [file]. A layout that cannot reach the apps is never returned nor saved: it is repaired
- * first. Create only one store per file.
+ * Saves the layout as JSON in [file]. A layout that cannot reach the apps, or with a page that holds more than one
+ * screen, is never returned nor saved: it is repaired first. Create only one store per file.
+ *
+ * @param modules gives the sizes of the modules.
  */
-class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())) {
+class LayoutStore(
+    private val file: File,
+    private val modules: () -> ModuleRegistry,
+    scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+) {
     /** Exists from a reset until [dismissReset], so the notice is not lost when the app closes. */
     private val resetMarker = File(file.path + RESET_SUFFIX)
     private val fileContext = scope.coroutineContext.minusKey(Job)
@@ -53,17 +59,17 @@ class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope
     /** The saved layout and every later change. If the file cannot be read, only the default layout. */
     val layout: Flow<Layout> =
         dataStore.data
-            .map { it.repaired() }
+            .map(::ready)
             .onStart { readResetMarker() }
             .catch {
                 if (it !is IOException) throw it
                 mutableWasReset.value = true
-                emit(DefaultLayout)
+                emit(ready(DefaultLayout))
             }
 
     /** The layout as it is saved now, or null if the file cannot be read. */
     suspend fun saved(): Layout? = try {
-        dataStore.data.first().repaired()
+        ready(dataStore.data.first())
     } catch (_: IOException) {
         null
     }
@@ -75,7 +81,7 @@ class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope
     suspend fun update(transform: (Layout) -> Layout): Boolean = try {
         dataStore.updateData { saved ->
             val version = maxOf(saved.version, Layout.CURRENT_VERSION)
-            val changed = transform(saved.repaired()).repaired().copy(version = version)
+            val changed = ready(transform(ready(saved))).copy(version = version)
             if (saved.version > Layout.CURRENT_VERSION && changed != saved) keepNewerFile(saved)
             changed
         }
@@ -83,6 +89,8 @@ class LayoutStore(private val file: File, scope: CoroutineScope = CoroutineScope
     } catch (_: IOException) {
         false
     }
+
+    private fun ready(layout: Layout) = layout.repaired().fitted(modules())
 
     /** The user has read that the layout was reset. */
     suspend fun dismissReset() {

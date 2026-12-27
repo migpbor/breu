@@ -11,7 +11,7 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | Package | Responsibility |
 | --- | --- |
 | `core.module` | Module contract, module registry, layout model and layout store |
-| `core.nav` | Navigation host: renders the layout as swipeable pages or bottom tabs, lets the page arrangement of the theme decide which modules are open, and remembers the open module of each page |
+| `core.nav` | Navigation host: renders the layout as swipeable pages or bottom tabs, places the modules of each page on its grid, lets the page arrangement of the theme decide which modules are open, and remembers the open module of each page |
 | `core.setup` | Runs a module’s setup: shows its steps, opens system screens, survives a restart of the launcher |
 | `core.edit` | Edit mode: add, remove, drag modules; opens each module’s settings; create, delete, rename and reorder pages, and move modules between them |
 | `ui.theme` | Themes: tokens (grays for dark and paper, corners, spacing, type sizes and weights), the slots with the registry of their variants, the built-in themes, and the check with its fallback. Also the shared drawing of content that looks the same in every theme, such as the app bullet dot, cover outlines and calendar items. A color policy decides where covers, icons, images and widgets may show color |
@@ -19,7 +19,7 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | `modules.apps` | App list, search and favorites modules |
 | `modules.reading` | The choice of the reading folders; current book, recent books, later highlights, stats and goal modules |
 | `modules.clock` | Clock and date module |
-| `modules.widget` | Widget slot module: shows one widget of another app, chosen in its setup, with its own height and color settings. `data.widgets` hosts it |
+| `modules.widget` | Widget slot module: shows one widget of another app, chosen in its setup, with its own color setting. `data.widgets` hosts it |
 | `modules.calendar` | Calendar module: reads `CalendarContract`, merges dated tasks |
 | `modules.tasks` | Tasks and notes module: lists, checklists, reminders |
 | `modules.news` | News module: RSS sources, cards, refresh |
@@ -28,7 +28,7 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 
 ## Module contract
 
-Every feature on screen is a module. A module declares an id, a display name, a one-line description, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), an optional battery note for a module that can raise battery use whatever its settings are, the permissions it needs, and its two states, open and closed. It can also react to the Home button, as the search module does to clear its text.
+Every feature on screen is a module. A module declares an id, a display name, a one-line description, a settings schema with defaults and a battery-impact flag per setting (the settings screen shows the battery note from it), an optional battery note for a module that can raise battery use whatever its settings are, the permissions it needs, its minimum and default size, and its two states, open and closed. It can also react to the Home button, as the search module does to clear its text.
 
 **Open and closed.** The page arrangement of the theme decides which modules are open, and the module only provides both states:
 
@@ -50,9 +50,20 @@ A module can also declare a **setup** (`ModuleSetup`), for what it must ask befo
 
 **Cleanup** (`onRemoved`) receives the settings of a removed instance and frees what only it used. When the settings of an instance change, `onReconfigured` receives the old and the new ones, so that the widget slot can free a widget the user replaced. `onRemoved` runs once, after the removal is saved, for a removed module and for each module of a deleted page, and not when a module moves to another page. If Android stops the app between the save and the cleanup, the cleanup does not run later, so a module that reserves something in the system also has `freeLeftovers`. It runs when Breu opens anew, with the settings of every instance of the module, and frees what none of them uses.
 
-**Gestures.** A sideways swipe and a long press belong to the page. A module that shows views of another app, such as a widget, must not let them take either: it opens edit mode itself with `LocalEditPage`, and gives those views only taps and scrolling up and down.
+**Gestures.** A sideways swipe and a long press belong to the page. A module that shows views of another app, such as a widget, must not let them take either: it opens edit mode itself with `LocalEditPage`, and gives those views only taps and scrolling up and down. A drag that no part of the widget scrolls with is nobody’s, and never a tap.
 
-The layout is a serializable tree, layout → pages or tabs → module instances with their settings, saved in DataStore and exported as JSON. It also holds the navigation style, the id of the chosen theme and the choice of dark or paper. Changing the theme changes nothing else in it, and a damaged theme value resets only the theme, never the pages. Which module is open is never saved. Modules never import each other; they share data only through `data.*` repositories (for example, the calendar module reads dated tasks from the tasks repository). Adding a feature means adding a module and registering it, never editing the home screen.
+The layout is a serializable tree, layout → pages or tabs → module instances with their settings, saved in DataStore and exported as JSON. It also holds the navigation style, the id of the chosen theme and the choice of dark or paper. Changing the theme changes nothing else in it, and a damaged theme value resets only the theme, never the pages. Each module instance also saves its size, as described in Page grid. Which module is open is never saved. Modules never import each other; they share data only through `data.*` repositories (for example, the calendar module reads dated tasks from the tasks repository). Adding a feature means adding a module and registering it, never editing the home screen.
+
+## Page grid
+
+A page is exactly one screen and never scrolls. It has 10 rows of the same height, with a gap of 16 dp between them, which always fill the area that the system bars and the dots or tabs leave.
+
+- **Size.** A module instance has a height in rows and a full or half width (`ModuleSize`). Two of half width in a row share a line, which is as tall as the taller one. A module that hides itself takes no rows. The page cuts what is taller than its place.
+- **Declared sizes.** Each type of module declares a minimum and a default size (`ModuleSizes`), and half width only when it works there. A minimum counts on rows of at least 50 dp, times the text size of the user. The app list fills its page: until it is given a size, none is saved and it takes every row that is left.
+- **Fitting.** `Layout.fitted` runs on every read and every save, so a saved page never has more than 10 rows. Modules first shrink, the tallest one first and never below their minimum. The ones that still do not fit move, in order, to a new page right after. It is also the migration to version 3: a module without a size gets its default, and the small, medium and large heights that a widget had become 2, 3 and 5 rows. A module that this version does not know keeps its place and takes no rows.
+- **Large text and small screens.** When 10 rows would be too low to read, the screen gets fewer and taller ones. The same fitting then runs only for drawing: a page that needs it goes on in one more screen, with its own dot or tab, and the saved layout does not change. With very large text, two modules of half width take a line each.
+- **Scrolling.** Only the app list, search results and widgets that scroll by themselves may scroll, inside their own area. A list in any other module shows as many whole items as fit (`WholeItems`).
+- **Keyboard and search.** The keyboard never changes the grid. The page moves up only when the keyboard would cover the field being typed in. During a search the page shows only the modules that hold it with `HoldPage`, above the keyboard: the field, and the app list or the results of the search.
 
 ## Themes
 

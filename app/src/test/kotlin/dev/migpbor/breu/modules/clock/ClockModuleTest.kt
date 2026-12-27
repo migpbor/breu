@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,6 +22,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -37,6 +40,7 @@ import java.time.Duration
 import java.time.Instant
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -174,6 +178,18 @@ class ClockModuleTest {
         settings = settings.with(ClockModule.showDate, false)
         compose.onNodeWithText("Saturday, December 26").assertDoesNotExist()
         assertTime("9:41 PM")
+    }
+
+    /** The smallest clock, with the lowest rows a page can have. The date would shrink if the time took its place. */
+    @Test
+    @Config(qualifiers = "w360dp-h692dp")
+    fun theDateKeepsItsSizeInTheSmallestClock() {
+        show()
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Saturday, December 26").fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertEquals(20.sp, layouts.single().layoutInput.style.fontSize)
+        assertFalse(layouts.single().hasVisualOverflow)
     }
 
     @Test

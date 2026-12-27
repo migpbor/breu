@@ -8,6 +8,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
@@ -24,6 +27,7 @@ class FavoritesModule(
     override val name = R.string.favorites
     override val description = R.string.favorites_description
     override val settings = listOf(AppStyle.setting)
+    override val sizes = ModuleSizes(minimum = ModuleSize(2, ModuleWidth.Half), default = ModuleSize(3))
     override val permissions = emptySet<String>()
 
     @Composable

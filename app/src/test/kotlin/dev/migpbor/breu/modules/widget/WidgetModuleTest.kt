@@ -14,7 +14,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -38,12 +37,15 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.LayoutEditor
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.module.configuring
+import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.screenImage
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -200,7 +202,7 @@ class WidgetModuleTest {
         val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
         val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
         // The slot, less the margin that Android keeps around a widget.
-        assertTrue("$width x $height", width in 300..328 && height in 140..160)
+        assertTrue("$width x $height", width in 300..328 && height in dp(DEFAULT) - MARGIN..dp(DEFAULT))
     }
 
     private fun change(instance: String, change: (ModuleSettings) -> ModuleSettings) {
@@ -208,9 +210,24 @@ class WidgetModuleTest {
         compose.waitForIdle()
     }
 
-    private fun set(instance: String, height: WidgetHeight) = change(instance) {
-        it.with(WidgetHeight.setting, height.id)
+    private fun resize(instance: String, rows: Int) {
+        runBlocking {
+            app.layoutStore.update { layout ->
+                layout.copy(
+                    pages = layout.pages.map { page ->
+                        page.copy(
+                            modules = page.modules.map {
+                                if (it.id == instance) it.copy(size = ModuleSize(rows)) else it
+                            }
+                        )
+                    }
+                )
+            }
+        }
+        compose.waitForIdle()
     }
+
+    private fun sizeOf(instance: String) = savedLayout().instances.first { it.id == instance }.size
 
     private fun setColor(instance: String, color: Boolean = true) = change(instance) {
         it.with(WidgetModule.color, color)
@@ -223,38 +240,36 @@ class WidgetModuleTest {
         .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
 
     @Test
-    fun eachHeightReachesTheWidgetAndOnlyThatSlot() {
+    fun eachSizeReachesTheWidgetAndOnlyThatSlot() {
         addBoth()
         val other = heightOf("Forecast")
-        val sizes = WidgetHeight.entries.map { height ->
-            set("a", height)
-            waitUntil("$height is shown") { toldHeight("a") in height.dp() - MARGIN..height.dp() }
+        val sizes = listOf(2, 3, 5).map { rows ->
+            resize("a", rows)
+            waitUntil("$rows rows are shown") { toldHeight("a") in dp(rows) - MARGIN..dp(rows) }
             assertEquals(other, heightOf("Forecast"))
             heightOf("Inbox")
         }
         assertEquals(sizes.sorted().distinct(), sizes)
-        assertTrue(toldHeight("b") in WidgetHeight.Medium.dp() - MARGIN..WidgetHeight.Medium.dp())
+        assertTrue(toldHeight("b") in dp(DEFAULT) - MARGIN..dp(DEFAULT))
     }
 
-    private fun WidgetHeight.dp() = height.value.toInt()
+    /** The screen less the dots, in ten rows with a gap of 16 between them. */
+    private fun dp(rows: Int) = ((780 - 48 + 16) / 10f * rows - 16).roundToInt()
 
     @Test
     fun theSettingsSurviveARestartAndBelongToOneSlot() {
         addBoth()
         compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.8f)) }
         compose.onAllNodesWithText("Widget")[0].performClick()
-        compose.onNodeWithText("Medium").assertIsSelected()
         compose.onNodeWithText("Show in color").assertIsOff()
         compose.onNodeWithText("Live widgets can use more battery.").assertIsDisplayed()
         compose.onAllNodesWithText("Can use more battery.").assertCountEquals(1)
 
-        compose.onNodeWithText("Large").performClick()
         compose.onNodeWithText("Show in color").performClick()
-        waitUntil("Both are saved") {
-            settingsOf("a")[WidgetModule.color] && settingsOf("a")[WidgetHeight.setting] == WidgetHeight.Large.id
-        }
+        waitUntil("It is saved") { settingsOf("a")[WidgetModule.color] }
+        resize("a", LARGE)
         assertFalse(settingsOf("b")[WidgetModule.color])
-        assertEquals(WidgetHeight.Medium.id, settingsOf("b")[WidgetHeight.setting])
+        assertEquals(ModuleSize(DEFAULT), sizeOf("b"))
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -281,13 +296,13 @@ class WidgetModuleTest {
         val density = app.resources.displayMetrics.density
         val image = compose.screenImage()
         val red = (0 until image.height).filter { Color.red(image.getPixel(image.width - 60, it)) > 200 }
-        assertTrue("Red rows: ${red.size}", red.size in 1..(WidgetHeight.Medium.dp() * density).toInt())
+        assertTrue("Red rows: ${red.size}", red.size in 1..((dp(DEFAULT) + 1) * density).toInt())
     }
 
     private fun assertNothingLeft() {
         waitForLines(2)
         waitUntil("No widget is reserved") { FakeWidgetHost.ids.isEmpty() }
-        assertEquals(layout(ThemeStyle.Dark), savedLayout())
+        assertEquals(layout(ThemeStyle.Dark).fitted(app.modules), savedLayout())
     }
 
     @Test
@@ -328,7 +343,7 @@ class WidgetModuleTest {
     @Test
     fun theLineOfAGoneWidgetReplacesItInPlace() {
         addBoth()
-        set("a", WidgetHeight.Large)
+        resize("a", LARGE)
         val gone = checkNotNull(savedWidget("a"))
         compose.runOnUiThread { removeWidgetApp(gone) }
         waitUntil("The line is there") { shownTexts() == listOf("Forecast") }
@@ -340,7 +355,7 @@ class WidgetModuleTest {
     @Test
     fun replacingAWorkingWidgetKeepsThePlaceAndSettingsAndFreesTheOldOne() {
         addBoth()
-        set("a", WidgetHeight.Large)
+        resize("a", LARGE)
         val old = checkNotNull(savedWidget("a"))
         installWidget("com.notes", "Notes", "Shopping", Color.GREEN)
         openSettingsOf(0)
@@ -376,7 +391,7 @@ class WidgetModuleTest {
     private fun assertReplaced(old: Int, text: String) {
         waitUntil("$text is in the same place") { shownTexts() == listOf(text, "Forecast") }
         assertTrue(savedWidget("a") != old)
-        assertEquals(WidgetHeight.Large.id, settingsOf("a")[WidgetHeight.setting])
+        assertEquals(ModuleSize(LARGE), sizeOf("a"))
         waitUntil("Only the two on the page are reserved") {
             FakeWidgetHost.ids.toSet<Int?>() == setOf(savedWidget("a"), savedWidget("b"))
         }
@@ -411,20 +426,12 @@ class WidgetModuleTest {
         assertNull(shadowOf(app).nextStartedActivity)
     }
 
-    /** Puts a list of 50 lines in the first slot and the clickable widget in the second, on a page that scrolls. */
+    /** Puts a list of 50 lines in the first slot and the clickable widget in the second, on a full page. */
     private fun addList(): ListView {
         FakeWidgetHost.content["com.mail"] = RemoteViews(app.packageName, android.R.layout.list_content)
         addBoth()
-        set("a", WidgetHeight.Large)
-        runBlocking {
-            app.layoutStore.update { layout ->
-                val first = layout.pages.first()
-                val more = List(4) { ModuleInstance("more$it", "widget") }
-                layout.copy(pages = listOf(first.copy(modules = first.modules + more)) + layout.pages.drop(1))
-                    .configuring("b") { it.with(WidgetHeight.setting, WidgetHeight.Large.id) }
-            }
-        }
-        compose.waitForIdle()
+        resize("a", LARGE)
+        resize("b", LARGE)
         val list = compose.activity.window.decorView.find<ListView>()
         compose.runOnUiThread {
             list.adapter = ArrayAdapter(app, android.R.layout.simple_list_item_1, List(50) { "Line $it" })
@@ -460,13 +467,13 @@ class WidgetModuleTest {
     }
 
     @Test
-    fun thePageScrollsOverAWidgetThatDoesNot() {
+    fun thePageStaysInPlaceOverAWidgetThatDoesNotScroll() {
         val list = addList()
         val top = top(list)
         val start = centerOf("Forecast")
         compose.onRoot().performTouchInput { swipeUp(startY = start.y, endY = start.y - 200) }
         compose.waitForIdle()
-        assertTrue("The page scrolled", top(list) < top)
+        assertEquals("The page moved", top, top(list))
         assertNull(shadowOf(app).nextStartedActivity)
     }
 
@@ -582,8 +589,8 @@ class WidgetModuleTest {
         addBoth()
         runBlocking { app.layoutStore.update { it.copy(theme = theme) } }
         val name = theme.name.lowercase()
-        set("a", WidgetHeight.Small)
-        set("b", WidgetHeight.Large)
+        resize("a", 2)
+        resize("b", LARGE)
         compose.captureScreen("widget_heights_$name")
         setColor("a")
         setColor("b")
@@ -646,6 +653,10 @@ class WidgetModuleTest {
     private companion object {
         /** What Android keeps free above and below a widget, together. */
         const val MARGIN = 20
+
+        /** Rows of a slot. */
+        const val DEFAULT = 3
+        const val LARGE = 5
         const val GONE = "Widget unavailable. Tap to choose another."
         const val LINE = "Tap to choose a widget."
         const val CONFIGURE = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE

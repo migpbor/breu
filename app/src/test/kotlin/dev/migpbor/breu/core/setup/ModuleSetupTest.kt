@@ -21,6 +21,7 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.configuring
+import dev.migpbor.breu.core.module.fitted
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -117,9 +118,9 @@ class ModuleSetupTest {
         choose("content://one")
         waitForText("Slot: content://one")
 
-        val expected = Layout.fromJson(fixture).copy(version = Layout.CURRENT_VERSION)
+        val expected = Layout.fromJson(fixture).fitted(app.modules).copy(version = Layout.CURRENT_VERSION)
             .configuring("current_book_1") { answered("content://one") }
-        assertEquals("Only the answer is saved", expected, Layout.fromJson(file.readText()))
+        assertEquals("Only the answer and the sizes are saved", expected, Layout.fromJson(file.readText()))
         compose.activityRule.scenario.recreate()
         waitForText("Slot: content://one")
         assertEquals(emptyList<String?>(), app.slot.cancelled)

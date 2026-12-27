@@ -41,6 +41,8 @@ import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.adding
@@ -71,6 +73,8 @@ class EditScreenTest {
         override val settings: List<Setting<*>> = emptyList(),
         override val permissions: Set<String> = emptySet()
     ) : BreuModule {
+        override val sizes = ModuleSizes(minimum = ModuleSize(1), default = ModuleSize(1))
+
         @Composable
         override fun Content(settings: ModuleSettings, modifier: Modifier) = Unit
     }

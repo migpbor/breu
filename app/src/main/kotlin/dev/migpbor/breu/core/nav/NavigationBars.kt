@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.DefaultPages
+import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
@@ -82,13 +83,13 @@ internal fun PageDots(count: Int, current: Int, onSelect: (Int) -> Unit, modifie
  */
 @Composable
 internal fun TabBar(
-    pages: List<Page>,
+    screens: List<Screen>,
     current: Int,
     onSelect: (Int) -> Unit,
     onLongPress: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) = BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-    val tabWidth = maxOf(maxWidth / pages.size, MinTabWidth)
+    val tabWidth = maxOf(maxWidth / screens.size, MinTabWidth)
     val scroll = rememberScrollState()
     with(LocalDensity.current) {
         val screen = maxWidth.toPx()
@@ -99,7 +100,7 @@ internal fun TabBar(
         }
     }
     Row(modifier = Modifier.horizontalScroll(scroll).selectableGroup()) {
-        pages.forEachIndexed { index, page ->
+        screens.forEachIndexed { index, screen ->
             val selected = index == current
             val colors = MaterialTheme.colorScheme
             Column(
@@ -120,7 +121,7 @@ internal fun TabBar(
             ) {
                 Dot(size = Spacing.extraSmall, color = if (selected) colors.onBackground else Color.Transparent)
                 Text(
-                    text = page.label(index),
+                    text = screen.label(),
                     style = BreuTheme.typography.label,
                     color = if (selected) colors.onBackground else colors.onSurfaceVariant,
                     maxLines = 1,
@@ -136,6 +137,25 @@ private val MinTabWidth = 80.dp
 
 @Composable
 private fun Dot(size: Dp, color: Color) = Box(Modifier.size(size).background(color, CircleShape))
+
+/**
+ * Room for the dots or the tabs, also while a single screen shows none, so that the number of screens never depends on
+ * itself.
+ */
+@Composable
+internal fun barHeight(style: NavigationStyle): Dp {
+    val touch = LocalMinimumInteractiveComponentSize.current
+    if (style == NavigationStyle.Pages) return touch
+    val label = with(LocalDensity.current) { BreuTheme.typography.label.lineHeight.toDp() }
+    return maxOf(touch, label + Spacing.extraSmall * 2 + Spacing.small * 2)
+}
+
+/** The later screens of a page that needs more than one also have their number. */
+@Composable
+private fun Screen.label(): String {
+    val name = page.label(pageIndex)
+    return if (part == 0) name else stringResource(R.string.page_part, name, part + 1)
+}
 
 /** The name the user gave the page, or a translated one. */
 @Composable

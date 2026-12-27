@@ -234,6 +234,10 @@ Decided by the owner on 2026-12-26:
 - The calendar opens in a month view, with a week view as an option. So the calendar day has two forms in every theme, and Persiana uses slats only in the week.
 - The file-issues skill changes to accept this file, with the label "themes", only when the issues are filed.
 
+Decided by the owner on 2026-12-26, after using the app on the phone (#96):
+
+- A page is exactly one screen and never scrolls. Modules must work at their minimum size and at larger ones, and the docs win where an older plan or issue, of any phase, assumes a scrolling page.
+
 Resolved here from those decisions:
 
 - The owner described the month cell of Fresta by its line, of Reticula by its dots and of Persiana by its normal grid. The rest is proposed here, to adjust on the screenshots: the bold, underlined number of today, the ring of Reticula in the month, and the solid block and short bar of Persiana.

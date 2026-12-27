@@ -24,6 +24,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.ui.theme.DarkColors
 import dev.migpbor.breu.ui.theme.LightColors
 import java.io.File
@@ -85,7 +86,10 @@ class WindowThemeTest {
 
             choose("Light")
             scenario.onActivity { assertWindowIs(ThemeStyle.Light, it) }
-            assertEquals(DefaultLayout.copy(theme = ThemeStyle.Light), Layout.fromJson(file.readText()))
+            assertEquals(
+                DefaultLayout.fitted(application.modules).copy(theme = ThemeStyle.Light),
+                Layout.fromJson(file.readText())
+            )
 
             scenario.recreate()
             waitForText("Theme")
@@ -93,7 +97,7 @@ class WindowThemeTest {
 
             choose("Dark")
             scenario.onActivity { assertWindowIs(ThemeStyle.Dark, it) }
-            assertEquals(DefaultLayout, Layout.fromJson(file.readText()))
+            assertEquals(DefaultLayout.fitted(application.modules), Layout.fromJson(file.readText()))
         }
     }
 

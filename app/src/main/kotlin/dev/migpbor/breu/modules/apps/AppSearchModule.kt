@@ -30,7 +30,11 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.AppAccess
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.HoldPage
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
@@ -52,6 +56,7 @@ class AppSearchModule(
     override val name = R.string.app_search
     override val description = R.string.app_search_description
     override val settings = emptyList<Setting<*>>()
+    override val sizes = ModuleSizes(minimum = ModuleSize(1, ModuleWidth.Half), default = ModuleSize(1))
     override val permissions = emptySet<String>()
 
     override fun onHome() = search.end()
@@ -70,9 +75,12 @@ class AppSearchModule(
             }
         }
         LaunchedEffect(search) { search.ended.collect { focus.clearFocus() } }
+        val searching = search.query.isNotBlank()
+        val showsResults = searching && search.visibleLists == 0
+        if (searching) HoldPage(grows = showsResults)
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
             SearchField(state = search.input, onDone = { focus.clearFocus() })
-            if (search.query.isNotBlank() && search.visibleLists == 0) {
+            if (showsResults) {
                 AppList(
                     apps = apps,
                     icons = icons,
