@@ -73,6 +73,15 @@
     <string name="book_progress_on_hold">%1$d%% read, on hold</string>
     <string name="book_on_hold">On hold</string>
     <string name="book_finished">Finished</string>
+    <string name="recent_books">Recent books</string>
+    <string name="recent_books_description">The last books you opened in KOReader.</string>
+    <string name="recent_books_count">Number of books</string>
+    <string name="recent_books_count_3">3 books</string>
+    <string name="recent_books_count_5">5 books</string>
+    <string name="recent_books_count_10">10 books</string>
+    <string name="covers_color">Show the covers in color</string>
+    <string name="no_recent_books">No other recent books in KOReader.</string>
+    <string name="recent_books_unreadable">Books not readable. Tap to check folders.</string>
     <string name="reading_folders">Reading folders</string>
     <string name="koreader_folder">KOReader folder</string>
     <string name="koreader_folder_hint">The folder named koreader.</string>

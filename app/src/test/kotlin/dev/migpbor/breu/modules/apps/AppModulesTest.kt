@@ -129,7 +129,7 @@ class AppModulesTest {
             ClockSource(context),
             WidgetSource(context, UiTestSources.dispatcher),
             app.foldersSource,
-            app.currentBookSource,
+            app.koreaderBooksSource,
             KoreaderApp(context)
         )
     }

@@ -25,7 +25,7 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.BookStatus
-import dev.migpbor.breu.data.koreader.CurrentBook
+import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 
@@ -48,10 +48,10 @@ internal fun BookOpenScreen(
     books: DataResult<List<BookFile>>?,
     problem: OpenProblem?,
     folderProblems: List<FolderProblem> = emptyList(),
-    current: CurrentBook? = null,
+    current: KoreaderBook? = null,
     onPickFolder: () -> Unit,
     onOpen: (BookFile) -> Unit,
-    onOpenCurrent: (CurrentBook) -> Unit = {}
+    onOpenCurrent: (KoreaderBook) -> Unit = {}
 ) = Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     Column(
         modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Spacing.large),

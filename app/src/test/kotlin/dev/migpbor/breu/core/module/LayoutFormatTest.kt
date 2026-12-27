@@ -112,6 +112,7 @@ class LayoutFormatTest {
             "app_list" to style,
             "clock" to mapOf("show_date" to emptyList()),
             "current_book" to mapOf("cover_color" to emptyList()),
+            "recent_books" to mapOf("count" to listOf("3", "5", "10"), "cover_color" to emptyList()),
             "widget" to mapOf(
                 "height" to listOf("small", "medium", "large"),
                 "color" to emptyList(),

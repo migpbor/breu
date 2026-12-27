@@ -41,7 +41,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Runs on a copy of the files that KOReader made, in `resources/koreader`. */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RunWith(AndroidJUnit4::class)
-class CurrentBookSourceTest {
+class KoreaderBooksSourceTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
@@ -49,7 +49,7 @@ class CurrentBookSourceTest {
     private lateinit var phone: FakePhone
     private lateinit var folders: FoldersSource
     private lateinit var chosen: Folders
-    private lateinit var source: CurrentBookSource
+    private lateinit var source: KoreaderBooksSource
 
     @Before
     fun setUp() {
@@ -62,7 +62,7 @@ class CurrentBookSourceTest {
         }
         val context = ApplicationProvider.getApplicationContext<Application>()
         folders = FoldersSource(context, File(temporary.root, "folders.json"), File(STORAGE), scope)
-        source = CurrentBookSource(
+        source = KoreaderBooksSource(
             context,
             folders,
             EpubSource(context, File(temporary.root, "cache"), Dispatchers.IO),
@@ -80,7 +80,7 @@ class CurrentBookSourceTest {
         assertEquals(DataResult.Ok(Unit), folders.save(chosen))
     }
 
-    private fun read() = runBlocking { withTimeout(10_000) { source.book.first() } }
+    private fun read() = runBlocking { withTimeout(10_000) { source.current.first() } }
 
     private fun readBook() = (read() as DataResult.Ok).value
 
@@ -269,11 +269,11 @@ class CurrentBookSourceTest {
         val owner = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry.createUnsafe(this)
         }
-        val books = Channel<DataResult<CurrentBook>>(Channel.UNLIMITED)
+        val books = Channel<DataResult<KoreaderBook>>(Channel.UNLIMITED)
         val screen = launch(Dispatchers.Unconfined) {
-            source.book.flowWithLifecycle(owner.lifecycle).collect { books.send(it) }
+            source.current.flowWithLifecycle(owner.lifecycle).collect { books.send(it) }
         }
-        suspend fun comeBack(): DataResult<CurrentBook> {
+        suspend fun comeBack(): DataResult<KoreaderBook> {
             owner.lifecycle.currentState = Lifecycle.State.CREATED
             phone.opened.clear()
             owner.lifecycle.currentState = Lifecycle.State.STARTED
@@ -309,10 +309,120 @@ class CurrentBookSourceTest {
     fun twoModulesParseEachFileOnce() = runBlocking {
         choose()
         phone.opened.clear()
-        val books = List(4) { async(Dispatchers.IO) { source.book.first() } }.awaitAll()
+        val books = List(4) { async(Dispatchers.IO) { source.current.first() } }.awaitAll()
 
         assertEquals(1, books.toSet().size)
         assertEquals(3, phone.opened.size)
+    }
+
+    private fun recent(count: Int) = runBlocking { withTimeout(10_000) { source.recent(count).first() } }
+
+    private fun recentTitles(count: Int = 10) = (recent(count) as DataResult.Ok).value.map { it.title }
+
+    private val history
+        get() = File(phone.root, "koreader/history.lua")
+
+    @Test
+    fun recentBooksFollowTheHistoryWithoutTheCurrentOne() {
+        choose()
+        assertEquals(RECENT.take(3), recentTitles(3))
+        assertEquals(RECENT.take(5), recentTitles(5))
+        assertEquals("Fewer books than asked for", RECENT, recentTitles(10))
+
+        val first = (recent(3) as DataResult.Ok).value.first()
+        assertEquals(runBlocking { folders.find("$STORAGE/Books/Finished.epub") }, DataResult.Ok(first.uri))
+        assertEquals("application/epub+zip", first.type)
+        assertNotNull(first.author)
+        assertNotNull(first.cover)
+        assertEquals(BookStatus.Finished, (first.progress as BookProgress.Known).status)
+    }
+
+    /** The current book is not always the first of the history, and its path may be written in another way. */
+    @Test
+    fun theCurrentBookIsLeftOutWhereverItIs() {
+        choose()
+        open("Last page.epub")
+        settings.edit("$STORAGE/Books/Last page.epub", "/sdcard/Books/Last page.epub")
+        assertEquals(listOf(CURRENT) + RECENT - "Last page", recentTitles())
+    }
+
+    @Test
+    fun deletedBooksGiveTheirPlaceToTheNext() {
+        choose()
+        assertEquals(RECENT.take(3), recentTitles(3))
+        assertTrue(File(phone.root, "Books/Finished.epub").delete())
+        assertTrue(File(phone.root, "Books/Last page.epub").delete())
+        assertEquals(listOf("Just started", "No cover", "No progress"), recentTitles(3))
+    }
+
+    @Test
+    fun aDamagedEntryDoesNotHideTheOthers() {
+        choose()
+        history.edit("""["file"] = "$STORAGE/Books/Finished.epub"""", """["file"] = 12""")
+        assertEquals(RECENT - "Finished", recentTitles())
+
+        val entry = Regex("""\[3] = \{.*?\},""", RegexOption.DOT_MATCHES_ALL).find(history.readText())
+        history.edit(checkNotNull(entry).value, "[3] = \"damaged\",")
+        assertEquals(RECENT - "Finished" - "Just started", recentTitles())
+    }
+
+    @Test
+    fun aBookTwiceInTheHistoryIsShownOnce() {
+        choose()
+        history.edit("$STORAGE/Books/Last page.epub", "/sdcard/Books/Finished.epub")
+        assertEquals(RECENT - "Last page", recentTitles())
+    }
+
+    @Test
+    fun withoutOtherBooksTheRecentOnesAreMissing() {
+        assertEquals("No folder was chosen", DataResult.Missing, recent(5))
+
+        choose()
+        val text = history.readText()
+        history.writeText("return {}")
+        assertEquals("The history is empty", DataResult.Missing, recent(5))
+
+        history.writeText(text)
+        RECENT.forEach { assertTrue(File(phone.root, "Books/$it.epub").delete()) }
+        assertEquals("Only the current book is left", DataResult.Missing, recent(5))
+
+        assertTrue(history.delete())
+        assertEquals("There is no history", DataResult.Missing, recent(5))
+    }
+
+    @Test
+    fun aDamagedHistoryOrRemovedAccessIsInvalid() {
+        choose()
+        val text = history.readText()
+        history.writeText(text.take(300))
+        assertEquals(DataResult.Invalid, recent(5))
+        assertTrue("The current book does not need the history", read() is DataResult.Ok)
+
+        history.writeText("return { 1, 2 }")
+        assertEquals("No entry has a book", DataResult.Invalid, recent(5))
+
+        history.writeText(text)
+        assertEquals(RECENT.take(5), recentTitles(5))
+        phone.forgetPicks()
+        phone.removeAccess(chosen.books.single())
+        assertEquals(DataResult.Invalid, recent(5))
+    }
+
+    @Test
+    fun recentBooksAreReadOnce() {
+        choose()
+        read()
+        recent(3)
+        phone.opened.clear()
+
+        assertEquals(RECENT, recentTitles())
+        val new = RECENT.drop(3).flatMap { listOf("Books/$it.epub", "Books/$it.sdr/metadata.epub.lua") }
+        assertEquals("Only the books added", new - "Books/No progress.sdr/metadata.epub.lua", phone.opened)
+
+        phone.opened.clear()
+        assertEquals(RECENT, recentTitles())
+        read()
+        assertEquals("Nothing changed", emptyList<String>(), phone.opened)
     }
 
     @Test
@@ -324,5 +434,8 @@ class CurrentBookSourceTest {
 
     private companion object {
         const val CURRENT = "Memórias de um coração à toa"
+
+        /** The rest of the history, in its order. Its last entry, KOReader's own guide, is not among the fixtures. */
+        val RECENT = listOf("Finished", "Just started", "Last page", "No cover", "No progress", "Damaged progress")
     }
 }

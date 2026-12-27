@@ -72,6 +72,15 @@
     <string name="book_progress_on_hold">%1$d%% lido, em pausa</string>
     <string name="book_on_hold">Em pausa</string>
     <string name="book_finished">Terminado</string>
+    <string name="recent_books">Livros recentes</string>
+    <string name="recent_books_description">Os últimos livros que você abriu no KOReader.</string>
+    <string name="recent_books_count">Número de livros</string>
+    <string name="recent_books_count_3">3 livros</string>
+    <string name="recent_books_count_5">5 livros</string>
+    <string name="recent_books_count_10">10 livros</string>
+    <string name="covers_color">Mostrar as capas em cores</string>
+    <string name="no_recent_books">Nenhum outro livro recente no KOReader.</string>
+    <string name="recent_books_unreadable">Livros ilegíveis. Toque para ver as pastas.</string>
     <string name="reading_folders">Pastas de leitura</string>
     <string name="koreader_folder">Pasta do KOReader</string>
     <string name="koreader_folder_hint">A pasta chamada koreader.</string>
