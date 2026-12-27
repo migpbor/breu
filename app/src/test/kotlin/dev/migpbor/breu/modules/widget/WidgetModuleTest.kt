@@ -44,6 +44,7 @@ import dev.migpbor.breu.core.module.LayoutEditor
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.module.configuring
@@ -216,14 +217,16 @@ class WidgetModuleTest {
         compose.waitForIdle()
     }
 
-    private fun resize(instance: String, rows: Int) {
+    private fun resize(instance: String, rows: Int) = resize(instance, ModuleSize(rows))
+
+    private fun resize(instance: String, size: ModuleSize) {
         runBlocking {
             app.layoutStore.update { layout ->
                 layout.copy(
                     pages = layout.pages.map { page ->
                         page.copy(
                             modules = page.modules.map {
-                                if (it.id == instance) it.copy(size = ModuleSize(rows)) else it
+                                if (it.id == instance) it.copy(size = size) else it
                             }
                         )
                     }
@@ -741,6 +744,30 @@ class WidgetModuleTest {
 
     @Test
     fun light() = capture(ThemeStyle.Light)
+
+    /** The widget fills its slot at every size, down to the minimum, which has half of the width. */
+    private fun captureSizes(theme: ThemeStyle) {
+        addBoth()
+        remove("b")
+        runBlocking { app.layoutStore.update { it.copy(theme = theme) } }
+        val sizes = checkNotNull(app.modules.find("widget")).sizes
+        assertEquals(ModuleSize(2, ModuleWidth.Half), sizes.minimum)
+        for ((name, size) in listOf("minimum" to sizes.minimum, "default" to sizes.default, "large" to ModuleSize(6))) {
+            resize("a", size)
+            assertEquals(size, sizeOf("a"))
+            val slot = shown().single { it.text.toString() == "Inbox" }.parent as View
+            val width = if (size.width == ModuleWidth.Half) (328 - 16) / 2 else 328
+            assertEquals("The width at the $name size", px(width), slot.width)
+            assertEquals("The height at the $name size", px(dp(size.rows)).toFloat(), slot.height.toFloat(), 2f)
+            compose.captureScreen("size_widget_${name}_${theme.name.lowercase()}")
+        }
+    }
+
+    @Test
+    fun sizesDark() = captureSizes(ThemeStyle.Dark)
+
+    @Test
+    fun sizesLight() = captureSizes(ThemeStyle.Light)
 
     private fun captureUnavailable(theme: ThemeStyle) {
         waitForLines(2)
