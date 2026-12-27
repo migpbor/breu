@@ -73,6 +73,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * single screen.
  * @param onAction does what the user chose for the tap or the swipe up on that button.
  * @param onButtonSettings opens the settings of that button, from a long press on it.
+ * @param openModules which module the user opened on each screen, for a theme that does not show all of them open.
  */
 @Composable
 fun NavigationHost(
@@ -91,7 +92,8 @@ fun NavigationHost(
     onMenuOpen: () -> Unit = {},
     button: ShortcutButton = ShortcutButton(),
     onAction: (QuickAction) -> Unit = {},
-    onButtonSettings: () -> Unit = {}
+    onButtonSettings: () -> Unit = {},
+    openModules: OpenModules = remember { OpenModules() }
 ) {
     // Which screen is open of a page that needs more than one.
     var partOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -153,7 +155,8 @@ fun NavigationHost(
                     )
                 ) {
                     screens.getOrNull(current)?.let { screen ->
-                        savedState.SaveableStateProvider("${screen.page.id}/${screen.part}") {
+                        val screenId = "${screen.page.id}/${screen.part}"
+                        savedState.SaveableStateProvider(screenId) {
                             PageContent(
                                 cells = screen.cells,
                                 rows = rows,
@@ -167,7 +170,9 @@ fun NavigationHost(
                                         .fillMaxWidth()
                                         .opensMenu { pageMenu }
                                         .semantics { customActions = listOf(search) }
-                                        .absolutePadding(left = strip.left, right = strip.right)
+                                        .absolutePadding(left = strip.left, right = strip.right),
+                                opened = openModules.on(screenId),
+                                onOpen = { openModules.open(screenId, it) }
                             )
                         }
                     }

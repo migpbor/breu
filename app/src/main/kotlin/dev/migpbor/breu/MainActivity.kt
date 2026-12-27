@@ -48,9 +48,14 @@ import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.ButtonSettingsScreen
 import dev.migpbor.breu.ui.settings.SettingsScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Theme
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+/** Only the debug builds have another one, to try a theme that nobody can choose yet. */
+open class MainActivity : ComponentActivity() {
+    protected open val shownTheme: Theme = DefaultTheme
+
     private val homeRole by lazy { HomeRole(this) }
     private val layoutStore by lazy { (application as BreuApplication).layoutStore }
     private val saveScope by lazy { (application as BreuApplication).saveScope }
@@ -63,6 +68,7 @@ class MainActivity : ComponentActivity() {
     private val webSearch by lazy { (application as BreuApplication).webSearchSource }
     private val apps by lazy { (application as BreuApplication).appsSource }
     private val buttonSource by lazy { (application as BreuApplication).shortcutButtonSource }
+    private val openModules by lazy { (application as BreuApplication).openModules }
     private val setup by lazy {
         SetupState(modules, saveScope, openScreen = { it.open(this, SETUP_REQUEST) }, change = ::save)
     }
@@ -92,6 +98,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         savedInstanceState?.let(home::restore)
+        if (savedInstanceState == null) openModules.reset()
         savedInstanceState?.getString(SETUP_KEY)?.let(setup::restore)
         // With a saved state, a setup may be open or its answer may be on its way to the file.
         if (savedInstanceState == null) saveScope.launch { editor.freeLeftovers() }
@@ -119,7 +126,7 @@ class MainActivity : ComponentActivity() {
             // launcher and build it again.
             BackHandler(onBack = home::openFirstPage)
             layout?.let {
-                BreuTheme(darkTheme = it.theme == ThemeStyle.Dark) { Launcher(it) }
+                BreuTheme(darkTheme = it.theme == ThemeStyle.Dark, theme = shownTheme) { Launcher(it) }
             }
         }
     }
@@ -239,7 +246,8 @@ class MainActivity : ComponentActivity() {
                                 onMenuOpen = { tips.done(Gesture.LongPress) },
                                 button = button ?: ShortcutButton(),
                                 onAction = ::run,
-                                onButtonSettings = ::openButtonSettings
+                                onButtonSettings = ::openButtonSettings,
+                                openModules = openModules
                             )
                         }
                     }
@@ -271,6 +279,7 @@ class MainActivity : ComponentActivity() {
             setup.cancel()
             closeSearch()
             home.goHome()
+            openModules.reset()
         }
     }
 

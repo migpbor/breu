@@ -148,6 +148,10 @@
     <string name="launcher_settings">Breu settings</string>
     <string name="settings_of_module">Settings of this module</string>
     <string name="menu">Menu</string>
+    <!-- What screen readers say about a module on a page that shows only one in full. -->
+    <string name="module_open">Open</string>
+    <string name="module_closed">Closed</string>
+    <string name="open_module">Open module</string>
     <string name="open_menu">Open menu</string>
     <string name="pages">Pages</string>
     <string name="new_page">New page</string>

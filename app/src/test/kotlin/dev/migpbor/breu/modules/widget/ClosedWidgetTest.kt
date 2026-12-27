@@ -65,7 +65,7 @@ class ClosedWidgetTest {
     private class Chosen(private val open: Set<String>) : PageArrangementVariant {
         override val id = "chosen"
 
-        override fun open(modules: List<ArrangedModule>) = open
+        override fun open(modules: List<ArrangedModule>, opened: String?) = open
     }
 
     @Before

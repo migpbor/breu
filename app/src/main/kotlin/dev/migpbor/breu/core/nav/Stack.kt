@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.PlacedModule
@@ -64,13 +65,24 @@ internal class Stacks(private val onShow: (instanceId: String) -> Unit) {
  * always go on to the next one.
  *
  * @param open whether the visible module shows its full content. A closed one takes only the height of its line.
+ * @param state what screen readers say about the visible module, after its name and position, or null.
+ * @param onStep another module of the stack is now the visible one.
  */
 @Composable
-internal fun Stack(cell: GridCell, stacks: Stacks, open: Boolean, content: @Composable (PlacedModule) -> Unit) {
+internal fun Stack(
+    cell: GridCell,
+    stacks: Stacks,
+    open: Boolean,
+    state: String?,
+    onStep: () -> Unit,
+    content: @Composable (PlacedModule) -> Unit
+) {
     val shown = stacks.shownIn(cell)
     val index = cell.modules.indexOf(shown)
     val states = rememberSaveableStateHolder()
     val currentCell by rememberUpdatedState(cell)
+    val currentOnStep by rememberUpdatedState(onStep)
+    val goTo = { step: Int -> stacks.step(currentCell, step).also { if (it) currentOnStep() } }
     val position = stringResource(
         R.string.stack_position,
         stringResource(shown.module.name),
@@ -79,13 +91,13 @@ internal fun Stack(cell: GridCell, stacks: Stacks, open: Boolean, content: @Comp
     )
     val actions = listOf(R.string.next_module to 1, R.string.previous_module to -1)
         .filter { (_, step) -> index + step in cell.modules.indices }
-        .map { (label, step) -> CustomAccessibilityAction(stringResource(label)) { stacks.step(currentCell, step) } }
+        .map { (label, step) -> CustomAccessibilityAction(stringResource(label)) { goTo(step) } }
     val closedHeight = LocalMinimumInteractiveComponentSize.current
     val size = if (open) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = closedHeight)
     Box(
         size.pointerInput(stacks) {
             awaitEachGesture {
-                stacks.touch(awaitFirstDown(requireUnconsumed = false).id) { stacks.step(currentCell, it) }
+                stacks.touch(awaitFirstDown(requireUnconsumed = false).id, goTo)
             }
         }
     ) {
@@ -96,6 +108,7 @@ internal fun Stack(cell: GridCell, stacks: Stacks, open: Boolean, content: @Comp
             description = position,
             modifier = Modifier.semantics {
                 customActions = actions
+                state?.let { stateDescription = it }
                 liveRegion = LiveRegionMode.Polite
             }
         )

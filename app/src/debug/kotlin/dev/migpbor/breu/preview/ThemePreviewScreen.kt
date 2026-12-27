@@ -2,6 +2,7 @@ package dev.migpbor.breu.preview
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -36,9 +39,13 @@ internal fun BreuTypography.samples() = listOf(
     StyleSample(R.string.preview_caption, R.string.preview_text_sample, caption)
 )
 
-/** Every text style, first in the dark theme and then in the light one. */
+/**
+ * Every text style, first in the dark theme and then in the light one.
+ *
+ * @param onOpenOneAtATime opens the launcher with one open module at a time.
+ */
 @Composable
-fun ThemePreviewScreen() {
+fun ThemePreviewScreen(onOpenOneAtATime: () -> Unit) {
     BreuTheme(darkTheme = true) {
         Column(
             modifier =
@@ -48,6 +55,17 @@ fun ThemePreviewScreen() {
                     .safeDrawingPadding()
                     .verticalScroll(rememberScrollState())
         ) {
+            Text(
+                text = stringResource(R.string.preview_one_open),
+                style = BreuTheme.typography.body,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button, onClick = onOpenOneAtATime)
+                        .minimumInteractiveComponentSize()
+                        .padding(horizontal = BreuTheme.spacing.large)
+            )
             TextStyles(R.string.preview_dark_theme)
             BreuTheme(darkTheme = false) { TextStyles(R.string.preview_light_theme) }
         }

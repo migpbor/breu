@@ -6,6 +6,13 @@
         <activity
             android:name=".preview.ThemePreviewActivity"
             android:exported="true" />
+        <!-- As MainActivity, in a task of its own so that neither closes the other. -->
+        <activity
+            android:name=".preview.OneOpenActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=".one_open"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".preview.BookOpenActivity"
             android:exported="true" />

@@ -213,7 +213,7 @@ class ClosedModuleTest {
         val onlyAsking = object : PageArrangementVariant {
             override val id = "only_asking"
 
-            override fun open(modules: List<ArrangedModule>) =
+            override fun open(modules: List<ArrangedModule>, opened: String?) =
                 modules.filter { it.asksToStartOpen }.map { it.id }.toSet()
         }
         theme = DefaultTheme.copy(id = "asking", slots = DefaultTheme.slots.copy(pageArrangement = onlyAsking.id))

@@ -113,6 +113,18 @@ internal object PlainPageBackground : PageBackgroundVariant {
 /** Shows the full content of every module, so it ignores the ones that ask to start open. */
 internal object AllOpen : PageArrangementVariant {
     override val id = "all_open"
+    override val closesModules = false
 
-    override fun open(modules: List<ArrangedModule>): Set<String> = modules.map { it.id }.toSet()
+    override fun open(modules: List<ArrangedModule>, opened: String?): Set<String> = modules.map { it.id }.toSet()
+}
+
+/** Only one of the modules that can close is open. A page starts with the first one that asks, or else the first one. */
+internal object OneOpen : PageArrangementVariant {
+    override val id = "one_open"
+
+    override fun open(modules: List<ArrangedModule>, opened: String?): Set<String> {
+        val canClose = modules.filterNot { it.neverCloses }
+        val open = canClose.find { it.id == opened } ?: canClose.find { it.asksToStartOpen } ?: canClose.firstOrNull()
+        return setOfNotNull(open?.id)
+    }
 }

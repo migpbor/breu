@@ -1,5 +1,6 @@
 package dev.migpbor.breu.preview
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -13,6 +14,8 @@ class ThemePreviewActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val darkBars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = darkBars, navigationBarStyle = darkBars)
-        setContent { ThemePreviewScreen() }
+        setContent {
+            ThemePreviewScreen(onOpenOneAtATime = { startActivity(Intent(this, OneOpenActivity::class.java)) })
+        }
     }
 }
