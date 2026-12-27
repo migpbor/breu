@@ -1,7 +1,9 @@
 package dev.migpbor.breu.modules.clock
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -10,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -66,24 +69,29 @@ private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modif
     Column(modifier = modifier) {
         // AM and PM are smaller, so that the time fits in one line.
         val dayPeriod = SpanStyle(fontSize = BreuTheme.typography.bookTitle.fontSize)
+        val style = BreuTheme.typography.clock
+        val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
         Text(
             text = buildAnnotatedString {
                 append(text.time)
                 addStyle(dayPeriod, text.dayPeriod.first, text.dayPeriod.last + 1)
             },
-            style = BreuTheme.typography.clock
+            style = style,
+            maxLines = 1,
+            // One line of text is as tall as its font, not its line height, which would leave too little for the date.
+            modifier = Modifier.height(lineHeight).wrapContentHeight(unbounded = true)
         )
         if (showDate) {
-            val style = BreuTheme.typography.articleTitle
+            val dateStyle = BreuTheme.typography.articleTitle
             Text(
                 text = text.date,
-                style = style,
+                style = dateStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 // A second line would be cut, so a long date in large text gets a little smaller.
                 maxLines = 1,
                 autoSize = TextAutoSize.StepBased(
                     minFontSize = BreuTheme.typography.caption.fontSize,
-                    maxFontSize = style.fontSize
+                    maxFontSize = dateStyle.fontSize
                 )
             )
         }
