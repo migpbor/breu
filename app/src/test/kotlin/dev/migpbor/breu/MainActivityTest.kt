@@ -46,7 +46,7 @@ import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.data.apps.App
-import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.apps.installNewApp
 import dev.migpbor.breu.data.search.installWebSearch
 import dev.migpbor.breu.modules.apps.AppStyle
 import java.io.File
@@ -244,8 +244,8 @@ class MainActivityTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "en-w360dp-h780dp-xhdpi")
     fun appIsFoundFromAPageWithoutAnAppList() {
-        installApp(App("com.agua", "com.agua.Main", "Água"))
-        installApp(App("com.instagram", "com.instagram.Main", "Instagram"))
+        installNewApp(App("com.agua", "com.agua.Main", "Água"))
+        installNewApp(App("com.instagram", "com.instagram.Main", "Instagram"))
         waitForPage("Page 1 of 3")
         openSearch()
         for ((query, name) in listOf("agua" to "Água", "ÁGU" to "Água", "instagram" to "Instagram")) {
@@ -306,9 +306,20 @@ class MainActivityTest {
         compose.onNodeWithContentDescription("Page $page of 3").assertIsDisplayed()
     }
 
+    /** The launcher is already open and may have read the app list, or not yet. */
     private fun installTwoApps() {
-        installApp(App("com.agua", "com.agua.Main", "Água"))
-        installApp(App("com.mapas", "com.mapas.Main", "Mapas"))
+        installNewApp(App("com.agua", "com.agua.Main", "Água"))
+        installNewApp(App("com.mapas", "com.mapas.Main", "Mapas"))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+    fun appsInstalledWhileThePageIsOpenJoinTheAlphabetIndex() {
+        waitForPage("Page 1 of 3")
+        compose.onNodeWithContentDescription(INDEX).assertDoesNotExist()
+        installTwoApps()
+        openIndex()
     }
 
     @Test
