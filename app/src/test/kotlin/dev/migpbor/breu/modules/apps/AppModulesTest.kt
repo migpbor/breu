@@ -364,6 +364,13 @@ class AppModulesTest {
 
     private fun top(label: String) = compose.onAllNodesWithText(label).onFirst().fetchSemanticsNode().positionInRoot.y
 
+    /** From left to right and then down, as the favorites are read. */
+    private fun assertBefore(first: String, second: String) {
+        val (a, b) = listOf(first, second)
+            .map { compose.onAllNodesWithText(it).onFirst().fetchSemanticsNode().positionInRoot }
+        assertTrue("$first at $a, $second at $b", a.y < b.y || (a.y == b.y && a.x < b.x))
+    }
+
     private fun captureFavorites(theme: String) {
         installApps()
         show(*pageWithFavorites, darkTheme = theme == "dark")
@@ -373,7 +380,7 @@ class AppModulesTest {
 
         pin("Notas")
         pin("Banco")
-        assertTrue(top("Notas") < top("Banco"))
+        assertBefore("Notas", "Banco")
         assertTrue(top("Banco") < top("Agenda"))
         compose.onNodeWithText("Touch and hold an app to pin it here.").assertDoesNotExist()
         capture("favorites_$theme")
@@ -461,7 +468,7 @@ class AppModulesTest {
         // The fourth one is only in the list, with its star.
         compose.onAllNodesWithText("Agenda").onLast().assertIsDisplayed()
         compose.onAllNodes(hasScrollToIndexAction()).assertCountEquals(1)
-        assertTrue(top("Banco") > top("Mapas"))
+        assertBefore("Mapas", "Banco")
     }
 
     private fun captureUnreadableFavorites(theme: String) {
@@ -538,7 +545,7 @@ class AppModulesTest {
         val renamed = App("com.Notas", "com.Notas.Alternative", "Notas 2")
         updateApp(renamed)
         waitForCount("Notas 2", 2)
-        assertTrue(top("Notas 2") < top("Banco"))
+        assertBefore("Notas 2", "Banco")
 
         longPress("Notas 2")
         waitForCount("Notas 2", 1)

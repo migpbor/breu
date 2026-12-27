@@ -93,7 +93,10 @@ class LayoutFormatTest {
     @Test
     fun olderVersionsOnlyGainTheDefaultSizes() = listOf(1, 2).forEach { version ->
         val read = Layout.fromJson(fixture(version)).repaired()
-        assertEquals(read.withSizes(sizes + ("clock_1" to ModuleSize(2))), read.fitted(registry))
+        assertEquals(
+            read.withSizes(sizes + ("clock_1" to ModuleSize(2)) + ("current_book_1" to ModuleSize(3))),
+            read.fitted(registry)
+        )
     }
 
     @Test
