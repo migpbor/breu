@@ -104,11 +104,12 @@ class EditScreenTest {
         )
     )
 
-    /** The default layout, with a third module that this test knows on the Apps page. */
+    /** The default layout, with the three modules that this test knows on the Apps page. */
     private val threeModules = DefaultLayout.copy(
         pages = DefaultLayout.pages.map { page ->
             val first = ModuleInstance("recent_books_1", "recent_books")
-            if (page.id == "apps") page.copy(modules = listOf(first) + page.modules) else page
+            val last = ModuleInstance("app_list_1", ModuleIds.APP_LIST)
+            if (page.id == "apps") page.copy(modules = listOf(first) + page.modules + last) else page
         }
     )
 

@@ -21,6 +21,10 @@ enum class NavigationStyle { Pages, Tabs }
 @Serializable
 enum class ThemeStyle { Dark, Light }
 
+/** The edge of the screen with the letters that open the list of every app. The same one in every language. */
+@Serializable
+enum class IndexEdge { Right, Left, Off }
+
 /**
  * Everything the user placed on screen. Modules and settings this version does not know stay in it. Fields it does not
  * know are dropped, so [LayoutStore] copies a layout from a newer version before it saves over it.
@@ -32,6 +36,8 @@ data class Layout(
     val navigation: NavigationStyle = NavigationStyle.Pages,
     /** Not saved before version 2, when every layout was dark. */
     val theme: ThemeStyle = ThemeStyle.Dark,
+    /** Not saved before version 4. An older layout gets the index too. */
+    val index: IndexEdge = IndexEdge.Right,
     val pages: List<Page> = emptyList()
 ) {
     /** The modules of every page. */
@@ -57,7 +63,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 3
+        const val CURRENT_VERSION = 4
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)

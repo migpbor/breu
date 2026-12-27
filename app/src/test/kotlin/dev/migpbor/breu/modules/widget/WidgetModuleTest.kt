@@ -39,6 +39,7 @@ import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.MainActivity
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.LayoutEditor
 import dev.migpbor.breu.core.module.ModuleInstance
@@ -89,7 +90,9 @@ class WidgetModuleTest {
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
+    /** Without the alphabet index, so that a slot of full width has the whole width of the page. */
     private fun layout(theme: ThemeStyle) = Layout(
+        index = IndexEdge.Off,
         theme = theme,
         pages = listOf(
             Page("1", modules = listOf(ModuleInstance("a", "widget"), ModuleInstance("b", "widget"))),

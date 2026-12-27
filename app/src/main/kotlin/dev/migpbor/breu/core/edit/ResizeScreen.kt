@@ -95,7 +95,7 @@ internal fun ResizeScreen(
 ) = BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val saved = remember(page, registry) { registry.cells(page) }
     val selected = saved.find { it.id == selectedId } ?: saved.firstOrNull() ?: return@BoxWithConstraints
-    val grid = savedGrid(maxWidth, maxHeight, layout.navigation.takeIf { layout.pages.size > 1 })
+    val grid = savedGrid(maxWidth, maxHeight, layout.navigation.takeIf { layout.pages.size > 1 }, layout.index)
     val density = LocalDensity.current
     val minimumRows = remember(selected, grid, density) { grid.minimumRows(selected, density) }
     val canBeHalf = remember(selected, grid, density) { grid.fitsHalf(selected, density) }

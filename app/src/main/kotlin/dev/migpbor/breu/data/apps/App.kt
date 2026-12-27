@@ -35,6 +35,28 @@ fun List<App>.matching(query: String): List<App> {
         .map { (app, _) -> app }
 }
 
+/** The apps whose label starts with [initial], a capital letter without accents, or [OTHER_INITIALS]. */
+data class AppGroup(val initial: String, val apps: List<App>)
+
+/** The initial of the labels that start with a number or a symbol. */
+const val OTHER_INITIALS = "#"
+
+/**
+ * The apps by the first letter of the label, in the order of the phone's language, with [OTHER_INITIALS] first. Each
+ * group keeps the order of this list.
+ */
+fun List<App>.byInitial(): List<AppGroup> = groupBy { it.label.initial() }
+    .map { (initial, apps) -> AppGroup(initial, apps) }
+    .sortedWith(
+        compareBy<AppGroup> { it.initial != OTHER_INITIALS }.thenBy(Collator.getInstance()) { it.initial }
+    )
+
+/** Reads a whole code point, because some alphabets need two characters for a letter. */
+private fun String.initial(): String {
+    val first = trim().simplified().ifEmpty { return OTHER_INITIALS }.codePointAt(0)
+    return if (Character.isLetter(first)) String(Character.toChars(Character.toUpperCase(first))) else OTHER_INITIALS
+}
+
 private enum class MatchPlace { Start, StartOfWord, InsideWord }
 
 private fun String.placeOf(wanted: String): MatchPlace? {

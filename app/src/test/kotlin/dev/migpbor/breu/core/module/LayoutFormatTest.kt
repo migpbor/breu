@@ -89,6 +89,24 @@ class LayoutFormatTest {
     fun versionThreeOpensUnchanged() =
         assertOpens(expected.copy(version = 3, theme = ThemeStyle.Light).withSizes(sizes), version = 3)
 
+    @Test
+    fun versionFourOpensUnchanged() = assertOpens(
+        expected.copy(version = 4, theme = ThemeStyle.Light, index = IndexEdge.Left).withSizes(sizes),
+        version = 4
+    )
+
+    /** They had no index. They get it at the right edge and keep the app list that they have. */
+    @Test
+    fun olderVersionsGetTheAlphabetIndex() = listOf(1, 2, 3).forEach { version ->
+        val read = Layout.fromJson(fixture(version)).repaired().fitted(registry)
+        assertEquals(IndexEdge.Right, read.index)
+        assertEquals(listOf("favorites", "app_list"), read.pages[1].modules.map { it.moduleId })
+    }
+
+    @Test
+    fun anUnknownEdgeIsTheRightOne() =
+        assertEquals(IndexEdge.Right, Layout.fromJson("""{"version":5,"index":"Top"}""").index)
+
     /** Every module and setting stays on its page, because these pages fit. */
     @Test
     fun olderVersionsOnlyGainTheDefaultSizes() = listOf(1, 2).forEach { version ->
@@ -208,7 +226,7 @@ class LayoutFormatTest {
     fun theDefaultLayoutKeepsItsIds() {
         val expected = listOf(
             "reading" to listOf("clock", "current_book"),
-            "apps" to listOf("favorites", "app_list"),
+            "apps" to listOf("favorites"),
             "day" to listOf("calendar", "tasks")
         )
         assertEquals(expected, DefaultLayout.pages.map { page -> page.id to page.modules.map { it.moduleId } })

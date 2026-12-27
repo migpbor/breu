@@ -41,6 +41,35 @@ class AppTest {
         assertEquals(expected, expected.shuffled().sortedByLabel())
     }
 
+    private fun initials(vararg labels: String) =
+        labels.map { App(it, "Main", it) }.sortedByLabel().byInitial().map { group ->
+            group.initial to group.apps.map { it.label }
+        }
+
+    @Test
+    fun accentsAndCaseShareTheLetter() = assertEquals(
+        listOf(
+            "A" to listOf("Agenda", "Água"),
+            "B" to listOf("banco"),
+            "C" to listOf("Câmera", "Çelik"),
+            "E" to listOf("Época")
+        ),
+        initials("Época", "Çelik", "banco", "Água", "Câmera", "Agenda")
+    )
+
+    @Test
+    fun numbersAndSymbolsShareTheFirstGroup() {
+        val groups = initials("Zoom", "99", "+Milionária", "1Password", "Agenda", " ", "")
+        assertEquals(listOf(OTHER_INITIALS, "A", "Z"), groups.map { it.first })
+        assertEquals(setOf("99", "+Milionária", "1Password", " ", ""), groups.first().second.toSet())
+    }
+
+    @Test
+    fun otherAlphabetsKeepTheirLetters() = assertEquals(
+        listOf("A" to listOf("Agenda"), "Я" to listOf("яндекс"), "\uD801\uDC00" to listOf("\uD801\uDC28")),
+        initials("\uD801\uDC28", "яндекс", "Agenda")
+    )
+
     private fun matching(query: String) = listOf("Agenda", "Água", "CÂMERA", "İstanbul", "Maçã").map {
         App(it, "Main", it)
     }.matching(query).map { it.label }

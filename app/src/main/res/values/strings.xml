@@ -21,6 +21,13 @@
     <string name="page_position">Page %1$d of %2$d</string>
     <string name="next_page">Next page</string>
     <string name="previous_page">Previous page</string>
+    <string name="alphabet_index">Alphabet index</string>
+    <string name="alphabet_index_note">Slide over the letters to reach any app.</string>
+    <string name="index_right">Right edge</string>
+    <string name="index_left">Left edge</string>
+    <string name="index_off">Off</string>
+    <string name="open_all_apps">Open the list of all apps</string>
+    <string name="other_initials">Numbers and symbols</string>
     <string name="app_list">App list</string>
     <string name="app_style">Style</string>
     <string name="app_style_color_icons">Color icons</string>

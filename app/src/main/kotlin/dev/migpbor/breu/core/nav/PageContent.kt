@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
+import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleWidth
@@ -160,13 +161,15 @@ private fun Grid.measure(lines: List<GridLine>, measurables: List<Measurable>): 
  * The grid of a saved page, which always has [PAGE_ROWS], in a screen of this size without the system bars.
  *
  * @param navigation the bar below the page, or null when there is none.
+ * @param index the alphabet index beside the page.
  */
 @Composable
-internal fun savedGrid(width: Dp, height: Dp, navigation: NavigationStyle?): Grid {
+internal fun savedGrid(width: Dp, height: Dp, navigation: NavigationStyle?, index: IndexEdge): Grid {
+    val strip = indexStrip(index)
     val bar = if (navigation == null) 0.dp else barHeight(navigation)
     return with(LocalDensity.current) {
         Grid(
-            width = (width - Spacing.medium * 2).roundToPx(),
+            width = (width - strip.left - strip.right - Spacing.medium * 2).roundToPx(),
             height = (height - bar).roundToPx(),
             rows = PAGE_ROWS,
             gap = PageGap.roundToPx()

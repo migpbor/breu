@@ -250,7 +250,7 @@ private fun NoRoom(
     onNewPage: () -> Unit,
     onCancel: () -> Unit
 ) = BoxWithConstraints {
-    val grid = savedGrid(maxWidth, maxHeight, layout.navigation.takeIf { layout.pages.size > 1 })
+    val grid = savedGrid(maxWidth, maxHeight, layout.navigation.takeIf { layout.pages.size > 1 }, layout.index)
     val density = LocalDensity.current
     val subject = layout.subjectOf(pending.placement)
     val page = pending.applyTo(layout, registry).pageOf(subject) ?: return@BoxWithConstraints

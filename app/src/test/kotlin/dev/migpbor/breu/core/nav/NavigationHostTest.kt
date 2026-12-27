@@ -63,6 +63,7 @@ import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -120,13 +121,15 @@ class NavigationHostTest {
         )
     )
 
-    private var layout by mutableStateOf(DefaultLayout)
+    /** With an app list, which fills its page and scrolls. */
+    private val threePages = DefaultLayout.adding("apps", ModuleIds.APP_LIST)
+    private var layout by mutableStateOf(threePages)
     private var pageId by mutableStateOf<String?>(null)
     private var edits = 0
     private var searches = 0
     private lateinit var view: View
 
-    private fun show(layout: Layout = DefaultLayout, darkTheme: Boolean = true) {
+    private fun show(layout: Layout = threePages, darkTheme: Boolean = true) {
         this.layout = layout
         compose.setContent {
             view = LocalView.current
@@ -141,7 +144,7 @@ class NavigationHostTest {
 
     private fun capture(name: String) = compose.captureScreen(name)
 
-    private val tabs = DefaultLayout.copy(navigation = NavigationStyle.Tabs)
+    private val tabs = threePages.copy(navigation = NavigationStyle.Tabs)
 
     @Test
     fun pagesDark() {
@@ -183,7 +186,7 @@ class NavigationHostTest {
 
     /** One of the pages has a name that does not fit in a tab. */
     private val eightPages =
-        (1..5).fold(DefaultLayout) { layout, _ -> layout.addingPage() }
+        (1..5).fold(threePages) { layout, _ -> layout.addingPage() }
             .renaming("page_1", "Things to read on the train to work every morning")
 
     private fun captureEightPages(style: NavigationStyle, theme: String) {

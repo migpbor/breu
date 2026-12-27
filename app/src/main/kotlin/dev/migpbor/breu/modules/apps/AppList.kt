@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,8 +39,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,9 +50,11 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppGroup
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.OTHER_INITIALS
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
@@ -95,6 +100,9 @@ internal fun AppList(
  * a later one is saved or the launcher is left.
  *
  * @param scroll null shows only the apps that fit, in as many columns as there is room for.
+ * @param groups the same apps by letter, to show a heading above each group, or null for a plain list. A heading is an
+ * item of the list, as an app is.
+ * @param endSpace the empty space after the last app of a list that scrolls.
  */
 @Composable
 internal fun AppColumn(
@@ -106,7 +114,9 @@ internal fun AppColumn(
     favorites: FavoritesSource,
     modifier: Modifier = Modifier,
     scroll: LazyListState? = null,
-    markPinned: Boolean = false
+    markPinned: Boolean = false,
+    groups: List<AppGroup>? = null,
+    endSpace: Dp = 0.dp
 ) {
     val failedToggle by favorites.failedToggle.collectAsStateWithLifecycle()
     // Only the list that was pressed shows the line, because the same page can have two.
@@ -134,7 +144,13 @@ internal fun AppColumn(
         if (scroll == null) {
             AppColumns(apps, key, canHideNames = style.hasIcon, row)
         } else {
-            LazyColumn(state = scroll) { items(apps, key) { row(it, true, Modifier.fillMaxWidth()) } }
+            LazyColumn(state = scroll, contentPadding = PaddingValues(bottom = endSpace)) {
+                if (groups == null) items(apps, key) { row(it, true, Modifier.fillMaxWidth()) }
+                groups?.forEach { group ->
+                    item(key = group.initial, contentType = AppGroup::class) { InitialHeading(group.initial) }
+                    items(group.apps, key) { row(it, true, Modifier.fillMaxWidth()) }
+                }
+            }
         }
     }
 }
@@ -164,6 +180,23 @@ private fun AppColumns(
             repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
         }
     }
+}
+
+@Composable
+private fun InitialHeading(initial: String) {
+    val spoken = if (initial == OTHER_INITIALS) stringResource(R.string.other_initials) else initial
+    Text(
+        text = initial,
+        style = BreuTheme.typography.sectionTitle,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .semantics {
+                    heading()
+                    contentDescription = spoken
+                }.padding(top = Spacing.medium, bottom = Spacing.extraSmall)
+    )
 }
 
 @Composable

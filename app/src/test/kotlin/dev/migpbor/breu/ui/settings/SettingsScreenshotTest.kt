@@ -3,6 +3,7 @@ package dev.migpbor.breu.ui.settings
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -54,6 +55,8 @@ class SettingsScreenshotTest {
                     onNavigationChange = {},
                     theme = if (darkTheme) ThemeStyle.Dark else ThemeStyle.Light,
                     onThemeChange = {},
+                    index = IndexEdge.Right,
+                    onIndexChange = {},
                     saveFailures = if (problems) 1 else 0,
                     layoutWasReset = layoutWasReset,
                     onDismissReset = {},

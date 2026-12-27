@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -24,6 +25,8 @@ fun SettingsScreen(
     onNavigationChange: (NavigationStyle) -> Unit,
     theme: ThemeStyle,
     onThemeChange: (ThemeStyle) -> Unit,
+    index: IndexEdge,
+    onIndexChange: (IndexEdge) -> Unit,
     saveFailures: Int,
     layoutWasReset: Boolean,
     onDismissReset: () -> Unit,
@@ -65,6 +68,15 @@ fun SettingsScreen(
                     )
                 }
             }
+            Section(R.string.alphabet_index, note = R.string.alphabet_index_note) {
+                IndexEdge.entries.forEach { edge ->
+                    Option(
+                        label = stringResource(edge.label),
+                        selected = edge == index,
+                        onSelect = { onIndexChange(edge) }
+                    )
+                }
+            }
             Column {
                 Text(
                     text = stringResource(R.string.search),
@@ -84,16 +96,18 @@ fun SettingsScreen(
     }
 }
 
-/** A title and the [options] to choose one from. */
+/** A title, the [options] to choose one from, and a [note] about them. */
 @Composable
-private fun Section(@StringRes title: Int, options: @Composable ColumnScope.() -> Unit) = Column {
-    Text(
-        text = stringResource(title),
-        style = BreuTheme.typography.sectionTitle,
-        modifier = Modifier.semantics { heading() }
-    )
-    Column(modifier = Modifier.selectableGroup(), content = options)
-}
+private fun Section(@StringRes title: Int, @StringRes note: Int? = null, options: @Composable ColumnScope.() -> Unit) =
+    Column {
+        Text(
+            text = stringResource(title),
+            style = BreuTheme.typography.sectionTitle,
+            modifier = Modifier.semantics { heading() }
+        )
+        Column(modifier = Modifier.selectableGroup(), content = options)
+        if (note != null) Note(stringResource(note))
+    }
 
 private val NavigationStyle.label: Int
     get() = when (this) {
@@ -105,4 +119,11 @@ private val ThemeStyle.label: Int
     get() = when (this) {
         ThemeStyle.Dark -> R.string.theme_dark
         ThemeStyle.Light -> R.string.theme_light
+    }
+
+private val IndexEdge.label: Int
+    get() = when (this) {
+        IndexEdge.Right -> R.string.index_right
+        IndexEdge.Left -> R.string.index_left
+        IndexEdge.Off -> R.string.index_off
     }
