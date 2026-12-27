@@ -26,7 +26,7 @@ import kotlin.math.abs
 
 /** Holds the view of a widget, and decides when the widget may keep a gesture from the page. */
 @SuppressLint("ViewConstructor")
-internal class WidgetFrame(context: Context, widget: View) : FrameLayout(context) {
+internal class WidgetFrame(context: Context, val widget: View) : FrameLayout(context) {
     init {
         addView(widget)
     }

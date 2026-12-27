@@ -17,24 +17,42 @@ import kotlinx.serialization.json.Json
 
 /** The books already read, in memory and in [folder]. Also remembers the damaged ones, so that they are not read again. */
 internal class BookCache(private val folder: File) {
-    private class Entry(val version: FileVersion, val result: DataResult<EpubBook>)
+    /** @param coverLeftOut whether the book has a cover that is not in [result], because nobody needed it yet. */
+    private class Entry(val version: FileVersion, val result: DataResult<EpubBook>, val coverLeftOut: Boolean) {
+        fun has(cover: Boolean) = !cover || !coverLeftOut
+    }
 
     private val memory = object : LruCache<Uri, Entry>(MAX_MEMORY_BYTES) {
         override fun sizeOf(key: Uri, value: Entry) =
             ENTRY_BYTES + ((value.result as? DataResult.Ok)?.value?.cover?.allocationByteCount ?: 0)
     }
 
-    /** What was read from this [version] of the file, or null. */
-    fun get(uri: Uri, version: FileVersion): DataResult<EpubBook>? {
-        val entry = memory.get(uri) ?: load(uri)?.also { memory.put(uri, it) }
-        return entry?.takeIf { it.version == version }?.result
+    /**
+     * What was read from this [version] of the file, or null. Without [withCover] no cover is decoded, and the result
+     * may lack it. With it, the result is null when the cover was left out.
+     */
+    fun get(uri: Uri, version: FileVersion, withCover: Boolean): DataResult<EpubBook>? {
+        val entry = memory.get(uri)?.takeIf { it.has(withCover) }
+            ?: load(uri, withCover)?.also { memory.put(uri, it) }
+        return entry?.takeIf { it.version == version && it.has(withCover) }?.result
     }
 
-    /** If the phone has no space left, the book stays only in memory. */
-    fun put(uri: Uri, version: FileVersion, result: DataResult<EpubBook>) {
-        memory.put(uri, Entry(version, result))
+    /**
+     * If the phone has no space left, the book stays only in memory.
+     *
+     * @param coverLeftOut whether the book has a cover that is not in [result].
+     */
+    fun put(uri: Uri, version: FileVersion, result: DataResult<EpubBook>, coverLeftOut: Boolean) {
+        memory.put(uri, Entry(version, result, coverLeftOut))
         val book = (result as? DataResult.Ok)?.value
-        val saved = SavedBook(version, valid = book != null, book?.title, book?.author, book?.cover?.let(::encode))
+        val saved = SavedBook(
+            version = version,
+            valid = book != null,
+            title = book?.title,
+            author = book?.author,
+            cover = book?.cover?.let(::encode),
+            coverLeftOut = coverLeftOut
+        )
         val file = AtomicFile(fileOf(uri))
         try {
             val output = file.startWrite()
@@ -52,13 +70,19 @@ internal class BookCache(private val folder: File) {
     }
 
     /** Null when the book was never saved or the saved file is damaged. */
-    private fun load(uri: Uri): Entry? = try {
+    private fun load(uri: Uri, withCover: Boolean): Entry? = try {
         val saved = Json.decodeFromString<SavedBook>(AtomicFile(fileOf(uri)).readFully().decodeToString())
-        val cover = saved.cover?.let(::decode)
+        val cover = saved.cover?.takeIf { withCover }?.let(::decode)
         when {
-            !saved.valid -> Entry(saved.version, DataResult.Invalid)
-            saved.cover != null && cover == null -> null
-            else -> Entry(saved.version, DataResult.Ok(EpubBook(saved.title, saved.author, cover)))
+            !saved.valid -> Entry(saved.version, DataResult.Invalid, coverLeftOut = false)
+
+            withCover && saved.cover != null && cover == null -> null
+
+            else -> Entry(
+                saved.version,
+                DataResult.Ok(EpubBook(saved.title, saved.author, cover)),
+                coverLeftOut = saved.coverLeftOut || (saved.cover != null && cover == null)
+            )
         }
     } catch (_: IOException) {
         null
@@ -103,5 +127,7 @@ private class SavedBook(
     val title: String? = null,
     val author: String? = null,
     /** A JPEG in Base64. */
-    val cover: String? = null
+    val cover: String? = null,
+    /** The book has a cover, but only its title was needed so far. */
+    val coverLeftOut: Boolean = false
 )

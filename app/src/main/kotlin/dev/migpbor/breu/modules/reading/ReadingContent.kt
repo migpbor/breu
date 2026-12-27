@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.LocalSetupAsked
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.SetupLine
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.folders.FoldersSource
@@ -126,6 +127,34 @@ internal fun <T> ReadingContent(
                 DataResult.Invalid -> ReadingState.Unreadable
             }
         }
+    }
+}
+
+/** The closed line for the same [states] as in [ReadingContent], or what [ready] says about the books. */
+@Composable
+internal fun <T> readingSummary(
+    states: Flow<ReadingState<T>>,
+    @StringRes nothingText: Int,
+    @StringRes unreadableText: Int,
+    ready: @Composable (T) -> String
+): ModuleSummary {
+    // Null until the books are read. Reads again each time the launcher comes back on screen.
+    val state by states.collectAsStateWithLifecycle(initialValue = null)
+    val asked = LocalSetupAsked.current
+    return when (val current = state) {
+        null -> ModuleSummary.NameOnly
+
+        ReadingState.NoKoreader ->
+            if (asked) ModuleSummary.Hidden else ModuleSummary.Line(stringResource(R.string.koreader_missing))
+
+        ReadingState.NoFolders ->
+            if (asked) ModuleSummary.Hidden else ModuleSummary.Line(stringResource(R.string.no_reading_folders))
+
+        ReadingState.NoBook -> ModuleSummary.Line(stringResource(nothingText))
+
+        ReadingState.Unreadable -> ModuleSummary.Line(stringResource(unreadableText))
+
+        is ReadingState.Ready -> ModuleSummary.Line(ready(current.value))
     }
 }
 

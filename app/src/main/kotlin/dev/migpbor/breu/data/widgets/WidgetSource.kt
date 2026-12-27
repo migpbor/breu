@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.util.Log
 import android.util.SizeF
 import android.view.View
+import android.widget.RemoteViews
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.SystemScreen
 import java.text.Collator
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
@@ -124,6 +126,20 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
         emit(DataResult.Invalid)
     }
 
+    /**
+     * The name of the widget in [id], or of its app when it has none. Read once, each time someone starts to collect,
+     * without listening to the widget. Missing when the widget is gone.
+     */
+    fun name(id: Int): Flow<DataResult<String>> = flow {
+        emit(
+            reading("The widget could not be read") {
+                manager?.getAppWidgetInfo(id)?.let {
+                    DataResult.Ok(it.loadLabel(context.packageManager).orEmpty().ifBlank { it.app() })
+                } ?: DataResult.Missing
+            }
+        )
+    }.flowOn(dispatcher)
+
     /** The smallest size, in dp, that the app of the widget in [id] lets it have. Missing when the widget is gone. */
     fun smallestSize(id: Int): DataResult<SizeF> = reading("The widget could not be read") {
         manager?.getAppWidgetInfo(id)?.let {
@@ -149,8 +165,12 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
         } ?: View(context)
     }
 
-    /** The host keeps every view it made, and with it the screen it was on, until the last one is released. */
-    fun releaseView() {
+    /**
+     * [view] is no longer on screen. The host keeps every view it made, and with it the screen it was on, until the last
+     * one is released, so until then this one ignores what the system sends for its widget.
+     */
+    fun releaseView(view: View) {
+        (view as? HostView)?.isReleased = true
         if (--views == 0) host.clearViews()
     }
 
@@ -229,6 +249,12 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
      * allows: the rest of the slot stays empty.
      */
     private class HostView(context: Context) : AppWidgetHostView(context) {
+        var isReleased = false
+
+        override fun updateAppWidget(remoteViews: RemoteViews?) {
+            if (!isReleased) super.updateAppWidget(remoteViews)
+        }
+
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val density = resources.displayMetrics.density
             val width = appWidgetInfo?.widthLimits(density)?.last

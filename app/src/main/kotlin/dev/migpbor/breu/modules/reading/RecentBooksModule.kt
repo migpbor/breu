@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,7 +72,16 @@ class RecentBooksModule(
     }
 
     @Composable
-    override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
+    override fun summary(settings: ModuleSettings): ModuleSummary {
+        val shown = settings[count].toInt()
+        return readingSummary(
+            states = remember(shown) { readingStates(koreader, folders, books.recentSummary(shown)) },
+            nothingText = R.string.no_recent_books,
+            unreadableText = R.string.recent_books_unreadable
+        ) { recent ->
+            pluralStringResource(R.plurals.recent_books_summary, recent.count, recent.count, recent.latestTitle)
+        }
+    }
 
     companion object {
         val count = Setting.Choice(

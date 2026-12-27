@@ -43,7 +43,17 @@ class KoreaderBooksSource(
      * also when the history is damaged.
      */
     val current: Flow<DataResult<KoreaderBook>> =
-        folders.chosen.map { reading.withLock { readCurrent() } }.flowOn(dispatcher)
+        folders.chosen.map { reading.withLock { readCurrent(::read) } }.flowOn(dispatcher)
+
+    /** The [current] book without its cover, which is not decoded. Read when it is, with the same results. */
+    val currentSummary: Flow<DataResult<CurrentSummary>> =
+        folders.chosen.map {
+            reading.withLock {
+                readCurrent { uri, path, settings ->
+                    titleOf(uri, path).then { DataResult.Ok(CurrentSummary(it, progressOf(path, settings))) }
+                }
+            }
+        }.flowOn(dispatcher)
 
     /**
      * The last [count] books of KOReader's history, or fewer when it has no more, in KOReader's order: the newest first.
@@ -54,7 +64,22 @@ class KoreaderBooksSource(
      * when no book is left because a folder cannot be read.
      */
     fun recent(count: Int): Flow<DataResult<List<KoreaderBook>>> =
-        folders.chosen.map { readRecent(count) }.flowOn(dispatcher)
+        folders.chosen.map { readRecent(count, ::read) }.flowOn(dispatcher)
+
+    /**
+     * What [recent] has, without opening more than the latest book and without decoding a cover. Read when it is, with
+     * the same results.
+     */
+    fun recentSummary(count: Int): Flow<DataResult<RecentSummary>> = folders.chosen.map {
+        var latest: String? = null
+        readRecent(count) { uri, path, _ ->
+            if (latest != null) return@readRecent DataResult.Ok(Unit)
+            titleOf(uri, path).then {
+                latest = it
+                DataResult.Ok(Unit)
+            }
+        }.then { DataResult.Ok(RecentSummary(it.size, latest.orEmpty())) }
+    }.flowOn(dispatcher)
 
     private suspend fun readSettings() = folders.findInKoreader(SETTINGS_FILE).then(settings::read)
 
@@ -64,7 +89,7 @@ class KoreaderBooksSource(
             DataResult.Ok(paths.filterNot(::isKoreaderGuide))
         }
 
-    private suspend fun readCurrent(): DataResult<KoreaderBook> = readSettings().then { settings ->
+    private suspend fun <T> readCurrent(read: ReadBook<T>): DataResult<T> = readSettings().then { settings ->
         val last = settings.lastFile ?: return@then DataResult.Missing
         // The history is only opened when it is needed.
         val books = if (isKoreaderGuide(last)) readHistory() else DataResult.Ok(listOf(last))
@@ -75,7 +100,7 @@ class KoreaderBooksSource(
     }
 
     /** Holds [reading] for one book at a time, so that the current book never waits for the whole list. */
-    private suspend fun readRecent(count: Int): DataResult<List<KoreaderBook>> {
+    private suspend fun <T> readRecent(count: Int, read: ReadBook<T>): DataResult<List<T>> {
         val settings = when (val read = reading.withLock { readSettings() }) {
             is DataResult.Ok -> read.value
             DataResult.Missing -> ReaderSettings(lastFile = null, keepsProgressInCentralFolder = false)
@@ -86,7 +111,7 @@ class KoreaderBooksSource(
             val seen = mutableSetOf<Uri>()
             val current = settings.lastFile?.let { if (isKoreaderGuide(it)) paths.firstOrNull() else it }
             current?.let { (folders.find(it) as? DataResult.Ok)?.value }?.let(seen::add)
-            val books = mutableListOf<KoreaderBook>()
+            val books = mutableListOf<T>()
             var unreadable = false
             for (path in paths) {
                 if (books.size == count) break
@@ -109,7 +134,7 @@ class KoreaderBooksSource(
 
     /** The book in the document [uri], which KOReader knows by its [path]. */
     private suspend fun read(uri: Uri, path: String, settings: ReaderSettings): DataResult<KoreaderBook> {
-        val content = if (path.endsWith(".epub", ignoreCase = true)) epubs.book(uri) else DataResult.Invalid
+        val content = if (isEpub(path)) epubs.book(uri) else DataResult.Invalid
         // A book that Breu cannot read may still open in KOReader, so only one that is gone is left out.
         if (content == DataResult.Missing) return DataResult.Missing
         val epub: EpubBook? = (content as? DataResult.Ok)?.value
@@ -117,13 +142,25 @@ class KoreaderBooksSource(
             KoreaderBook(
                 uri = uri,
                 type = resolver.getType(uri) ?: UNKNOWN_TYPE,
-                title = epub?.title ?: path.substringAfterLast('/'),
+                title = epub?.title ?: fileNameOf(path),
                 author = epub?.author,
                 cover = epub?.cover,
                 progress = progressOf(path, settings)
             )
         )
     }
+
+    /** The title that [read] gives the same book. */
+    private suspend fun titleOf(uri: Uri, path: String): DataResult<String> =
+        when (val title = if (isEpub(path)) epubs.title(uri) else DataResult.Invalid) {
+            is DataResult.Ok -> DataResult.Ok(title.value ?: fileNameOf(path))
+            DataResult.Missing -> DataResult.Missing
+            DataResult.Invalid -> DataResult.Ok(fileNameOf(path))
+        }
+
+    private fun isEpub(path: String) = path.endsWith(".epub", ignoreCase = true)
+
+    private fun fileNameOf(path: String) = path.substringAfterLast('/')
 
     private suspend fun progressOf(path: String, settings: ReaderSettings): BookProgress =
         when (val saved = folders.find(progressFileOf(path)).then(progress::read)) {
@@ -144,6 +181,9 @@ class KoreaderBooksSource(
         const val UNKNOWN_TYPE = "application/octet-stream"
     }
 }
+
+/** Reads what is needed of the book in a document, which KOReader knows by its path. */
+private typealias ReadBook<T> = suspend (uri: Uri, path: String, settings: ReaderSettings) -> DataResult<T>
 
 private inline fun <T, R> DataResult<T>.then(read: (T) -> DataResult<R>): DataResult<R> = when (this) {
     is DataResult.Ok -> read(value)
