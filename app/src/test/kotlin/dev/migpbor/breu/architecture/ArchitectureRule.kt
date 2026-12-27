@@ -17,6 +17,11 @@ enum class ArchitectureRule(private val matches: (packageName: String, code: Str
         moduleOf(packageName) != null && listOf(FILES, PHONE_DATA, ACTIVITIES).any { it.containsMatchIn(code) }
     }),
 
+    /** The theme draws the parts, so a module asks for them, as in `BreuDivider()`. */
+    ModulesLeaveTheDrawingToTheTheme({ packageName, code ->
+        moduleOf(packageName) != null && listOf(DRAWING, MATERIAL_PARTS).any { it.containsMatchIn(code) }
+    }),
+
     OnlyNewsUsesTheNetwork({ packageName, code ->
         !packageName.isIn("modules.news", "data.rss") && NETWORK.containsMatchIn(code)
     }),
@@ -70,6 +75,24 @@ private val ACTIVITIES =
         """\b(start|launch)(Next)?(Matching)?Activit(y|ies)|\bstartIntentSender|\bPendingIntent\b|""" +
             """\brememberLauncherForActivityResult\b|\bregisterForActivityResult\b|""" +
             """UriHandler\b|\bLinkAnnotation\.Url\b|\bCustomTabsIntent\b"""
+    )
+
+/** Imports count too, because one can give the function another name. `clipToBounds` gives nothing a shape. */
+private val DRAWING =
+    Regex(
+        """\b(border|background|clip|(drop|inner)?[sS]hadow|draw(Behind|WithContent|WithCache))\s*[({]|""" +
+            """\bandroidx\.compose\.foundation\.(border|background)\b|""" +
+            """\bandroidx\.compose\.ui\.draw\.(clip|(drop|inner)?[sS]hadow|draw\w+)\b|""" +
+            """\b(Canvas|DrawScope|DrawModifier(Node)?|BorderStroke|ColorPainter)\b|\b(\w+S|[sS])hapes?\b"""
+    )
+
+/** The ones of Material that draw a line, a shape or a background. The ones of Breu start with its name. */
+private val MATERIAL_PARTS =
+    Regex(
+        """\b((Horizontal|Vertical)?Divider|(TriState)?Checkbox|RadioButton|Switch|Surface|""" +
+            """(Linear|Circular)\w*ProgressIndicator|(Elevated|Outlined)?Card|(Outlined|Secure)?TextField|""" +
+            """(Range)?Slider)\b|(?<![.\w])(Elevated|FilledTonal|Outlined|Text)?Button\s*[({]|""" +
+            """\bandroidx\.compose\.material3\.\w*Button\b"""
     )
 private val NETWORK =
     Regex(

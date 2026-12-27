@@ -1,6 +1,5 @@
 package dev.migpbor.breu.modules.apps
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -59,7 +56,9 @@ import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.byInitial
+import dev.migpbor.breu.ui.theme.BreuScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.IndexLetter
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -119,7 +118,7 @@ class AlphabetIndex(
         scroll: LazyListState,
         strip: IndexStrip,
         style: AppStyle
-    ) = Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    ) = BreuScreen(Modifier.fillMaxSize()) {
         val pinned by favorites.favorites.collectAsStateWithLifecycle(initialValue = null)
         BoxWithConstraints(
             Modifier
@@ -222,7 +221,8 @@ private fun Letters(
             with(LocalDensity.current) { BreuTheme.typography.indexLetter.lineHeight.toDp() } + BreuTheme.spacing.medium
         val top = (maxHeight - height) / 2
         val lowest = (maxHeight - size).coerceAtLeast(BreuTheme.spacing.line)
-        Box(
+        IndexLetter(
+            letter = letter,
             modifier =
                 Modifier
                     .align(if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft)
@@ -231,19 +231,11 @@ private fun Letters(
                         val y = top.toPx() + fingerY - size.toPx() / 2
                         IntOffset(0, y.coerceIn(0f, lowest.toPx()).roundToInt())
                     }.size(size)
-                    .background(MaterialTheme.colorScheme.onBackground, BreuTheme.shapes.other)
                     .clearAndSetSemantics {
                         contentDescription = letter
                         testTag = "letter beside the finger"
-                    },
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = letter,
-                style = BreuTheme.typography.indexLetter,
-                color = MaterialTheme.colorScheme.background
-            )
-        }
+                    }
+        )
     }
 }
 

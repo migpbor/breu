@@ -212,8 +212,8 @@ class SlotsTest {
     }
 
     private val everyPart: @Composable ColumnScope.() -> Unit = {
-        BreuProgress(0.47f, finished = false, ProgressSize.Full, Modifier.testTag("started"))
-        BreuProgress(0.8f, finished = true, ProgressSize.Compact, Modifier.testTag("finished"))
+        BreuProgress(0.47, finished = false, ProgressSize.Full, Modifier.testTag("started"))
+        BreuProgress(0.8, finished = true, ProgressSize.Compact, Modifier.testTag("finished"))
         BreuCheckbox(checked = true, CheckboxKind.OnOff, Modifier.testTag("on"))
         BreuCheckbox(checked = false, CheckboxKind.OnOff, Modifier.testTag("off"))
         BreuCheckbox(checked = true, CheckboxKind.OneOfSeveral, Modifier.testTag("one"))
@@ -258,6 +258,52 @@ class SlotsTest {
         // These two only surround what the module and the page say.
         compose.onNodeWithText("frame").assertExists()
         compose.onNodeWithText("background").assertExists()
+    }
+
+    /** What the text beside a progress says, and whether the variant is asked for a finished book. */
+    @Test
+    fun theTextAndTheDrawingAgreeOnWhatIsFinished() {
+        val texts = mutableMapOf<String, String?>()
+        val drawn = mutableListOf<Pair<Float, Boolean>>()
+        val recorded = object : ProgressVariant {
+            override val id = "recorded"
+
+            @Composable
+            override fun Progress(fraction: Float, finished: Boolean, size: ProgressSize, modifier: Modifier) {
+                drawn += fraction to finished
+            }
+        }
+        show(
+            theme = DefaultTheme.copy(id = "recorded", slots = DefaultTheme.slots.copy(progress = recorded.id)),
+            registry = BuiltInSlots.copy(progress = BuiltInSlots.progress + recorded)
+        ) {
+            texts["nothing"] = bookProgressText(null, finished = false)
+            texts["only on hold"] = bookProgressText(null, finished = false, onHold = true)
+            texts["only finished"] = bookProgressText(null, finished = true)
+            texts["80% on hold"] = bookProgressText(0.8, finished = false, onHold = true)
+            texts["100% on hold"] = bookProgressText(1.0, finished = false, onHold = true)
+            texts["80% finished"] = bookProgressText(0.8, finished = true)
+            texts["99.4%"] = bookProgressText(0.994, finished = false)
+            texts["99.5%"] = bookProgressText(0.995, finished = false)
+            BreuProgress(0.8, finished = true, ProgressSize.Full)
+            BreuProgress(0.994, finished = false, ProgressSize.Full)
+            BreuProgress(0.995, finished = false, ProgressSize.Full)
+        }
+        compose.waitForIdle()
+        assertEquals(
+            mapOf(
+                "nothing" to null,
+                "only on hold" to "On hold",
+                "only finished" to "Read",
+                "80% on hold" to "80% read, on hold",
+                "100% on hold" to "Read",
+                "80% finished" to "Read",
+                "99.4%" to "99% read",
+                "99.5%" to "Read"
+            ),
+            texts
+        )
+        assertEquals(listOf(1f to true, 0.994f to false, 1f to true), drawn)
     }
 
     @Test
@@ -310,10 +356,10 @@ class SlotsTest {
 
     private val progress = capture("progress_line") {
         ProgressSize.entries.forEach { size ->
-            Labeled("$size, 0%") { BreuProgress(0f, finished = false, size) }
-            Labeled("$size, 47%") { BreuProgress(0.47f, finished = false, size) }
-            Labeled("$size, 100%") { BreuProgress(1f, finished = false, size) }
-            Labeled("$size, finished at 80%") { BreuProgress(0.8f, finished = true, size) }
+            Labeled("$size, 0%") { BreuProgress(0.0, finished = false, size) }
+            Labeled("$size, 47%") { BreuProgress(0.47, finished = false, size) }
+            Labeled("$size, 100%") { BreuProgress(1.0, finished = false, size) }
+            Labeled("$size, finished at 80%") { BreuProgress(0.8, finished = true, size) }
         }
     }
 

@@ -16,10 +16,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -55,6 +53,8 @@ import dev.migpbor.breu.data.apps.SuggestedAppsSource
 import dev.migpbor.breu.data.apps.matching
 import dev.migpbor.breu.data.apps.startsOneOf
 import dev.migpbor.breu.data.search.WebSearchSource
+import dev.migpbor.breu.ui.theme.BreuDivider
+import dev.migpbor.breu.ui.theme.BreuScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlin.math.abs
 
@@ -99,9 +99,8 @@ class AppSearch(
             suggested.onOpened(it)
         }
         val searchWeb: (String) -> Unit = { webFailed = web.search(it.trim()) !is DataResult.Ok }
-        Surface(
-            modifier = modifier.fillMaxSize().swipeDown(starts = { !scroll.canScrollBackward }, onSwipe = onClose),
-            color = MaterialTheme.colorScheme.background
+        BreuScreen(
+            modifier.fillMaxSize().swipeDown(starts = { !scroll.canScrollBackward }, onSwipe = onClose)
         ) {
             Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = BreuTheme.spacing.medium)) {
                 SearchField(input) {
@@ -206,7 +205,7 @@ private fun SearchField(state: TextFieldState, onEnter: () -> Unit) {
                 }
             }
         )
-        HorizontalDivider(thickness = BreuTheme.spacing.line, color = colors.outline)
+        BreuDivider()
     }
 }
 

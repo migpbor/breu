@@ -61,6 +61,9 @@ import dev.migpbor.breu.data.koreader.installKoreader
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.BuiltInSlots
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.ProgressSize
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -94,6 +97,8 @@ class RecentBooksModuleTest {
     private lateinit var module: RecentBooksModule
     private var settings by mutableStateOf(ModuleSettings())
     private var size by mutableStateOf<ModuleSize?>(null)
+    private val otherProgress = RecordedProgress()
+    private var drawsOtherProgress by mutableStateOf(false)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
     private var edits = 0
@@ -139,7 +144,11 @@ class RecentBooksModuleTest {
         compose.setContent {
             val pages =
                 listOf(Page("1", modules = listOf(ModuleInstance("books", module.id, settings, size))), Page("2"))
-            BreuTheme(darkTheme = theme == "dark") {
+            BreuTheme(
+                darkTheme = theme == "dark",
+                theme = if (drawsOtherProgress) otherProgress.theme else DefaultTheme,
+                registry = if (drawsOtherProgress) otherProgress.registry else BuiltInSlots
+            ) {
                 NavigationHost(
                     layout = Layout(pages = pages),
                     registry = ModuleRegistry(listOf(module)),
@@ -158,6 +167,12 @@ class RecentBooksModuleTest {
         get() = File(phone.root, "koreader/history.lua")
 
     private fun progressFile(book: String) = File(phone.root, "Books/$book.sdr/metadata.epub.lua")
+
+    private fun File.edit(old: String, new: String) {
+        val text = readText()
+        assertTrue("$old is not in $name", old in text)
+        writeText(text.replace(old, new))
+    }
 
     /** A history of twelve books, the newest first, with covers of the largest size that the cache keeps. */
     private fun openTwelveBooks() {
@@ -312,6 +327,50 @@ class RecentBooksModuleTest {
         show()
         assertLine("Just started")
         compose.captureScreen("recent_books_large_text_pt_dark")
+    }
+
+    @Test
+    fun theThemeChoosesHowTheProgressIsDrawn() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        progressFile("Book 0").edit("0.0041666666666667", "0.25")
+        showOnly("3")
+        show()
+        assertEquals(emptySet<RecordedProgress.Drawing>(), otherProgress.drawings)
+        val before = compose.screenImage()
+        drawsOtherProgress = true
+        assertFalse("The line is still there", before.sameAs(compose.screenImage()))
+        assertEquals(
+            setOf(0.25f, 0.0041666666666667f).map {
+                RecordedProgress.Drawing(it, finished = false, ProgressSize.Compact)
+            }.toSet(),
+            otherProgress.drawings
+        )
+        assertLine("25% read")
+    }
+
+    /** At 100% without the mark of KOReader, and with it at 80%. */
+    @Test
+    fun aFinishedBookSaysReadWithoutAPercentageAndHasItsProgressFull() {
+        installKoreader()
+        chooseFolders()
+        progressFile("Finished").edit("[\"percent_finished\"] = 1", "[\"percent_finished\"] = 0.8")
+        history.writeText(
+            listOf("Finished", "Last page").mapIndexed { index, book ->
+                """[${index + 1}] = { ["time"] = ${2_000_000_000 - index}, ["file"] = "$STORAGE/Books/$book.epub" },"""
+            }.joinToString("\n", prefix = "return {\n", postfix = "\n}\n")
+        )
+        drawsOtherProgress = true
+        show()
+        val books = listOf("Finished", "Last page")
+        books.forEach { compose.onNodeWithText(it).assertSaysOnlyRead(it, "Ann Example") }
+        assertEquals(
+            setOf(RecordedProgress.Drawing(1f, finished = true, ProgressSize.Compact)),
+            otherProgress.drawings
+        )
+        drawsOtherProgress = false
+        books.forEach { compose.onNodeWithText(it).assertSaysOnlyRead(it, "Ann Example") }
     }
 
     @Test

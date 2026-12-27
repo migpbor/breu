@@ -2,8 +2,6 @@ package dev.migpbor.breu.modules.apps
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +56,7 @@ import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.OTHER_INITIALS
+import dev.migpbor.breu.ui.theme.AppDot
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
@@ -245,8 +243,8 @@ internal fun AppRow(
             AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy)
             AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()))
             AppStyle.TextOnly -> Unit
-            AppStyle.Dots -> AppDot(app, icons, BreuTheme.colorPolicy)
-            AppStyle.GrayDots -> AppDot(app, icons, ColorPolicy(inColor = emptySet()))
+            AppStyle.Dots -> ColorDot(app, icons, BreuTheme.colorPolicy)
+            AppStyle.GrayDots -> ColorDot(app, icons, ColorPolicy(inColor = emptySet()))
         }
     },
     mark = if (marked) ({ Mark(R.drawable.ic_pinned, stringResource(R.string.pinned)) }) else null,
@@ -321,23 +319,15 @@ private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
     }
 }
 
-/** The outline keeps a color close to the background visible, and stands alone when the icon has no color. */
+/** Only the outline when the icon has no color. */
 @Composable
-private fun AppDot(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
+private fun ColorDot(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
     val color by produceState(initialValue = icons.cachedMainColor(app), app, icons) { value = icons.mainColor(app) }
     val fill = (color as? DataResult.Ok)
         ?.let { colorPolicy.flatColor(ColorContent.AppDot, Color(it.value)) }
         ?: Color.Transparent
-    Dot(fill)
+    AppDot(fill)
 }
-
-@Composable
-internal fun Dot(fill: Color) = Box(
-    Modifier
-        .size(BreuTheme.spacing.small + BreuTheme.spacing.extraSmall)
-        .background(fill, CircleShape)
-        .border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline, CircleShape)
-)
 
 internal val iconSize: Dp
     @Composable
