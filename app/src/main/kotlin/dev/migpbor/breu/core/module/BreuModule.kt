@@ -3,6 +3,7 @@ package dev.migpbor.breu.core.module
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.DpSize
 
 /** One feature on screen. The user places it on a page, as many times as they want. */
 interface BreuModule {
@@ -35,6 +36,12 @@ interface BreuModule {
 
     /** The size of an instance that has none: a new one, or one with these [settings] from before sizes were saved. */
     fun firstSize(settings: ModuleSettings): ModuleSize = sizes.default
+
+    /**
+     * The smallest space that what an instance with these [settings] shows can have, when that is known only once it is
+     * chosen, as with a widget. The user cannot make the instance smaller than this nor than its [sizes].
+     */
+    fun smallestContent(settings: ModuleSettings): DpSize = DpSize.Zero
 
     /**
      * An instance with these [settings] was removed, alone or with its page, and the removal is saved. Frees what only

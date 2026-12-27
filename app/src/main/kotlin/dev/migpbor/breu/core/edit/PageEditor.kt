@@ -30,8 +30,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.module.Placement
 import dev.migpbor.breu.core.module.removing
-import dev.migpbor.breu.core.module.reordering
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.DismissibleNote
 import dev.migpbor.breu.ui.settings.Note
@@ -45,6 +45,8 @@ internal fun PageEditor(
     layoutWasReset: Boolean,
     onDismissReset: () -> Unit,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
+    onPlace: (Placement, onFailed: () -> Unit) -> Unit,
+    onResize: () -> Unit,
     onAdd: () -> Unit,
     onConfigure: (instanceId: String) -> Unit,
     onOpenPages: () -> Unit,
@@ -69,13 +71,16 @@ internal fun PageEditor(
     if (modules.isNotEmpty()) {
         ModuleRows(
             modules = modules,
-            onReorder = { ids, onFailed -> onChange({ it.reordering(page.id, ids) }, onFailed) },
+            onReorder = { id, ids, onFailed -> onPlace(Placement.Reorder(id, page.id, ids), onFailed) },
             onRemove = { id -> onChange({ it.removing(id) }, {}) },
             onConfigure = onConfigure
         )
     }
     Column {
         Button(onClick = onAdd) { Text(stringResource(R.string.add_module)) }
+        if (modules.isNotEmpty()) {
+            TextButton(onClick = onResize) { Text(stringResource(R.string.resize_modules)) }
+        }
         TextButton(onClick = onOpenPages) { Text(stringResource(R.string.pages)) }
         TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.launcher_settings)) }
     }
@@ -84,7 +89,7 @@ internal fun PageEditor(
 @Composable
 private fun ModuleRows(
     modules: List<PlacedModule>,
-    onReorder: (ids: List<String>, onFailed: () -> Unit) -> Unit,
+    onReorder: (movedId: String, ids: List<String>, onFailed: () -> Unit) -> Unit,
     onRemove: (String) -> Unit,
     onConfigure: (String) -> Unit
 ) {
@@ -93,7 +98,7 @@ private fun ModuleRows(
     // Keeps the new order on screen after a drop, until the saved one replaces it.
     val state = remember(saved) { ReorderState(saved, heights) }
     val byId = modules.associateBy { it.instance.id }
-    val save = { if (state.changed) onReorder(state.order, state::reset) }
+    val save = { id: String -> if (state.changed) onReorder(id, state.order, state::reset) }
 
     Column {
         state.order.forEachIndexed { index, id ->
@@ -106,11 +111,11 @@ private fun ModuleRows(
                     onDrag = { state.drag(id, it) },
                     onDrop = {
                         state.drop()
-                        save()
+                        save(id)
                     },
                     onMove = {
                         state.move(id, it)
-                        save()
+                        save(id)
                     },
                     onRemove = { onRemove(id) },
                     onConfigure = { onConfigure(id) },

@@ -22,12 +22,14 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * The settings of one placed module, drawn from its schema.
  *
  * @param onSetUp starts the module's setup, which only some modules have.
+ * @param onResize opens the page to change the size of the module.
  * @param onMove opens the choice of another page; null when there is no other, which hides the button.
  */
 @Composable
 internal fun ModuleSettingsForm(
     placed: PlacedModule,
     onSetUp: () -> Unit,
+    onResize: () -> Unit,
     onMove: (() -> Unit)?,
     onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit
 ) {
@@ -58,6 +60,7 @@ internal fun ModuleSettingsForm(
         }
     }
     module.setup?.let { TextButton(onClick = onSetUp) { Text(stringResource(it.name)) } }
+    TextButton(onClick = onResize) { Text(stringResource(R.string.change_size)) }
     if (onMove != null) TextButton(onClick = onMove) { Text(stringResource(R.string.move_to_page)) }
 }
 

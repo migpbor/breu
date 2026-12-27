@@ -1,0 +1,136 @@
+package dev.migpbor.breu.core.module
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlacementTest {
+    private class FakeModule(override val id: String, override val sizes: ModuleSizes) : BreuModule {
+        override val name = 0
+        override val description = 0
+        override val settings = emptyList<Setting<*>>()
+        override val permissions = emptySet<String>()
+
+        @Composable
+        override fun Content(settings: ModuleSettings, modifier: Modifier) = Unit
+    }
+
+    private val registry = ModuleRegistry(
+        listOf(
+            FakeModule("small", ModuleSizes(ModuleSize(2, ModuleWidth.Half), ModuleSize(3))),
+            FakeModule("list", ModuleSizes(ModuleSize(3), ModuleSize(3), fillsPage = true))
+        )
+    )
+
+    private fun small(id: String, rows: Int, width: ModuleWidth = ModuleWidth.Full) =
+        ModuleInstance(id, "small", size = ModuleSize(rows, width))
+
+    private fun layout(vararg modules: ModuleInstance) =
+        Layout(pages = listOf(Page("1", modules = modules.toList()), Page("2")))
+
+    private fun resize(id: String, rows: Int, width: ModuleWidth = ModuleWidth.Full) =
+        Placement.Resize(id, ModuleSize(rows, width))
+
+    /** What is saved, after the same repairs as in the store. */
+    private fun Layout.sizes() = fitted(registry).pages.map { page ->
+        page.modules.associate { it.id to it.size?.rows }
+    }
+
+    private fun shrinks(layout: Layout, subject: String) =
+        registry.shrinks(layout.pages[0], subject, minimumRows = { it.minimumRows })
+
+    @Test
+    fun aModuleGrowsIntoFreeRowsAndNoOtherChanges() {
+        val layout = layout(small("a", 3), small("b", 4))
+        assertFalse(layout.lacksRoomFor(resize("a", 6), registry))
+        assertTrue(layout.lacksRoomFor(resize("a", 7), registry))
+        assertEquals(listOf(mapOf("a" to 6, "b" to 4), emptyMap()), layout.placing(resize("a", 6), registry).sizes())
+    }
+
+    @Test
+    fun aListThatFillsThePageGivesItsRowsUpToItsMinimum() {
+        val layout = layout(small("a", 3), ModuleInstance("l", "list"))
+        assertFalse(layout.lacksRoomFor(resize("a", 7), registry))
+        assertTrue(layout.lacksRoomFor(resize("a", 8), registry))
+    }
+
+    @Test
+    fun everyWayToTakeRowsIsChecked() {
+        val full = layout(
+            small("a", 4, ModuleWidth.Half),
+            small("b", 4, ModuleWidth.Half),
+            small("c", 5)
+        ).adding("2", "small")
+        assertTrue(full.lacksRoomFor(Placement.Add("small", "1"), registry))
+        assertFalse(full.lacksRoomFor(Placement.Add("small", "2"), registry))
+        assertTrue(full.lacksRoomFor(Placement.Move("small_1", "1"), registry))
+        assertTrue(full.lacksRoomFor(resize("a", 4), registry))
+        // The two halves no longer share a line.
+        assertTrue(full.lacksRoomFor(Placement.Reorder("b", "1", listOf("a", "c", "b")), registry))
+        assertFalse(full.lacksRoomFor(Placement.Reorder("c", "1", listOf("c", "a", "b")), registry))
+    }
+
+    @Test
+    fun aNewModuleTakesTheFreeRowsBetweenItsMinimumAndItsDefault() {
+        val add = Placement.Add("small", "1")
+        for ((taken, rows) in listOf(5 to 3, 7 to 3, 8 to 2)) {
+            val layout = layout(small("a", taken))
+            assertFalse(layout.lacksRoomFor(add, registry))
+            assertEquals(mapOf("a" to taken, "small_1" to rows), layout.placing(add, registry).sizes().first())
+        }
+        val full = layout(small("a", 9))
+        assertTrue(full.lacksRoomFor(add, registry))
+        assertEquals(1, registry.rowsMissing(full.placing(add, registry).pages[0]))
+    }
+
+    @Test
+    fun aPageThatAlreadyHasTooManyRowsAsksOnlyWhenItNeedsMore() {
+        val crowded = layout(small("a", 9), small("b", 4))
+        assertFalse(crowded.lacksRoomFor(Placement.Reorder("b", "1", listOf("b", "a")), registry))
+        assertFalse(crowded.lacksRoomFor(resize("a", 8), registry))
+        assertTrue(crowded.lacksRoomFor(resize("b", 5), registry))
+    }
+
+    @Test
+    fun eachOtherLineOffersTheRowsThatAreMissingOrAsManyAsItCan() {
+        val placement = resize("a", 5)
+        val after = layout(small("a", 2), small("b", 5), small("c", 3)).placing(placement, registry)
+        assertEquals(3, registry.rowsMissing(after.pages[0]))
+        assertEquals(listOf("b" to 2, "c" to 2), shrinks(after, "a").map { it.cells.single().id to it.rows })
+
+        val room = after.shrinking(mapOf("b" to 2), registry)
+        assertEquals(0, registry.rowsMissing(room.pages[0]))
+        assertEquals(listOf(mapOf("a" to 5, "b" to 2, "c" to 3), emptyMap()), room.sizes())
+    }
+
+    @Test
+    fun twoHalvesShrinkTogether() {
+        val after = layout(
+            small("a", 6),
+            small("b", 5, ModuleWidth.Half),
+            small("c", 3, ModuleWidth.Half)
+        )
+        val shrink = shrinks(after, "a").single()
+        assertEquals(listOf("b", "c") to 4, shrink.cells.map { it.id } to shrink.rows)
+        val sizes = after.shrinking(shrink.cells.associate { it.id to shrink.rows }, registry).pages[0].modules
+        assertEquals(listOf(6, 4, 3), sizes.map { it.size?.rows })
+        assertEquals(ModuleWidth.Half, sizes[1].size?.width)
+    }
+
+    @Test
+    fun aNewPageComesRightAfterAndTheOthersKeepTheirSizes() {
+        val layout = layout(small("a", 5), small("b", 5))
+        val resized = layout.placingOnNewPage(resize("a", 8), registry)
+        assertEquals(listOf("1", "page_1", "2"), resized.pages.map { it.id })
+        assertEquals(listOf(mapOf("b" to 5), mapOf("a" to 8), emptyMap()), resized.sizes())
+
+        val added = layout.placingOnNewPage(Placement.Add("small", "1"), registry)
+        assertEquals(listOf(mapOf("a" to 5, "b" to 5), mapOf("small_1" to 3), emptyMap()), added.sizes())
+
+        val moved = layout.adding("2", "small").placingOnNewPage(Placement.Move("small_1", "1"), registry)
+        assertEquals(listOf(mapOf("a" to 5, "b" to 5), mapOf("small_1" to 3), emptyMap()), moved.sizes())
+    }
+}

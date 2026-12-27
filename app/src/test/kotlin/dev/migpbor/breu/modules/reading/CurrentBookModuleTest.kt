@@ -429,7 +429,9 @@ class CurrentBookModuleTest {
     fun theDefaultLayoutHoldsTheModuleAndItsOneSettingHasTheBatteryNote() {
         assertTrue(DefaultLayout.pages.first().modules.any { it.moduleId == module.id })
         val instance = ModuleInstance("book", module.id)
-        compose.setContent { BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, null, {}) } } }
+        compose.setContent {
+            BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, {}, null, {}) } }
+        }
         compose.onNodeWithText("Show the cover in color").assertIsOn()
         assertLine("Can use more battery.")
     }

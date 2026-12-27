@@ -132,5 +132,37 @@
     <string name="move_to_page">Mover para outra página</string>
     <string name="move_module">Mover %1$s</string>
     <string name="move_module_hint">Vai para o fim da página escolhida e mantém as configurações.</string>
+    <string name="resize_modules">Mudar tamanhos</string>
+    <string name="change_size">Mudar tamanho</string>
+    <string name="smaller">Menor</string>
+    <string name="larger">Maior</string>
+    <string name="use_full_width">Usar largura inteira</string>
+    <string name="use_half_width">Usar meia largura</string>
+    <plurals name="size_full_width">
+        <item quantity="one">%1$d de %2$d linha, largura inteira</item>
+        <item quantity="many">%1$d de %2$d linhas, largura inteira</item>
+        <item quantity="other">%1$d de %2$d linhas, largura inteira</item>
+    </plurals>
+    <plurals name="size_half_width">
+        <item quantity="one">%1$d de %2$d linha, meia largura</item>
+        <item quantity="many">%1$d de %2$d linhas, meia largura</item>
+        <item quantity="other">%1$d de %2$d linhas, meia largura</item>
+    </plurals>
+    <string name="resize_large_text">Com esta tela e este texto, os módulos podem ter outras alturas na página.</string>
+    <string name="no_room">Sem espaço nesta página</string>
+    <plurals name="rows_missing">
+        <item quantity="one">%1$s precisa de mais %2$d linha.</item>
+        <item quantity="many">%1$s precisa de mais %2$d linhas.</item>
+        <item quantity="other">%1$s precisa de mais %2$d linhas.</item>
+    </plurals>
+    <string name="shrink_another">Diminuir outro módulo</string>
+    <plurals name="shrink_rows">
+        <item quantity="one">De %1$d para %2$d linha</item>
+        <item quantity="many">De %1$d para %2$d linhas</item>
+        <item quantity="other">De %1$d para %2$d linhas</item>
+    </plurals>
+    <string name="two_modules">%1$s e %2$s</string>
+    <string name="nothing_to_shrink">Os outros módulos já estão no menor tamanho.</string>
+    <string name="put_on_new_page">Colocar %1$s em uma nova página</string>
     <string name="battery_note">Pode gastar mais bateria.</string>
 </resources>

@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -35,6 +36,7 @@ import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleWidth
+import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.lines
 import dev.migpbor.breu.core.module.rows
@@ -74,7 +76,7 @@ internal fun PageContent(
         GridLine(
             rowsOf = line.map { it.id to it.size.rows },
             rows = line.rows,
-            half = line.first().size.width == ModuleWidth.Half
+            width = line.first().size.width
         )
     }
     Layout(
@@ -105,11 +107,7 @@ internal fun PageContent(
     ) { measurables, constraints ->
         val covered = keyboard.getBottom(this) - systemBars.getBottom(this) - spaceBelow()
         val visible = constraints.maxHeight - covered.coerceIn(0, constraints.maxHeight)
-        val grid = Grid(
-            row = (constraints.maxHeight + PageGap.toPx()) / rows,
-            gap = PageGap.roundToPx(),
-            width = constraints.maxWidth
-        )
+        val grid = Grid(constraints.maxWidth, constraints.maxHeight, rows, gap = PageGap.roundToPx())
         val placed = grid.measure(lines, measurables)
         val bottomOfFocused = placed.filter { it.id == focused }.maxOfOrNull { it.top + it.placeable.height } ?: 0
         // Only the field being typed in moves out from under the keyboard.
@@ -121,35 +119,58 @@ internal fun PageContent(
 }
 
 /** @param rowsOf the id and the height of each module. The tallest one gives the [rows] of the line. */
-private data class GridLine(val rowsOf: List<Pair<String, Int>>, val rows: Int, val half: Boolean)
+private data class GridLine(val rowsOf: List<Pair<String, Int>>, val rows: Int, val width: ModuleWidth)
 
 private class PlacedCell(val id: String, val placeable: Placeable, val left: Int, val top: Int)
 
-/** @param row the height of a row with the gap below it. */
-private class Grid(private val row: Float, private val gap: Int, private val width: Int) {
-    private fun heightOf(rows: Int) = (rows * row).roundToInt() - gap
+/** The measures of a page in pixels, without its margins. */
+internal data class Grid(val width: Int, val height: Int, val rows: Int, val gap: Int) {
+    /** The height of a row with the gap below it. */
+    val row = (height + gap) / rows.toFloat()
 
-    fun measure(lines: List<GridLine>, measurables: List<Measurable>): List<PlacedCell> {
-        val byId = measurables.associateBy { it.parentData }
-        val placed = mutableListOf<PlacedCell>()
-        var top = 0
-        for (line in lines) {
-            val height = heightOf(line.rows)
-            val cellWidth = if (line.half) (width - gap) / 2 else width
-            val cells = line.rowsOf.mapIndexedNotNull { index, (id, rows) ->
-                val own = if (rows == line.rows) height else heightOf(rows)
-                val placeable = byId[id]?.measure(
-                    Constraints(minWidth = cellWidth, maxWidth = cellWidth, maxHeight = own)
-                )
-                placeable?.let { PlacedCell(id, it, left = index * (width - cellWidth), top = top) }
-            }
-            placed += cells
-            // A module that hides itself leaves no gap behind.
-            if (cells.any { it.placeable.height > 0 }) {
-                top += height + gap
-            }
+    fun heightOf(rows: Int) = (rows * row).roundToInt() - gap
+
+    fun widthOf(width: ModuleWidth) = if (width == ModuleWidth.Half) (this.width - gap) / 2 else this.width
+}
+
+private fun Grid.measure(lines: List<GridLine>, measurables: List<Measurable>): List<PlacedCell> {
+    val byId = measurables.associateBy { it.parentData }
+    val placed = mutableListOf<PlacedCell>()
+    var top = 0
+    for (line in lines) {
+        val height = heightOf(line.rows)
+        val cellWidth = widthOf(line.width)
+        val cells = line.rowsOf.mapIndexedNotNull { index, (id, rows) ->
+            val own = if (rows == line.rows) height else heightOf(rows)
+            val placeable = byId[id]?.measure(
+                Constraints(minWidth = cellWidth, maxWidth = cellWidth, maxHeight = own)
+            )
+            placeable?.let { PlacedCell(id, it, left = index * (width - cellWidth), top = top) }
         }
-        return placed
+        placed += cells
+        // A module that hides itself leaves no gap behind.
+        if (cells.any { it.placeable.height > 0 }) {
+            top += height + gap
+        }
+    }
+    return placed
+}
+
+/**
+ * The grid of a saved page, which always has [PAGE_ROWS], in a screen of this size without the system bars.
+ *
+ * @param navigation the bar below the page, or null when there is none.
+ */
+@Composable
+internal fun savedGrid(width: Dp, height: Dp, navigation: NavigationStyle?): Grid {
+    val bar = if (navigation == null) 0.dp else barHeight(navigation)
+    return with(LocalDensity.current) {
+        Grid(
+            width = (width - Spacing.medium * 2).roundToPx(),
+            height = (height - bar).roundToPx(),
+            rows = PAGE_ROWS,
+            gap = PageGap.roundToPx()
+        )
     }
 }
 
