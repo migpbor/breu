@@ -22,7 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(qualifiers = "en")
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi")
 class DamagedLayoutTest {
     private val folder = ApplicationProvider.getApplicationContext<BreuApplication>().filesDir
 
@@ -43,17 +43,17 @@ class DamagedLayoutTest {
     @Test
     fun opensOnTheDefaultPagesAndSaysSoUntilTheLineIsTapped() {
         compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodesWithContentDescription("Page 1 of 3").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
         compose.onNodeWithText(RESET).assertDoesNotExist()
         assertEquals(DAMAGED, File(folder, "layout.json.corrupt").readText())
 
-        repeat(2) { compose.onRoot().performTouchInput { swipeLeft() } }
+        compose.onRoot().performTouchInput { swipeLeft() }
         compose.onNodeWithText(RESET).assertDoesNotExist()
-        compose.onNodeWithText(EMPTY_PAGE, substring = true).performTouchInput { longClick() }
+        compose.onRoot().performTouchInput { longClick() }
         compose.chooseInMenu("Edit page")
-        compose.onNodeWithText("Edit: Day").assertIsDisplayed()
+        compose.onNodeWithText("Edit: Everyday").assertIsDisplayed()
         waitForText(RESET)
 
         compose.onNodeWithText("Breu settings").performClick()
@@ -67,7 +67,6 @@ class DamagedLayoutTest {
 
     private companion object {
         const val DAMAGED = """{"version":1,"pages":[{"id":"rea"""
-        const val EMPTY_PAGE = "Nothing here yet"
         const val RESET = "The layout was reset. Tap to dismiss."
     }
 }

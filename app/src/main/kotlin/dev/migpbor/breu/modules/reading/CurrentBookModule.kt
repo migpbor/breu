@@ -2,6 +2,7 @@ package dev.migpbor.breu.modules.reading
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,10 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -36,6 +40,7 @@ import androidx.compose.ui.unit.em
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LocalPressMenu
+import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.ModuleSize
@@ -73,7 +78,8 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         koreader = koreader,
         nothingText = R.string.no_current_book,
         unreadableText = R.string.current_book_unreadable,
-        modifier = modifier
+        modifier = modifier,
+        notReady = { koreaderInstalled -> NoBookYet(koreaderInstalled, modifier) }
     ) { book, onOpen ->
         Book(
             book = book,
@@ -130,6 +136,43 @@ private fun Book(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> Uni
             }
         }
     }
+
+/** The place of the book before there can be one. While only the folders are missing, all of it chooses them. */
+@Composable
+private fun NoBookYet(koreaderInstalled: Boolean, modifier: Modifier = Modifier) = BoxWithConstraints(
+    if (koreaderInstalled) {
+        modifier.combinedClickable(
+            role = Role.Button,
+            onLongClickLabel = stringResource(R.string.open_menu),
+            onLongClick = LocalPressMenu.current::open,
+            onClick = LocalStartSetup.current
+        )
+    } else {
+        modifier
+    }.padding(vertical = Spacing.small)
+) {
+    val coverSize = coverSize(CoverWidth / CoverHeight)
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.medium)) {
+        Box(Modifier.size(coverSize).border(Spacing.line, MaterialTheme.colorScheme.outlineVariant))
+        Column(
+            modifier = Modifier.weight(1f).heightIn(min = coverSize.height),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Title(stringResource(R.string.no_book_yet), Modifier.weight(1f, fill = false))
+            if (koreaderInstalled) {
+                Surface(color = MaterialTheme.colorScheme.primary, shape = ButtonDefaults.shape) {
+                    Text(
+                        text = stringResource(R.string.choose_reading_folders),
+                        style = BreuTheme.typography.label,
+                        modifier = Modifier.padding(horizontal = Spacing.medium, vertical = Spacing.small)
+                    )
+                }
+            } else {
+                SmallText(stringResource(R.string.koreader_missing))
+            }
+        }
+    }
+}
 
 /** The largest size for a cover of this shape that leaves room for the text, which with large text needs more. */
 @Composable

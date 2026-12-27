@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.LocalSetupAsked
 import dev.migpbor.breu.core.module.SetupLine
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.folders.FoldersSource
@@ -80,6 +81,10 @@ private fun <T> DataResult<T>.toState(): ReadingState<T> = when (this) {
 /**
  * Draws what [states] has with [ready], which gets the function that opens a book in KOReader, or one quiet line.
  * [modifier] is for the line only.
+ *
+ * Every reading module lacks KOReader or the folders at the same time, so only the first one on the page says so.
+ *
+ * @param notReady replaces the line about either of them. It gets whether KOReader is installed.
  */
 @Composable
 internal fun <T> ReadingContent(
@@ -88,6 +93,13 @@ internal fun <T> ReadingContent(
     @StringRes nothingText: Int,
     @StringRes unreadableText: Int,
     modifier: Modifier = Modifier,
+    notReady: @Composable (koreaderInstalled: Boolean) -> Unit = { installed ->
+        if (installed) {
+            SetupLine(stringResource(R.string.no_reading_folders), modifier)
+        } else {
+            QuietLine(stringResource(R.string.koreader_missing), modifier)
+        }
+    },
     ready: @Composable (value: T, onOpen: (KoreaderBook) -> Unit) -> Unit
 ) {
     // Null until the books are read. Reads again each time the launcher comes back on screen.
@@ -97,9 +109,9 @@ internal fun <T> ReadingContent(
     when (val current = refused ?: state) {
         null -> Unit
 
-        ReadingState.NoKoreader -> QuietLine(stringResource(R.string.koreader_missing), modifier)
+        ReadingState.NoKoreader -> if (refused != null || !LocalSetupAsked.current) notReady(false)
 
-        ReadingState.NoFolders -> SetupLine(stringResource(R.string.no_reading_folders), modifier)
+        ReadingState.NoFolders -> if (!LocalSetupAsked.current) notReady(true)
 
         ReadingState.NoBook -> QuietLine(stringResource(nothingText), modifier)
 

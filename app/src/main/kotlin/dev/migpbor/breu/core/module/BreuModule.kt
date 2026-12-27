@@ -19,6 +19,10 @@ interface BreuModule {
 
     val settings: List<Setting<*>>
 
+    /** Whether the user can add it. False for one that only comes with the default layout. */
+    val canBeAdded: Boolean
+        get() = true
+
     /** How small the module can be on its page, and how large it starts. */
     val sizes: ModuleSizes
 

@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
-@Config(qualifiers = "en")
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi")
 class WindowThemeTest {
     @get:Rule
     val compose = createEmptyComposeRule()
@@ -50,14 +50,14 @@ class WindowThemeTest {
     }
 
     private fun waitForFirstPage() = compose.waitUntil(timeoutMillis = 5_000) {
-        compose.onAllNodesWithContentDescription("Page 1 of 3").fetchSemanticsNodes().isNotEmpty()
+        compose.onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty()
     }
 
-    /** Opens them from the Day page, which is still empty. */
+    /** Opens them from the Everyday page, which is still without favorites. */
     private fun openSettings() {
         waitForFirstPage()
-        repeat(2) { compose.onRoot().performTouchInput { swipeLeft() } }
-        compose.onNodeWithText(EMPTY_PAGE, substring = true).performTouchInput { longClick() }
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.onRoot().performTouchInput { longClick() }
         compose.chooseInMenu("Edit page")
         compose.onNodeWithText("Breu settings").performClick()
     }
@@ -137,9 +137,5 @@ class WindowThemeTest {
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 
         override fun onActivityDestroyed(activity: Activity) = Unit
-    }
-
-    private companion object {
-        const val EMPTY_PAGE = "Nothing here yet"
     }
 }

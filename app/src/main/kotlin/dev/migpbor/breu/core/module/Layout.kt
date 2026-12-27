@@ -38,11 +38,20 @@ data class Layout(
     val theme: ThemeStyle = ThemeStyle.Dark,
     /** Not saved before version 4. An older layout gets the index too. */
     val index: IndexEdge = IndexEdge.Right,
-    val pages: List<Page> = emptyList()
+    val pages: List<Page> = emptyList(),
+    /**
+     * What the user had before going back to the default layout, to undo it, or null. It has no [previous] of its own.
+     * Not saved before version 6.
+     */
+    val previous: Layout? = null
 ) {
     /** The modules of every page. */
     internal val instances: List<ModuleInstance>
         get() = pages.flatMap { it.modules }
+
+    /** Also the ones that [previous] keeps, which can come back and so must not be cleaned up. */
+    internal val keptInstances: List<ModuleInstance>
+        get() = instances + previous?.instances.orEmpty()
 
     /** The first page when [id] is null or no longer exists. */
     fun indexOfPage(id: String?): Int = pages.indexOfFirst { it.id == id }.coerceAtLeast(0)
@@ -65,7 +74,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 5
+        const val CURRENT_VERSION = 6
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)

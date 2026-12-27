@@ -13,6 +13,7 @@
     <string name="layout_reset">The layout was reset. Tap to dismiss.</string>
     <string name="empty_page">Nothing here yet. Touch and hold to add modules.</string>
     <string name="page_reading">Reading</string>
+    <string name="page_everyday">Everyday</string>
     <string name="page_apps">Apps</string>
     <string name="page_day">Day</string>
     <string name="page_number">Page %1$d</string>
@@ -207,4 +208,23 @@
     <string name="nothing_to_shrink">The other modules are already as small as they can be.</string>
     <string name="put_on_new_page">Put %1$s on a new page</string>
     <string name="battery_note">Can use more battery.</string>
+    <string name="no_book_yet">Your current book</string>
+    <string name="choose_reading_folders">Choose folders</string>
+    <string name="gesture_tips">Gesture tips</string>
+    <string name="gesture_tips_description">Shows each gesture of Breu once.</string>
+    <string name="tip_search">Swipe up to search your apps.</string>
+    <string name="tip_index">Slide over the letters to reach any app.</string>
+    <string name="tip_long_press">Touch and hold the page to edit it.</string>
+    <string name="dismiss_tip">Dismiss this tip</string>
+    <string name="layout">Layout</string>
+    <string name="restore_layout">Restore default layout</string>
+    <string name="restore_layout_question">Restore the default layout?</string>
+    <string name="restore_layout_effect">Your pages and modules, with their sizes and settings, are replaced by the ones of a new install. Breu goes back to swipeable pages, with the letters on the right edge.</string>
+    <string name="restore_layout_note">Your favorites, reading folders and theme do not change. The layout you have now is kept, so you can undo this here.</string>
+    <string name="restore_layout_loses_older">The layout kept from the last time is lost.</string>
+    <string name="restore">Restore</string>
+    <string name="undo_restore">Bring back previous layout</string>
+    <string name="undo_restore_note">The one from before you restored the default.</string>
+    <string name="undo_restore_question">Bring back the previous layout?</string>
+    <string name="undo_restore_effect">The pages and modules from before come back, with their sizes and settings. What you changed on the pages since then is lost.</string>
 </resources>

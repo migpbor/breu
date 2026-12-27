@@ -34,14 +34,14 @@ Acceptance criteria:
 - [ ] The optimized build opens the database on the emulator
 
 ### Issue: Tasks module
-Description: Show the open tasks on the page, with a field to add one and a checkbox to finish it. The module id must be `tasks`, which the default layout already holds on the Day page. Tasks with a date come first, by date and time, late ones on top and marked in words, then the ones without a date. Typing a title and confirming on the keyboard adds a task. The checkbox comes from the theme slot. Its closed summary is the number of tasks for today, or of open tasks. Long lists scroll by themselves, as in the app list.
+Description: Show the open tasks on the page, with a field to add one and a checkbox to finish it. The module id must be `tasks`, which layouts from before #105 already hold on their Day page. This issue also adds the module to `DefaultLayout`, on the Everyday page, above the favorites; the calendar joins its place later. Tasks with a date come first, by date and time, late ones on top and marked in words, then the ones without a date. Typing a title and confirming on the keyboard adds a task. The checkbox comes from the theme slot. Its closed summary is the number of tasks for today, or of open tasks. Long lists scroll by themselves, as in the app list.
 Specs: docs/PRD.md (F12, Default layout), docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules, UI rules)
 Depends on: Store tasks and notes
 Owner decisions:
 - A finished task stays on screen, checked, until the page is left, so that a wrong tap can be undone.
 Acceptance criteria:
 - [ ] Screenshots in dark and paper show tasks for today, late, later and without a date, a long title, no tasks, unreadable tasks and the closed summary
-- [ ] On the emulator, a task can be added and finished on the Day page with the keyboard open, and is the same after a restart
+- [ ] On the emulator, a task can be added and finished on the Everyday page with the keyboard open, and is the same after a restart
 - [ ] The version 1 layout fixture shows the module without editing anything
 - [ ] Screen readers read the title, the date and whether a task is done
 
@@ -71,7 +71,7 @@ Acceptance criteria:
 - [ ] A test proves that no alarm is left when no task has a future reminder, and that at most one is set at any time
 
 ### Issue: Ask for permissions from a setup
-Description: Android permissions are asked only right after the user adds a module (`EditScreen.kt`), but the calendar and the tasks are in the default layout and are never added, so nothing would ask for them. Let a setup ask for an Android permission as one of its steps and get the answer, as it does with system screens. Android stops showing its question after the user refuses twice, so in that case the step opens Breu's page in Android's settings instead. Permissions can also be changed outside Breu, so a module reads them again each time it comes on screen. A module that has a setup asks there and not twice. Update docs/ARCHITECTURE.md.
+Description: Android permissions are asked only right after the user adds a module (`EditScreen.kt`), but the calendar and the tasks come with the default layout and are never added, so nothing would ask for them. Let a setup ask for an Android permission as one of its steps and get the answer, as it does with system screens. Android stops showing its question after the user refuses twice, so in that case the step opens Breu's page in Android's settings instead. Permissions can also be changed outside Breu, so a module reads them again each time it comes on screen. A module that has a setup asks there and not twice. Update docs/ARCHITECTURE.md.
 Specs: docs/ARCHITECTURE.md (Module contract, Constraints), AGENTS.md (Module rules)
 Depends on: none
 Acceptance criteria:
@@ -134,12 +134,14 @@ Acceptance criteria:
 - [ ] Screen readers read the full date, whether it is today or selected, and the number of items, in the same way in every theme
 
 ### Issue: Calendar module
-Description: Show a full month and, below the grid, the events of the selected day with full titles. The module id must be `calendar`, which the default layout already holds on the Day page. The week starts as the phone's language does. Two buttons go to the previous and next month, because a sideways swipe changes page, and a third goes back to today. It opens with today selected, and Home brings that back. Tapping a day selects it; tapping a dimmed day also goes to its month. In the list, all-day events come first, and a tap on an event opens it in the calendar app. A setup asks for the permission through one quiet line; no calendars, no events and unreadable events have their own line, and the grid stays. The closed summary is the next event of today, or that there is none. The day changes at midnight on the same broadcast as the clock, with no timer. In this issue each day shows only the mark of the theme.
+Description: Show a full month and, below the grid, the events of the selected day with full titles. The module id must be `calendar`, which layouts from before #105 already hold on their Day page. This issue also puts it in `DefaultLayout`, on the Everyday page: above the favorites, in one stack with the tasks and visible first, with sizes that fill one screen. The week starts as the phone's language does. Two buttons go to the previous and next month, because a sideways swipe changes page, and a third goes back to today. It opens with today selected, and Home brings that back. Tapping a day selects it; tapping a dimmed day also goes to its month. In the list, all-day events come first, and a tap on an event opens it in the calendar app. A setup asks for the permission through one quiet line; no calendars, no events and unreadable events have their own line, and the grid stays. The closed summary is the next event of today, or that there is none. The day changes at midnight on the same broadcast as the clock, with no timer. In this issue each day shows only the mark of the theme.
 Specs: docs/PRD.md (F11, Default layout), docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules, Battery rules)
 Depends on: Ask for permissions from a setup, Read the calendar events, Add the calendar day slot
 Owner decisions:
 - The month view is essential and is the default.
+- The month calendar goes above the favorites on Everyday, stacked with the tasks. There is no Day page.
 Acceptance criteria:
+- [ ] Screenshots in dark and paper show the Everyday page of a new install, and a test proves that an existing layout stays as it is after the update
 - [ ] Tests cover months of 4, 5 and 6 rows, weeks that start on Sunday and on Monday, and the change of year, and screenshots show one month of each size
 - [ ] Screenshots at the width of the S25 (360dp), in dark and paper, show a busy month in each theme, plus the quiet lines, the closed summary and large text in Portuguese; no day number is cut
 - [ ] On the emulator, with events added to its calendar, the days, the month buttons and the button for today work, and a tap opens the event in the calendar app
@@ -315,6 +317,10 @@ Decided by the owner on 2026-12-26, who accepted every recommendation:
 - The calendar and the tasks modules must work inside a stack (#103): sharing one place at the top of the page, one swipe apart, with the size of the place. A sideways swipe on them belongs to the stack and then to the page, and the one that is not visible reads nothing.
 - Export and import come before the news and do not depend on them. The issue that adds the news sources also adds them to export and import, and files without news still import.
 
+Decided by the owner on 2026-12-26, in #105:
+
+- The default layout puts the month calendar above the favorites on the Everyday page, stacked with the tasks, instead of a separate Day page. An existing layout never changes by itself: one that still has the Day page shows both modules there, and any other gets them from edit mode or from "Restore default layout".
+
 ## Ambiguities
 
 Decided by the owner on 2026-12-26:
@@ -342,6 +348,6 @@ Contradictions, resolved in the issue that meets them:
 Risks to watch:
 
 - On the S25 a day of the month is about 46dp wide, so a title shows only its first letters, about one short word. A day is also slightly narrower than the 48dp advised for touch, so its height must make up for it.
-- The month takes about half of the screen before the list and the tasks module, so the Day page will often scroll.
+- The month takes about half of the screen before the list and the tasks module, and a page never scrolls. On the Everyday page the calendar and the favorites share 10 rows, so the sizes of both need care, also with large text.
 - Android may delay a second alarm by several minutes when the phone has been still for a long time, even an exact one. Tests cover Breu's side; the phone check covers the S25.
 - Room needs a code generator that must match the project's Kotlin and Android plugin. If it cannot be made to work, its issue stops and tasks, notes, export and news stop with it; the calendar without tasks can go on. This is why it comes second.

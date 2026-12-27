@@ -12,6 +12,7 @@
     <string name="layout_reset">O layout foi redefinido. Toque para dispensar.</string>
     <string name="empty_page">Nada aqui ainda. Toque e segure para adicionar módulos.</string>
     <string name="page_reading">Leitura</string>
+    <string name="page_everyday">Dia a dia</string>
     <string name="page_apps">Apps</string>
     <string name="page_day">Dia</string>
     <string name="page_number">Página %1$d</string>
@@ -209,4 +210,23 @@
     <string name="nothing_to_shrink">Os outros módulos já estão no menor tamanho.</string>
     <string name="put_on_new_page">Colocar %1$s em uma nova página</string>
     <string name="battery_note">Pode gastar mais bateria.</string>
+    <string name="no_book_yet">Seu livro atual</string>
+    <string name="choose_reading_folders">Escolher pastas</string>
+    <string name="gesture_tips">Dicas de gestos</string>
+    <string name="gesture_tips_description">Mostra cada gesto do Breu uma vez.</string>
+    <string name="tip_search">Deslize para cima para buscar apps.</string>
+    <string name="tip_index">Deslize pelas letras para chegar a qualquer app.</string>
+    <string name="tip_long_press">Toque e segure a página para editá-la.</string>
+    <string name="dismiss_tip">Dispensar esta dica</string>
+    <string name="layout">Layout</string>
+    <string name="restore_layout">Restaurar layout padrão</string>
+    <string name="restore_layout_question">Restaurar o layout padrão?</string>
+    <string name="restore_layout_effect">Suas páginas e módulos, com tamanhos e configurações, dão lugar aos de uma instalação nova. O Breu volta às páginas deslizáveis, com as letras na borda direita.</string>
+    <string name="restore_layout_note">Seus favoritos, pastas de leitura e tema não mudam. O layout de agora fica guardado, e você pode desfazer aqui.</string>
+    <string name="restore_layout_loses_older">O layout guardado da última vez se perde.</string>
+    <string name="restore">Restaurar</string>
+    <string name="undo_restore">Trazer de volta o layout anterior</string>
+    <string name="undo_restore_note">O que você tinha antes de restaurar o padrão.</string>
+    <string name="undo_restore_question">Trazer de volta o layout anterior?</string>
+    <string name="undo_restore_effect">As páginas e os módulos de antes voltam, com tamanhos e configurações. O que você mudou nas páginas desde então se perde.</string>
 </resources>

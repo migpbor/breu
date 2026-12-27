@@ -176,6 +176,7 @@ internal fun Page.label(index: Int): String = name?.takeIf { it.isNotBlank() } ?
 @Composable
 internal fun Page.automaticLabel(index: Int): String = when (id) {
     DefaultPages.READING -> stringResource(R.string.page_reading)
+    DefaultPages.EVERYDAY -> stringResource(R.string.page_everyday)
     DefaultPages.APPS -> stringResource(R.string.page_apps)
     DefaultPages.DAY -> stringResource(R.string.page_day)
     else -> stringResource(R.string.page_number, index + 1)

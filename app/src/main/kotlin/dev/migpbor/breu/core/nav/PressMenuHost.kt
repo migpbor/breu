@@ -62,13 +62,14 @@ internal class MenuItem(@StringRes val label: Int, val onClick: () -> Unit)
 internal class OpenMenu(val finger: Offset?, val items: List<MenuItem>)
 
 /** The menus of one screen, of which at most one is open. Each one ends with the settings of Breu. */
-internal class PressMenus(private val onOpenSettings: () -> Unit) {
+internal class PressMenus(private val onOpenSettings: () -> Unit, private val onOpen: () -> Unit) {
     private val press = Press()
     var open by mutableStateOf<OpenMenu?>(null)
         private set
 
     /** A menu with [items] above the settings of Breu. */
     fun menu(items: () -> List<MenuItem> = { emptyList() }) = PressMenu(press) {
+        onOpen()
         open = OpenMenu(press.place, items() + MenuItem(R.string.launcher_settings, onOpenSettings))
     }
 
@@ -80,11 +81,18 @@ internal class PressMenus(private val onOpenSettings: () -> Unit) {
 /**
  * Draws [content] and, over it, the menu that a long press opens. Unless the content provides another one, the menu has
  * only the settings of Breu. A tap outside, Back, Home, or anything else that covers Breu closes it.
+ *
+ * @param onOpen a menu opens.
  */
 @Composable
-internal fun PressMenuHost(onOpenSettings: () -> Unit, content: @Composable (PressMenus) -> Unit) {
+internal fun PressMenuHost(
+    onOpenSettings: () -> Unit,
+    onOpen: () -> Unit = {},
+    content: @Composable (PressMenus) -> Unit
+) {
     val currentOnOpenSettings by rememberUpdatedState(onOpenSettings)
-    val menus = remember { PressMenus { currentOnOpenSettings() } }
+    val currentOnOpen by rememberUpdatedState(onOpen)
+    val menus = remember { PressMenus({ currentOnOpenSettings() }, { currentOnOpen() }) }
     val onlySettings = remember(menus) { menus.menu() }
     // Home pauses the launcher before it brings it back.
     LifecycleResumeEffect(menus) {

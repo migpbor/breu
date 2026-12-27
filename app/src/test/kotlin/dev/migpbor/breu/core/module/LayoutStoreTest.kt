@@ -45,10 +45,10 @@ class LayoutStoreTest {
     }
 
     /** Opens the store as a new app process would, and closes it at the end. */
-    private fun <T> withStore(block: suspend (LayoutStore) -> T): T = runBlocking {
+    private fun <T> withStore(first: Layout = DefaultLayout, block: suspend (LayoutStore) -> T): T = runBlocking {
         val job = Job()
         try {
-            block(LayoutStore(file, { modules }, CoroutineScope(Dispatchers.IO + job)))
+            block(LayoutStore(file, { modules }, CoroutineScope(Dispatchers.IO + job)) { first })
         } finally {
             job.cancelAndJoin()
         }
@@ -56,6 +56,25 @@ class LayoutStoreTest {
 
     @Test
     fun startsWithTheDefaultLayout() = assertEquals(DefaultLayout, withStore { it.layout.first() })
+
+    /** An update can bring another default layout, which must not reach who already has one. */
+    @Test
+    fun theFirstLayoutIsSavedAtOnceAndNoLaterDefaultReplacesIt() {
+        for (first in listOf(DefaultLayout, EarlierDefaultLayout)) {
+            assertEquals(first, withStore(first) { it.layout.first() })
+            assertEquals(first, Layout.fromJson(file.readText()))
+            assertEquals(first, withStore(layout) { it.layout.first() })
+            assertTrue(file.delete())
+        }
+    }
+
+    @Test
+    fun aSavedLayoutIsNotWrittenAgainWhenItIsRead() {
+        val old = layout.copy(version = 3).toJson().replace(",\"previous\":null", "")
+        file.writeText(old)
+        assertEquals(layout.copy(version = 3), withStore { it.layout.first() })
+        assertEquals(old, file.readText())
+    }
 
     @Test
     fun layoutSurvivesARestartWithItsUnknownModules() {

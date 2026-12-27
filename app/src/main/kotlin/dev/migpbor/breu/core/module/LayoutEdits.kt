@@ -7,7 +7,7 @@ fun Layout.adding(pageId: String, moduleId: String): Layout {
 }
 
 /** The id that the next module of this type gets. */
-internal fun Layout.newInstanceId(moduleId: String): String = freeId(moduleId, taken = instances.map { it.id })
+internal fun Layout.newInstanceId(moduleId: String): String = freeId(moduleId, taken = keptInstances.map { it.id })
 
 /**
  * Puts the modules in [instanceIds] in that order, each with the rest of its stack. The others on the page, such as the

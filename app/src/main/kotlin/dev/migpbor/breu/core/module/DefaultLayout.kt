@@ -1,23 +1,70 @@
 package dev.migpbor.breu.core.module
 
-/** The ids of the pages in [DefaultLayout]. They have no saved name, so their labels follow the phone's language. */
+/** The ids of the pages of the default layouts. They have no saved name, so their labels follow the phone's language. */
 object DefaultPages {
     const val READING = "reading"
+    const val EVERYDAY = "everyday"
+
+    /** Only in [EarlierDefaultLayout], and so in many saved layouts. */
     const val APPS = "apps"
     const val DAY = "day"
 }
 
 /**
- * What a new install starts with. Modules that do not exist yet show up as soon as a version registers them. The
- * alphabet index has every app, so there is no app list.
+ * What a new install starts with, and what the user can go back to. Each page fills one screen. The search and the
+ * alphabet index have every app, so there is no app list. A change here never reaches a layout that already exists.
  */
 val DefaultLayout = Layout(
     pages = listOf(
-        page(DefaultPages.READING, "clock", "current_book"),
-        page(DefaultPages.APPS, ModuleIds.FAVORITES),
-        page(DefaultPages.DAY, "calendar", "tasks")
+        Page(
+            DefaultPages.READING,
+            modules = listOf(first("clock", rows = 2), first("current_book", rows = 3), first("recent_books", rows = 5))
+        ),
+        Page(
+            DefaultPages.EVERYDAY,
+            modules = listOf(first(ModuleIds.FAVORITES, rows = 9), first("gesture_tips", rows = 1))
+        )
     )
 )
 
-private fun page(id: String, vararg moduleIds: String) =
-    Page(id = id, modules = moduleIds.map { ModuleInstance(id = "${it}_1", moduleId = it) })
+/**
+ * What a new install started with before [DefaultLayout]. It was saved only with the first change, so an install from
+ * then can still have no file. It must never change.
+ */
+val EarlierDefaultLayout = Layout(
+    pages = listOf(
+        Page(DefaultPages.READING, modules = listOf(first("clock"), first("current_book"))),
+        Page(DefaultPages.APPS, modules = listOf(first(ModuleIds.FAVORITES))),
+        Page(DefaultPages.DAY, modules = listOf(first("calendar"), first("tasks")))
+    )
+)
+
+private fun first(moduleId: String, rows: Int? = null) =
+    ModuleInstance(id = "${moduleId}_1", moduleId = moduleId, size = rows?.let(::ModuleSize))
+
+/** Whether the pages, the navigation and the index are the ones of [DefaultLayout], whatever ids its modules have. */
+fun Layout.isDefault(): Boolean = navigation == DefaultLayout.navigation && index == DefaultLayout.index &&
+    pages.withoutModuleIds() == DefaultLayout.pages.withoutModuleIds()
+
+private fun List<Page>.withoutModuleIds() = map { page -> page.copy(modules = page.modules.map { it.copy(id = "") }) }
+
+/**
+ * The default layout, with this one kept in [Layout.previous] in place of an older one. The theme is not part of it.
+ * Changes nothing when this is already the default, so that restoring twice does not lose what was kept.
+ */
+fun Layout.restoringDefault(): Layout {
+    if (isDefault()) return this
+    // The modules that are kept still have their ids, and no two modules may share one.
+    val taken = instances.map { it.id }.toMutableList()
+    return copy(
+        navigation = DefaultLayout.navigation,
+        index = DefaultLayout.index,
+        pages = DefaultLayout.pages.map { page ->
+            page.copy(modules = page.modules.map { it.copy(id = freeId(it.moduleId, taken).also(taken::add)) })
+        },
+        previous = copy(previous = null)
+    )
+}
+
+/** Brings back the layout that [restoringDefault] kept, with the theme of now. What changed since then is lost. */
+fun Layout.undoingRestore(): Layout = previous?.copy(theme = theme) ?: this

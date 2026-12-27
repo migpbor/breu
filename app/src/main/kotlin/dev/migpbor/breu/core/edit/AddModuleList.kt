@@ -17,7 +17,7 @@ import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 
-/** Every module of the app. The ones already on the page are here too, since a page can hold several of a kind. */
+/** Every module that the user can add. The ones already on the page are here too, since a page can hold several of a kind. */
 @Composable
 internal fun AddModuleList(modules: List<BreuModule>, onAdd: (BreuModule) -> Unit) {
     Text(

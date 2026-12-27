@@ -262,7 +262,8 @@ class CurrentBookModuleTest {
         compose.captureScreen("current_book_no_koreader_$theme")
 
         leaveAndComeBack { installKoreader() }
-        assertLine("Tap to choose your reading folders.")
+        assertLine("Your current book")
+        assertLine("Choose folders")
         compose.captureScreen("current_book_no_folders_$theme")
 
         val saved = readerSettings.readText()
@@ -356,7 +357,7 @@ class CurrentBookModuleTest {
     fun theLinesThatNeedTheFoldersStartTheirSetup() {
         installKoreader()
         show()
-        compose.onNodeWithText("Tap to choose your reading folders.").performClick()
+        compose.onNodeWithText("Choose folders").performClick()
         assertEquals(1, setups)
 
         chooseFolders()

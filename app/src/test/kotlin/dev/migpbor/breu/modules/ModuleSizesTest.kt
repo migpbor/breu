@@ -29,6 +29,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -53,9 +54,12 @@ import dev.migpbor.breu.data.folders.FolderUse
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.folders.STORAGE
+import dev.migpbor.breu.data.koreader.KOREADER_ACTIVITY
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.koreader.installKoreader
+import dev.migpbor.breu.data.tips.Gesture
+import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AppListModule
 import dev.migpbor.breu.modules.apps.AppStyle
@@ -63,6 +67,7 @@ import dev.migpbor.breu.modules.apps.FavoritesModule
 import dev.migpbor.breu.modules.clock.ClockModule
 import dev.migpbor.breu.modules.reading.CurrentBookModule
 import dev.migpbor.breu.modules.reading.RecentBooksModule
+import dev.migpbor.breu.modules.tips.GestureTipsModule
 import dev.migpbor.breu.modules.widget.FakeWidgetHost
 import dev.migpbor.breu.modules.widget.WidgetModule
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -96,6 +101,11 @@ class ModuleSizesTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private lateinit var phone: FakePhone
     private lateinit var registry: ModuleRegistry
+
+    /** Without folders and without favorites. */
+    private lateinit var newInstall: ModuleRegistry
+    private lateinit var tips: GestureTipsSource
+    private var setups = mutableListOf<String>()
     private var time = LocalDateTime.of(2026, 9, 30, 21, 41)
     private var modules by mutableStateOf(emptyList<ModuleInstance>())
 
@@ -107,7 +117,8 @@ class ModuleSizesTest {
         fixtures.resolve("settings.reader.lua").copyTo(phone.root.resolve("koreader/settings.reader.lua"))
         app.installKoreader()
         addBooks()
-        val folders = FoldersSource(app, File(temporary.root, "folders.json"), File(STORAGE), UiTestSources.scope())
+        tips = GestureTipsSource(File(temporary.root, "tips.json"), UiTestSources.scope())
+        val folders = foldersIn("folders.json")
         val apps = AppsSource(app, UiTestSources.scope())
         val icons = AppIconSource(app, UiTestSources.dispatcher)
         val favorites = FavoritesSource(apps, File(temporary.root, "favorites.json"), UiTestSources.scope())
@@ -118,15 +129,28 @@ class ModuleSizesTest {
             UiTestSources.dispatcher
         )
         val koreader = KoreaderApp(app)
-        registry = ModuleRegistry(
+        fun registryOf(folders: FoldersSource, books: KoreaderBooksSource, favorites: FavoritesSource) = ModuleRegistry(
             listOf(
                 ClockModule(ClockSource(app) { time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }),
                 CurrentBookModule(folders, books, koreader),
                 RecentBooksModule(folders, books, koreader),
                 FavoritesModule(apps, icons, favorites),
                 AppListModule(apps, icons, favorites),
-                WidgetModule(WidgetSource(app, UiTestSources.dispatcher))
+                WidgetModule(WidgetSource(app, UiTestSources.dispatcher)),
+                GestureTipsModule(tips)
             )
+        )
+        registry = registryOf(folders, books, favorites)
+        val noFolders = foldersIn("no_folders.json")
+        newInstall = registryOf(
+            noFolders,
+            KoreaderBooksSource(
+                app,
+                noFolders,
+                EpubSource(app, File(temporary.root, "no_cache"), UiTestSources.dispatcher),
+                UiTestSources.dispatcher
+            ),
+            FavoritesSource(apps, File(temporary.root, "no_favorites.json"), UiTestSources.scope())
         )
         installedApps.forEachIndexed { index, app -> installApp(app, icon(index)) }
         runBlocking {
@@ -138,6 +162,9 @@ class ModuleSizesTest {
             installedApps.forEach { favorites.toggle(it).join() }
         }
     }
+
+    private fun foldersIn(file: String) =
+        FoldersSource(app, File(temporary.root, file), File(STORAGE), UiTestSources.scope())
 
     private val installedApps =
         listOf("Agenda", "Banco", "Câmera", "Fotos", "Mapas", "Música", "Notas", "Relógio", "Telefone")
@@ -298,6 +325,132 @@ class ModuleSizesTest {
         place("clock" to null, "current_book" to null, "recent_books" to null)
         (0..3).forEach { compose.onNodeWithText(TITLES[it]).assertIsDisplayed() }
         assertNoTextIsCut()
+    }
+
+    private fun showDefault(registry: ModuleRegistry, pageId: String, theme: String = "dark") {
+        Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark") {
+                NavigationHost(DefaultLayout, registry, pageId, {}, {}, { setups += it.moduleId }, {})
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun captureDefault(state: String, registry: ModuleRegistry, pageId: String, theme: String) {
+        showDefault(registry, pageId, theme)
+        compose.captureScreen("default_${pageId}_${state}_$theme")
+        assertNoTextIsCut()
+    }
+
+    @Test
+    fun defaultReadingWithoutFoldersDark() = captureDefault("no_folders", newInstall, "reading", "dark")
+
+    @Test
+    fun defaultReadingWithoutFoldersLight() = captureDefault("no_folders", newInstall, "reading", "light")
+
+    @Test
+    fun defaultReadingWithFoldersDark() = captureDefault("folders", registry, "reading", "dark")
+
+    @Test
+    fun defaultReadingWithFoldersLight() = captureDefault("folders", registry, "reading", "light")
+
+    @Test
+    fun defaultEverydayWithoutFavoritesDark() = captureDefault("no_favorites", newInstall, "everyday", "dark")
+
+    @Test
+    fun defaultEverydayWithoutFavoritesLight() = captureDefault("no_favorites", newInstall, "everyday", "light")
+
+    @Test
+    fun defaultEverydayWithFavoritesDark() = captureDefault("favorites", registry, "everyday", "dark")
+
+    @Test
+    fun defaultEverydayWithFavoritesLight() = captureDefault("favorites", registry, "everyday", "light")
+
+    private fun removeKoreader() = shadowOf(app.packageManager).removeActivity(KOREADER_ACTIVITY)
+
+    @Test
+    fun defaultReadingWithoutKoreaderDark() {
+        removeKoreader()
+        captureDefault("no_koreader", newInstall, "reading", "dark")
+        assertEquals(1, texts().count { it.text == "KOReader is not installed." })
+    }
+
+    @Test
+    fun defaultReadingWithoutKoreaderLight() {
+        removeKoreader()
+        captureDefault("no_koreader", newInstall, "reading", "light")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun defaultReadingWithoutFoldersInLargeTextDark() =
+        captureDefault("no_folders_large_text_pt", newInstall, "reading", "dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun defaultReadingWithoutFoldersInLargeTextLight() =
+        captureDefault("no_folders_large_text_pt", newInstall, "reading", "light")
+
+    @Test
+    fun onlyOneModuleOfTheReadingPageAsksForTheFolders() {
+        showDefault(newInstall, "reading")
+        assertEquals(1, texts().count { "folders" in it.text })
+        compose.onNodeWithText("Choose folders").performClick()
+        assertEquals(listOf("current_book"), setups)
+    }
+
+    /** Alone, or above the current book, it is the one that asks. */
+    @Test
+    fun theRecentBooksAskForTheFoldersWhenNoModuleBeforeThemDoes() {
+        registry = newInstall
+        show()
+        for (others in listOf(emptyList(), listOf("current_book"))) {
+            place(*(listOf("clock", "recent_books") + others).map { it to null }.toTypedArray())
+            assertEquals(1, texts().count { "folders" in it.text })
+            compose.onNodeWithText("Tap to choose your reading folders.").assertIsDisplayed()
+        }
+    }
+
+    /** The smallest size, with the bars of Android. */
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h716dp")
+    fun theInvitationFitsAtTheSmallestSize() {
+        registry = newInstall
+        show()
+        place("current_book" to ModuleSize(2))
+        compose.onNodeWithText("Escolher pastas").assertIsDisplayed()
+        assertNoTextIsCut()
+    }
+
+    private fun captureTips(theme: String) {
+        show(theme)
+        place("gesture_tips" to null)
+        for (tip in listOf("Swipe up", "Slide over the letters", "Touch and hold the page")) {
+            compose.onNodeWithText(tip, substring = true).assertIsDisplayed()
+            assertNoTextIsCut()
+            compose.captureScreen("gesture_tips_${tip.substringBefore(' ').lowercase()}_$theme")
+            compose.onNodeWithText(tip, substring = true).performClick()
+        }
+        assertEquals(emptyList<ShownText>(), texts())
+    }
+
+    @Test
+    fun gestureTipsDark() = captureTips("dark")
+
+    @Test
+    fun gestureTipsLight() = captureTips("light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun gestureTipsFitInLargeText() {
+        show()
+        place("gesture_tips" to null)
+        Gesture.entries.forEach {
+            assertNoTextIsCut()
+            tips.done(it)
+            compose.waitForIdle()
+        }
     }
 
     private fun digits() = texts().single { ':' in it.text }.layout.layoutInput.style.fontSize.value
