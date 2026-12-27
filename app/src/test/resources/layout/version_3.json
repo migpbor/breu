@@ -1,0 +1,32 @@
+{
+  "version": 3,
+  "navigation": "Tabs",
+  "theme": "Light",
+  "pages": [
+    {
+      "id": "reading",
+      "name": "Leitura",
+      "modules": [
+        { "id": "clock_1", "moduleId": "clock", "settings": {}, "size": { "rows": 2, "width": "Half" } },
+        { "id": "current_book_1", "moduleId": "current_book", "settings": {}, "size": { "rows": 6, "width": "Full" } }
+      ]
+    },
+    {
+      "id": "apps",
+      "name": null,
+      "modules": [
+        { "id": "app_search_1", "moduleId": "app_search", "settings": {}, "size": { "rows": 1, "width": "Full" } },
+        { "id": "favorites_1", "moduleId": "favorites", "settings": { "style": "dots" }, "size": { "rows": 3, "width": "Full" } },
+        { "id": "app_list_1", "moduleId": "app_list", "settings": { "style": "text" }, "size": null }
+      ]
+    },
+    {
+      "id": "day",
+      "name": null,
+      "modules": [
+        { "id": "calendar_1", "moduleId": "calendar", "settings": {}, "size": null },
+        { "id": "tasks_1", "moduleId": "tasks", "settings": {}, "size": null }
+      ]
+    }
+  ]
+}

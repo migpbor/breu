@@ -1,10 +1,12 @@
 package dev.migpbor.breu.core.nav
 
+import android.view.View
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,8 +16,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -23,6 +29,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -32,8 +39,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.AppAccess
@@ -43,6 +53,9 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
@@ -64,11 +77,16 @@ class NavigationHostTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private class FakeModule(override val id: String, private val content: @Composable (Modifier) -> Unit) :
-        BreuModule {
+    private class FakeModule(
+        override val id: String,
+        minimum: ModuleSize = ModuleSize(1),
+        fillsPage: Boolean = false,
+        private val content: @Composable (Modifier) -> Unit
+    ) : BreuModule {
         override val name = 0
         override val description = 0
         override val settings = emptyList<Setting<*>>()
+        override val sizes = ModuleSizes(minimum, default = ModuleSize(minimum.rows), fillsPage)
         override val permissions = emptySet<String>()
 
         @Composable
@@ -77,20 +95,23 @@ class NavigationHostTest {
 
     private val registry = ModuleRegistry(
         listOf(
-            FakeModule("clock") { Text("09:41", it, style = BreuTheme.typography.clock) },
-            FakeModule("current_book") {
+            FakeModule("clock", ModuleSize(2)) { Text("09:41", it, style = BreuTheme.typography.clock) },
+            FakeModule("current_book", ModuleSize(3)) {
                 Column(it) {
                     Text("Dom Casmurro", style = BreuTheme.typography.bookTitle)
                     Text("Machado de Assis · 47%", style = BreuTheme.typography.bodySmall)
                 }
             },
-            FakeModule(AppAccess.APP_LIST) {
+            FakeModule(AppAccess.APP_LIST, ModuleSize(3), fillsPage = true) {
                 LazyColumn(it.fillMaxHeight().testTag("list")) {
                     items(100) { index -> Text("App $index", style = BreuTheme.typography.body) }
                 }
             },
-            FakeModule("tall") { Spacer(it.height(500.dp).testTag("tall")) },
+            FakeModule("half", minimum = ModuleSize(1, ModuleWidth.Half)) {
+                Spacer(it.fillMaxHeight().testTag("half"))
+            },
             FakeModule("hidden") { },
+            FakeModule("field") { BasicTextField(rememberTextFieldState(), it.fillMaxHeight().testTag("field")) },
             FakeModule("last") { Text("The end", it) }
         )
     )
@@ -98,10 +119,12 @@ class NavigationHostTest {
     private var layout by mutableStateOf(DefaultLayout)
     private var pageId by mutableStateOf<String?>(null)
     private var edits = 0
+    private lateinit var view: View
 
     private fun show(layout: Layout = DefaultLayout, darkTheme: Boolean = true) {
         this.layout = layout
         compose.setContent {
+            view = LocalView.current
             BreuTheme(darkTheme = darkTheme) {
                 NavigationHost(this.layout, registry, pageId, { pageId = it }, { edits++ }, {})
             }
@@ -312,20 +335,140 @@ class NavigationHostTest {
         compose.runOnIdle { assertEquals(1, edits) }
     }
 
+    private fun top(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot().top.value
+
     @Test
-    fun listFillsTheRestOfThePage() {
+    fun listFillsTheRestOfThePageAndAHiddenModuleLeavesNoGap() {
         showModules("clock", "hidden", AppAccess.APP_LIST)
-        val clock = compose.onNodeWithText("09:41").getUnclippedBoundsInRoot()
         val list = compose.onNodeWithTag("list").getUnclippedBoundsInRoot()
-        // One gap only: the hidden module leaves none.
-        assertEquals((clock.bottom + 16.dp).value, list.top.value, 1f)
-        assertEquals(compose.onRoot().getUnclippedBoundsInRoot().bottom.value, list.bottom.value, 1f)
+        // Ten rows with nine gaps of 16. The hidden module gives its row to nobody.
+        val row = (780 + 16) / 10f
+        assertEquals(2 * row, list.top.value, 1f)
+        assertEquals(780 - row, list.bottom.value, 1f)
+    }
+
+    private val halves = Layout(
+        pages = listOf(
+            Page(
+                "1",
+                modules = listOf(
+                    ModuleInstance("a", "half", size = ModuleSize(2, ModuleWidth.Half)),
+                    ModuleInstance("b", "half", size = ModuleSize(3, ModuleWidth.Half)),
+                    ModuleInstance("c", "current_book", size = ModuleSize(3)),
+                    ModuleInstance("d", "last", size = ModuleSize(1))
+                )
+            )
+        )
+    )
+
+    @Test
+    fun twoHalvesShareALineAsTallAsTheTallest() {
+        show(halves)
+        val (left, right) = compose.onAllNodesWithTag("half").let { nodes ->
+            List(2) { nodes[it].getUnclippedBoundsInRoot() }.sortedBy { it.left }
+        }
+        assertEquals(left.top, right.top)
+        assertEquals((360 - 3 * 16) / 2f, (left.right - left.left).value, 1f)
+        assertEquals(16f, (right.left - left.right).value, 1f)
+        val row = (780 + 16) / 10f
+        assertEquals(2 * row - 16, (left.bottom - left.top).value, 1f)
+        assertEquals(3 * row - 16, (right.bottom - right.top).value, 1f)
+        assertEquals(3 * row, top("Dom Casmurro"), 1f)
+    }
+
+    private val full = Layout(
+        pages = listOf(
+            Page(
+                "1",
+                modules = listOf("clock", "current_book", AppAccess.APP_LIST, "last").map {
+                    ModuleInstance(it, it)
+                }
+            ),
+            Page("2")
+        )
+    )
+
+    private fun assertNoPageScrolls(style: NavigationStyle) {
+        show(full.copy(navigation = style))
+        val vertical = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        // The app list, and nothing around it.
+        compose.onAllNodes(vertical).assertCountEquals(1)
+        val before = top("The end")
+        compose.onNodeWithText("The end").assertIsDisplayed().performTouchInput { swipeUp(endY = top - 500f) }
+        compose.onNodeWithText("Dom Casmurro").performTouchInput { swipeUp(endY = top - 500f) }
+        assertEquals(before, top("The end"), 0f)
+        assertEquals(0f, top("09:41"), 0f)
+        compose.onNodeWithText("App 0").assertIsDisplayed()
+    }
+
+    private fun openKeyboard(height: Int) = compose.runOnUiThread {
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, height))
+            .build()
+        checkNotNull(insets.toWindowInsets()).let(view.rootView::dispatchApplyWindowInsets)
+    }
+
+    /** The keyboard covers the page without changing the grid, except to keep the field in sight. */
+    @Test
+    fun theKeyboardMovesThePageOnlyWhenItCoversTheField() {
+        val modules = listOf("clock", "field", "current_book", "last", "field")
+            .mapIndexed { index, id -> ModuleInstance("$id$index", id) }
+        show(Layout(pages = listOf(Page("1", modules = modules), Page("2"))))
+        val clock = top("09:41")
+        val book = top("Dom Casmurro")
+        val fields = compose.onAllNodesWithTag("field")
+
+        fields[0].performClick()
+        openKeyboard(height = 800)
+        assertEquals(clock to book, top("09:41") to top("Dom Casmurro"))
+        compose.onNodeWithContentDescription("Page 1 of 2").assertExists()
+
+        fields[1].performClick()
+        compose.waitForIdle()
+        assertTrue(top("09:41") < clock)
+        // 800 pixels are 400 dp here.
+        assertEquals(380f, fields[1].getUnclippedBoundsInRoot().bottom.value, 1f)
+
+        openKeyboard(height = 0)
+        assertEquals(clock to book, top("09:41") to top("Dom Casmurro"))
     }
 
     @Test
-    fun modulesBelowAListOrPastTheScreenCanBeReached() {
-        showModules("tall", AppAccess.APP_LIST, "last")
-        assertTrue(compose.onNodeWithTag("list").getUnclippedBoundsInRoot().let { it.bottom - it.top } > 700.dp)
-        compose.onNodeWithText("The end").performScrollTo().assertIsDisplayed()
+    fun noPageScrolls() = assertNoPageScrolls(NavigationStyle.Pages)
+
+    @Test
+    fun noTabScrolls() = assertNoPageScrolls(NavigationStyle.Tabs)
+
+    /** The same page needs a second screen, which is in the dots but never in the layout. */
+    @Test
+    @Config(qualifiers = "w360dp-h400dp")
+    fun aPageThatDoesNotFitASmallScreenGoesOnInTheNext() {
+        show(full)
+        compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
+        compose.onNodeWithText("09:41").assertIsDisplayed()
+        compose.onNodeWithText("The end").assertDoesNotExist()
+
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
+        compose.onNodeWithText("The end").assertIsDisplayed()
+        compose.runOnIdle { assertEquals("1", pageId) }
+
+        // Home opens the first screen, also from another one of the same page.
+        compose.runOnIdle { pageId = null }
+        compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()
+        repeat(2) { compose.onRoot().performTouchInput { swipeLeft() } }
+        compose.runOnIdle { assertEquals("2", pageId) }
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.onNodeWithText("The end").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h400dp")
+    fun theTabOfASecondScreenHasItsNumber() {
+        show(full.copy(navigation = NavigationStyle.Tabs, pages = full.pages.map { it.copy(name = "Tab ${it.id}") }))
+        compose.onNodeWithText("Tab 1 (2)").performClick().assertIsSelected()
+        compose.onNodeWithText("The end").assertIsDisplayed()
+        compose.onNodeWithText("Tab 1").performClick().assertIsSelected()
+        compose.onNodeWithText("09:41").assertIsDisplayed()
     }
 }

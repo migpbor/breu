@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -39,6 +40,8 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.appModules
@@ -57,6 +60,8 @@ import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.File
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -82,6 +87,9 @@ class AppModulesTest {
     val folder = TemporaryFolder()
 
     private val context = ApplicationProvider.getApplicationContext<Application>()
+
+    /** Always 21:41 where the test runs, so that no screenshot changes with the time. */
+    private val now = LocalDateTime.of(2026, 12, 26, 21, 41).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val icons = AppIconSource(context, UiTestSources.dispatcher)
 
     /** A colored mark on a background. The first is black and white, the last almost as dark as the theme. */
@@ -126,7 +134,7 @@ class AppModulesTest {
             apps,
             icons,
             favorites,
-            ClockSource(context),
+            ClockSource(context) { now },
             WidgetSource(context, UiTestSources.dispatcher),
             app.foldersSource,
             app.koreaderBooksSource,
@@ -455,7 +463,8 @@ class AppModulesTest {
         installApp(app("Configurações do sistema"), icon(Color.WHITE, Color.BLACK))
         show(*pageWithFavorites, darkTheme = theme == "dark", pages = 2)
         waitFor("Toque e segure um app para fixá-lo aqui.")
-        waitFor("Notas")
+        // The list is short with this text, so the last apps are not drawn.
+        waitFor("Agenda")
         capture("page_large_text_pt_$theme")
     }
 
@@ -466,6 +475,83 @@ class AppModulesTest {
     @Test
     @Config(qualifiers = "+pt", fontScale = 2f)
     fun largeTextLight() = captureLargeText("light")
+
+    /** The clock at full width, the favorites and the app list side by side, and the search below. */
+    private fun captureWidths(name: String, theme: String) {
+        installApps()
+        val half = ModuleWidth.Half
+        val sizes = listOf(
+            "clock" to ModuleSize(2),
+            "favorites" to ModuleSize(5, half),
+            AppAccess.APP_LIST to ModuleSize(5, half),
+            AppAccess.APP_SEARCH to ModuleSize(1)
+        )
+        val page = Page("1", modules = sizes.map { (id, size) -> ModuleInstance(id, id, size = size) })
+        val registry = modules()
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark") {
+                NavigationHost(Layout(pages = listOf(page, Page("2"))), registry, null, {}, {}, {})
+            }
+        }
+        waitFor("Notas")
+        pin("Mapas")
+        pin("Banco")
+        capture("page_full_and_half_${name}_$theme")
+    }
+
+    @Test
+    fun fullAndHalfWidthDark() = captureWidths("normal", "dark")
+
+    @Test
+    fun fullAndHalfWidthLight() = captureWidths("normal", "light")
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun fullAndHalfWidthWithLargeTextDark() = captureWidths("large_text", "dark")
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun fullAndHalfWidthWithLargeTextLight() = captureWidths("large_text", "light")
+
+    /** Halves would be too narrow, so each one takes its own line. */
+    @Test
+    @Config(fontScale = 2f)
+    fun fullAndHalfWidthWithTheLargestTextDark() = captureWidths("largest_text", "dark")
+
+    @Test
+    @Config(fontScale = 2f)
+    fun fullAndHalfWidthWithTheLargestTextLight() = captureWidths("largest_text", "light")
+
+    /** The results need more room than the field has, wherever it is on the page. */
+    @Test
+    fun aSearchAtTheEndOfAPageHidesTheRestUntilItEnds() {
+        installApps()
+        show("clock", "favorites", AppAccess.APP_SEARCH)
+        waitFor("Touch and hold an app to pin it here.")
+        searchField.performTextInput("a")
+        waitFor("Agenda")
+        assertShown("Agenda", "Água", "Banco", "Câmera", "Mapas", "Notas")
+        compose.onNodeWithText("Touch and hold an app to pin it here.").assertDoesNotExist()
+
+        searchField.performTextReplacement("")
+        waitFor("Touch and hold an app to pin it here.")
+        assertShown()
+    }
+
+    /** Only whole rows, and nothing scrolls. */
+    @Test
+    fun favoritesShowAsManyAsFit() {
+        installApps()
+        show(AppAccess.APP_SEARCH, "favorites", AppAccess.APP_LIST)
+        waitFor("Notas")
+        listOf("Notas", "Mapas", "Banco").forEach(::pin)
+        longPress("Agenda")
+        compose.waitForIdle()
+        // The fourth one is only in the list, with its star.
+        compose.onAllNodesWithText("Agenda").onLast().assertIsDisplayed()
+        compose.onAllNodes(hasScrollToIndexAction()).assertCountEquals(1)
+        assertTrue(top("Banco") > top("Mapas"))
+    }
 
     private fun captureUnreadableFavorites(theme: String) {
         installApps()

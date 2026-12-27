@@ -2,6 +2,7 @@ package dev.migpbor.breu.modules.clock
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,6 +17,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.clock.ClockSource
@@ -29,6 +32,7 @@ class ClockModule(private val clock: ClockSource) : BreuModule {
     override val name = R.string.clock
     override val description = R.string.clock_description
     override val settings = listOf(showDate)
+    override val sizes = ModuleSizes(minimum = ModuleSize(2), default = ModuleSize(2))
     override val permissions = emptySet<String>()
 
     @Composable
@@ -70,10 +74,17 @@ private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modif
             style = BreuTheme.typography.clock
         )
         if (showDate) {
+            val style = BreuTheme.typography.articleTitle
             Text(
                 text = text.date,
-                style = BreuTheme.typography.articleTitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = style,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                // A second line would be cut, so a long date in large text gets a little smaller.
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = BreuTheme.typography.caption.fontSize,
+                    maxFontSize = style.fontSize
+                )
             )
         }
     }

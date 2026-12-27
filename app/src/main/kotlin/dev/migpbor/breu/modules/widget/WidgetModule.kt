@@ -3,7 +3,7 @@ package dev.migpbor.breu.modules.widget
 import android.graphics.Paint
 import android.view.View
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,7 +25,11 @@ import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LocalEditPage
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.SetupAnswer
 import dev.migpbor.breu.core.module.SetupLine
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.widgets.WidgetSource
@@ -39,12 +43,18 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
     override val id = "widget"
     override val name = R.string.widget
     override val description = R.string.widget_description
-    override val settings = listOf(WidgetHeight.setting, color)
+    override val settings = listOf(color)
+    override val sizes = ModuleSizes(minimum = ModuleSize(2, ModuleWidth.Half), default = ModuleSize(3))
     override val batteryNote = R.string.live_widgets_note
 
     /** Android asks for each widget during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = WidgetSetup(widgets)
+
+    override fun firstSize(settings: ModuleSettings): ModuleSize {
+        val old = OldHeight.entries.find { it.id == settings[oldHeight] }
+        return if (old == null) sizes.default else ModuleSize(old.rows)
+    }
 
     override suspend fun onRemoved(settings: ModuleSettings) {
         WidgetSetup.widgetIn(settings)?.let { widgets.free(it) }
@@ -73,17 +83,16 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
         val result by remember { widgets.widget(widget) }.collectAsStateWithLifecycle(initialValue = null)
         val policy = if (settings[color]) ColorPolicy(setOf(ColorContent.Widget)) else BreuTheme.colorPolicy
         val filter = policy.imageFilter(ColorContent.Widget)
-        val height = WidgetHeight.of(settings[WidgetHeight.setting]).height
         var frame by remember { mutableStateOf<WidgetFrame?>(null) }
         when (result) {
-            null -> Box(modifier.height(height))
+            null -> Box(modifier.fillMaxHeight())
 
             is DataResult.Ok -> AndroidView(
                 factory = { context -> WidgetFrame(context, widgets.createView(context, widget)).also { frame = it } },
                 // A widget may draw more than the slot has room for, and must not cover the next module.
                 modifier =
                     modifier
-                        .height(height)
+                        .fillMaxHeight()
                         .clipToBounds()
                         .widgetGestures(frame = { frame }, onLongPress = LocalEditPage.current),
                 onRelease = { widgets.releaseView() },
@@ -101,7 +110,17 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
         /** Has battery impact because color costs more on an OLED screen. */
         val color =
             Setting.Toggle(key = "color", label = R.string.widget_color, default = false, batteryImpact = true)
+
+        /** The [OldHeight] of a slot. */
+        private val oldHeight = SetupAnswer(key = "height")
     }
+}
+
+/** What a slot had before version 3 of the layout, instead of a size. */
+private enum class OldHeight(val id: String, val rows: Int) {
+    Small(id = "small", rows = 2),
+    Medium(id = "medium", rows = 3),
+    Large(id = "large", rows = 5)
 }
 
 /** The other app draws the widget, so the filter goes over the whole view. */

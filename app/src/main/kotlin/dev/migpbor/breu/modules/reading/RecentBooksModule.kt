@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +25,10 @@ import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LocalEditPage
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.KoreaderApp
@@ -47,6 +48,7 @@ class RecentBooksModule(
     override val name = R.string.recent_books
     override val description = R.string.recent_books_description
     override val settings = listOf(count, coverColor)
+    override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(5))
 
     /** Android asks for the folders during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
@@ -92,14 +94,12 @@ private fun Books(
     colorPolicy: ColorPolicy,
     onOpen: (KoreaderBook) -> Unit,
     modifier: Modifier = Modifier
-) = LazyColumn(modifier) {
+) = Column(modifier) {
     // Once for the whole list, because the reason is the same for every book.
     if (books.any { it.progress == BookProgress.InCentralFolder }) {
-        item {
-            SmallText(stringResource(R.string.progress_in_central_folder), Modifier.padding(vertical = Spacing.small))
-        }
+        SmallText(stringResource(R.string.progress_in_central_folder), Modifier.padding(vertical = Spacing.small))
     }
-    items(books, key = { it.uri.toString() }) { book -> BookRow(book, colorPolicy, onOpen = { onOpen(book) }) }
+    WholeItems(books, key = { it.uri.toString() }) { book -> BookRow(book, colorPolicy, onOpen = { onOpen(book) }) }
 }
 
 @Composable

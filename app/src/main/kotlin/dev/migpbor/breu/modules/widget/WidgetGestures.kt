@@ -61,7 +61,7 @@ private fun View.scrolls(direction: Int, x: Float, y: Float): Boolean = when {
 
 /**
  * Shares the touches on a widget: a long press is Breu's, a sideways swipe goes to the page, and a move up or down goes
- * to the widget when it scrolls there and to the page when it does not. A tap is always the widget's.
+ * to the widget when it scrolls there and to nobody when it does not. A tap is always the widget's.
  */
 @Composable
 internal fun Modifier.widgetGestures(frame: () -> WidgetFrame?, onLongPress: () -> Unit): Modifier {
@@ -75,18 +75,24 @@ internal fun Modifier.widgetGestures(frame: () -> WidgetFrame?, onLongPress: () 
             try {
                 val moved = withTimeout(viewConfiguration.longPressTimeoutMillis) { awaitMove(down) }
                 if (moved != null && abs(moved.y) > abs(moved.x)) {
-                    frame()?.takeIf { it.scrolls(down.position, moved.y) }?.keepGesture()
+                    val scrolling = frame()?.takeIf { it.scrolls(down.position, moved.y) }
+                    // Lifting the finger inside the widget would count as a tap.
+                    if (scrolling != null) scrolling.keepGesture() else consumeUntilUp(PointerEventPass.Main)
                 }
             } catch (_: PointerEventTimeoutCancellationException) {
                 currentLongPress()
                 // Lifting the finger must not count as a tap.
-                do {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    event.changes.forEach { it.consume() }
-                } while (event.changes.any { it.pressed })
+                consumeUntilUp(PointerEventPass.Initial)
             }
         }
     }
+}
+
+private suspend fun AwaitPointerEventScope.consumeUntilUp(pass: PointerEventPass) {
+    do {
+        val event = awaitPointerEvent(pass)
+        event.changes.forEach { it.consume() }
+    } while (event.changes.any { it.pressed })
 }
 
 /** How far the finger was when it became a move, or null if it was lifted before. */

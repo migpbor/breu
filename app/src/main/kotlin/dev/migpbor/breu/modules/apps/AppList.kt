@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
@@ -97,6 +98,8 @@ internal fun AppList(
 /**
  * One app per line. A tap opens it, a long press pins or unpins it. A line above says when that could not be saved, until
  * a later one is saved or the launcher is left.
+ *
+ * @param scroll null shows only the apps that fit.
  */
 @Composable
 internal fun AppColumn(
@@ -107,7 +110,7 @@ internal fun AppColumn(
     onOpen: (App) -> Unit,
     favorites: FavoritesSource,
     modifier: Modifier = Modifier,
-    scroll: LazyListState = rememberLazyListState(),
+    scroll: LazyListState? = null,
     markPinned: Boolean = false
 ) {
     val failedToggle by favorites.failedToggle.collectAsStateWithLifecycle()
@@ -118,19 +121,23 @@ internal fun AppColumn(
     }
     Column(modifier) {
         if (lastToggle != null && lastToggle == failedToggle) QuietLine(stringResource(R.string.save_failed))
-        LazyColumn(state = scroll) {
-            items(apps, key = { "${it.packageName}/${it.activityName}" }) { app ->
-                val isPinned = app in pinned
-                AppRow(
-                    app = app,
-                    icons = icons,
-                    style = style,
-                    marked = isPinned && markPinned,
-                    longClickLabel = stringResource(if (isPinned) R.string.unpin_app else R.string.pin_app),
-                    onClick = { onOpen(app) },
-                    onLongClick = { lastToggle = favorites.toggle(app) }
-                )
-            }
+        val key = { app: App -> "${app.packageName}/${app.activityName}" }
+        val row = @Composable { app: App ->
+            val isPinned = app in pinned
+            AppRow(
+                app = app,
+                icons = icons,
+                style = style,
+                marked = isPinned && markPinned,
+                longClickLabel = stringResource(if (isPinned) R.string.unpin_app else R.string.pin_app),
+                onClick = { onOpen(app) },
+                onLongClick = { lastToggle = favorites.toggle(app) }
+            )
+        }
+        if (scroll == null) {
+            WholeItems(apps, key) { row(it) }
+        } else {
+            LazyColumn(state = scroll) { items(apps, key) { row(it) } }
         }
     }
 }

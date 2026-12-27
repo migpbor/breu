@@ -19,6 +19,9 @@ class LayoutStoreTest {
     @get:Rule
     val folder = TemporaryFolder()
 
+    /** Knows no module, so that every layout stays as it is. */
+    private val modules = ModuleRegistry(emptyList())
+
     private lateinit var file: File
     private lateinit var corruptCopy: File
     private lateinit var newerCopy: File
@@ -45,7 +48,7 @@ class LayoutStoreTest {
     private fun <T> withStore(block: suspend (LayoutStore) -> T): T = runBlocking {
         val job = Job()
         try {
-            block(LayoutStore(file, CoroutineScope(Dispatchers.IO + job)))
+            block(LayoutStore(file, { modules }, CoroutineScope(Dispatchers.IO + job)))
         } finally {
             job.cancelAndJoin()
         }
@@ -251,7 +254,7 @@ class LayoutStoreTest {
         file.writeText(fixture)
 
         assertTrue(withStore { store -> store.update { it.copy(theme = ThemeStyle.Light) } })
-        val expected = Layout.fromJson(fixture).copy(version = 2, theme = ThemeStyle.Light)
+        val expected = Layout.fromJson(fixture).copy(version = Layout.CURRENT_VERSION, theme = ThemeStyle.Light)
         assertEquals(expected, withStore { it.layout.first() })
         assertFalse(newerCopy.exists())
     }

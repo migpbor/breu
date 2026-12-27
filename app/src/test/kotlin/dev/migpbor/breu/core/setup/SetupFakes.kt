@@ -15,6 +15,8 @@ import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.SetupAnswer
@@ -41,6 +43,7 @@ class SlotModule(private val picker: SystemScreen = screen(PICK)) : BreuModule {
     override val name = R.string.pinned
     override val description = R.string.favorites_description
     override val settings = emptyList<Setting<*>>()
+    override val sizes = ModuleSizes(minimum = ModuleSize(1), default = ModuleSize(1))
     override val permissions = emptySet<String>()
 
     override val setup = object : ModuleSetup {
@@ -110,6 +113,7 @@ class SharedModule : BreuModule {
     override val name = R.string.pages
     override val description = R.string.pages_hint
     override val settings = emptyList<Setting<*>>()
+    override val sizes = ModuleSizes(minimum = ModuleSize(1), default = ModuleSize(1))
     override val permissions = emptySet<String>()
 
     override val setup = object : ModuleSetup {

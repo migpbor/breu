@@ -18,6 +18,9 @@ interface BreuModule {
 
     val settings: List<Setting<*>>
 
+    /** How small the module can be on its page, and how large it starts. */
+    val sizes: ModuleSizes
+
     /** One line for the settings screen when the module can raise battery use whatever its [settings] are, or null. */
     @get:StringRes
     val batteryNote: Int?
@@ -29,6 +32,9 @@ interface BreuModule {
     /** What the module asks before it can work, or null when it works at once. */
     val setup: ModuleSetup?
         get() = null
+
+    /** The size of an instance that has none: a new one, or one with these [settings] from before sizes were saved. */
+    fun firstSize(settings: ModuleSettings): ModuleSize = sizes.default
 
     /**
      * An instance with these [settings] was removed, alone or with its page, and the removal is saved. Frees what only
@@ -55,8 +61,9 @@ interface BreuModule {
     fun onHome() = Unit
 
     /**
-     * Renders the module inside the space its page gives. The height is always limited, so a module that can grow
-     * past it must scroll by itself. While it needs its setup, it shows a [SetupLine].
+     * Renders the module inside the space its page gives, which has the size of the instance. The page does not scroll
+     * and cuts what is taller, so the module must work at its minimum size and at larger ones. While it needs its setup,
+     * it shows a [SetupLine].
      */
     @Composable
     fun Content(settings: ModuleSettings, modifier: Modifier)

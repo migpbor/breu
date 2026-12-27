@@ -60,7 +60,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 2
+        const val CURRENT_VERSION = 3
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)
@@ -78,7 +78,16 @@ data class Page(
 
 /** A module placed on a page, with its own settings. */
 @Serializable
-data class ModuleInstance(val id: String, val moduleId: String, val settings: ModuleSettings = ModuleSettings())
+data class ModuleInstance(
+    val id: String,
+    val moduleId: String,
+    val settings: ModuleSettings = ModuleSettings(),
+    /**
+     * Null in a module that fills its page, in one that this version does not know, and in every one before version 3.
+     * [fitted] gives a size to the others.
+     */
+    val size: ModuleSize? = null
+)
 
 /** Always the same for the same layout, so repairing it again on the next read changes nothing. */
 internal fun freeId(prefix: String, taken: List<String>): String =

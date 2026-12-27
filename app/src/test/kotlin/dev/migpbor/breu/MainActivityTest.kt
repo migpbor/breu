@@ -31,6 +31,7 @@ import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.adding
+import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.modules.apps.AppStyle
@@ -71,6 +72,10 @@ class MainActivityTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     private val store = ApplicationProvider.getApplicationContext<BreuApplication>().layoutStore
+
+    /** As they are saved, with the sizes of their modules. */
+    private val defaultPages
+        get() = DefaultLayout.fitted((compose.activity.application as BreuApplication).modules).pages
 
     private fun savedLayout() = runBlocking { store.layout.first() }
 
@@ -126,7 +131,7 @@ class MainActivityTest {
             pages = DefaultLayout.pages.map { page ->
                 page.copy(modules = page.modules.map { it.copy(settings = it.settings.with(grayscale, true)) })
             }
-        )
+        ).fitted((compose.activity.application as BreuApplication).modules)
         runBlocking { store.update { before } }
         openThirdPage()
         openSettings()
@@ -293,7 +298,7 @@ class MainActivityTest {
         waitForText("Page 4")
         compose.onNodeWithText("Page 4").performClick()
         compose.onNodeWithContentDescription("Page name").performTextInput("Travel")
-        waitForSaved("Name") { it.pages == DefaultLayout.pages + Page("page_1", name = "Travel") }
+        waitForSaved("Name") { it.pages == defaultPages + Page("page_1", name = "Travel") }
 
         compose.activityRule.scenario.recreate()
         waitForText("Rename page")
@@ -355,7 +360,7 @@ class MainActivityTest {
         compose.onNodeWithText("Day").performClick()
         waitForSaved("Move") {
             it.firstPage() == listOf("clock_1", "current_book_1", "favorites_2") &&
-                it.pages.last().modules == DefaultLayout.pages.last().modules + moved
+                it.pages.last().modules == defaultPages.last().modules + moved
         }
 
         compose.activityRule.scenario.recreate()
@@ -379,7 +384,7 @@ class MainActivityTest {
         waitForSaved("Delete") { it.pageIds() == DefaultLayout.pageIds() }
         // The new page gets the id of the deleted one, and must not open in its place.
         compose.onNodeWithText("New page").performClick()
-        waitForSaved("New page") { it.pages == DefaultLayout.pages + Page("page_1") }
+        waitForSaved("New page") { it.pages == defaultPages + Page("page_1") }
 
         pressBack()
         compose.onNodeWithText("Edit: Reading").assertIsDisplayed()

@@ -13,23 +13,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,6 +38,8 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.nav.NavigationHost
@@ -92,6 +91,7 @@ class RecentBooksModuleTest {
     private lateinit var folders: FoldersSource
     private lateinit var module: RecentBooksModule
     private var settings by mutableStateOf(ModuleSettings())
+    private var size by mutableStateOf<ModuleSize?>(null)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
     private var edits = 0
@@ -135,7 +135,8 @@ class RecentBooksModuleTest {
 
     private fun show(theme: String = "dark", module: RecentBooksModule = this.module) {
         compose.setContent {
-            val pages = listOf(Page("1", modules = listOf(ModuleInstance("books", module.id, settings))), Page("2"))
+            val pages =
+                listOf(Page("1", modules = listOf(ModuleInstance("books", module.id, settings, size))), Page("2"))
             BreuTheme(darkTheme = theme == "dark") {
                 NavigationHost(
                     layout = Layout(pages = pages),
@@ -200,7 +201,7 @@ class RecentBooksModuleTest {
 
     private fun assertLine(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
 
-    private fun list() = compose.onNode(hasScrollToIndexAction())
+    private fun assertNothingScrolls() = compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
 
     private fun showOnly(count: String) {
         settings = settings.with(RecentBooksModule.count, count)
@@ -212,7 +213,7 @@ class RecentBooksModuleTest {
         chooseFolders()
         openTwelveBooks()
         show(theme)
-        assertLine(TITLES[4])
+        assertLine(TITLES[2])
         compose.onNodeWithText(TITLES[5]).assertDoesNotExist()
         assertTrue(showsColor())
         compose.captureScreen("recent_books_5_$theme")
@@ -229,11 +230,12 @@ class RecentBooksModuleTest {
         settings = settings.with(RecentBooksModule.coverColor, true)
         showOnly("10")
         compose.captureScreen("recent_books_10_$theme")
-        list().performScrollToNode(hasText(TITLES[9]))
-        assertLine(TITLES[9])
-        list().performTouchInput { swipeUp() }
-        compose.onNodeWithText(TITLES[10]).assertDoesNotExist()
-        compose.captureScreen("recent_books_10_end_$theme")
+        assertNothingScrolls()
+        // On the whole page there is room for seven, and never for half of one.
+        size = ModuleSize(PAGE_ROWS)
+        assertLine(TITLES[6])
+        compose.onNodeWithText(TITLES[8]).assertDoesNotExist()
+        compose.captureScreen("recent_books_10_whole_page_$theme")
     }
 
     @Test
@@ -247,6 +249,7 @@ class RecentBooksModuleTest {
         installKoreader()
         chooseFolders()
         showOnly("10")
+        size = ModuleSize(PAGE_ROWS)
         show(theme)
         assertLine("Damaged progress")
         assertLine("The progress could not be read.")
@@ -325,7 +328,6 @@ class RecentBooksModuleTest {
 
     private fun assertRowsOpenTheirOwnFiles(files: List<String>) = files.forEachIndexed { row, file ->
         val title = TITLES[file.removePrefix("Book ").toInt()]
-        list().performScrollToIndex(row)
         compose.onNodeWithText(title).performClick()
         assertEquals("Row $row", inKoreaderProvider("Books/$file.epub"), shadowOf(app).nextStartedActivity.data)
     }
@@ -336,8 +338,9 @@ class RecentBooksModuleTest {
         chooseFolders()
         openTwelveBooks()
         showOnly("10")
+        size = ModuleSize(PAGE_ROWS)
         show()
-        assertRowsOpenTheirOwnFiles((0..9).map { "Book $it" })
+        assertRowsOpenTheirOwnFiles((0..6).map { "Book $it" })
 
         // As after reading the fourth book and going back to the one that was current.
         leaveAndComeBack {
@@ -348,7 +351,7 @@ class RecentBooksModuleTest {
                     .joinToString("\n", prefix = "return {\n", postfix = "\n}\n")
             )
         }
-        assertRowsOpenTheirOwnFiles(listOf(3, 0, 1, 2, 4, 5, 6, 7, 8, 9).map { "Book $it" })
+        assertRowsOpenTheirOwnFiles(listOf(3, 0, 1, 2, 4, 5, 6).map { "Book $it" })
     }
 
     /** KOReader would open its last book instead. */
@@ -402,7 +405,7 @@ class RecentBooksModuleTest {
      * again would open its EPUB, so covers on screen with no file opened are the ones already in memory.
      */
     @Test
-    fun scrollingAndComingBackDecodeNoCoverAgain() {
+    fun resizingAndComingBackDecodeNoCoverAgain() {
         installKoreader()
         chooseFolders()
         openTwelveBooks()
@@ -415,10 +418,10 @@ class RecentBooksModuleTest {
         phone.opened.clear()
 
         repeat(2) {
-            list().performScrollToIndex(9)
-            assertLine(TITLES[9])
+            size = ModuleSize(PAGE_ROWS)
+            assertLine(TITLES[6])
             assertTrue(showsColor())
-            list().performScrollToIndex(0)
+            size = null
             assertLine(TITLES[0])
         }
         pageId = "2"

@@ -31,7 +31,7 @@ open class BreuApplication : Application() {
     val saveScope by lazy { MainScope() }
 
     /** Lives here because a file can only have one store per process. */
-    val layoutStore by lazy { LayoutStore(File(filesDir, "layout.json")) }
+    val layoutStore by lazy { LayoutStore(File(filesDir, "layout.json"), { modules }) }
 
     /** Lives here so that every module shares the same list. */
     val appsSource by lazy { AppsSource(this, sourceScope) }

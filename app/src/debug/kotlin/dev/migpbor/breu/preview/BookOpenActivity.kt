@@ -23,6 +23,8 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.Setting
@@ -139,6 +141,7 @@ private class FoldersModule(folders: FoldersSource) : BreuModule {
     override val name = R.string.reading_folders
     override val description = R.string.reading_folders
     override val settings = emptyList<Setting<*>>()
+    override val sizes = ModuleSizes(minimum = ModuleSize(1), default = ModuleSize(1))
     override val permissions = emptySet<String>()
     override val setup = FoldersSetup(folders)
 

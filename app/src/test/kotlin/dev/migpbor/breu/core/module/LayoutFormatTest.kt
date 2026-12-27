@@ -70,6 +70,74 @@ class LayoutFormatTest {
     @Test
     fun versionTwoOpensUnchanged() = assertOpens(expected.copy(version = 2, theme = ThemeStyle.Light), version = 2)
 
+    /** The sizes that the fixture holds. The app list fills its page, and this version does not know the other two. */
+    private val sizes = mapOf(
+        "clock_1" to ModuleSize(2, ModuleWidth.Half),
+        "current_book_1" to ModuleSize(6),
+        "app_search_1" to ModuleSize(1),
+        "favorites_1" to ModuleSize(3)
+    )
+
+    private fun Layout.withSizes(sizes: Map<String, ModuleSize?>) = copy(
+        pages = pages.map { page -> page.copy(modules = page.modules.map { it.copy(size = sizes[it.id]) }) }
+    )
+
+    @Test
+    fun versionThreeOpensUnchanged() =
+        assertOpens(expected.copy(version = 3, theme = ThemeStyle.Light).withSizes(sizes), version = 3)
+
+    /** Every module and setting stays on its page, because these pages fit. */
+    @Test
+    fun olderVersionsOnlyGainTheDefaultSizes() = listOf(1, 2).forEach { version ->
+        val read = Layout.fromJson(fixture(version))
+        assertEquals(read.withSizes(sizes + ("clock_1" to ModuleSize(2))), read.fitted(registry))
+    }
+
+    @Test
+    fun theOldHeightOfAWidgetBecomesItsRows() {
+        fun rowsOf(height: String?) = Layout(
+            pages = listOf(
+                Page(
+                    "1",
+                    modules = listOf(
+                        ModuleInstance(
+                            "a",
+                            "widget",
+                            ModuleSettings(listOfNotNull(height).associate { "height" to JsonPrimitive(it) })
+                        )
+                    )
+                )
+            )
+        ).fitted(registry).instances.single().size
+        assertEquals(
+            listOf(2, 3, 5, 3, 3).map { ModuleSize(it) },
+            listOf("small", "medium", "large", "huge", null).map(::rowsOf)
+        )
+    }
+
+    @Test
+    fun aPageThatIsTooLongKeepsEveryModuleAndSetting() {
+        val widgets = (1..9).map {
+            val settings = mapOf("height" to JsonPrimitive("large"), "widget_id" to JsonPrimitive("$it"))
+            ModuleInstance("widget_$it", "widget", ModuleSettings(settings))
+        }
+        val unknown = ModuleInstance("calendar_1", "calendar", ModuleSettings(mapOf("view" to JsonPrimitive("week"))))
+        val list = ModuleInstance("app_list_1", "app_list", style("text"))
+        val long = widgets.take(7) + unknown + widgets.drop(7) + list
+        val old = Layout(version = 2, pages = listOf(Page("day", name = "Dia", modules = long), Page("page_1")))
+
+        val new = old.fitted(registry)
+        assertEquals(long, new.instances.map { it.copy(size = null) })
+        // The new pages come right after, and none takes the id of another.
+        assertEquals(listOf("day", "page_2", "page_3", "page_1"), new.pages.map { it.id })
+        assertEquals(listOf("Dia", null, null, null), new.pages.map { it.name })
+        assertEquals(widgets.take(5).map { it.id }, new.pages[0].modules.map { it.id })
+        new.pages.dropLast(1).forEach { page ->
+            assertEquals(10, registry.cells(page).lines().sumOf { it.rows })
+        }
+        assertEquals("Opening it again changes nothing", new, Layout.fromJson(new.toJson()).fitted(registry))
+    }
+
     @Test
     fun versionOneShowsTheSameModulesAndStyles() {
         val placed = registry.resolve(Layout.fromJson(fixture(1)).pages[1])
@@ -114,7 +182,6 @@ class LayoutFormatTest {
             "current_book" to mapOf("cover_color" to emptyList()),
             "recent_books" to mapOf("count" to listOf("3", "5", "10"), "cover_color" to emptyList()),
             "widget" to mapOf(
-                "height" to listOf("small", "medium", "large"),
                 "color" to emptyList(),
                 "widget_id" to emptyList()
             )
