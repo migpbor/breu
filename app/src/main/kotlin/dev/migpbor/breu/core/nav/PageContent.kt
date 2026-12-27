@@ -44,6 +44,7 @@ import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.core.module.lines
 import dev.migpbor.breu.core.module.rows
+import dev.migpbor.breu.ui.theme.BreuModuleFrame
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.textScale
@@ -119,7 +120,9 @@ internal fun PageContent(
                                 module.Content(instance.settings, Modifier.fillMaxWidth())
                             }
                         }
-                        if (cell.isStack) Stack(cell, stacks, content) else content(cell.shown)
+                        BreuModuleFrame {
+                            if (cell.isStack) Stack(cell, stacks, content) else content(cell.shown)
+                        }
                     }
                 }
             }

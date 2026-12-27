@@ -23,7 +23,8 @@ data class Theme(
     val paper: Grays,
     val corners: Corners,
     val spacing: Spacing,
-    val type: TypeScale
+    val type: TypeScale,
+    val slots: SlotIds
 )
 
 /**
@@ -86,3 +87,15 @@ data class TypeScale(
 @Immutable
 @Serializable
 data class TypeToken(val size: Float, val lineHeight: Float, val weight: Int)
+
+/** The id of the variant that draws each part of the interface, as registered in [BuiltInSlots]. */
+@Immutable
+@Serializable
+data class SlotIds(
+    val progress: String,
+    val checkbox: String,
+    val divider: String,
+    val pageIndicator: String,
+    val moduleFrame: String,
+    val pageBackground: String
+)

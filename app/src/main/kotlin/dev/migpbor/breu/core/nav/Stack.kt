@@ -2,33 +2,30 @@ package dev.migpbor.breu.core.nav
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.ui.theme.BreuPageIndicator
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.PageIndicatorSize
 
 /**
  * The stacks on screen: which module of each one is visible, and which one the finger is on.
@@ -90,8 +87,8 @@ internal fun Stack(cell: GridCell, stacks: Stacks, content: @Composable (PlacedM
         StackMarks(
             count = cell.modules.size,
             current = index,
+            description = position,
             modifier = Modifier.semantics {
-                contentDescription = position
                 customActions = actions
                 liveRegion = LiveRegionMode.Polite
             }
@@ -101,17 +98,14 @@ internal fun Stack(cell: GridCell, stacks: Stacks, content: @Composable (PlacedM
 
 /** They fit in the space that every module leaves empty at its top, so they cover nothing. */
 @Composable
-internal fun StackMarks(count: Int, current: Int, modifier: Modifier = Modifier) = Row(
-    modifier = modifier.fillMaxWidth().height(BreuTheme.spacing.small),
-    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall, Alignment.CenterHorizontally),
-    verticalAlignment = Alignment.CenterVertically
-) {
-    val colors = MaterialTheme.colorScheme
-    repeat(count) { index ->
-        val color = if (index == current) colors.onBackground else colors.outlineVariant
-        Dot(size = BreuTheme.spacing.extraSmall, color = color)
-    }
-}
+internal fun StackMarks(count: Int, current: Int, description: String?, modifier: Modifier = Modifier) =
+    BreuPageIndicator(
+        count = count,
+        current = current,
+        description = description,
+        size = PageIndicatorSize.Stack,
+        modifier = modifier.fillMaxWidth().height(BreuTheme.spacing.small)
+    )
 
 /** The names of the modules in this place. */
 @Composable

@@ -71,6 +71,7 @@ import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.core.nav.readableRows
 import dev.migpbor.breu.core.nav.savedGrid
 import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.theme.BreuModuleFrame
 import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlin.math.ceil
@@ -264,8 +265,14 @@ private fun PreviewModule(
     val colors = MaterialTheme.colorScheme
     val description = stringResource(R.string.module_and_size, cell.label(), cell.size.label())
     Box(modifier = Modifier.clipToBounds().scaled(contentSize, scale).clearAndSetSemantics {}) {
-        module.Content(instance.settings, Modifier.fillMaxWidth())
-        if (cell.isStack) StackMarks(cell.modules.size, current = cell.modules.indexOf(cell.shown))
+        BreuModuleFrame {
+            Box {
+                module.Content(instance.settings, Modifier.fillMaxWidth())
+                if (cell.isStack) {
+                    StackMarks(cell.modules.size, current = cell.modules.indexOf(cell.shown), description = null)
+                }
+            }
+        }
     }
     // Over the module, so that it gets no touches.
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

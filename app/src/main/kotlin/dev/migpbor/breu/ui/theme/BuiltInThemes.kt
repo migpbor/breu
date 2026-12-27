@@ -41,6 +41,15 @@ private val Fresta =
                 bodySmall = TypeToken(size = 14f, lineHeight = 20f, weight = 400),
                 label = TypeToken(size = 14f, lineHeight = 20f, weight = 500),
                 caption = TypeToken(size = 12f, lineHeight = 16f, weight = 400)
+            ),
+        slots =
+            SlotIds(
+                progress = LineProgress.id,
+                checkbox = OutlineCheckbox.id,
+                divider = LineDivider.id,
+                pageIndicator = DotsPageIndicator.id,
+                moduleFrame = NoModuleFrame.id,
+                pageBackground = PlainPageBackground.id
             )
     )
 

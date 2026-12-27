@@ -18,11 +18,16 @@ private val LineHeights = 1f..2f
 fun themeWithId(id: String): Theme = BuiltInThemes.find { it.id == id }?.orDefault() ?: DefaultTheme
 
 /** A theme that is not valid is replaced whole, never mixed with the default one. */
-internal fun Theme.orDefault(): Theme = if (isValid()) this else DefaultTheme
+internal fun Theme.orDefault(registry: SlotRegistry = BuiltInSlots): Theme =
+    if (isValid(registry)) this else DefaultTheme
 
-/** Whether everything drawn with this theme can be read and fits its place. */
-internal fun Theme.isValid(): Boolean =
-    dark.areValid() && paper.areValid() && corners.areValid() && spacing.isValid() && type.isValid()
+/** Whether everything drawn with this theme can be read and fits its place, and [registry] can draw all its parts. */
+internal fun Theme.isValid(registry: SlotRegistry = BuiltInSlots): Boolean = dark.areValid() &&
+    paper.areValid() &&
+    corners.areValid() &&
+    spacing.isValid() &&
+    type.isValid() &&
+    registry.find(slots) != null
 
 private fun Grays.areValid(): Boolean {
     val all = listOf(background, text, mutedText, raised, raisedMore, outline, faintOutline)
