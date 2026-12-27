@@ -361,6 +361,14 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun everyEditIsInTheSavedLayout() {
         editFirstPage()
+        // With a book of 6 rows the page has room for one more module at its minimum, and not at its default size.
+        compose.onNodeWithText("Resize modules").performClick()
+        compose.onNodeWithContentDescription("Current book", substring = true).performClick()
+        for (rows in 4..6) {
+            compose.onNodeWithText("Larger").performClick()
+            waitForSaved("Size") { it.pages.first().modules.last().size?.rows == rows }
+        }
+        pressBack()
         for (module in listOf("App list", "Favorites")) {
             compose.onNodeWithText("Add module").performClick()
             compose.onNodeWithText(module).performClick()
@@ -396,7 +404,7 @@ class MainActivityTest {
         editFirstPage()
         compose.onNodeWithText("Resize modules").performClick()
         compose.onNodeWithText("Larger").performClick()
-        waitForSaved("Size") { it.pages.first().modules.map { module -> module.size?.rows } == listOf(3, 6) }
+        waitForSaved("Size") { it.pages.first().modules.map { module -> module.size?.rows } == listOf(3, 3) }
 
         compose.activityRule.scenario.recreate()
         waitForText("3 of 10 rows, full width")

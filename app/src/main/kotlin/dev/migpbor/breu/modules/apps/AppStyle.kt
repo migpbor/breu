@@ -15,6 +15,10 @@ enum class AppStyle(val id: String, @get:StringRes val label: Int) {
     Dots("dots", R.string.app_style_dots),
     GrayDots("gray_dots", R.string.app_style_gray_dots);
 
+    /** Whether an app can be told apart without its name. */
+    val hasIcon: Boolean
+        get() = this == ColorIcons || this == GrayIcons
+
     companion object {
         /** Has battery impact because color costs more on an OLED screen. */
         val setting = Setting.Choice(

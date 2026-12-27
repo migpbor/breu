@@ -41,6 +41,7 @@ import java.time.Instant
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -189,7 +190,17 @@ class ClockModuleTest {
         compose.onNodeWithText("Saturday, December 26").fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
         assertEquals(20.sp, layouts.single().layoutInput.style.fontSize)
-        assertFalse(layouts.single().hasVisualOverflow)
+        println(
+            layouts.single().run {
+                listOf(size, multiParagraph.width, multiParagraph.height, layoutInput.constraints)
+            }
+        )
+        // Compose reports the width that was allowed, not the one that was used, so the line itself is checked.
+        val layout = layouts.single()
+        assertFalse(layout.didOverflowHeight)
+        assertFalse(layout.isLineEllipsized(0))
+        assertEquals(1, layout.lineCount)
+        assertTrue(layout.getLineRight(0) <= layout.size.width)
     }
 
     @Test

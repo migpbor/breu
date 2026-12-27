@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -127,17 +128,24 @@ private fun BookRow(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> 
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        book.author?.let { SmallText(it, maxLines = 1) }
-        when (book.progress) {
-            is BookProgress.Known -> progressText(book.progress)?.let { SmallText(it) }
+        // On one line when both fit, so that a row is as tall as its cover and more books fit.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)
+        ) {
+            book.author?.let { SmallText(it, Modifier.padding(end = Spacing.small), maxLines = 1) }
+            when (book.progress) {
+                is BookProgress.Known -> progressText(book.progress)?.let { SmallText(it) }
 
-            // The list says it once.
-            BookProgress.InCentralFolder -> Unit
+                // The list says it once.
+                BookProgress.InCentralFolder -> Unit
 
-            // Nothing is wrong: KOReader saves it later.
-            BookProgress.NotSaved -> Unit
+                // Nothing is wrong: KOReader saves it later.
+                BookProgress.NotSaved -> Unit
 
-            BookProgress.Unreadable -> SmallText(stringResource(R.string.progress_unreadable))
+                BookProgress.Unreadable -> SmallText(stringResource(R.string.progress_unreadable))
+            }
         }
     }
 }

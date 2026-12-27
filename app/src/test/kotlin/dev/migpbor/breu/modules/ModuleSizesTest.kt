@@ -1,0 +1,436 @@
+package dev.migpbor.breu.modules
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.UiTestSources
+import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleWidth
+import dev.migpbor.breu.core.module.PAGE_ROWS
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppIconSource
+import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.books.EpubSource
+import dev.migpbor.breu.data.books.epub
+import dev.migpbor.breu.data.books.epubResource
+import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.data.folders.FakePhone
+import dev.migpbor.breu.data.folders.FolderUse
+import dev.migpbor.breu.data.folders.Folders
+import dev.migpbor.breu.data.folders.FoldersSource
+import dev.migpbor.breu.data.folders.STORAGE
+import dev.migpbor.breu.data.koreader.KoreaderApp
+import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.data.koreader.installKoreader
+import dev.migpbor.breu.data.widgets.WidgetSource
+import dev.migpbor.breu.modules.apps.AppListModule
+import dev.migpbor.breu.modules.apps.AppStyle
+import dev.migpbor.breu.modules.apps.FavoritesModule
+import dev.migpbor.breu.modules.clock.ClockModule
+import dev.migpbor.breu.modules.reading.CurrentBookModule
+import dev.migpbor.breu.modules.reading.RecentBooksModule
+import dev.migpbor.breu.modules.widget.FakeWidgetHost
+import dev.migpbor.breu.modules.widget.WidgetModule
+import dev.migpbor.breu.ui.theme.BreuTheme
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** How the modules use the space of each size, on a real page and on top of the real sources. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-rUS-w360dp-h780dp-xhdpi", shadows = [FakeWidgetHost::class])
+class ModuleSizesTest {
+    @get:Rule(order = 0)
+    val temporary = TemporaryFolder()
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private lateinit var phone: FakePhone
+    private lateinit var registry: ModuleRegistry
+    private var time = LocalDateTime.of(2026, 9, 30, 21, 41)
+    private var modules by mutableStateOf(emptyList<ModuleInstance>())
+
+    @Before
+    fun setUp() {
+        phone = FakePhone.setUp(temporary.newFolder("storage"))
+        val fixtures = File(checkNotNull(javaClass.getResource("/koreader")).toURI())
+        fixtures.resolve("Books").copyRecursively(phone.root.resolve("Books"))
+        fixtures.resolve("settings.reader.lua").copyTo(phone.root.resolve("koreader/settings.reader.lua"))
+        app.installKoreader()
+        addBooks()
+        val folders = FoldersSource(app, File(temporary.root, "folders.json"), File(STORAGE), UiTestSources.scope())
+        val apps = AppsSource(app, UiTestSources.scope())
+        val icons = AppIconSource(app, UiTestSources.dispatcher)
+        val favorites = FavoritesSource(apps, File(temporary.root, "favorites.json"), UiTestSources.scope())
+        val books = KoreaderBooksSource(
+            app,
+            folders,
+            EpubSource(app, File(temporary.root, "cache"), UiTestSources.dispatcher),
+            UiTestSources.dispatcher
+        )
+        val koreader = KoreaderApp(app)
+        registry = ModuleRegistry(
+            listOf(
+                ClockModule(ClockSource(app) { time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }),
+                CurrentBookModule(folders, books, koreader),
+                RecentBooksModule(folders, books, koreader),
+                FavoritesModule(apps, icons, favorites),
+                AppListModule(apps, icons, favorites),
+                WidgetModule(WidgetSource(app, UiTestSources.dispatcher))
+            )
+        )
+        installedApps.forEachIndexed { index, app -> installApp(app, icon(index)) }
+        runBlocking {
+            installedApps.forEach { icons.icon(it) }
+            val chosen = Folders(phone.pick("koreader"), listOf(phone.pick("Books")))
+            folders.keep(chosen.koreader, FolderUse.Koreader)
+            folders.keep(chosen.books.single(), FolderUse.Books)
+            assertEquals(DataResult.Ok(Unit), folders.save(chosen))
+            installedApps.forEach { favorites.toggle(it).join() }
+        }
+    }
+
+    private val installedApps =
+        listOf("Agenda", "Banco", "Câmera", "Fotos", "Mapas", "Música", "Notas", "Relógio", "Telefone")
+            .map { App("com.$it", "com.$it.Main", it) }
+
+    private fun color(index: Int, value: Float) = Color.HSVToColor(floatArrayOf(index * 40f, 0.7f, value))
+
+    private fun icon(index: Int) = LayerDrawable(
+        arrayOf(
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color(index, 0.8f))
+            },
+            ColorDrawable(Color.WHITE)
+        )
+    ).apply { setLayerInset(1, 32, 32, 32, 32) }
+
+    /** The current book and six others in the history, with covers. The second recent one has a long title. */
+    private fun addBooks() {
+        val progress = File(phone.root, "Books/Memórias de um coração à toa.sdr/metadata.epub.lua")
+        val entries = TITLES.mapIndexed { index, title ->
+            write("Book $index", title, index)
+            progress.copyTo(File(phone.root, "Books/Book $index.sdr/metadata.epub.lua"))
+            """[${index + 1}] = { ["time"] = ${2_000_000_000 - index}, ["file"] = "$STORAGE/Books/Book $index.epub" },"""
+        }
+        File(phone.root, "koreader/history.lua")
+            .writeText(entries.joinToString("\n", prefix = "return {\n", postfix = "\n}\n"))
+        val settings = File(phone.root, "koreader/settings.reader.lua")
+        settings.writeText(settings.readText().replace("/Memórias de um coração à toa.epub", "/Book 0.epub"))
+    }
+
+    private fun write(file: String, title: String, index: Int) {
+        val opf = epubResource("epub3.opf").decodeToString()
+            .replace("As Farpas &amp; outros textos", title)
+            .encodeToByteArray()
+        File(phone.root, "Books/$file.epub").writeBytes(epub(opf, "OEBPS/cover.png" to cover(index)))
+    }
+
+    private fun cover(index: Int): ByteArray {
+        val cover = Bitmap.createBitmap(480, 720, Bitmap.Config.ARGB_8888)
+        Canvas(cover).apply {
+            drawColor(color(index, 0.6f))
+            drawCircle(240f, 270f, 130f, Paint().apply { color = 0xFFFFB300.toInt() })
+            drawRect(0f, 530f, 480f, 720f, Paint().apply { color = color(index, 0.3f) })
+        }
+        return ByteArrayOutputStream().also { cover.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
+    private fun show(theme: String = "dark", hours: Int = 12) {
+        Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "$hours")
+        compose.setContent {
+            val pages = listOf(Page("1", modules = modules), Page("2"))
+            BreuTheme(darkTheme = theme == "dark") {
+                NavigationHost(Layout(pages = pages), registry, null, {}, {}, {}, {})
+            }
+        }
+    }
+
+    private fun place(vararg sizes: Pair<String, ModuleSize?>) {
+        modules = sizes.map { (id, size) -> ModuleInstance(id, id, size = size) }
+        compose.waitForIdle()
+    }
+
+    private fun captureSizes(id: String, large: ModuleSize, theme: String) {
+        val sizes = checkNotNull(registry.find(id)).sizes
+        show(theme)
+        // A module that fills its page has no size at first.
+        val default = sizes.default.takeUnless { sizes.fillsPage }
+        for ((name, size) in listOf("minimum" to sizes.minimum, "default" to default, "large" to large)) {
+            place(id to size)
+            compose.captureScreen("size_${id}_${name}_$theme")
+        }
+    }
+
+    @Test
+    fun clockDark() = captureSizes("clock", ModuleSize(5), "dark")
+
+    @Test
+    fun clockLight() = captureSizes("clock", ModuleSize(5), "light")
+
+    @Test
+    fun currentBookDark() = captureSizes("current_book", ModuleSize(6), "dark")
+
+    @Test
+    fun currentBookLight() = captureSizes("current_book", ModuleSize(6), "light")
+
+    @Test
+    fun recentBooksDark() = captureSizes("recent_books", ModuleSize(8), "dark")
+
+    @Test
+    fun recentBooksLight() = captureSizes("recent_books", ModuleSize(8), "light")
+
+    @Test
+    fun favoritesDark() = captureSizes("favorites", ModuleSize(6), "dark")
+
+    @Test
+    fun favoritesLight() = captureSizes("favorites", ModuleSize(6), "light")
+
+    @Test
+    fun appListDark() = captureSizes("app_list", ModuleSize(PAGE_ROWS), "dark")
+
+    @Test
+    fun appListLight() = captureSizes("app_list", ModuleSize(PAGE_ROWS), "light")
+
+    private data class ShownText(val text: String, val bounds: Rect, val layout: TextLayoutResult)
+
+    /** Every text on screen, with the whole space it takes, also outside its module. */
+    private fun texts(): List<ShownText> = compose
+        .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .filter { it.boundsInRoot.height > 0 }
+        .map { node ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            val layout = layouts.single()
+            val text = layout.layoutInput.text.text
+            val whole = Rect(node.positionInRoot, Size(node.size.width.toFloat(), node.size.height.toFloat()))
+            // The font of the clock has empty space above its digits, which the page may cut.
+            val needed = if (':' in text) whole.copy(top = whole.digitsTop(layout)) else whole
+            assertEquals("$text is cut by its module", needed, node.boundsInRoot.copy(top = maxOf(needed.top, 0f)))
+            ShownText(text, whole, layout)
+        }
+
+    /** The digits of Literata are three quarters as tall as the size of the font. */
+    private fun Rect.digitsTop(layout: TextLayoutResult) =
+        top + layout.firstBaseline - layout.layoutInput.style.fontSize.value * compose.density.density * 0.75f
+
+    private fun assertNoTextIsCut() = texts().forEach { (text, _, layout) ->
+        assertTrue("$text is cut", (0 until layout.lineCount).none(layout::isLineEllipsized))
+        assertTrue("$text is cut below", !layout.didOverflowHeight)
+        assertTrue(
+            "$text is cut at the side",
+            layout.multiParagraph.maxIntrinsicWidth <= layout.size.width + 1 || layout.lineCount > 1
+        )
+    }
+
+    /** The first acceptance criterion of issue 100. */
+    private fun captureOnePage(theme: String) {
+        show(theme)
+        place("clock" to null, "current_book" to null, "recent_books" to null)
+        listOf(TITLES[0], TITLES[1], TITLES[2], TITLES[3]).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithText(TITLES[4]).assertIsNotDisplayed()
+        assertNoTextIsCut()
+        compose.captureScreen("page_reading_modules_$theme")
+    }
+
+    @Test
+    fun clockCurrentBookAndThreeRecentBooksFitDark() = captureOnePage("dark")
+
+    @Test
+    fun clockCurrentBookAndThreeRecentBooksFitLight() = captureOnePage("light")
+
+    /** With the bars of Android, which take part of the 780 dp. */
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h716dp")
+    fun theSamePageFitsBelowTheBarsOfAndroid() {
+        show(hours = 24)
+        place("clock" to null, "current_book" to null, "recent_books" to null)
+        (0..3).forEach { compose.onNodeWithText(TITLES[it]).assertIsDisplayed() }
+        assertNoTextIsCut()
+    }
+
+    private fun digits() = texts().single { ':' in it.text }.layout.layoutInput.style.fontSize.value
+
+    @Test
+    fun theDigitsFollowTheModule() {
+        show(hours = 24)
+        val sizes = listOf(ModuleSize(2, ModuleWidth.Half), ModuleSize(2), ModuleSize(3)).map {
+            place("clock" to it)
+            assertNoTextIsCut()
+            // As high on the page as a cover would be.
+            val time = texts().single { ':' in it.text }
+            assertEquals(8f, time.bounds.digitsTop(time.layout) / compose.density.density, 1.5f)
+            digits()
+        }
+        assertEquals("$sizes", sizes.sorted().distinct(), sizes)
+    }
+
+    @Test
+    fun theDigitsKeepTheirSizeWhenTheHourGetsLonger() {
+        time = time.withHour(9)
+        show()
+        place("clock" to null)
+        val before = digits()
+        time = time.withHour(10)
+        place()
+        place("clock" to null)
+        assertTrue(texts().any { it.text.startsWith("10:41") })
+        assertEquals(before, digits())
+        assertNoTextIsCut()
+    }
+
+    /** The longest dates of both languages, in the smallest clock. */
+    private fun assertTheHalfClockShowsItsWholeDate(date: String) {
+        show()
+        place("clock" to ModuleSize(2, ModuleWidth.Half))
+        compose.onNodeWithText(date).assertIsDisplayed()
+        assertNoTextIsCut()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h692dp")
+    fun theHalfClockShowsItsWholeDate() = assertTheHalfClockShowsItsWholeDate("Wednesday, September 30")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h692dp")
+    fun theHalfClockShowsItsWholeDateInPortuguese() =
+        assertTheHalfClockShowsItsWholeDate("quarta-feira, 30 de setembro")
+
+    @Test
+    @Config(qualifiers = "w360dp-h692dp", fontScale = 1.5f)
+    fun theHalfClockShowsItsWholeDateInLargeText() = assertTheHalfClockShowsItsWholeDate("Wednesday, September 30")
+
+    @Test
+    fun theTextOfTheCurrentBookIsBesideItsCover() {
+        show()
+        for (rows in listOf(2, 3, 6)) {
+            place("current_book" to ModuleSize(rows))
+            val texts = texts()
+            assertEquals("At $rows rows", listOf(TITLES[0], "Ramalho Ortigão", "47% read"), texts.map { it.text })
+            // At the smallest size the percentage is beside its line, so that the title has room for two.
+            val (title, author, progress) = texts.map { it.bounds }
+            assertEquals("One edge at $rows rows", title.left, author.left)
+            if (rows == 2) assertTrue(progress.left > title.left) else assertEquals(title.left, progress.left)
+            assertTrue("At the right of the cover", texts.first().bounds.left > 80 * compose.density.density)
+            assertNoTextIsCut()
+        }
+    }
+
+    @Test
+    fun aLongLineAboutTheProgressTakesThePlaceOfTheAuthorAtTheSmallestSize() {
+        File(phone.root, "Books/Book 0.sdr/metadata.epub.lua").writeText("return")
+        show()
+        place("current_book" to ModuleSize(2))
+        assertEquals(listOf(TITLES[0], PROGRESS_UNREADABLE), texts().map { it.text })
+        assertNoTextIsCut()
+        place("current_book" to ModuleSize(3))
+        assertEquals(listOf(TITLES[0], "Ramalho Ortigão", PROGRESS_UNREADABLE), texts().map { it.text })
+        assertNoTextIsCut()
+    }
+
+    /** The cover gives its space to the text. */
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun largeTextBreaksNoWordOfTheCurrentBook() {
+        show()
+        for (rows in listOf(2, 3)) {
+            place("current_book" to ModuleSize(rows))
+            val title = texts().first()
+            val lines = (0 until title.layout.lineCount - 1).map { title.text[title.layout.getLineEnd(it) - 1] }
+            assertTrue("At $rows rows: ${title.layout.lineCount} lines", lines.isNotEmpty() && lines.all { it == ' ' })
+            compose.onNodeWithText("47% lido").assertIsDisplayed()
+        }
+    }
+
+    /** Only icons where names would leave room for two apps. */
+    @Test
+    fun theSmallestFavoritesShowSixAppsAsIcons() {
+        show()
+        place("favorites" to ModuleSize(2, ModuleWidth.Half))
+        installedApps.take(6).forEach { compose.onNodeWithContentDescription(it.label).assertIsDisplayed() }
+        compose.onNodeWithContentDescription(installedApps[6].label).assertIsNotDisplayed()
+        compose.onNodeWithText("Agenda").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Mapas").performClick()
+        assertEquals("com.Mapas", shadowOf(app).nextStartedActivity.component?.packageName)
+
+        val names = ModuleSettings().with(AppStyle.setting, AppStyle.TextOnly.id)
+        modules = listOf(ModuleInstance("text", "favorites", names, ModuleSize(2, ModuleWidth.Half)))
+        compose.onNodeWithText("Agenda").assertIsDisplayed()
+    }
+
+    @Test
+    fun favoritesAtFullWidthLineUpWithModulesOfHalfWidth() {
+        show()
+        place("favorites" to null)
+        val lefts = installedApps.take(6).map { app -> texts().single { it.text == app.label }.bounds.left }
+        assertEquals(listOf(lefts[0], lefts[1], lefts[0], lefts[1], lefts[0], lefts[1]), lefts)
+        // Half of the page and half of the gap.
+        assertEquals((328 + 16) / 2f * compose.density.density, lefts[1] - lefts[0], 1f)
+        compose.onNodeWithText(installedApps[6].label).assertIsNotDisplayed()
+    }
+
+    private companion object {
+        const val PROGRESS_UNREADABLE = "The progress could not be read."
+        val TITLES = listOf(
+            "Memórias de um coração à toa",
+            "Dom Casmurro",
+            "O capitão que atravessou os sete mares",
+            "Quincas Borba",
+            "O Cortiço",
+            "Iracema",
+            "Helena",
+            "Lucíola"
+        )
+    }
+}

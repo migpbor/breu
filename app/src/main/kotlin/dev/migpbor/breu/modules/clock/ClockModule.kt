@@ -1,33 +1,48 @@
 package dev.migpbor.breu.modules.clock
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.clock.ClockTime
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.Spacing
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /** The time and the date, in the phone's language and 12 or 24 hour format. */
 class ClockModule(private val clock: ClockSource) : BreuModule {
@@ -35,7 +50,7 @@ class ClockModule(private val clock: ClockSource) : BreuModule {
     override val name = R.string.clock
     override val description = R.string.clock_description
     override val settings = listOf(showDate)
-    override val sizes = ModuleSizes(minimum = ModuleSize(2), default = ModuleSize(2))
+    override val sizes = ModuleSizes(minimum = ModuleSize(2, ModuleWidth.Half), default = ModuleSize(2))
     override val permissions = emptySet<String>()
 
     @Composable
@@ -62,38 +77,90 @@ class ClockModule(private val clock: ClockSource) : BreuModule {
     }
 }
 
+/** The time is as large as the module allows, and the date takes the space it needs first. */
 @Composable
-private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modifier) {
-    val locale = LocalConfiguration.current.locales[0]
-    val text = remember(time, locale) { time.toText(locale) }
-    Column(modifier = modifier) {
-        // AM and PM are smaller, so that the time fits in one line.
-        val dayPeriod = SpanStyle(fontSize = BreuTheme.typography.bookTitle.fontSize)
-        val style = BreuTheme.typography.clock
-        val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
-        Text(
-            text = buildAnnotatedString {
-                append(text.time)
-                addStyle(dayPeriod, text.dayPeriod.first, text.dayPeriod.last + 1)
-            },
-            style = style,
-            maxLines = 1,
-            // One line of text is as tall as its font, not its line height, which would leave too little for the date.
-            modifier = Modifier.height(lineHeight).wrapContentHeight(unbounded = true)
-        )
-        if (showDate) {
-            val dateStyle = BreuTheme.typography.articleTitle
+private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modifier) =
+    BoxWithConstraints(modifier.padding(vertical = Spacing.small)) {
+        val locale = LocalConfiguration.current.locales[0]
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val styles = BreuTheme.typography
+        val text = remember(time, locale) { time.toText(locale) }
+        val date = remember(text.date, showDate, constraints, density, styles) {
+            if (showDate) measurer.fitDate(text.date, styles, constraints.maxWidth) else null
+        }
+        val timeStyle = remember(text, date, constraints, density, styles) {
+            val dateHeight = with(density) { date?.let { it.size.height + Spacing.small.roundToPx() } ?: 0 }
+            measurer.fitTime(text, styles, density, constraints.maxWidth, constraints.maxHeight - dateHeight)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
             Text(
-                text = text.date,
-                style = dateStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                // A second line would be cut, so a long date in large text gets a little smaller.
+                text = text.styledTime(styles),
+                style = timeStyle,
                 maxLines = 1,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = BreuTheme.typography.caption.fontSize,
-                    maxFontSize = dateStyle.fontSize
-                )
+                softWrap = false,
+                modifier = Modifier.asTallAsDigits(timeStyle)
             )
+            if (date != null) {
+                Text(
+                    text = text.date,
+                    style = date.layoutInput.style,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = DATE_LINES,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
+
+/** AM and PM are smaller than the digits, in the same proportion at every size. */
+private fun ClockText.styledTime(styles: BreuTypography, prefix: String = "") = buildAnnotatedString {
+    append(prefix + time)
+    val small = SpanStyle(fontSize = (styles.bookTitle.fontSize.value / styles.clock.fontSize.value).em)
+    addStyle(small, prefix.length + dayPeriod.first, prefix.length + dayPeriod.last + 1)
 }
+
+/** The style of the clock with the largest digits that fit in [width] and [height], in pixels. */
+private fun TextMeasurer.fitTime(
+    text: ClockText,
+    styles: BreuTypography,
+    density: Density,
+    width: Int,
+    height: Int
+): TextStyle = with(density) {
+    // An hour of one digit leaves room for the second one, so that the size does not change at ten.
+    val missingDigits = "0".repeat((TIME_DIGITS - text.time.count(Char::isDigit)).coerceAtLeast(0))
+    val widest = measure(text.styledTime(styles, prefix = missingDigits), styles.clock, softWrap = false).size.width
+    val byWidth = styles.clock.fontSize.toPx() * width / widest
+    val byHeight = height / DIGIT_HEIGHT
+    val size = floor(minOf(byWidth, byHeight).toSp().value).coerceAtLeast(1f)
+    styles.clock.copy(fontSize = size.sp, lineHeight = TextUnit.Unspecified)
+}
+
+/** The date in one line, or in two when it is too long. With large text it gets smaller before a word is broken. */
+private fun TextMeasurer.fitDate(date: String, styles: BreuTypography, width: Int): TextLayoutResult {
+    val largest = styles.articleTitle.fontSize.value
+    val layouts = generateSequence(largest) { it - 1 }
+        .takeWhile { it >= styles.caption.fontSize.value }
+        .map { measure(date, styles.articleTitle.copy(fontSize = it.sp), constraints = Constraints(maxWidth = width)) }
+    return layouts.firstOrNull { it.lineCount <= DATE_LINES && it.multiParagraph.minIntrinsicWidth <= width }
+        ?: measure(
+            date,
+            styles.articleTitle.copy(fontSize = styles.caption.fontSize),
+            overflow = TextOverflow.Ellipsis,
+            maxLines = DATE_LINES,
+            constraints = Constraints(maxWidth = width)
+        )
+}
+
+/** Leaves out the empty space that the font has above and below the digits, so that they start where a cover does. */
+private fun Modifier.asTallAsDigits(style: TextStyle) = layout { measurable, constraints ->
+    val text = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+    val height = (style.fontSize.toPx() * DIGIT_HEIGHT).roundToInt()
+    layout(text.width, height) { text.place(0, height - text[FirstBaseline]) }
+}
+
+/** How tall the digits of Literata are, compared with the size of the font. */
+private const val DIGIT_HEIGHT = 0.76f
+private const val TIME_DIGITS = 4
+private const val DATE_LINES = 2

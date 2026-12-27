@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.LocalStartSetup
@@ -42,6 +41,7 @@ import dev.migpbor.breu.core.module.lines
 import dev.migpbor.breu.core.module.rows
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.textScale
 import kotlin.math.roundToInt
 
 /**
@@ -184,9 +184,6 @@ internal fun Density.readableRows(height: Dp): Int =
 /** Whether two modules can share the [width] of the screen. With very large text, each one takes a line of its own. */
 internal fun Density.halvesAreReadable(width: Dp): Boolean =
     (width - Spacing.medium * 2 - PageGap) / 2 >= ReadableHalf * textScale()
-
-/** How much larger than usual the user made the text. */
-private fun Density.textScale() = 16.sp.toDp() / 16.dp
 
 private val PageGap = Spacing.medium
 
