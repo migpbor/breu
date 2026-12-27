@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# A fake claude for AutopilotTest. It writes each session to $FAKE/calls and its arguments to $FAKE/claude-args.
+# $FAKE/claude-result says how the first turn ends: "error", "no pr", or anything else to open the repair PR.
+set -euo pipefail
+
+printf '%s\n' "$*" >> "$FAKE/claude-args"
+tree=""
+while [ $# -gt 0 ]; do
+  [ "$1" != --worktree ] || tree="$2"
+  shift
+done
+if [ -n "$tree" ]; then echo "claude $tree" >> "$FAKE/calls"; else echo "claude resumed" >> "$FAKE/calls"; fi
+
+result="$(cat "$FAKE/claude-result" 2> /dev/null || true)"
+if [ "$result" = error ]; then echo '{"is_error":true}'; exit 0; fi
+if [ -n "$tree" ] && [ "$result" != "no pr" ]; then echo "$tree-test" > "$FAKE/repair"; fi
+echo '{"is_error":false}'

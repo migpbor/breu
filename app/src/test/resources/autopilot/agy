@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# A fake reviewer for AutopilotTest. The review of a repair takes the next line of $FAKE/reviews, if there is one.
+# It keeps the prompt and the task it was given in $FAKE/review-<pr>.
+set -euo pipefail
+
+prompt="$2"
+while [ "$1" != --add-dir ]; do shift; done
+pr="$(sed -n 's/^You are reviewing PR #\([0-9]*\) .*/\1/p' <<< "$prompt")"
+{ printf '%s\n' "$prompt"; cat "$2/issue.md"; } > "$FAKE/review-$pr"
+if [ "$pr" = 9 ] && [ -s "$FAKE/reviews" ]; then
+  head -n 1 "$FAKE/reviews"
+  sed -i 1d "$FAKE/reviews"
+else
+  echo "No blocking problems"
+fi
