@@ -59,12 +59,14 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override val description = R.string.current_book_description
     override val settings = listOf(coverColor)
     override val sizes = ModuleSizes(minimum = ModuleSize(2), default = ModuleSize(3))
+    override val asksToStartOpen = true
 
     /** Android asks for the folders during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = FoldersSetup(folders)
 
     private val states = readingStates(koreader, folders, books.current)
+    private val summaries = readingStates(koreader, folders, books.currentSummary)
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) = ReadingContent(
@@ -84,7 +86,23 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     }
 
     @Composable
-    override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
+    override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(
+        states = summaries,
+        nothingText = R.string.no_current_book,
+        unreadableText = R.string.current_book_unreadable
+    ) { book ->
+        when (val progress = book.progress) {
+            // Before the title, because the end of a line that is too long is not shown.
+            is BookProgress.Known -> progressText(progress)?.let { joined(it, book.title) } ?: book.title
+
+            BookProgress.NotSaved -> book.title
+
+            BookProgress.InCentralFolder ->
+                joined(book.title, stringResource(R.string.progress_in_central_folder))
+
+            BookProgress.Unreadable -> joined(book.title, stringResource(R.string.progress_unreadable))
+        }
+    }
 
     companion object {
         /** Has battery impact because color costs more on an OLED screen. */
@@ -92,6 +110,9 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
             Setting.Toggle(key = "cover_color", label = R.string.cover_color, default = true, batteryImpact = true)
     }
 }
+
+@Composable
+private fun joined(first: String, second: String) = stringResource(R.string.current_book_summary, first, second)
 
 /** The cover is as tall as the module, up to a limit, and the text beside it is as tall as the cover. */
 @Composable

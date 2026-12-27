@@ -37,10 +37,24 @@ class EpubSource(context: Context, private val folder: File, private val dispatc
      * The book in the document [uri]. Missing when there is no such file. Invalid when it cannot be opened, is not an
      * EPUB, is damaged or too large, or points outside itself.
      */
-    suspend fun book(uri: Uri): DataResult<EpubBook> = withContext(dispatcher) {
+    suspend fun book(uri: Uri): DataResult<EpubBook> = safely { read(uri, withCover = true) }
+
+    /**
+     * Only the title of the [book] in the document [uri], or null when it has none. Decodes no cover: a book that was
+     * never read before is then read again when its cover is needed.
+     */
+    suspend fun title(uri: Uri): DataResult<String?> = safely {
+        when (val read = read(uri, withCover = false)) {
+            is DataResult.Ok -> DataResult.Ok(read.value.title)
+            DataResult.Missing -> DataResult.Missing
+            DataResult.Invalid -> DataResult.Invalid
+        }
+    }
+
+    private suspend fun <T> safely(read: () -> DataResult<T>): DataResult<T> = withContext(dispatcher) {
         reading.withLock {
             try {
-                read(uri)
+                read()
             } catch (e: FileNotFoundException) {
                 Log.w("Breu", "A book is gone", e)
                 DataResult.Missing
@@ -55,18 +69,20 @@ class EpubSource(context: Context, private val folder: File, private val dispatc
         }
     }
 
-    private fun read(uri: Uri): DataResult<EpubBook> {
+    private fun read(uri: Uri, withCover: Boolean): DataResult<EpubBook> {
         val version = resolver.versionOf(uri) ?: return DataResult.Missing
         if (version.size > MAX_BOOK_BYTES) return DataResult.Invalid
-        cache.get(uri, version)?.let { return it }
+        cache.get(uri, version, withCover)?.let { return it }
         val contents = withCopy(uri, ::readEpub)
         val result = if (contents == null) {
             DataResult.Invalid
         } else {
-            DataResult.Ok(EpubBook(contents.title, contents.author, contents.cover?.let(::smallCover)))
+            DataResult.Ok(
+                EpubBook(contents.title, contents.author, contents.cover?.takeIf { withCover }?.let(::smallCover))
+            )
         }
         // Without a size and a date, nothing would tell that the file changed.
-        if (version.isKnown) cache.put(uri, version, result)
+        if (version.isKnown) cache.put(uri, version, result, coverLeftOut = !withCover && contents?.cover != null)
         return result
     }
 

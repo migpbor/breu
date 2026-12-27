@@ -129,6 +129,46 @@ class KoreaderBooksSourceTest {
         assertEquals(BookProgress.Known(0.46666666666667, BookStatus.Reading), book.progress)
     }
 
+    /** The same books, without a cover, whatever state they are in. */
+    @Test
+    fun theSummariesAgreeWithTheBooks() {
+        fun assertAgree() = runBlocking {
+            when (val book = read()) {
+                is DataResult.Ok ->
+                    assertEquals(
+                        DataResult.Ok(CurrentSummary(book.value.title, book.value.progress)),
+                        source.currentSummary.first()
+                    )
+
+                else -> assertEquals(book, source.currentSummary.first())
+            }
+            for (count in listOf(1, 3, 10)) {
+                when (val books = source.recent(count).first()) {
+                    is DataResult.Ok ->
+                        assertEquals(
+                            DataResult.Ok(RecentSummary(books.value.size, books.value.first().title)),
+                            source.recentSummary(count).first()
+                        )
+
+                    else -> assertEquals(books, source.recentSummary(count).first())
+                }
+            }
+        }
+        assertAgree()
+        choose()
+        assertAgree()
+        listOf("Finished", "No progress", "Damaged progress", "No cover", "Gone").forEach {
+            open("$it.epub")
+            assertAgree()
+        }
+        // A book that Breu cannot read has its file name.
+        File(phone.root, "Books/Finished.epub").writeText("Not a book")
+        open("Finished.epub")
+        assertAgree()
+        settings.writeText("return {")
+        assertAgree()
+    }
+
     @Test
     fun readsTheProgressOfEachStage() {
         choose()

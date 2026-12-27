@@ -102,6 +102,8 @@
     <string name="no_reading_folders">Toque para escolher suas pastas de leitura.</string>
     <string name="no_current_book">Nenhum livro atual. Abra um no KOReader.</string>
     <string name="current_book_unreadable">Livro ilegível. Toque para ver as pastas.</string>
+    <!-- The progress and the title of the book, or its title and why the progress is not known. -->
+    <string name="current_book_summary">%1$s · %2$s</string>
     <string name="progress_in_central_folder">Sem progresso: no KOReader, defina a localização dos metadados do livro como pasta do livro.</string>
     <string name="progress_unreadable">Não foi possível ler o progresso.</string>
     <string name="book_progress">%1$d%% lido</string>
@@ -117,6 +119,12 @@
     <string name="covers_color">Mostrar as capas em cores</string>
     <string name="no_recent_books">Nenhum outro livro recente no KOReader.</string>
     <string name="recent_books_unreadable">Livros ilegíveis. Toque para ver as pastas.</string>
+    <!-- How many books, and the title of the latest one. -->
+    <plurals name="recent_books_summary">
+        <item quantity="one">%1$d livro · %2$s</item>
+        <item quantity="many">%1$d livros · %2$s</item>
+        <item quantity="other">%1$d livros · %2$s</item>
+    </plurals>
     <string name="reading_folders">Pastas de leitura</string>
     <string name="koreader_folder">Pasta do KOReader</string>
     <string name="koreader_folder_hint">A pasta chamada koreader.</string>

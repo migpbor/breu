@@ -102,6 +102,8 @@
     <string name="no_reading_folders">Tap to choose your reading folders.</string>
     <string name="no_current_book">No current book. Open one in KOReader.</string>
     <string name="current_book_unreadable">Book not readable. Tap to check folders.</string>
+    <!-- The progress and the title of the book, or its title and why the progress is not known. -->
+    <string name="current_book_summary">%1$s · %2$s</string>
     <string name="progress_in_central_folder">No progress: set KOReader’s book metadata location to book folder.</string>
     <string name="progress_unreadable">The progress could not be read.</string>
     <string name="book_progress">%1$d%% read</string>
@@ -117,6 +119,11 @@
     <string name="covers_color">Show the covers in color</string>
     <string name="no_recent_books">No other recent books in KOReader.</string>
     <string name="recent_books_unreadable">Books not readable. Tap to check folders.</string>
+    <!-- How many books, and the title of the latest one. -->
+    <plurals name="recent_books_summary">
+        <item quantity="one">%1$d book · %2$s</item>
+        <item quantity="other">%1$d books · %2$s</item>
+    </plurals>
     <string name="reading_folders">Reading folders</string>
     <string name="koreader_folder">KOReader folder</string>
     <string name="koreader_folder_hint">The folder named koreader.</string>

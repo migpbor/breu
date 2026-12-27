@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -45,6 +46,7 @@ import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.books.CoverDecodes
 import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.books.epub
 import dev.migpbor.breu.data.books.epubResource
@@ -60,6 +62,7 @@ import dev.migpbor.breu.data.koreader.inKoreaderProvider
 import dev.migpbor.breu.data.koreader.installKoreader
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.screenImage
+import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BuiltInSlots
 import dev.migpbor.breu.ui.theme.DefaultTheme
@@ -83,7 +86,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The module on a real page, on top of the real sources and copies of the files that KOReader made. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi", shadows = [CoverDecodes::class])
 class RecentBooksModuleTest {
     @get:Rule(order = 0)
     val temporary = TemporaryFolder()
@@ -99,6 +102,7 @@ class RecentBooksModuleTest {
     private var size by mutableStateOf<ModuleSize?>(null)
     private val otherProgress = RecordedProgress()
     private var drawsOtherProgress by mutableStateOf(false)
+    private var closed by mutableStateOf(false)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
     private var edits = 0
@@ -146,8 +150,16 @@ class RecentBooksModuleTest {
                 listOf(Page("1", modules = listOf(ModuleInstance("books", module.id, settings, size))), Page("2"))
             BreuTheme(
                 darkTheme = theme == "dark",
-                theme = if (drawsOtherProgress) otherProgress.theme else DefaultTheme,
-                registry = if (drawsOtherProgress) otherProgress.registry else BuiltInSlots
+                theme = when {
+                    closed -> AllClosed.theme
+                    drawsOtherProgress -> otherProgress.theme
+                    else -> DefaultTheme
+                },
+                registry = when {
+                    closed -> AllClosed.registry
+                    drawsOtherProgress -> otherProgress.registry
+                    else -> BuiltInSlots
+                }
             ) {
                 NavigationHost(
                     layout = Layout(pages = pages),
@@ -501,6 +513,91 @@ class RecentBooksModuleTest {
 
         assertEquals(emptyList<String>(), phone.opened)
         assertFalse("Nothing was cached again", cache.exists())
+    }
+
+    private fun assertClosedLine(summary: String, name: String = "Recent books") {
+        val line = compose.onNodeWithText(name).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(listOf(name, summary), line.config[SemanticsProperties.Text].map { it.text })
+    }
+
+    /** Each problem follows from the one before, as the user solves them. */
+    private fun captureClosed(theme: String) {
+        closed = true
+        show(theme)
+        assertClosedLine("KOReader is not installed.")
+        compose.captureScreen("recent_books_closed_no_koreader_$theme")
+
+        leaveAndComeBack { installKoreader() }
+        assertClosedLine("Tap to choose your reading folders.")
+        compose.captureScreen("recent_books_closed_no_folders_$theme")
+
+        chooseFolders()
+        compose.waitForIdle()
+        // The latest one is the finished book of the fixtures.
+        assertClosedLine("5 books · Finished")
+        compose.captureScreen("recent_books_closed_finished_$theme")
+
+        val saved = history.readText()
+        leaveAndComeBack { history.writeText(saved.take(300)) }
+        assertClosedLine(UNREADABLE)
+        compose.captureScreen("recent_books_closed_unreadable_$theme")
+
+        leaveAndComeBack { history.delete() }
+        assertClosedLine(NO_BOOKS)
+        compose.captureScreen("recent_books_closed_none_$theme")
+    }
+
+    @Test
+    fun closedDark() = captureClosed("dark")
+
+    @Test
+    fun closedLight() = captureClosed("light")
+
+    private fun captureClosedLongTitle(theme: String) {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        history.edit("/Book 0.epub", "/Gone.epub")
+        showOnly("10")
+        closed = true
+        show(theme)
+        assertClosedLine("10 books · ${TITLES[1]}")
+        compose.captureScreen("recent_books_closed_long_title_$theme")
+    }
+
+    @Test
+    fun closedLongTitleDark() = captureClosedLongTitle("dark")
+
+    @Test
+    fun closedLongTitleLight() = captureClosedLongTitle("light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun oneClosedBookInPortuguese() {
+        installKoreader()
+        chooseFolders()
+        history.writeText("""return { { ["time"] = 1, ["file"] = "$STORAGE/Books/Finished.epub" } }""")
+        closed = true
+        show()
+        assertClosedLine("1 livro · Finished", name = "Livros recentes")
+    }
+
+    @Test
+    fun closedBooksDecodeNoCover() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        closed = true
+        CoverDecodes.reset()
+        show()
+        assertClosedLine("5 books · ${TITLES[0]}")
+        assertEquals(0, CoverDecodes.count)
+        assertEquals("Only the latest book was opened", 1, cache.listFiles().orEmpty().size)
+
+        closed = false
+        compose.waitForIdle()
+        assertTrue("The open books have their covers", showsColor())
+        assertTrue(CoverDecodes.count > 0)
     }
 
     @Test

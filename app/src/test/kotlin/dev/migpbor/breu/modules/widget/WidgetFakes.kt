@@ -53,12 +53,14 @@ class FakeWidgetHost : ShadowAppWidgetHost() {
             // Robolectric keeps the number to itself, and the view needs it to tell the widget its size.
             ReflectionHelpers.setField(AppWidgetHostView::class.java, it, "mAppWidgetId", id)
             it.updateAppWidget(content.getValue(info.provider.packageName))
+            views[id] = it
         }
 
     @Implementation
     override fun startListening() {
         super.startListening()
         listening = true
+        wasListening = true
         current = host
     }
 
@@ -85,7 +87,13 @@ class FakeWidgetHost : ShadowAppWidgetHost() {
         val ids = sortedSetOf<Int>()
         val content = mutableMapOf<String, RemoteViews>()
         var listening = false
+
+        /** Whether anything ever listened. */
+        var wasListening = false
         var clears = 0
+
+        /** The last view of each widget. The system sends it what changes. */
+        val views = mutableMapOf<Int, AppWidgetHostView>()
 
         /** The last one that listened. */
         private var current: AppWidgetHost? = null
@@ -104,7 +112,9 @@ class FakeWidgetHost : ShadowAppWidgetHost() {
             ids.clear()
             content.clear()
             listening = false
+            wasListening = false
             clears = 0
+            views.clear()
             current = null
             last = 0
         }

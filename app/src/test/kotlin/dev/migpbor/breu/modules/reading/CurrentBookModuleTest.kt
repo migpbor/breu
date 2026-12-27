@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -40,6 +41,7 @@ import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.books.CoverDecodes
 import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.books.epub
 import dev.migpbor.breu.data.books.epubResource
@@ -56,6 +58,7 @@ import dev.migpbor.breu.data.koreader.inKoreaderProvider
 import dev.migpbor.breu.data.koreader.installKoreader
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.screenImage
+import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BuiltInSlots
 import dev.migpbor.breu.ui.theme.DefaultTheme
@@ -79,7 +82,7 @@ import org.robolectric.annotation.GraphicsMode
 /** The module on a real page, on top of the real sources and a copy of the files that KOReader made. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi", shadows = [CoverDecodes::class])
 class CurrentBookModuleTest {
     @get:Rule(order = 0)
     val temporary = TemporaryFolder()
@@ -94,6 +97,7 @@ class CurrentBookModuleTest {
     private var settings by mutableStateOf(ModuleSettings())
     private val otherProgress = RecordedProgress()
     private var drawsOtherProgress by mutableStateOf(false)
+    private var closed by mutableStateOf(false)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
     private var edits = 0
@@ -135,8 +139,16 @@ class CurrentBookModuleTest {
             val pages = listOf(Page("1", modules = listOf(ModuleInstance("book", "current_book", settings))), Page("2"))
             BreuTheme(
                 darkTheme = theme == "dark",
-                theme = if (drawsOtherProgress) otherProgress.theme else DefaultTheme,
-                registry = if (drawsOtherProgress) otherProgress.registry else BuiltInSlots
+                theme = when {
+                    closed -> AllClosed.theme
+                    drawsOtherProgress -> otherProgress.theme
+                    else -> DefaultTheme
+                },
+                registry = when {
+                    closed -> AllClosed.registry
+                    drawsOtherProgress -> otherProgress.registry
+                    else -> BuiltInSlots
+                }
             ) {
                 NavigationHost(
                     layout = Layout(pages = pages),
@@ -494,6 +506,126 @@ class CurrentBookModuleTest {
 
     @Test
     fun finishedLight() = captureFinished("light")
+
+    /** The summary follows the name in the closed line. */
+    private fun assertClosedLine(summary: String) =
+        assertEquals(listOf("Current book", summary), closedLine("Current book"))
+
+    private fun closedLine(name: String) = compose.onNodeWithText(name).assertIsDisplayed().fetchSemanticsNode()
+        .config[SemanticsProperties.Text].map { it.text }
+
+    /** Each problem follows from the one before, as the user solves them. */
+    private fun captureClosed(theme: String) {
+        closed = true
+        show(theme)
+        assertClosedLine("KOReader is not installed.")
+        compose.captureScreen("current_book_closed_no_koreader_$theme")
+
+        leaveAndComeBack { installKoreader() }
+        assertClosedLine("Tap to choose your reading folders.")
+        compose.captureScreen("current_book_closed_no_folders_$theme")
+
+        chooseFolders()
+        compose.waitForIdle()
+        assertClosedLine("47% read · $CURRENT")
+        compose.captureScreen("current_book_closed_$theme")
+
+        leaveAndComeBack { open("Finished.epub") }
+        assertClosedLine("Read · Finished")
+        compose.captureScreen("current_book_closed_finished_$theme")
+
+        val saved = readerSettings.readText()
+        leaveAndComeBack { readerSettings.writeText(saved.take(1_500)) }
+        assertClosedLine(UNREADABLE)
+        compose.captureScreen("current_book_closed_unreadable_$theme")
+
+        leaveAndComeBack { readerSettings.writeText(saved.replace("\"lastfile\"", "\"other\"")) }
+        assertClosedLine(NO_BOOK)
+        compose.captureScreen("current_book_closed_none_opened_$theme")
+    }
+
+    @Test
+    fun closedDark() = captureClosed("dark")
+
+    @Test
+    fun closedLight() = captureClosed("light")
+
+    private fun captureClosedLongTitle(theme: String) {
+        installKoreader()
+        chooseFolders()
+        openBookInColor(LONG_TITLE)
+        closed = true
+        show(theme)
+        assertClosedLine("47% read · $LONG_TITLE")
+        compose.captureScreen("current_book_closed_long_title_$theme")
+    }
+
+    @Test
+    fun closedLongTitleDark() = captureClosedLongTitle("dark")
+
+    @Test
+    fun closedLongTitleLight() = captureClosedLongTitle("light")
+
+    /** The title stays, and comes first, because the line of the open module may be longer than the screen. */
+    @Test
+    fun aClosedBookSaysWhyItsProgressIsNotKnown() {
+        installKoreader()
+        chooseFolders()
+        open("Damaged progress.epub")
+        closed = true
+        show()
+        assertClosedLine("Damaged progress · The progress could not be read.")
+        leaveAndComeBack { readerSettings.edit("Damaged progress.epub", "No progress.epub") }
+        assertClosedLine("No progress")
+    }
+
+    /** Neither the first time the book is read, nor from what an earlier run saved with its cover. */
+    @Test
+    fun aClosedBookDecodesNoCover() {
+        installKoreader()
+        chooseFolders()
+        openBookInColor("As Farpas")
+        closed = true
+        CoverDecodes.reset()
+        show()
+        assertClosedLine("47% read · As Farpas")
+        assertEquals(0, CoverDecodes.count)
+
+        closed = false
+        compose.waitForIdle()
+        assertTrue("The open book has its cover", showsColor())
+        assertTrue(CoverDecodes.count > 0)
+    }
+
+    @Test
+    fun aClosedBookThatWasSavedWithItsCoverDecodesNone() {
+        installKoreader()
+        chooseFolders()
+        openBookInColor("As Farpas")
+        var shown by mutableStateOf(module)
+        compose.setContent {
+            BreuTheme(theme = if (closed) AllClosed.theme else DefaultTheme, registry = AllClosed.registry) {
+                NavigationHost(
+                    layout = Layout(pages = listOf(Page("1", modules = listOf(ModuleInstance("book", module.id))))),
+                    registry = ModuleRegistry(listOf(shown)),
+                    pageId = null,
+                    onPageChange = {},
+                    onEdit = {},
+                    onSetUp = {},
+                    onSearch = {}
+                )
+            }
+        }
+        assertTrue(showsColor())
+
+        // As after a restart: only the files of the cache are left.
+        CoverDecodes.reset()
+        closed = true
+        shown = moduleWith(app)
+        compose.waitForIdle()
+        assertClosedLine("47% read · As Farpas")
+        assertEquals(0, CoverDecodes.count)
+    }
 
     @Test
     fun theDefaultLayoutHoldsTheModuleAndItsOneSettingHasTheBatteryNote() {

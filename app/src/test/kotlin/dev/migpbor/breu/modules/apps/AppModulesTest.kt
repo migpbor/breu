@@ -563,20 +563,11 @@ class AppModulesTest {
     fun closedFavoritesWithLargeTextLight() =
         captureClosedFavorites("_large_text_pt", "Toque e segure um app para fixá-lo aqui.", "light")
 
-    /** Only the app list never closes, and no module asks to start open yet. */
     @Test
-    fun onlyTheAppListNeverCloses() {
+    fun onlyTheAppListNeverClosesAndOnlyTheCurrentBookAsksToStartOpen() {
         val modules = modules().modules
         assertEquals(listOf(ModuleIds.APP_LIST), modules.filter { it.neverCloses }.map { it.id })
-        assertEquals(emptyList<String>(), modules.filter { it.asksToStartOpen }.map { it.id })
-    }
-
-    /** Until their summaries exist, the reading and widget modules have only their name. */
-    @Test
-    fun closedReadingAndWidgetModulesShowTheirName() {
-        show("current_book", "recent_books", "widget", closed = true)
-        listOf("Current book", "Recent books", "Widget").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
-        compose.onAllNodesWithText("Tap to choose", substring = true).assertCountEquals(0)
+        assertEquals(listOf("current_book"), modules.filter { it.asksToStartOpen }.map { it.id })
     }
 
     @Test

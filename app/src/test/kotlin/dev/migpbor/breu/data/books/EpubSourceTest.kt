@@ -27,9 +27,11 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(shadows = [CoverDecodes::class])
 @RunWith(AndroidJUnit4::class)
 class EpubSourceTest {
     @get:Rule
@@ -305,6 +307,57 @@ class EpubSourceTest {
         assertEquals(book.author, saved.author)
         assertCover(Color.BLUE, saved.cover)
         assertSame(saved.cover, (read() as DataResult.Ok).value.cover)
+    }
+
+    private fun title() = runBlocking { source.title(documents.uri("book.epub")) }
+
+    /** The cover that was left out is read when it is needed, also after a restart, and then kept. */
+    @Test
+    fun theTitleAloneDecodesNoCoverAndTheCoverStillComesLater() {
+        for (restart in listOf(false, true)) {
+            cache.deleteRecursively()
+            source = newSource()
+            save(epub(epubResource("epub3.opf"), "OEBPS/cover.png" to image(Color.BLUE)))
+            CoverDecodes.reset()
+            documents.opened = 0
+            repeat(2) { assertEquals(DataResult.Ok("As Farpas & outros textos"), title()) }
+            assertEquals(0, CoverDecodes.count)
+            assertEquals(1, documents.opened)
+
+            if (restart) source = newSource()
+            repeat(2) { assertCover(Color.BLUE, (read() as DataResult.Ok).value.cover) }
+            assertEquals(2, documents.opened)
+            source = newSource()
+            assertCover(Color.BLUE, (read() as DataResult.Ok).value.cover)
+            assertEquals(2, documents.opened)
+        }
+    }
+
+    @Test
+    fun theTitleOfABookSavedWithItsCoverDecodesNoneAndKeepsIt() {
+        readBook(epub(epubResource("epub3.opf"), "OEBPS/cover.png" to image(Color.BLUE)))
+        source = newSource()
+        CoverDecodes.reset()
+        assertEquals(DataResult.Ok("As Farpas & outros textos"), title())
+        assertEquals(0, CoverDecodes.count)
+
+        assertCover(Color.BLUE, (read() as DataResult.Ok).value.cover)
+        assertEquals(1, documents.opened)
+    }
+
+    @Test
+    fun aBookWithoutACoverIsReadOnceForItsTitleAndForItself() {
+        save(epub(epubResource("no_author_no_cover.opf")))
+        assertEquals(DataResult.Ok("Anonymous"), title())
+        assertNull((read() as DataResult.Ok).value.cover)
+        assertEquals(1, documents.opened)
+    }
+
+    @Test
+    fun theTitleOfADamagedOrMissingFileIsNotKnown() {
+        assertEquals(DataResult.Missing, title())
+        save(ByteArray(100))
+        assertEquals(DataResult.Invalid, title())
     }
 
     @Test

@@ -102,7 +102,7 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
                         .fillMaxHeight()
                         .clipToBounds()
                         .widgetGestures(frame = { frame }, onLongPress = LocalPressMenu.current::open),
-                onRelease = { widgets.releaseView() },
+                onRelease = { widgets.releaseView(it.widget) },
                 update = { it.drawWith(filter) }
             )
 
@@ -114,7 +114,19 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
     }
 
     @Composable
-    override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
+    override fun summary(settings: ModuleSettings): ModuleSummary {
+        val widget = WidgetSetup.widgetIn(settings) ?: return ModuleSummary.Line(stringResource(R.string.no_widget))
+        return key(widget) {
+            // Null until the name is read. Reads again each time the launcher comes back on screen.
+            val name by remember { widgets.name(widget) }.collectAsStateWithLifecycle(initialValue = null)
+            when (val current = name) {
+                null -> ModuleSummary.NameOnly
+                is DataResult.Ok -> ModuleSummary.Line(current.value)
+                DataResult.Missing -> ModuleSummary.Line(stringResource(R.string.widget_gone))
+                DataResult.Invalid -> ModuleSummary.Line(stringResource(R.string.widget_unreadable))
+            }
+        }
+    }
 
     companion object {
         /** Has battery impact because color costs more on an OLED screen. */

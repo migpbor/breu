@@ -16,6 +16,12 @@ data class KoreaderBook(
     val progress: BookProgress
 )
 
+/** The current book in one line. [title] is the one of its [KoreaderBook]. */
+data class CurrentSummary(val title: String, val progress: BookProgress)
+
+/** How many books a list of recent ones has, and the [KoreaderBook.title] of the first one. */
+data class RecentSummary(val count: Int, val latestTitle: String)
+
 /** What KOReader saved about the reading of a book, or why there is nothing. */
 sealed interface BookProgress {
     data class Known(
