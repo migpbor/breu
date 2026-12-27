@@ -50,6 +50,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.Layout
@@ -66,8 +67,11 @@ import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.renaming
+import dev.migpbor.breu.isMenuOpen
+import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -128,6 +132,7 @@ class NavigationHostTest {
     private var edits = 0
     private var searches = 0
     private lateinit var view: View
+    private val pageMenu = listOf("Edit page", "Breu settings")
 
     private fun show(layout: Layout = threePages, darkTheme: Boolean = true) {
         this.layout = layout
@@ -417,10 +422,14 @@ class NavigationHostTest {
     }
 
     @Test
-    fun longPressStartsEditing() {
+    fun longPressOpensAMenuThatStartsEditing() {
         show()
         compose.onRoot().performTouchInput { longClick() }
+        assertEquals(pageMenu, compose.menuItems())
+        compose.runOnIdle { assertEquals(0, edits) }
+        compose.chooseInMenu("Edit page")
         compose.runOnIdle { assertEquals(1, edits) }
+        assertFalse(compose.isMenuOpen())
     }
 
     @Test
@@ -428,6 +437,7 @@ class NavigationHostTest {
         pageId = "apps"
         show()
         compose.onNodeWithContentDescription("Page 2 of 3").performTouchInput { longClick() }
+        compose.chooseInMenu("Edit page")
         compose.runOnIdle { assertEquals("apps" to 1, pageId to edits) }
     }
 
@@ -435,6 +445,8 @@ class NavigationHostTest {
     fun longPressOnATabStartsEditingThatPage() {
         show(tabs)
         compose.onNodeWithText("Apps").performTouchInput { longClick() }
+        compose.runOnIdle { assertEquals("The page stays", null to 0, pageId to edits) }
+        compose.chooseInMenu("Edit page")
         compose.runOnIdle { assertEquals("apps" to 1, pageId to edits) }
     }
 
@@ -443,6 +455,7 @@ class NavigationHostTest {
     fun longPressOnTheMarginOfASinglePageStartsEditing() {
         showModules(ModuleIds.APP_LIST)
         compose.onRoot().performTouchInput { longClick(centerLeft + Offset(4f, 0f)) }
+        compose.chooseInMenu("Edit page")
         compose.runOnIdle { assertEquals(1, edits) }
     }
 

@@ -14,11 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.core.view.isVisible
 import kotlin.math.abs
 
@@ -67,7 +69,8 @@ private fun View.scrolls(direction: Int, x: Float, y: Float): Boolean = when {
 @Composable
 internal fun Modifier.widgetGestures(frame: () -> WidgetFrame?, onLongPress: () -> Unit): Modifier {
     val currentLongPress by rememberUpdatedState(onLongPress)
-    return pointerInput(Unit) {
+    val haptics = LocalHapticFeedback.current
+    return pointerInput(haptics) {
         // The first pass, because the widget takes a touch as soon as it gets it.
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -87,6 +90,7 @@ internal fun Modifier.widgetGestures(frame: () -> WidgetFrame?, onLongPress: () 
                     }
                 }
             } catch (_: PointerEventTimeoutCancellationException) {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 currentLongPress()
                 // Lifting the finger must not count as a tap.
                 consumeUntilUp(PointerEventPass.Initial)

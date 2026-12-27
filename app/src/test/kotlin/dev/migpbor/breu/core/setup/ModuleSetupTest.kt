@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.MainActivity
+import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.adding
@@ -105,6 +106,7 @@ class ModuleSetupTest {
     private fun edit(page: String) {
         // The free space at the bottom of the page.
         compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.8f)) }
+        compose.chooseInMenu("Edit page")
         waitForText("Edit: $page")
     }
 

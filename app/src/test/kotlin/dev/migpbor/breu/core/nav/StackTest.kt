@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
@@ -220,6 +221,7 @@ class StackTest {
         compose.onNodeWithText("09:41").performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
         compose.runOnIdle { assertEquals(1 to 0, searches to edits) }
         compose.onNodeWithText("09:41").performTouchInput { longClick() }
+        compose.chooseInMenu("Edit page")
         compose.runOnIdle { assertEquals(1 to 1, searches to edits) }
         assertEquals("clock", visible())
     }

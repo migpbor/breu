@@ -121,7 +121,7 @@ internal fun TabBar(
                         }
                         .combinedClickable(
                             role = Role.Tab,
-                            onLongClickLabel = stringResource(R.string.edit_page),
+                            onLongClickLabel = stringResource(R.string.open_menu),
                             onLongClick = { onLongPress(index) },
                             onClick = { onSelect(index) }
                         )

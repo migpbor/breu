@@ -32,6 +32,7 @@ import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.module.showing
 import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.core.nav.PressMenuHost
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
 import dev.migpbor.breu.modules.apps.AppStyle
@@ -149,43 +150,48 @@ class MainActivity : ComponentActivity() {
                     onChange = ::change,
                     onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
                     onSetUp = ::startSetup,
-                    onOpenSettings = {
-                        saveFailures = 0
-                        home.openSettings()
-                    },
-                    onClose = home::close
+                    onOpenSettings = ::openSettings,
+                    onClose = home::close,
+                    openModuleId = home.editedModuleId
                 )
             }
 
             home.searchOpen -> {
                 SearchBackHandler()
-                search.Screen(style = AppStyle.chosenIn(layout), onClose = ::closeSearch)
+                PressMenuHost(onOpenSettings = ::openSettings) {
+                    search.Screen(
+                        style = AppStyle.chosenIn(layout),
+                        onClose = ::closeSearch,
+                        onOpenSettings = ::openSettings
+                    )
+                }
             }
 
             else -> {
                 if (home.indexOpen) BackHandler(onBack = home::close)
-                index.Around(
-                    edge = layout.index,
-                    navigation = layout.navigation,
-                    style = AppStyle.chosenIn(layout),
-                    open = home.indexOpen,
-                    onOpen = home::openIndex
-                ) { strip ->
-                    states.SaveableStateProvider(PAGES_KEY) {
-                        NavigationHost(
-                            layout = layout,
-                            registry = modules,
-                            pageId = home.pageId,
-                            onPageChange = { home.pageId = it },
-                            onEdit = {
-                                saveFailures = 0
-                                home.edit(layout.pages.getOrNull(layout.indexOfPage(home.pageId))?.id)
-                            },
-                            onSetUp = ::startSetup,
-                            onSearch = home::openSearch,
-                            strip = strip,
-                            onShow = { id -> change({ it.showing(id) }) }
-                        )
+                PressMenuHost(onOpenSettings = ::openSettings) {
+                    index.Around(
+                        edge = layout.index,
+                        navigation = layout.navigation,
+                        style = AppStyle.chosenIn(layout),
+                        open = home.indexOpen,
+                        onOpen = home::openIndex
+                    ) { strip ->
+                        states.SaveableStateProvider(PAGES_KEY) {
+                            NavigationHost(
+                                layout = layout,
+                                registry = modules,
+                                pageId = home.pageId,
+                                onPageChange = { home.pageId = it },
+                                onEdit = { edit(layout) },
+                                onSetUp = ::startSetup,
+                                onSearch = home::openSearch,
+                                strip = strip,
+                                onShow = { id -> change({ it.showing(id) }) },
+                                onConfigure = { id -> edit(layout, moduleId = id) },
+                                onOpenSettings = ::openSettings
+                            )
+                        }
                     }
                 }
             }
@@ -270,6 +276,17 @@ class MainActivity : ComponentActivity() {
     /** Does nothing if the user has already left edit mode. */
     private suspend fun startSetupOfNew(placed: PlacedModule) {
         if (placed.module.setup?.startsWhenAdded() == true && home.editing) startSetup(placed.instance)
+    }
+
+    private fun edit(layout: Layout, moduleId: String? = null) {
+        saveFailures = 0
+        home.edit(layout.pages.getOrNull(layout.indexOfPage(home.pageId))?.id, moduleId)
+    }
+
+    private fun openSettings() {
+        saveFailures = 0
+        closeSearch()
+        home.openSettings()
     }
 
     private fun closeSearch() {

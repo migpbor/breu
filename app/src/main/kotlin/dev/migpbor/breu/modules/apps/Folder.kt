@@ -4,11 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
@@ -21,8 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -38,6 +34,8 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.followsPress
+import dev.migpbor.breu.core.module.popupArea
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
@@ -104,16 +102,7 @@ private fun FolderIcon(name: String, named: Boolean) = Box(contentAlignment = Al
 @Composable
 internal fun OpenFolder(name: String, onEdit: () -> Unit, onClose: () -> Unit, content: @Composable () -> Unit) {
     val density = LocalDensity.current
-    val screen = LocalWindowInfo.current.containerSize
-    val insets = WindowInsets.safeDrawing
-    val direction = LocalLayoutDirection.current
-    val margin = with(density) { Spacing.medium.roundToPx() }
-    val area = IntRect(
-        left = insets.getLeft(density, direction) + margin,
-        top = insets.getTop(density) + margin,
-        right = screen.width - insets.getRight(density, direction) - margin,
-        bottom = screen.height - insets.getBottom(density) - margin
-    )
+    val area = popupArea()
     val position = remember(area) { InsideOf(area) }
     Popup(
         popupPositionProvider = position,
@@ -123,7 +112,7 @@ internal fun OpenFolder(name: String, onEdit: () -> Unit, onClose: () -> Unit, c
     ) {
         val (width, height) = with(density) { area.width.toDp() to area.height.toDp() }
         Surface(
-            modifier = Modifier.width(width).heightIn(max = height).semantics { paneTitle = name },
+            modifier = Modifier.width(width).heightIn(max = height).followsPress().semantics { paneTitle = name },
             color = MaterialTheme.colorScheme.background,
             border = BorderStroke(Spacing.line, MaterialTheme.colorScheme.outline)
         ) {

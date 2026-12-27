@@ -57,6 +57,8 @@ import dev.migpbor.breu.data.apps.updateApp
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.widgets.WidgetSource
+import dev.migpbor.breu.isMenuOpen
+import dev.migpbor.breu.pressBackOnMenu
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.File
@@ -351,7 +353,17 @@ class AppModulesTest {
     private val pageWithFavorites = arrayOf("favorites", ModuleIds.APP_LIST)
 
     /** Long-presses [label] in the app list, which is always the last place it shows. */
-    private fun longPress(label: String) = compose.onAllNodesWithText(label).onLast().performTouchInput { longClick() }
+    private fun longPress(label: String) {
+        compose.onAllNodesWithText(label).onLast().performTouchInput { longClick() }
+        closeMenu()
+    }
+
+    /** The menu opens as well as the app is pinned or unpinned. */
+    private fun closeMenu() {
+        assertTrue(compose.isMenuOpen())
+        compose.pressBackOnMenu()
+        assertFalse(compose.isMenuOpen())
+    }
 
     private fun waitForCount(label: String, count: Int) = compose.waitUntil(timeoutMillis = 5_000) {
         compose.onAllNodesWithText(label).fetchSemanticsNodes().size == count
@@ -519,6 +531,7 @@ class AppModulesTest {
 
         // The line moves to the list that was pressed last.
         compose.onAllNodesWithText("Notas").onFirst().performTouchInput { longClick() }
+        closeMenu()
         compose.waitUntil(timeoutMillis = 5_000) { top(SAVE_FAILED) < top("Notas") }
         waitForCount(SAVE_FAILED, 1)
         waitForCount("Notas", 2)
@@ -564,6 +577,7 @@ class AppModulesTest {
         waitForCount("Agenda", 1)
 
         compose.onAllNodesWithText("Banco").onFirst().performTouchInput { longClick() }
+        closeMenu()
         waitForCount("Banco", 1)
         compose.onNodeWithText("Touch and hold an app to pin it here.").assertIsDisplayed()
         assertNull(shadowOf(context).nextStartedActivity)

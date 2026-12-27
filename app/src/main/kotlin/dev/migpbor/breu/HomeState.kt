@@ -24,9 +24,9 @@ class HomeState {
     var editing by mutableStateOf(false)
         private set
 
-    /** Also ends edit mode, so that leaving the settings goes back to the page. */
+    /** Over the page. Also ends edit mode and the search, so that leaving the settings goes back to the page. */
     fun openSettings() {
-        editing = false
+        close()
         settingsOpen = true
     }
 
@@ -42,9 +42,14 @@ class HomeState {
         indexOpen = true
     }
 
+    /** The module whose settings edit mode starts on, or null when it starts on the page. */
+    var editedModuleId by mutableStateOf<String?>(null)
+        private set
+
     /** Keeps the page by its id, so that it stays open when the user puts another one first. */
-    fun edit(pageId: String?) {
+    fun edit(pageId: String?, moduleId: String? = null) {
         this.pageId = pageId
+        editedModuleId = moduleId
         editing = true
     }
 

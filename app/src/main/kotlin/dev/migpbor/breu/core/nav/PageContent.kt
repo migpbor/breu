@@ -33,12 +33,14 @@ import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.IndexEdge
+import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.core.module.lines
 import dev.migpbor.breu.core.module.rows
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -51,6 +53,7 @@ import kotlin.math.roundToInt
  *
  * @param spaceBelow how much of the window, without the system bars, is below this in pixels. The keyboard covers that
  * first.
+ * @param menuOf the menu of a long press on a module.
  */
 @Composable
 internal fun PageContent(
@@ -59,6 +62,7 @@ internal fun PageContent(
     spaceBelow: () -> Int,
     stacks: Stacks,
     onSetUp: (ModuleInstance) -> Unit,
+    menuOf: (ModuleInstance) -> PressMenu,
     modifier: Modifier = Modifier
 ) {
     if (cells.isEmpty()) {
@@ -91,6 +95,7 @@ internal fun PageContent(
                         Modifier
                             .then(CellId(cell.id))
                             .clipToBounds()
+                            .opensMenu { menuOf(stacks.shownIn(cell).instance) }
                             .onFocusChanged {
                                 if (it.hasFocus) {
                                     focused = cell.id
@@ -100,7 +105,11 @@ internal fun PageContent(
                             }
                     ) {
                         val content = @Composable { (instance, module): PlacedModule ->
-                            CompositionLocalProvider(LocalStartSetup provides { onSetUp(instance) }) {
+                            CompositionLocalProvider(
+                                LocalStartSetup provides { onSetUp(instance) },
+                                // Always the same one, because a new one would draw the whole module again.
+                                LocalPressMenu provides remember(menuOf, instance.id) { menuOf(instance) }
+                            ) {
                                 module.Content(instance.settings, Modifier.fillMaxWidth())
                             }
                         }

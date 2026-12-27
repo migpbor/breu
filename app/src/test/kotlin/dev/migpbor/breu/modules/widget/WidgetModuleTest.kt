@@ -39,6 +39,7 @@ import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.MainActivity
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.LayoutEditor
@@ -51,6 +52,8 @@ import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.module.configuring
 import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.data.widgets.WidgetSource
+import dev.migpbor.breu.isMenuOpen
+import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.screenImage
 import java.io.File
 import kotlin.math.roundToInt
@@ -267,6 +270,7 @@ class WidgetModuleTest {
 
     private fun openResize() {
         compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.9f)) }
+        compose.chooseInMenu("Edit page")
         compose.onNodeWithText("Resize modules").performClick()
         waitUntil("Both widgets are drawn") { shownTexts() == listOf("Inbox", "Forecast") }
     }
@@ -371,6 +375,7 @@ class WidgetModuleTest {
     fun theSettingsSurviveARestartAndBelongToOneSlot() {
         addBoth()
         compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.8f)) }
+        compose.chooseInMenu("Edit page")
         compose.onAllNodesWithText("Widget")[0].performClick()
         compose.onNodeWithText("Show in color").assertIsOff()
         compose.onNodeWithText("Live widgets can use more battery.").assertIsDisplayed()
@@ -488,6 +493,7 @@ class WidgetModuleTest {
 
     private fun openSettingsOf(slot: Int) {
         compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.9f)) }
+        compose.chooseInMenu("Edit page")
         compose.onAllNodesWithText("Widget")[slot].performClick()
         compose.waitForIdle()
     }
@@ -518,12 +524,49 @@ class WidgetModuleTest {
     private fun isEditing() = compose.onAllNodesWithText("Edit: ", substring = true).fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    fun aLongPressOnAWidgetOpensEditModeAndIsNoTap() {
+    fun aLongPressOnAWidgetOpensTheMenuAndIsNoTap() {
         addBoth()
         val center = centerOf("Inbox")
         compose.onRoot().performTouchInput { longClick(center) }
-        waitUntil("Edit mode is open") { isEditing() }
+        assertEquals(listOf("Edit page", "Settings of this module", "Breu settings"), compose.menuItems())
+        assertFalse(isEditing())
         shadowOf(Looper.getMainLooper()).idle()
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun theSettingsOpenFromAWidgetAndSoDoItsOwn() {
+        addBoth()
+        val center = centerOf("Forecast")
+        compose.onRoot().performTouchInput { longClick(center) }
+        compose.chooseInMenu("Breu settings")
+        compose.onNodeWithText("Navigation").assertIsDisplayed()
+        pressBack()
+        waitUntil("The page is back") { shownTexts() == listOf("Inbox", "Forecast") }
+
+        compose.onRoot().performTouchInput { longClick(center) }
+        compose.chooseInMenu("Settings of this module")
+        compose.onNodeWithText("Show in color").performClick()
+        waitUntil("It is saved") { settingsOf("b")[WidgetModule.color] }
+        assertFalse(settingsOf("a")[WidgetModule.color])
+        pressBack()
+        waitUntil("The page is back") { shownTexts() == listOf("Inbox", "Forecast") }
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun aLongPressOnAWidgetThatThenMovesKeepsThePage() {
+        addBoth()
+        val center = centerOf("Inbox")
+        compose.onRoot().performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            move()
+            repeat(10) { moveBy(Offset(-30f, 0f)) }
+            up()
+        }
+        assertTrue(compose.isMenuOpen())
+        assertEquals(listOf("Inbox", "Forecast"), shownTexts())
         assertNull(shadowOf(app).nextStartedActivity)
     }
 
@@ -574,7 +617,7 @@ class WidgetModuleTest {
         waitUntil("The page is back") { "Forecast" in shownTexts() }
         val back = centerOf(compose.activity.window.decorView.find<ListView>())
         compose.onRoot().performTouchInput { longClick(back) }
-        waitUntil("Edit mode is open") { isEditing() }
+        waitUntil("The menu is open") { compose.isMenuOpen() }
     }
 
     @Test
@@ -732,6 +775,7 @@ class WidgetModuleTest {
 
         setColor("b")
         compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.8f)) }
+        compose.chooseInMenu("Edit page")
         compose.onAllNodesWithText("Widget")[1].performClick()
         compose.captureScreen("widget_settings_$name")
     }

@@ -38,6 +38,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.MainActivity
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -350,6 +351,7 @@ class FavoriteFoldersTest {
         waitFor(hasText("Vazia"))
         // Free space below the module.
         compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.8f)) }
+        compose.chooseInMenu("Edit page")
         tap("Favorites")
         waitFor(hasText("Organize favorites"))
         compose.onNodeWithText("Organize favorites").performScrollTo().performClick()

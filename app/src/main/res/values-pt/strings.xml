@@ -131,7 +131,10 @@
     <string name="edit_empty_page">Nenhum módulo nesta página ainda.</string>
     <string name="done">Concluir</string>
     <string name="add_module">Adicionar módulo</string>
-    <string name="launcher_settings">Configurações do launcher</string>
+    <string name="launcher_settings">Configurações do Breu</string>
+    <string name="settings_of_module">Configurações deste módulo</string>
+    <string name="menu">Menu</string>
+    <string name="open_menu">Abrir menu</string>
     <string name="pages">Páginas</string>
     <string name="new_page">Nova página</string>
     <string name="pages_hint">Toque em uma página para renomear. O botão Início abre a primeira.</string>

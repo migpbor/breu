@@ -13,6 +13,7 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.hasSettings
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.settings.Option
 import dev.migpbor.breu.ui.settings.Toggle
@@ -46,7 +47,7 @@ internal fun ModuleSettingsForm(
         modifier = Modifier.semantics { heading() }
     )
     module.batteryNote?.let { Note(stringResource(it)) }
-    if (module.settings.isEmpty() && module.setup == null) Note(stringResource(R.string.no_module_settings))
+    if (!module.hasSettings) Note(stringResource(R.string.no_module_settings))
     module.settings.forEach { setting ->
         Column {
             when (setting) {

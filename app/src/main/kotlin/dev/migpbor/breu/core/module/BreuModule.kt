@@ -69,3 +69,7 @@ interface BreuModule {
     @Composable
     fun Content(settings: ModuleSettings, modifier: Modifier)
 }
+
+/** Whether the user can change more than the size and the place of the module. */
+internal val BreuModule.hasSettings: Boolean
+    get() = settings.isNotEmpty() || setup != null

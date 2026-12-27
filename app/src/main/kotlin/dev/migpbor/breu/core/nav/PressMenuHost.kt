@@ -1,0 +1,190 @@
+package dev.migpbor.breu.core.nav
+
+import android.view.View
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.LocalPressMenu
+import dev.migpbor.breu.core.module.Press
+import dev.migpbor.breu.core.module.PressMenu
+import dev.migpbor.breu.core.module.followsPress
+import dev.migpbor.breu.core.module.popupArea
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.Spacing
+
+internal class MenuItem(@StringRes val label: Int, val onClick: () -> Unit)
+
+/** @param finger where the press was on the screen, or null when there was none. */
+internal class OpenMenu(val finger: Offset?, val items: List<MenuItem>)
+
+/** The menus of one screen, of which at most one is open. Each one ends with the settings of Breu. */
+internal class PressMenus(private val onOpenSettings: () -> Unit) {
+    private val press = Press()
+    var open by mutableStateOf<OpenMenu?>(null)
+        private set
+
+    /** A menu with [items] above the settings of Breu. */
+    fun menu(items: () -> List<MenuItem> = { emptyList() }) = PressMenu(press) {
+        open = OpenMenu(press.place, items() + MenuItem(R.string.launcher_settings, onOpenSettings))
+    }
+
+    fun close() {
+        open = null
+    }
+}
+
+/**
+ * Draws [content] and, over it, the menu that a long press opens. Unless the content provides another one, the menu has
+ * only the settings of Breu. A tap outside, Back, Home, or anything else that covers Breu closes it.
+ */
+@Composable
+internal fun PressMenuHost(onOpenSettings: () -> Unit, content: @Composable (PressMenus) -> Unit) {
+    val currentOnOpenSettings by rememberUpdatedState(onOpenSettings)
+    val menus = remember { PressMenus { currentOnOpenSettings() } }
+    val onlySettings = remember(menus) { menus.menu() }
+    // Home pauses the launcher before it brings it back.
+    LifecycleResumeEffect(menus) {
+        onPauseOrDispose { menus.close() }
+    }
+    CompositionLocalProvider(LocalPressMenu provides onlySettings) {
+        Box(Modifier.fillMaxSize().followsPress()) {
+            content(menus)
+            menus.open?.let { OpenMenuWindow(it, menus::close) }
+        }
+    }
+}
+
+/** A long press that nothing inside took opens [menu]. */
+@Composable
+internal fun Modifier.opensMenu(menu: () -> PressMenu): Modifier {
+    val currentMenu by rememberUpdatedState(menu)
+    val haptics = LocalHapticFeedback.current
+    val label = stringResource(R.string.open_menu)
+    return pointerInput(haptics) {
+        detectTapGestures(
+            onLongPress = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                currentMenu().open()
+            }
+        )
+    }.semantics {
+        onLongClick(label) {
+            currentMenu().open()
+            true
+        }
+    }
+}
+
+@Composable
+private fun OpenMenuWindow(menu: OpenMenu, onClose: () -> Unit) {
+    val area = popupArea()
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val position = remember(menu, area, density, view) {
+        val finger = menu.finger?.let { it.round() - view.windowOnScreen() } ?: area.center
+        NearFinger(finger, area, gap = with(density) { Spacing.large.roundToPx() })
+    }
+    val title = stringResource(R.string.menu)
+    Popup(
+        popupPositionProvider = position,
+        onDismissRequest = onClose,
+        // Focus brings Back here and keeps the taps outside from reaching the page. The position is already inside.
+        properties = PopupProperties(focusable = true, clippingEnabled = false)
+    ) {
+        val (width, height) = with(density) { area.width.toDp() to area.height.toDp() }
+        Surface(
+            modifier = Modifier.sizeIn(maxWidth = width, maxHeight = height).semantics { paneTitle = title },
+            color = MaterialTheme.colorScheme.background,
+            border = BorderStroke(Spacing.line, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(Modifier.width(IntrinsicSize.Max).verticalScroll(rememberScrollState())) {
+                menu.items.forEach { item ->
+                    Text(
+                        text = stringResource(item.label),
+                        style = BreuTheme.typography.body,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) {
+                                    onClose()
+                                    item.onClick()
+                                }
+                                .minimumInteractiveComponentSize()
+                                .padding(horizontal = Spacing.medium, vertical = Spacing.small)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Where the window of this view starts on the screen, which is not at the corner when two apps share it. */
+private fun View.windowOnScreen(): IntOffset {
+    val onScreen = IntArray(2).also(::getLocationOnScreen)
+    val inWindow = IntArray(2).also(::getLocationInWindow)
+    return IntOffset(onScreen[0] - inWindow[0], onScreen[1] - inWindow[1])
+}
+
+/** Above the finger, where the hand does not cover it, or below when there is no room. Always whole inside [area]. */
+internal data class NearFinger(private val finger: IntOffset, private val area: IntRect, private val gap: Int) :
+    PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val above = finger.y - gap - popupContentSize.height
+        val y = if (above >= area.top) above else finger.y + gap
+        return IntOffset(
+            x = (finger.x - popupContentSize.width / 2).inside(area.left, area.right - popupContentSize.width),
+            y = y.inside(area.top, area.bottom - popupContentSize.height)
+        )
+    }
+
+    private fun Int.inside(first: Int, last: Int) = coerceAtMost(last).coerceAtLeast(first)
+}
