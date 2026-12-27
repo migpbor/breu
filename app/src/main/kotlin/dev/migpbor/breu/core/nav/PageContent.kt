@@ -67,7 +67,7 @@ internal fun PageContent(
     modifier: Modifier = Modifier
 ) {
     if (cells.isEmpty()) {
-        Box(modifier = modifier.padding(Spacing.large), contentAlignment = Alignment.Center) {
+        Box(modifier = modifier.padding(BreuTheme.spacing.large), contentAlignment = Alignment.Center) {
             Text(
                 text = stringResource(R.string.empty_page),
                 style = BreuTheme.typography.bodySmall,
@@ -77,6 +77,7 @@ internal fun PageContent(
         }
         return
     }
+    val gap = BreuTheme.spacing.medium
     var focused by remember { mutableStateOf<String?>(null) }
     val keyboard = WindowInsets.ime
     val systemBars = WindowInsets.systemBars
@@ -88,7 +89,7 @@ internal fun PageContent(
         )
     }
     Layout(
-        modifier = modifier.padding(horizontal = Spacing.medium).clipToBounds(),
+        modifier = modifier.padding(horizontal = BreuTheme.spacing.medium).clipToBounds(),
         content = {
             cells.forEach { cell ->
                 key(cell.id) {
@@ -126,7 +127,7 @@ internal fun PageContent(
     ) { measurables, constraints ->
         val covered = keyboard.getBottom(this) - systemBars.getBottom(this) - spaceBelow()
         val visible = constraints.maxHeight - covered.coerceIn(0, constraints.maxHeight)
-        val grid = Grid(constraints.maxWidth, constraints.maxHeight, rows, gap = PageGap.roundToPx())
+        val grid = Grid(constraints.maxWidth, constraints.maxHeight, rows, gap = gap.roundToPx())
         val placed = grid.measure(lines, measurables)
         val bottomOfFocused = placed.filter { it.id == focused }.maxOfOrNull { it.top + it.placeable.height } ?: 0
         // Only the field being typed in moves out from under the keyboard.
@@ -185,12 +186,13 @@ private fun Grid.measure(lines: List<GridLine>, measurables: List<Measurable>): 
 internal fun savedGrid(width: Dp, height: Dp, navigation: NavigationStyle?, index: IndexEdge): Grid {
     val strip = indexStrip(index)
     val bar = if (navigation == null) 0.dp else barHeight(navigation)
+    val spacing = BreuTheme.spacing
     return with(LocalDensity.current) {
         Grid(
-            width = (width - strip.left - strip.right - Spacing.medium * 2).roundToPx(),
+            width = (width - strip.left - strip.right - spacing.medium * 2).roundToPx(),
             height = (height - bar).roundToPx(),
             rows = PAGE_ROWS,
-            gap = PageGap.roundToPx()
+            gap = spacing.medium.roundToPx()
         )
     }
 }
@@ -199,14 +201,12 @@ internal fun savedGrid(width: Dp, height: Dp, navigation: NavigationStyle?, inde
  * How many rows a page can have in [height] and still show readable content in each: fewer than [PAGE_ROWS] with large
  * text or on a small screen.
  */
-internal fun Density.readableRows(height: Dp): Int =
-    ((height + PageGap) / (PageGap + ReadableRow * textScale())).toInt().coerceIn(1, PAGE_ROWS)
+internal fun Density.readableRows(height: Dp, spacing: Spacing): Int =
+    ((height + spacing.medium) / (spacing.medium + ReadableRow * textScale())).toInt().coerceIn(1, PAGE_ROWS)
 
 /** Whether two modules can share the [width] of the screen. With very large text, each one takes a line of its own. */
-internal fun Density.halvesAreReadable(width: Dp): Boolean =
-    (width - Spacing.medium * 2 - PageGap) / 2 >= ReadableHalf * textScale()
-
-private val PageGap = Spacing.medium
+internal fun Density.halvesAreReadable(width: Dp, spacing: Spacing): Boolean =
+    (width - spacing.medium * 3) / 2 >= ReadableHalf * textScale()
 
 /** One line that can be touched. Every minimum size in the modules counts on rows of at least this height. */
 private val ReadableRow = 50.dp

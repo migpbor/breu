@@ -28,7 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.PlacedModule
-import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
  * The stacks on screen: which module of each one is visible, and which one the finger is on.
@@ -102,13 +102,14 @@ internal fun Stack(cell: GridCell, stacks: Stacks, content: @Composable (PlacedM
 /** They fit in the space that every module leaves empty at its top, so they cover nothing. */
 @Composable
 internal fun StackMarks(count: Int, current: Int, modifier: Modifier = Modifier) = Row(
-    modifier = modifier.fillMaxWidth().height(Spacing.small),
-    horizontalArrangement = Arrangement.spacedBy(Spacing.extraSmall, Alignment.CenterHorizontally),
+    modifier = modifier.fillMaxWidth().height(BreuTheme.spacing.small),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall, Alignment.CenterHorizontally),
     verticalAlignment = Alignment.CenterVertically
 ) {
     val colors = MaterialTheme.colorScheme
     repeat(count) { index ->
-        Dot(size = Spacing.extraSmall, color = if (index == current) colors.onBackground else colors.outlineVariant)
+        val color = if (index == current) colors.onBackground else colors.outlineVariant
+        Dot(size = BreuTheme.spacing.extraSmall, color = color)
     }
 }
 

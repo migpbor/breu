@@ -25,8 +25,7 @@ import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.module.fitted
-import dev.migpbor.breu.ui.theme.DarkColors
-import dev.migpbor.breu.ui.theme.LightColors
+import dev.migpbor.breu.ui.theme.DefaultTheme
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -72,7 +71,7 @@ class WindowThemeTest {
 
     private fun assertWindowIs(theme: ThemeStyle, activity: Activity) {
         val light = theme == ThemeStyle.Light
-        assertEquals((if (light) LightColors else DarkColors).background.toArgb(), activity.background())
+        assertEquals((if (light) DefaultTheme.paper else DefaultTheme.dark).background.toArgb(), activity.background())
         val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
         assertEquals("Dark status bar icons", light, bars.isAppearanceLightStatusBars)
         assertEquals("Dark navigation bar icons", light, bars.isAppearanceLightNavigationBars)
@@ -120,7 +119,7 @@ class WindowThemeTest {
             compose.waitForIdle()
         }
         assertTrue("Nothing was drawn, so this test proves nothing", drawn.isNotEmpty())
-        assertEquals(setOf(LightColors.background.toArgb()), drawn.toSet())
+        assertEquals(setOf(DefaultTheme.paper.background.toArgb()), drawn.toSet())
     }
 
     private fun Activity.background() = (window.decorView.background as ColorDrawable).color

@@ -62,7 +62,6 @@ import dev.migpbor.breu.data.apps.OTHER_INITIALS
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
-import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.textScale
 import kotlinx.coroutines.Job
 
@@ -183,15 +182,15 @@ internal fun FavoriteColumns(
     row: @Composable (Favorite, named: Boolean, Modifier) -> Unit
 ) = BoxWithConstraints {
     val nameWidth = NameWidth * LocalDensity.current.textScale()
-    val twoColumns = (maxWidth - Spacing.medium) / 2 >= nameWidth
-    val named = !canHideNames || twoColumns || maxHeight >= RowHeight * 3
+    val twoColumns = (maxWidth - BreuTheme.spacing.medium) / 2 >= nameWidth
+    val named = !canHideNames || twoColumns || maxHeight >= rowHeight * 3
     val columns = when {
         !named -> (maxWidth / LocalMinimumInteractiveComponentSize.current).toInt().coerceAtLeast(1)
         twoColumns -> 2
         else -> 1
     }
     WholeItems(favorites.chunked(columns), key = { it.first().key }) { line ->
-        Row(horizontalArrangement = Arrangement.spacedBy(if (named) Spacing.medium else 0.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (named) BreuTheme.spacing.medium else 0.dp)) {
             line.forEach { row(it, named, Modifier.weight(1f)) }
             repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
         }
@@ -211,7 +210,7 @@ private fun InitialHeading(initial: String) {
                 .semantics {
                     heading()
                     contentDescription = spoken
-                }.padding(top = Spacing.medium, bottom = Spacing.extraSmall)
+                }.padding(top = BreuTheme.spacing.medium, bottom = BreuTheme.spacing.extraSmall)
     )
 }
 
@@ -220,7 +219,7 @@ internal fun QuietLine(text: String, modifier: Modifier = Modifier) = Text(
     text = text,
     style = BreuTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = modifier.padding(vertical = Spacing.small)
+    modifier = modifier.padding(vertical = BreuTheme.spacing.small)
 )
 
 @Composable
@@ -278,8 +277,8 @@ internal fun ListRow(
             )
             .then(if (named) Modifier else Modifier.semantics { contentDescription = name })
             .minimumInteractiveComponentSize()
-            .padding(vertical = Spacing.small),
-    horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
+            .padding(vertical = BreuTheme.spacing.small),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
     verticalAlignment = Alignment.CenterVertically
 ) {
     start()
@@ -310,7 +309,7 @@ private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
     val icon by produceState(initialValue = icons.cachedIcon(app), app, icons) {
         value = (icons.icon(app) as? DataResult.Ok)?.value
     }
-    Box(Modifier.size(IconSize)) {
+    Box(Modifier.size(iconSize)) {
         icon?.let {
             Image(
                 bitmap = remember(it) { it.asImageBitmap() },
@@ -335,15 +334,19 @@ private fun AppDot(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
 @Composable
 internal fun Dot(fill: Color) = Box(
     Modifier
-        .size(Spacing.small + Spacing.extraSmall)
+        .size(BreuTheme.spacing.small + BreuTheme.spacing.extraSmall)
         .background(fill, CircleShape)
-        .border(Spacing.line, MaterialTheme.colorScheme.outline, CircleShape)
+        .border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline, CircleShape)
 )
 
-internal val IconSize = Spacing.extraLarge + Spacing.small
+internal val iconSize: Dp
+    @Composable
+    get() = BreuTheme.spacing.extraLarge + BreuTheme.spacing.small
 
 /** A line of the list with an icon. */
-private val RowHeight = IconSize + Spacing.small * 2
+private val rowHeight: Dp
+    @Composable
+    get() = iconSize + BreuTheme.spacing.small * 2
 
 /** An icon and a word beside it, in text of the usual size. */
 private val NameWidth = 100.dp

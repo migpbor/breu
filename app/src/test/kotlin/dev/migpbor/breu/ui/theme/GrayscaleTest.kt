@@ -2,13 +2,14 @@ package dev.migpbor.breu.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GrayscaleTest {
-    private val themes = mapOf("dark" to DarkColors, "light" to LightColors)
+    private val themes = BuiltInThemes
+        .flatMap { listOf("${it.id} dark" to it.dark, "${it.id} paper" to it.paper) }
+        .associate { (name, grays) -> name to grays.toColorScheme() }
 
     @Test
     fun everySlotIsGray() = themes.forEach { (theme, scheme) ->
@@ -20,7 +21,9 @@ class GrayscaleTest {
     }
 
     @Test
-    fun darkBackgroundIsTrueBlack() = assertEquals(Color.Black, DarkColors.background)
+    fun darkBackgroundIsTrueBlack() = BuiltInThemes.forEach {
+        assertEquals(it.id, Color.Black, it.dark.toColorScheme().background)
+    }
 
     @Test
     fun textHasEnoughContrast() = themes.forEach { (theme, scheme) ->
@@ -74,11 +77,6 @@ class GrayscaleTest {
         assertTrue("$theme: $visible", visible >= 3f)
         val different = contrast(scheme.onBackground, scheme.outlineVariant)
         assertTrue("$theme: $different", different >= 3f)
-    }
-
-    private fun contrast(a: Color, b: Color): Float {
-        val (dark, light) = listOf(a.luminance(), b.luminance()).sorted()
-        return (light + 0.05f) / (dark + 0.05f)
     }
 
     /** Read by reflection, so a slot added by a Material update is checked too. */

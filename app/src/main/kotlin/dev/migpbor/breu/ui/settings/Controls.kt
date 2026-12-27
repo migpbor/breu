@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 /**
  * One of several values. Material's radio button animates, so its mark is drawn here.
@@ -74,15 +73,15 @@ private fun MarkedRow(label: String, marked: Boolean, shape: Shape, modifier: Mo
                 .fillMaxWidth()
                 .then(modifier)
                 .minimumInteractiveComponentSize()
-                .padding(vertical = Spacing.small),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
+                .padding(vertical = BreuTheme.spacing.small),
+        horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(Spacing.medium).border(Spacing.line, ink, shape),
+            modifier = Modifier.size(BreuTheme.spacing.medium).border(BreuTheme.spacing.line, ink, shape),
             contentAlignment = Alignment.Center
         ) {
-            if (marked) Box(Modifier.size(Spacing.small).background(ink, shape))
+            if (marked) Box(Modifier.size(BreuTheme.spacing.small).background(ink, shape))
         }
         Column {
             Text(text = label, style = BreuTheme.typography.body)

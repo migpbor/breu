@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -35,6 +33,8 @@ import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.DismissibleNote
 import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.theme.BreuButton
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 @Composable
@@ -63,7 +63,7 @@ internal fun PageEditor(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() }
             )
-            TextButton(onClick = onClose) { Text(stringResource(R.string.done)) }
+            BreuTextButton(onClick = onClose) { Text(stringResource(R.string.done)) }
         }
         Note(stringResource(if (cells.isEmpty()) R.string.edit_empty_page else R.string.edit_hint))
     }
@@ -81,12 +81,12 @@ internal fun PageEditor(
         )
     }
     Column {
-        Button(onClick = onAdd) { Text(stringResource(R.string.add_module)) }
+        BreuButton(onClick = onAdd) { Text(stringResource(R.string.add_module)) }
         if (cells.isNotEmpty()) {
-            TextButton(onClick = onResize) { Text(stringResource(R.string.resize_modules)) }
+            BreuTextButton(onClick = onResize) { Text(stringResource(R.string.resize_modules)) }
         }
-        TextButton(onClick = onOpenPages) { Text(stringResource(R.string.pages)) }
-        TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.launcher_settings)) }
+        BreuTextButton(onClick = onOpenPages) { Text(stringResource(R.string.pages)) }
+        BreuTextButton(onClick = onOpenSettings) { Text(stringResource(R.string.launcher_settings)) }
     }
 }
 
@@ -160,7 +160,11 @@ private fun EditedRow(
         onRemove = onRemove,
         clickLabel = stringResource(R.string.open_module_settings),
         onClick = onOpen,
-        modifier = modifier.background(if (dragged) colors.surfaceContainerHigh else Color.Transparent)
+        modifier =
+            modifier.background(
+                color = if (dragged) colors.surfaceContainerHigh else Color.Transparent,
+                shape = BreuTheme.shapes.other
+            )
     ) {
         Box(
             modifier =

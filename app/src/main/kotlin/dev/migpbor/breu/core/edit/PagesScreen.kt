@@ -2,9 +2,7 @@ package dev.migpbor.breu.core.edit
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -23,6 +21,8 @@ import dev.migpbor.breu.core.module.canDelete
 import dev.migpbor.breu.core.nav.automaticLabel
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.theme.BreuButton
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
@@ -71,7 +71,7 @@ internal fun PageList(
             }
         }
     }
-    Button(onClick = onAdd) { Text(stringResource(R.string.new_page)) }
+    BreuButton(onClick = onAdd) { Text(stringResource(R.string.new_page)) }
 }
 
 /**
@@ -101,8 +101,8 @@ internal fun DeletePageQuestion(
         if (unknownModules > 0) Note(stringResource(R.string.modules_of_later_version, unknownModules))
     }
     Column {
-        Button(onClick = onDelete) { Text(stringResource(R.string.delete_page)) }
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        BreuButton(onClick = onDelete) { Text(stringResource(R.string.delete_page)) }
+        BreuTextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
     }
 }
 
@@ -132,5 +132,5 @@ internal fun Title(text: String, onDone: () -> Unit) = Row(verticalAlignment = A
         style = BreuTheme.typography.pageTitle,
         modifier = Modifier.weight(1f).semantics { heading() }
     )
-    TextButton(onClick = onDone) { Text(stringResource(R.string.done)) }
+    BreuTextButton(onClick = onDone) { Text(stringResource(R.string.done)) }
 }

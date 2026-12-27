@@ -26,7 +26,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 /**
  * One item of a list the user puts in order, with buttons to move and remove it. With large text the buttons go below
@@ -83,7 +82,7 @@ internal fun EditRow(
                             }
                         ).semantics(mergeDescendants = true) { customActions = moves }
                         .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-                        .padding(vertical = Spacing.small),
+                        .padding(vertical = BreuTheme.spacing.small),
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(

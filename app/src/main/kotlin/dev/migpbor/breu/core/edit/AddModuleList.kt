@@ -15,7 +15,6 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 /** Every module that the user can add. The ones already on the page are here too, since a page can hold several of a kind. */
 @Composable
@@ -39,7 +38,7 @@ internal fun ChoiceRow(name: String, note: String, onClick: () -> Unit) = Column
         Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = Spacing.small)
+            .padding(vertical = BreuTheme.spacing.small)
 ) {
     Text(text = name, style = BreuTheme.typography.body)
     Note(note)

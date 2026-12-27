@@ -27,7 +27,6 @@ import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 /** Why a book does not open, in one line. */
 enum class OpenProblem(@param:StringRes val text: Int) {
@@ -54,8 +53,8 @@ internal fun BookOpenScreen(
     onOpenCurrent: (KoreaderBook) -> Unit = {}
 ) = Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
     Column(
-        modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(Spacing.large),
-        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+        modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(BreuTheme.spacing.large),
+        verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)
     ) {
         Text(text = stringResource(R.string.book_open_title), style = BreuTheme.typography.pageTitle)
         if (problem != null) QuietLine(stringResource(problem.text))

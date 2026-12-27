@@ -8,26 +8,36 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 
 /** Text styles by purpose. Literata is for the clock and for book and article titles, Inter for the rest. */
 @Immutable
 data class BreuTypography(
-    val clock: TextStyle =
-        style(R.font.literata, FontWeight.Normal, size = 72.sp, lineHeight = 80.sp)
-            .copy(fontFeatureSettings = "lnum, tnum"),
-    val bookTitle: TextStyle = style(R.font.literata, FontWeight.Medium, size = 28.sp, lineHeight = 36.sp),
-    val articleTitle: TextStyle = style(R.font.literata, FontWeight.Medium, size = 20.sp, lineHeight = 28.sp),
+    val clock: TextStyle,
+    val bookTitle: TextStyle,
+    val articleTitle: TextStyle,
     /** The letter beside the finger in the alphabet index, which must be readable at a glance. */
-    val indexLetter: TextStyle = style(R.font.inter, FontWeight.SemiBold, size = 48.sp, lineHeight = 56.sp),
-    val pageTitle: TextStyle = style(R.font.inter, FontWeight.SemiBold, size = 24.sp, lineHeight = 32.sp),
-    val sectionTitle: TextStyle = style(R.font.inter, FontWeight.SemiBold, size = 18.sp, lineHeight = 24.sp),
-    val body: TextStyle = style(R.font.inter, FontWeight.Normal, size = 16.sp, lineHeight = 24.sp),
-    val bodySmall: TextStyle = style(R.font.inter, FontWeight.Normal, size = 14.sp, lineHeight = 20.sp),
-    val label: TextStyle = style(R.font.inter, FontWeight.Medium, size = 14.sp, lineHeight = 20.sp),
-    val caption: TextStyle = style(R.font.inter, FontWeight.Normal, size = 12.sp, lineHeight = 16.sp)
+    val indexLetter: TextStyle,
+    val pageTitle: TextStyle,
+    val sectionTitle: TextStyle,
+    val body: TextStyle,
+    val bodySmall: TextStyle,
+    val label: TextStyle,
+    val caption: TextStyle
+)
+
+internal fun TypeScale.toTypography() = BreuTypography(
+    clock = clock.style(R.font.literata).copy(fontFeatureSettings = "lnum, tnum"),
+    bookTitle = bookTitle.style(R.font.literata),
+    articleTitle = articleTitle.style(R.font.literata),
+    indexLetter = indexLetter.style(R.font.inter),
+    pageTitle = pageTitle.style(R.font.inter),
+    sectionTitle = sectionTitle.style(R.font.inter),
+    body = body.style(R.font.inter),
+    bodySmall = bodySmall.style(R.font.inter),
+    label = label.style(R.font.inter),
+    caption = caption.style(R.font.inter)
 )
 
 /** Material components pick their own slots, so each slot gets the closest Inter style. */
@@ -51,20 +61,20 @@ internal fun BreuTypography.toMaterial() = Typography(
 
 /** Both files are variable fonts with a weight and an optical size axis, which Android does not set by itself. */
 @OptIn(ExperimentalTextApi::class)
-private fun style(font: Int, weight: FontWeight, size: TextUnit, lineHeight: TextUnit) = TextStyle(
+private fun TypeToken.style(font: Int) = TextStyle(
     fontFamily =
         FontFamily(
             Font(
                 resId = font,
-                weight = weight,
+                weight = FontWeight(weight),
                 variationSettings =
                     FontVariation.Settings(
-                        FontVariation.weight(weight.weight),
-                        FontVariation.Setting("opsz", size.value)
+                        FontVariation.weight(weight),
+                        FontVariation.Setting("opsz", size)
                     )
             )
         ),
-    fontWeight = weight,
-    fontSize = size,
-    lineHeight = lineHeight
+    fontWeight = FontWeight(weight),
+    fontSize = size.sp,
+    lineHeight = lineHeight.sp
 )

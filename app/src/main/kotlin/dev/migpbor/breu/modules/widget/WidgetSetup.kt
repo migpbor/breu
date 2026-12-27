@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,8 +27,8 @@ import dev.migpbor.breu.core.module.SetupSession
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.widgets.Widget
 import dev.migpbor.breu.data.widgets.WidgetSource
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 /** The user picks a widget, lets Breu show it, and goes through its own configuration when it has one. */
 internal class WidgetSetup(private val widgets: WidgetSource) : ModuleSetup {
@@ -40,7 +39,7 @@ internal class WidgetSetup(private val widgets: WidgetSource) : ModuleSetup {
     override fun Content(session: SetupSession, modifier: Modifier) {
         if (session.draft[step] == Step.Chosen.name) {
             // Only seen when the choice could not be saved.
-            TextButton(onClick = session::finish, modifier = modifier) { Text(stringResource(R.string.use_widget)) }
+            BreuTextButton(onClick = session::finish, modifier = modifier) { Text(stringResource(R.string.use_widget)) }
             return
         }
         // Null until the list is read.
@@ -121,7 +120,7 @@ private fun WidgetList(widgets: List<Widget>, onChoose: (Widget) -> Unit, modifi
                 Text(
                     text = ofApp.first().appLabel,
                     style = BreuTheme.typography.sectionTitle,
-                    modifier = Modifier.padding(top = Spacing.medium).semantics { heading() }
+                    modifier = Modifier.padding(top = BreuTheme.spacing.medium).semantics { heading() }
                 )
             }
             items(ofApp, key = { it.provider }) { widget ->
@@ -131,7 +130,7 @@ private fun WidgetList(widgets: List<Widget>, onChoose: (Widget) -> Unit, modifi
                             .fillMaxWidth()
                             .clickable(role = Role.Button) { onChoose(widget) }
                             .minimumInteractiveComponentSize()
-                            .padding(vertical = Spacing.small),
+                            .padding(vertical = BreuTheme.spacing.small),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Text(text = widget.label, style = BreuTheme.typography.body)

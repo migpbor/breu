@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -31,8 +30,8 @@ import dev.migpbor.breu.data.folders.FolderState
 import dev.migpbor.breu.data.folders.FolderUse
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -56,7 +55,7 @@ class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
         val scope = rememberCoroutineScope()
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Spacing.large)
+            verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large)
         ) {
             Section(R.string.koreader_folder, R.string.koreader_folder_hint) {
                 choice.koreader?.let { ChosenFolder(it, FolderUse.Koreader, session) }
@@ -71,7 +70,7 @@ class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
                 PickButton(R.string.add_folder, FolderUse.Books, session)
             }
             if (session.draft[notSaved] != null) FolderLine(stringResource(R.string.save_failed))
-            TextButton(onClick = { scope.launch { save(session, choice) } }, enabled = choice.complete != null) {
+            BreuTextButton(onClick = { scope.launch { save(session, choice) } }, enabled = choice.complete != null) {
                 Text(stringResource(R.string.use_folders))
             }
         }
@@ -92,7 +91,7 @@ class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
             }
             if (onRemove != null) {
                 val description = stringResource(R.string.remove_folder_named, path)
-                TextButton(onClick = onRemove) {
+                BreuTextButton(onClick = onRemove) {
                     Text(
                         text = stringResource(R.string.remove_folder),
                         modifier = Modifier.semantics { contentDescription = description }
@@ -119,7 +118,7 @@ class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
                 else -> FolderLine(stringResource(R.string.folder_problem, folders.nameOf(folder), problem))
             }
         }
-        TextButton(
+        BreuTextButton(
             onClick = {
                 session.draft = session.draft.with(picking, use.name).with(refused, null).with(notSaved, null)
                 session.open(folders.picker(use))

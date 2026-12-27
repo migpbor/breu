@@ -60,7 +60,6 @@ import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.byInitial
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -126,7 +125,7 @@ class AlphabetIndex(
             Modifier
                 .safeArea()
                 .absolutePadding(left = strip.left, right = strip.right)
-                .padding(horizontal = Spacing.medium)
+                .padding(horizontal = BreuTheme.spacing.medium)
         ) {
             when (installed) {
                 null -> Unit
@@ -147,7 +146,7 @@ class AlphabetIndex(
                     groups = groups,
                     // Lets the last letter reach the top too: a heading and an app take at least this much.
                     endSpace = (maxHeight - LocalMinimumInteractiveComponentSize.current * 2).coerceAtLeast(
-                        Spacing.large
+                        BreuTheme.spacing.large
                     )
                 )
             }
@@ -173,7 +172,8 @@ private fun Letters(
     var touched by remember { mutableStateOf<String?>(null) }
     var fingerY by remember { mutableFloatStateOf(0f) }
     val right = strip.edge == IndexEdge.Right
-    val spacing = minOf(maxHeight / initials.size, LetterSpacing)
+    // A few letters stay together instead of spreading over the whole edge.
+    val spacing = minOf(maxHeight / initials.size, BreuTheme.spacing.large)
     val height = spacing * initials.size
     val name = stringResource(R.string.alphabet_index)
     val open = stringResource(R.string.open_all_apps)
@@ -182,7 +182,7 @@ private fun Letters(
             Modifier
                 .align(if (right) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft)
                 .fromEdge(strip.fromEdge, right)
-                .size(IndexStrip.Width, height)
+                .size(strip.width, height)
                 .clearAndSetSemantics {
                     contentDescription = name
                     role = Role.Button
@@ -218,19 +218,20 @@ private fun Letters(
         LetterColumn(initials, spacing)
     }
     touched?.let { letter ->
-        val size = with(LocalDensity.current) { BreuTheme.typography.indexLetter.lineHeight.toDp() } + Spacing.medium
+        val size =
+            with(LocalDensity.current) { BreuTheme.typography.indexLetter.lineHeight.toDp() } + BreuTheme.spacing.medium
         val top = (maxHeight - height) / 2
-        val lowest = (maxHeight - size).coerceAtLeast(Spacing.line)
+        val lowest = (maxHeight - size).coerceAtLeast(BreuTheme.spacing.line)
         Box(
             modifier =
                 Modifier
                     .align(if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft)
-                    .fromEdge(strip.fromEdge + IndexStrip.Width + Spacing.large, right)
+                    .fromEdge(strip.fromEdge + strip.width + BreuTheme.spacing.large, right)
                     .offset {
                         val y = top.toPx() + fingerY - size.toPx() / 2
                         IntOffset(0, y.coerceIn(0f, lowest.toPx()).roundToInt())
                     }.size(size)
-                    .background(MaterialTheme.colorScheme.onBackground)
+                    .background(MaterialTheme.colorScheme.onBackground, BreuTheme.shapes.other)
                     .clearAndSetSemantics {
                         contentDescription = letter
                         testTag = "letter beside the finger"
@@ -270,6 +271,3 @@ private fun Modifier.safeArea() = windowInsetsPadding(WindowInsets.systemBars.un
 
 private fun Modifier.fromEdge(distance: Dp, right: Boolean) =
     if (right) absolutePadding(right = distance) else absolutePadding(left = distance)
-
-/** A few letters stay together instead of spreading over the whole edge. */
-private val LetterSpacing = Spacing.large

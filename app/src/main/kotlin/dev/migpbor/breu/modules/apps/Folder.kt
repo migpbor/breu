@@ -13,7 +13,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,8 +36,8 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.followsPress
 import dev.migpbor.breu.core.module.popupArea
 import dev.migpbor.breu.data.apps.Favorite
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 /** The name the user gave it, or the automatic one. */
 internal val Favorite.Folder.label: String
@@ -79,7 +78,7 @@ private fun FolderIcon(name: String, named: Boolean) = Box(contentAlignment = Al
         painter = painterResource(R.drawable.ic_folder),
         contentDescription = stringResource(R.string.folder),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(IconSize)
+        modifier = Modifier.size(iconSize)
     )
     if (!named) {
         val initial = name.trim().let { it.substring(0, it.offsetByCodePoints(0, 1)) }
@@ -113,10 +112,11 @@ internal fun OpenFolder(name: String, onEdit: () -> Unit, onClose: () -> Unit, c
         val (width, height) = with(density) { area.width.toDp() to area.height.toDp() }
         Surface(
             modifier = Modifier.width(width).heightIn(max = height).followsPress().semantics { paneTitle = name },
+            shape = BreuTheme.shapes.other,
             color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(Spacing.line, MaterialTheme.colorScheme.outline)
+            border = BorderStroke(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline)
         ) {
-            Column(Modifier.padding(horizontal = Spacing.medium, vertical = Spacing.small)) {
+            Column(Modifier.padding(horizontal = BreuTheme.spacing.medium, vertical = BreuTheme.spacing.small)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = name,
@@ -125,7 +125,7 @@ internal fun OpenFolder(name: String, onEdit: () -> Unit, onClose: () -> Unit, c
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).semantics { heading() }
                     )
-                    TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) }
+                    BreuTextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) }
                 }
                 content()
             }

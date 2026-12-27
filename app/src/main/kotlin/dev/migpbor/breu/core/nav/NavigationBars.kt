@@ -41,7 +41,6 @@ import dev.migpbor.breu.core.module.DefaultPages
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 import kotlin.math.ceil
 
 /**
@@ -56,7 +55,7 @@ internal fun PageDots(
     onSelect: (Int) -> Unit,
     search: CustomAccessibilityAction,
     modifier: Modifier = Modifier,
-    margin: Dp = Spacing.medium
+    margin: Dp = BreuTheme.spacing.medium
 ) {
     val description = stringResource(R.string.page_position, current + 1, count)
     val next = stringResource(R.string.next_page)
@@ -78,13 +77,14 @@ internal fun PageDots(
                     }
                 }
                 .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-                .padding(horizontal = margin, vertical = Spacing.medium),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.small, Alignment.CenterHorizontally),
+                .padding(horizontal = margin, vertical = BreuTheme.spacing.medium),
+        horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         repeat(count) { index ->
             val colors = MaterialTheme.colorScheme
-            Dot(size = Spacing.small, color = if (index == current) colors.onBackground else colors.outlineVariant)
+            val color = if (index == current) colors.onBackground else colors.outlineVariant
+            Dot(size = BreuTheme.spacing.small, color = color)
         }
     }
 }
@@ -131,11 +131,14 @@ internal fun TabBar(
                             onClick = { onSelect(index) }
                         )
                         .minimumInteractiveComponentSize()
-                        .padding(horizontal = Spacing.extraSmall, vertical = Spacing.small),
+                        .padding(horizontal = BreuTheme.spacing.extraSmall, vertical = BreuTheme.spacing.small),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)
+                verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
             ) {
-                Dot(size = Spacing.extraSmall, color = if (selected) colors.onBackground else Color.Transparent)
+                Dot(
+                    size = BreuTheme.spacing.extraSmall,
+                    color = if (selected) colors.onBackground else Color.Transparent
+                )
                 Text(
                     text = screen.label(),
                     style = BreuTheme.typography.label,
@@ -163,7 +166,7 @@ internal fun barHeight(style: NavigationStyle): Dp {
     val touch = LocalMinimumInteractiveComponentSize.current
     if (style == NavigationStyle.Pages) return touch
     val label = with(LocalDensity.current) { BreuTheme.typography.label.lineHeight.toDp() }
-    return maxOf(touch, label + Spacing.extraSmall * 2 + Spacing.small * 2)
+    return maxOf(touch, label + BreuTheme.spacing.extraSmall * 2 + BreuTheme.spacing.small * 2)
 }
 
 /** The later screens of a page that needs more than one also have their number. */

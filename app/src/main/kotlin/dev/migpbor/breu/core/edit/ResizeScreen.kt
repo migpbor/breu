@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -72,8 +71,8 @@ import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.core.nav.readableRows
 import dev.migpbor.breu.core.nav.savedGrid
 import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -129,13 +128,13 @@ internal fun ResizeScreen(
     }
     val landscape = maxWidth > maxHeight
     val controls = @Composable { SizeControls(selected, state.size, minimumRows, canBeHalf, save) }
-    val rowsOnScreen = density.readableRows(with(density) { grid.height.toDp() })
+    val rowsOnScreen = density.readableRows(with(density) { grid.height.toDp() }, BreuTheme.spacing)
 
-    Column(modifier = Modifier.padding(horizontal = Spacing.large)) {
+    Column(modifier = Modifier.padding(horizontal = BreuTheme.spacing.large)) {
         Title(stringResource(R.string.resize_modules), onDone)
         if (rowsOnScreen < PAGE_ROWS) Note(stringResource(R.string.resize_large_text))
         if (landscape) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.large)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large)) {
                 preview(Modifier.weight(1f))
                 Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { controls() }
             }
@@ -154,24 +153,24 @@ private fun SizeControls(
     minimumRows: Int,
     canBeHalf: Boolean,
     onResize: (ModuleSize) -> Unit
-) = Column(modifier = Modifier.padding(bottom = Spacing.medium)) {
+) = Column(modifier = Modifier.padding(bottom = BreuTheme.spacing.medium)) {
     Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         Text(text = cell.label(), style = BreuTheme.typography.sectionTitle)
         Note(size.label())
     }
     FlowRow {
-        TextButton(onClick = { onResize(size.taller(-1)) }, enabled = size.rows > minimumRows) {
+        BreuTextButton(onClick = { onResize(size.taller(-1)) }, enabled = size.rows > minimumRows) {
             Text(stringResource(R.string.smaller))
         }
-        TextButton(onClick = { onResize(size.taller(1)) }, enabled = size.rows < PAGE_ROWS) {
+        BreuTextButton(onClick = { onResize(size.taller(1)) }, enabled = size.rows < PAGE_ROWS) {
             Text(stringResource(R.string.larger))
         }
         if (size.width == ModuleWidth.Half) {
-            TextButton(onClick = { onResize(size.copy(width = ModuleWidth.Full)) }) {
+            BreuTextButton(onClick = { onResize(size.copy(width = ModuleWidth.Full)) }) {
                 Text(stringResource(R.string.use_full_width))
             }
         } else {
-            TextButton(onClick = { onResize(size.copy(width = ModuleWidth.Half)) }, enabled = canBeHalf) {
+            BreuTextButton(onClick = { onResize(size.copy(width = ModuleWidth.Half)) }, enabled = canBeHalf) {
                 Text(stringResource(R.string.use_half_width))
             }
         }
@@ -211,7 +210,7 @@ private fun PagePreview(
     modifier: Modifier
 ) = BoxWithConstraints(
     // Room for the frames, and for the handle of the last module.
-    modifier = modifier.fillMaxWidth().padding(top = Spacing.small, bottom = Spacing.large),
+    modifier = modifier.fillMaxWidth().padding(top = BreuTheme.spacing.small, bottom = BreuTheme.spacing.large),
     contentAlignment = Alignment.TopCenter
 ) {
     val scale = minOf(1f, constraints.maxWidth / grid.width.toFloat(), constraints.maxHeight / grid.height.toFloat())
@@ -273,10 +272,11 @@ private fun PreviewModule(
         Box(
             modifier =
                 Modifier
-                    .requiredSize(maxWidth + Spacing.small, maxHeight + Spacing.small)
+                    .requiredSize(maxWidth + BreuTheme.spacing.small, maxHeight + BreuTheme.spacing.small)
                     .border(
-                        width = if (selected) Spacing.line * 2 else Spacing.line,
-                        color = if (selected) colors.onBackground else colors.outline
+                        width = if (selected) BreuTheme.spacing.line * 2 else BreuTheme.spacing.line,
+                        color = if (selected) colors.onBackground else colors.outline,
+                        shape = BreuTheme.shapes.other
                     ).selectable(selected = selected, onClick = onSelect)
                     .semantics {
                         contentDescription = description
@@ -304,7 +304,7 @@ private fun Handle(onDrag: (Float) -> Unit, onDrop: () -> Unit, modifier: Modifi
         painter = painterResource(R.drawable.ic_drag_handle),
         contentDescription = null,
         tint = colors.background,
-        modifier = Modifier.background(colors.onBackground)
+        modifier = Modifier.background(colors.onBackground, BreuTheme.shapes.other)
     )
 }
 

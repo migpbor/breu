@@ -1,9 +1,7 @@
 package dev.migpbor.breu.core.edit
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Modifier
@@ -23,6 +21,8 @@ import dev.migpbor.breu.core.module.rows
 import dev.migpbor.breu.core.module.shrinking
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.theme.BreuButton
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -92,7 +92,7 @@ internal fun NoRoomQuestion(
         if (shrinks.isEmpty()) Note(stringResource(R.string.nothing_to_shrink))
     }
     Column {
-        Button(onClick = onNewPage) { Text(stringResource(R.string.put_on_new_page, name)) }
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        BreuButton(onClick = onNewPage) { Text(stringResource(R.string.put_on_new_page, name)) }
+        BreuTextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
     }
 }

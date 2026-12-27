@@ -1,0 +1,64 @@
+package dev.migpbor.breu.ui.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+private const val TEXT_CONTRAST = 4.5f
+private const val MARK_CONTRAST = 3f
+
+/** The weights that both fonts have. */
+private val Weights = 200..900
+
+/** How tall a line can be, compared with the size of its text. */
+private val LineHeights = 1f..2f
+
+/** The built-in theme with this [id], or the default one when there is none. */
+fun themeWithId(id: String): Theme = BuiltInThemes.find { it.id == id }?.orDefault() ?: DefaultTheme
+
+/** A theme that is not valid is replaced whole, never mixed with the default one. */
+internal fun Theme.orDefault(): Theme = if (isValid()) this else DefaultTheme
+
+/** Whether everything drawn with this theme can be read and fits its place. */
+internal fun Theme.isValid(): Boolean =
+    dark.areValid() && paper.areValid() && corners.areValid() && spacing.isValid() && type.isValid()
+
+private fun Grays.areValid(): Boolean {
+    val all = listOf(background, text, mutedText, raised, raisedMore, outline, faintOutline)
+    val behindText = listOf(background, raised, raisedMore)
+    return all.all { it.isGray() } &&
+        listOf(text, mutedText).all { ink -> behindText.all { contrast(ink, it) >= TEXT_CONTRAST } } &&
+        listOf(outline, faintOutline).all { contrast(it, background) >= MARK_CONTRAST }
+}
+
+private fun Color.isGray() = alpha == 1f && red == green && green == blue
+
+/** The contrast of WCAG, from 1 to 21. */
+internal fun contrast(one: Color, other: Color): Float {
+    val (darker, lighter) = listOf(one.luminance(), other.luminance()).sorted()
+    return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+private fun Corners.areValid() = listOf(buttons, other).all {
+    when (it) {
+        Corner.Full -> true
+        is Corner.Radius -> it.size.isIn(0.dp, 32.dp)
+    }
+}
+
+private fun Spacing.isValid() = line.isIn(0.5.dp, 4.dp) &&
+    extraSmall.isIn(2.dp, 8.dp) &&
+    small.isIn(4.dp, 16.dp) &&
+    medium.isIn(8.dp, 24.dp) &&
+    large.isIn(16.dp, 40.dp) &&
+    extraLarge.isIn(24.dp, 56.dp)
+
+private fun Dp.isIn(smallest: Dp, largest: Dp) = value in smallest.value..largest.value
+
+private fun TypeScale.isValid() = listOf(clock, indexLetter).all { it.isValid(sizes = 32f..96f) } &&
+    listOf(bookTitle, articleTitle, pageTitle, sectionTitle).all { it.isValid(sizes = 14f..40f) } &&
+    listOf(body, bodySmall, label, caption).all { it.isValid(sizes = 10f..24f) }
+
+private fun TypeToken.isValid(sizes: ClosedFloatingPointRange<Float>) =
+    size in sizes && lineHeight / size in LineHeights && weight in Weights

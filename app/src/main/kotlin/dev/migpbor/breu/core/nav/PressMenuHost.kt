@@ -54,7 +54,6 @@ import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.core.module.followsPress
 import dev.migpbor.breu.core.module.popupArea
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 internal class MenuItem(@StringRes val label: Int, val onClick: () -> Unit)
 
@@ -132,9 +131,10 @@ private fun OpenMenuWindow(menu: OpenMenu, onClose: () -> Unit) {
     val area = popupArea()
     val density = LocalDensity.current
     val view = LocalView.current
-    val position = remember(menu, area, density, view) {
+    val distance = BreuTheme.spacing.large
+    val position = remember(menu, area, density, view, distance) {
         val finger = menu.finger?.let { it.round() - view.windowOnScreen() } ?: area.center
-        NearFinger(finger, area, gap = with(density) { Spacing.large.roundToPx() })
+        NearFinger(finger, area, gap = with(density) { distance.roundToPx() })
     }
     val title = stringResource(R.string.menu)
     Popup(
@@ -146,8 +146,9 @@ private fun OpenMenuWindow(menu: OpenMenu, onClose: () -> Unit) {
         val (width, height) = with(density) { area.width.toDp() to area.height.toDp() }
         Surface(
             modifier = Modifier.sizeIn(maxWidth = width, maxHeight = height).semantics { paneTitle = title },
+            shape = BreuTheme.shapes.other,
             color = MaterialTheme.colorScheme.background,
-            border = BorderStroke(Spacing.line, MaterialTheme.colorScheme.outline)
+            border = BorderStroke(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline)
         ) {
             Column(Modifier.width(IntrinsicSize.Max).verticalScroll(rememberScrollState())) {
                 menu.items.forEach { item ->
@@ -162,7 +163,7 @@ private fun OpenMenuWindow(menu: OpenMenu, onClose: () -> Unit) {
                                     item.onClick()
                                 }
                                 .minimumInteractiveComponentSize()
-                                .padding(horizontal = Spacing.medium, vertical = Spacing.small)
+                                .padding(horizontal = BreuTheme.spacing.medium, vertical = BreuTheme.spacing.small)
                     )
                 }
             }

@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,8 +21,9 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.ui.theme.BreuButton
+import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 
 /** The settings of the whole launcher. Each module has its own in edit mode. */
 @Composable
@@ -119,7 +118,7 @@ fun SettingsScreen(
                 Note(stringResource(R.string.suggest_apps_note))
                 Toggle(stringResource(R.string.search_web), checked = searchesWeb, onChange = onSearchWebChange)
                 Note(stringResource(if (canSearchWeb) R.string.search_web_note else R.string.search_web_missing))
-                TextButton(onClick = onOpenSearch) { Text(text = stringResource(R.string.search_apps)) }
+                BreuTextButton(onClick = onOpenSearch) { Text(text = stringResource(R.string.search_apps)) }
             }
             Column {
                 Text(
@@ -128,7 +127,7 @@ fun SettingsScreen(
                     modifier = Modifier.semantics { heading() }
                 )
                 Note(stringResource(R.string.shortcut_button_note))
-                TextButton(onClick = onOpenButtonSettings) { Text(text = stringResource(R.string.set_up_button)) }
+                BreuTextButton(onClick = onOpenButtonSettings) { Text(text = stringResource(R.string.set_up_button)) }
             }
             Column {
                 Text(
@@ -136,18 +135,18 @@ fun SettingsScreen(
                     style = BreuTheme.typography.sectionTitle,
                     modifier = Modifier.semantics { heading() }
                 )
-                TextButton(onClick = { question = LayoutQuestion.Restore }, enabled = !isDefaultLayout) {
+                BreuTextButton(onClick = { question = LayoutQuestion.Restore }, enabled = !isDefaultLayout) {
                     Text(text = stringResource(R.string.restore_layout))
                 }
                 if (canUndoRestore) {
-                    TextButton(onClick = { question = LayoutQuestion.Undo }) {
+                    BreuTextButton(onClick = { question = LayoutQuestion.Undo }) {
                         Text(text = stringResource(R.string.undo_restore))
                     }
                     Note(stringResource(R.string.undo_restore_note))
                 }
             }
             if (!isHomeApp) {
-                Button(onClick = onSetAsHomeApp) { Text(text = stringResource(R.string.set_as_home_app)) }
+                BreuButton(onClick = onSetAsHomeApp) { Text(text = stringResource(R.string.set_as_home_app)) }
             }
         }
     }
@@ -169,7 +168,7 @@ private fun LayoutQuestionForm(
         style = BreuTheme.typography.pageTitle,
         modifier = Modifier.semantics { heading() }
     )
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+    Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small)) {
         Text(
             text = stringResource(if (restoring) R.string.restore_layout_effect else R.string.undo_restore_effect),
             style = BreuTheme.typography.body
@@ -180,10 +179,10 @@ private fun LayoutQuestionForm(
         }
     }
     Column {
-        Button(onClick = onConfirm) {
+        BreuButton(onClick = onConfirm) {
             Text(stringResource(if (restoring) R.string.restore else R.string.undo_restore))
         }
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        BreuTextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
     }
 }
 

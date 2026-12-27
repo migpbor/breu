@@ -12,28 +12,23 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.core.module.IndexEdge
-import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
  * The room that the alphabet index takes beside the page.
  *
  * @param fromEdge the distance from the system bars at that edge to the letters. Android's back gesture starts there.
+ * @param width the letters, and all that reacts to the finger.
+ * @param taken how much narrower the page gets on that side. Its own margin is part of the strip.
  */
-data class IndexStrip(val edge: IndexEdge, val fromEdge: Dp) {
-    /** How much narrower the page gets on each side. Its own margin is part of the strip. */
+data class IndexStrip(val edge: IndexEdge, val fromEdge: Dp, val width: Dp, private val taken: Dp) {
     val left: Dp
         get() = if (edge == IndexEdge.Left) taken else 0.dp
     val right: Dp
         get() = if (edge == IndexEdge.Right) taken else 0.dp
 
-    private val taken
-        get() = (fromEdge + Width + Spacing.extraSmall - Spacing.medium).coerceAtLeast(0.dp)
-
     companion object {
-        val None = IndexStrip(IndexEdge.Off, fromEdge = 0.dp)
-
-        /** The letters, and all that reacts to the finger. */
-        val Width = Spacing.large
+        val None = IndexStrip(IndexEdge.Off, fromEdge = 0.dp, width = 0.dp, taken = 0.dp)
     }
 }
 
@@ -47,5 +42,9 @@ internal fun indexStrip(edge: IndexEdge): IndexStrip {
         IndexEdge.Right -> backGesture.getRight(density, direction)
         IndexEdge.Off -> 0
     }
-    return IndexStrip(edge, fromEdge = with(density) { pixels.toDp() })
+    val fromEdge = with(density) { pixels.toDp() }
+    val spacing = BreuTheme.spacing
+    val width = spacing.large
+    val taken = (fromEdge + width + spacing.extraSmall - spacing.medium).coerceAtLeast(0.dp)
+    return IndexStrip(edge, fromEdge, width, taken)
 }

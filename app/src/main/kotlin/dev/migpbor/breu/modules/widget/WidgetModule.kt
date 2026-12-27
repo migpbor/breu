@@ -38,7 +38,6 @@ import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
-import dev.migpbor.breu.ui.theme.Spacing
 
 /** A slot for one widget of another app. */
 class WidgetModule(private val widgets: WidgetSource) : BreuModule {
@@ -144,5 +143,5 @@ internal fun QuietLine(text: String, modifier: Modifier = Modifier) = Text(
     text = text,
     style = BreuTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = modifier.padding(vertical = Spacing.small)
+    modifier = modifier.padding(vertical = BreuTheme.spacing.small)
 )

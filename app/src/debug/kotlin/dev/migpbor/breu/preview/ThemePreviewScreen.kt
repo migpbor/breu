@@ -20,7 +20,6 @@ import androidx.compose.ui.text.TextStyle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
-import dev.migpbor.breu.ui.theme.Spacing
 
 internal class StyleSample(@param:StringRes val name: Int, @param:StringRes val text: Int, val style: TextStyle)
 
@@ -59,8 +58,8 @@ fun ThemePreviewScreen() {
 internal fun TextStyles(@StringRes title: Int) {
     Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.background) {
         Column(
-            modifier = Modifier.padding(Spacing.large),
-            verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+            modifier = Modifier.padding(BreuTheme.spacing.large),
+            verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)
         ) {
             Text(
                 text = stringResource(title),

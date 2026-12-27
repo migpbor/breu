@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
 /**
@@ -88,7 +87,7 @@ internal fun NameField(
                     modifier =
                         Modifier
                             .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-                            .padding(vertical = Spacing.small),
+                            .padding(vertical = BreuTheme.spacing.small),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     if (state.text.isEmpty()) {
@@ -102,6 +101,6 @@ internal fun NameField(
                 }
             }
         )
-        HorizontalDivider(thickness = Spacing.line, color = colors.outline)
+        HorizontalDivider(thickness = BreuTheme.spacing.line, color = colors.outline)
     }
 }
