@@ -1,9 +1,11 @@
 package dev.migpbor.breu.modules.apps
 
 import android.app.Application
+import android.app.SearchManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -43,10 +45,14 @@ import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.SuggestedAppsSource
 import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.search.WebSearchSource
+import dev.migpbor.breu.data.search.installWebSearch
+import dev.migpbor.breu.data.search.uninstallWebSearch
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -106,14 +112,19 @@ class AppSearchTest {
         style: AppStyle = AppStyle.ColorIcons,
         darkTheme: Boolean = true,
         context: Context = this.context,
+        searchesWeb: Boolean = false,
         prepare: suspend (SuggestedAppsSource) -> Unit = {}
     ): AppSearch {
         val scope = UiTestSources.scope()
         val apps = AppsSource(context, scope)
         suggested = SuggestedAppsSource(apps, File(folder.root, "suggested.json"), scope)
-        runBlocking { prepare(suggested) }
+        val web = WebSearchSource(this.context, File(folder.root, "web.json"), scope)
+        runBlocking {
+            prepare(suggested)
+            if (searchesWeb) web.setEnabled(true)
+        }
         val favorites = FavoritesSource(apps, File(folder.root, "favorites.json"), scope)
-        val search = AppSearch(apps, icons, favorites, suggested)
+        val search = AppSearch(apps, icons, favorites, suggested, web)
         compose.setContent {
             focus = LocalFocusManager.current
             BreuTheme(darkTheme = darkTheme) { search.Screen(style, onClose = { closes++ }) }
@@ -269,6 +280,120 @@ class AppSearchTest {
 
         field.performTextReplacement("xyz")
         field.performImeAction()
+        assertNull(opened())
+    }
+
+    /** The text that was handed to another app to search the web. */
+    private fun searchedWeb(): String? = shadowOf(context).nextStartedActivity?.let {
+        assertEquals(Intent.ACTION_WEB_SEARCH, it.action)
+        it.getStringExtra(SearchManager.QUERY)
+    }
+
+    private fun captureWebSearch(darkTheme: Boolean) {
+        installApps()
+        installWebSearch()
+        show(darkTheme = darkTheme, searchesWeb = true)
+        waitFor("Agenda")
+        compose.onNodeWithText("Search the web", substring = true).assertDoesNotExist()
+
+        field.performTextInput("ag")
+        waitFor("Search the web for “ag”")
+        capture("web_suggestions", darkTheme)
+
+        field.performTextReplacement("previsão do tempo")
+        waitFor("Search the web for “previsão do tempo”")
+        compose.onNodeWithText("No app with this name.").assertIsDisplayed()
+        capture("web_no_match", darkTheme)
+    }
+
+    @Test
+    fun webSearchDark() = captureWebSearch(darkTheme = true)
+
+    @Test
+    fun webSearchLight() = captureWebSearch(darkTheme = false)
+
+    private fun captureWebSearchLargeText(darkTheme: Boolean) {
+        installApps()
+        installWebSearch()
+        show(darkTheme = darkTheme, searchesWeb = true)
+        compose.onNodeWithContentDescription("Buscar apps").performTextInput("ag")
+        waitFor("Buscar “ag” na web")
+        capture("web_large_text_pt", darkTheme)
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun webSearchLargeTextDark() = captureWebSearchLargeText(darkTheme = true)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun webSearchLargeTextLight() = captureWebSearchLargeText(darkTheme = false)
+
+    @Test
+    fun enterOpensTheAppWhenOneMatchesAndSearchesTheWebWhenNoneDoes() {
+        installApps()
+        installWebSearch()
+        show(searchesWeb = true)
+        field.performTextInput("agenda")
+        waitFor("Search the web for “agenda”")
+        field.performImeAction()
+        assertEquals(component("Agenda"), opened())
+        assertNull(opened())
+
+        field.performTextReplacement(" pão & café? 100% #1 + “ß” 日本 ")
+        field.performImeAction()
+        assertEquals("pão & café? 100% #1 + “ß” 日本", searchedWeb())
+
+        field.performTextReplacement("   ")
+        compose.onNodeWithText("Search the web", substring = true).assertDoesNotExist()
+        assertNull(opened())
+    }
+
+    @Test
+    fun withWebSearchOffEnterWithoutAMatchDoesNothing() {
+        installApps()
+        installWebSearch()
+        show()
+        field.performTextInput("xyz")
+        waitFor("No app with this name.")
+        compose.onNodeWithText("Search the web", substring = true).assertDoesNotExist()
+        field.performImeAction()
+        assertNull(opened())
+    }
+
+    @Test
+    fun withoutAnAppForItTheWebIsNotOffered() {
+        installApps()
+        show(searchesWeb = true)
+        field.performTextInput("xyz")
+        waitFor("No app with this name.")
+        compose.onNodeWithText("Search the web", substring = true).assertDoesNotExist()
+        field.performImeAction()
+        assertNull(opened())
+    }
+
+    @Test
+    fun theWebRowStaysOnScreenBelowALongListAndSavesNothing() {
+        (1..40).forEach { installApp(app("Zoom $it")) }
+        installWebSearch()
+        show(style = AppStyle.TextOnly, searchesWeb = true)
+        field.performTextInput("zoom")
+        waitFor("Zoom 1")
+        compose.onNodeWithText("Search the web for “zoom”").assertIsDisplayed().performClick()
+        assertEquals("zoom", searchedWeb())
+        folder.root.walk().filter { it.isFile }.forEach { assertFalse("zoom" in it.readText()) }
+    }
+
+    @Test
+    fun saysSoWhenTheAppForTheWebIsGone() {
+        installApps()
+        installWebSearch()
+        show(searchesWeb = true)
+        field.performTextInput("xyz")
+        waitFor("Search the web for “xyz”")
+        uninstallWebSearch()
+        field.performImeAction()
+        waitFor("The web search could not be opened.")
         assertNull(opened())
     }
 

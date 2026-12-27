@@ -29,6 +29,11 @@
     <string name="search">Busca</string>
     <string name="suggest_apps">Sugerir apps antes de digitar</string>
     <string name="suggest_apps_note">Os últimos que você abriu pela busca, depois os mais novos. Só os nomes deles ficam guardados, neste celular.</string>
+    <string name="search_web">Buscar também na web</string>
+    <string name="search_web_note">Aparece abaixo dos apps. O Enter faz isso quando nenhum app corresponde. O texto vai para o seu app de busca ou navegador, só quando você pede.</string>
+    <string name="search_web_missing">Nenhum app deste celular pode buscar na web.</string>
+    <string name="search_web_failed">Não foi possível abrir a busca na web.</string>
+    <string name="search_web_for">Buscar “%1$s” na web</string>
     <string name="search_apps">Buscar apps</string>
     <string name="no_matching_apps">Nenhum app com esse nome.</string>
     <string name="no_apps">Nenhum app para mostrar.</string>

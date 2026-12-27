@@ -7,9 +7,11 @@ import android.os.Looper
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -41,6 +43,7 @@ import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.search.installWebSearch
 import dev.migpbor.breu.modules.apps.AppStyle
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -299,6 +302,29 @@ class MainActivityTest {
         searchField.assertIsFocused()
         pressBack()
         compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun webSearchStartsOffAndTheSettingsTurnItOn() {
+        installWebSearch()
+        openThirdPage()
+        openSettings()
+        compose.onNodeWithText("Search the web too").performScrollTo().assertIsOff().performClick()
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodes(hasText("Search the web too") and isOn()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(SEARCH).performScrollTo().performClick()
+        searchField.performTextInput("café")
+        waitForText("Search the web for “café”")
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    fun settingsSayWhenNoAppCanSearchTheWeb() {
+        openThirdPage()
+        openSettings()
+        waitForText("No app on this phone can search the web.")
     }
 
     @Test

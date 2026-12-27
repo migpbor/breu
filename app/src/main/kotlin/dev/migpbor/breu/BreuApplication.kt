@@ -14,6 +14,7 @@ import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AppSearch
 import java.io.File
@@ -49,8 +50,13 @@ open class BreuApplication : Application() {
         SuggestedAppsSource(appsSource, File(filesDir, "suggested_apps.json"), sourceScope)
     }
 
+    /** Lives here because a file can only have one store per process. */
+    val webSearchSource by lazy { WebSearchSource(this, File(filesDir, "web_search.json"), sourceScope) }
+
     /** Lives here so that turning the phone keeps what was typed. */
-    val appSearch by lazy { AppSearch(appsSource, appIconSource, favoritesSource, suggestedAppsSource) }
+    val appSearch by lazy {
+        AppSearch(appsSource, appIconSource, favoritesSource, suggestedAppsSource, webSearchSource)
+    }
 
     /** Lives here so that every reading module uses the same folders, and because a file can only have one store. */
     val foldersSource by lazy {
