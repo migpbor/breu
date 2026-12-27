@@ -19,12 +19,22 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 private const val ICON_ID = 1
 
-/** Makes Robolectric list [app], with Android's default icon when [icon] is null. */
+/**
+ * Makes Robolectric list [app], with Android's default icon when [icon] is null. Nobody is told, so use it only before
+ * anyone reads the list, and [installNewApp] after.
+ */
 fun installApp(app: App, icon: Drawable? = null) {
     val context = ApplicationProvider.getApplicationContext<Application>()
     icon?.let { shadowOf(context.packageManager).addDrawableResolution(app.packageName, ICON_ID, it) }
     shadowOf(context.getSystemService(LauncherApps::class.java))
         .addActivity(Process.myUserHandle(), app.toLauncherActivityInfo(if (icon == null) 0 else ICON_ID))
+}
+
+/** Lists [app] and tells who listens, as Android does when the user installs it. */
+fun installNewApp(app: App) {
+    installApp(app)
+    val context = ApplicationProvider.getApplicationContext<Application>()
+    shadowOf(context.getSystemService(LauncherApps::class.java)).notifyPackageAdded(app.packageName)
 }
 
 /** Puts [app] in the place of the version that is installed and tells who listens, as Android does after an update. */
