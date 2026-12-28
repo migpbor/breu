@@ -100,6 +100,7 @@ class AlphabetIndexTest {
     private lateinit var view: View
     private var pageId by mutableStateOf<String?>(null)
     private var open by mutableStateOf(false)
+    private var shownEdge by mutableStateOf(IndexEdge.Right)
     private var searches = 0
 
     /** Fills the page, so that its bounds are those of the page. */
@@ -142,10 +143,11 @@ class AlphabetIndexTest {
         val index = AlphabetIndex(source, icons, FavoritesSource(source, File(folder.root, "favorites.json"), scope))
         val pages = listOf("clock", "block").map { Page(it, modules = listOf(ModuleInstance(it, it))) }
         val registry = ModuleRegistry(listOf(ClockModule(ClockSource(this.context)), Block))
+        shownEdge = edge
         compose.setContent {
             view = LocalView.current
             BreuTheme(darkTheme = darkTheme) {
-                index.Around(edge, navigation, AppStyle.ColorIcons, open, onOpen = { open = true }) { strip ->
+                index.Around(shownEdge, navigation, AppStyle.ColorIcons, open, onOpen = { open = true }) { strip ->
                     NavigationHost(
                         layout = Layout(pages = pages, navigation = navigation),
                         registry = registry,
@@ -175,7 +177,14 @@ class AlphabetIndexTest {
     private fun androidx.compose.ui.test.TouchInjectionScope.place(letter: String) =
         Offset(centerX, height * (letters.indexOf(letter) + 0.5f) / letters.size)
 
-    private fun touch(letter: String) = column.performTouchInput { down(place(letter)) }
+    /** A tap belongs to what is below, so the finger slides a little to open the letters. */
+    private fun androidx.compose.ui.test.TouchInjectionScope.slideFrom(letter: String) {
+        down(place(letter))
+        moveBy(Offset(0f, viewConfiguration.touchSlop + 1))
+        moveTo(place(letter))
+    }
+
+    private fun touch(letter: String) = column.performTouchInput { slideFrom(letter) }
 
     private fun slideTo(letter: String) = column.performTouchInput { moveTo(place(letter)) }
 
@@ -429,19 +438,16 @@ class AlphabetIndexTest {
         checkNotNull(insets.toWindowInsets()).let(view.rootView::dispatchApplyWindowInsets)
     }
 
-    private fun assertStaysClearOfTheBackGesture(edge: IndexEdge) {
+    private fun assertStartsAtTheLastPixel(edge: IndexEdge) {
         pageId = "block"
         show(edge)
         gestureAreas(60)
         compose.waitForIdle()
         val index = column.getUnclippedBoundsInRoot()
         val page = compose.onNodeWithTag("block").getUnclippedBoundsInRoot()
-        // 60 pixels are 30 dp here.
-        if (edge == IndexEdge.Right) {
-            assertEquals(330f, index.right.value, 1f)
-        } else {
-            assertEquals(30f, index.left.value, 1f)
-        }
+        // 60 pixels are 30 dp here, and the letters also react to the 24 dp beside them.
+        val expected = if (edge == IndexEdge.Right) 306f to 360f else 0f to 54f
+        assertEquals(expected, index.left.value to index.right.value)
         // The letters are hidden, so the page keeps its own margins.
         assertEquals(60f to 336f, page.left.value to page.right.value)
         touch("K")
@@ -461,10 +467,109 @@ class AlphabetIndexTest {
     }
 
     @Test
-    fun rightEdgeStaysClearOfTheBackGesture() = assertStaysClearOfTheBackGesture(IndexEdge.Right)
+    fun rightEdgeStartsAtTheLastPixelWithTheBackGesture() = assertStartsAtTheLastPixel(IndexEdge.Right)
 
     @Test
-    fun leftEdgeStaysClearOfTheBackGesture() = assertStaysClearOfTheBackGesture(IndexEdge.Left)
+    fun leftEdgeStartsAtTheLastPixelWithTheBackGesture() = assertStartsAtTheLastPixel(IndexEdge.Left)
+
+    /** What Android does with the swipe is its own. When it takes nothing, still nothing happens. */
+    @Test
+    fun aSidewaysSwipeOnTheBackGestureIsLeftToAndroid() {
+        show()
+        gestureAreas(60)
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput {
+            swipeWithVelocity(Offset(width - 1f, centerY), Offset(width - 400f, centerY + 40), endVelocity = 0f)
+        }
+        compose.runOnIdle { assertEquals(Triple(false, null, 0), Triple(open, pageId, searches)) }
+        compose.onRoot().performTouchInput {
+            down(Offset(width - 1f, centerY))
+            moveBy(Offset(-30f, 0f))
+            cancel()
+        }
+        compose.runOnIdle { assertEquals(Triple(false, null, 0), Triple(open, pageId, searches)) }
+        // The next finger starts from nothing.
+        touch("K")
+        assertFingerIsOn("K")
+        lift()
+    }
+
+    /** Android may leave a slow swipe to Breu. A finger that has moved is not one that stays, however long it takes. */
+    @Test
+    fun aSlowSidewaysSwipeOnTheBackGestureOpensNothing() {
+        for (edge in listOf(IndexEdge.Right, IndexEdge.Left)) {
+            if (edge == IndexEdge.Right) show() else compose.runOnIdle { shownEdge = edge }
+            gestureAreas(60)
+            compose.waitForIdle()
+            val inwards = if (edge == IndexEdge.Right) -1 else 1
+            compose.onRoot().performTouchInput {
+                down(Offset(if (edge == IndexEdge.Right) width - 1f else 0f, centerY))
+                moveBy(Offset(inwards * (viewConfiguration.touchSlop + 1), 0f))
+                // Stays there, and then goes on.
+                advanceEventTime(viewConfiguration.longPressTimeoutMillis * 2)
+                moveBy(Offset(inwards * 30f, 4f), delayMillis = viewConfiguration.longPressTimeoutMillis)
+            }
+            compose.runOnIdle { assertEquals("$edge", Triple(false, null, 0), Triple(open, pageId, searches)) }
+            fingerLetter.assertDoesNotExist()
+            compose.onRoot().performTouchInput { up() }
+            compose.runOnIdle { assertEquals("$edge", Triple(false, null, 0), Triple(open, pageId, searches)) }
+        }
+    }
+
+    /** A thumb turns as it slides, so it may begin a little sideways. */
+    @Test
+    fun aSlideThatBeginsSidewaysStillOpensTheLetters() {
+        show()
+        gestureAreas(60)
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput {
+            down(Offset(width - 1f, centerY))
+            moveBy(Offset(-20f, -10f))
+            moveBy(Offset(-10f, -60f))
+        }
+        compose.runOnIdle { assertTrue(open) }
+        fingerLetter.assertIsDisplayed()
+        compose.onRoot().performTouchInput { up() }
+        assertEquals(0 to null, searches to pageId)
+    }
+
+    /** With few apps there is room above and below the letters. A slide up or down there opens them too. */
+    @Test
+    fun besideTheLettersOnlyASidewaysSwipeIsOfThePage() {
+        show(apps = listOf("Agenda", "Banco"))
+        for (end in listOf(0.1f, 0.85f)) {
+            for (way in listOf(-1, 1)) {
+                compose.onRoot().performTouchInput {
+                    down(Offset(width - 1f, height * end))
+                    repeat(4) { moveBy(Offset(0f, way * 30f)) }
+                    up()
+                }
+                compose.runOnIdle { assertEquals(Triple(true, null, 0), Triple(open, pageId, searches)) }
+                compose.runOnIdle { open = false }
+            }
+        }
+        compose.onRoot().performTouchInput {
+            val start = Offset(width - 1f, height * 0.85f)
+            swipeWithVelocity(start, start - Offset(400f, 0f), endVelocity = 0f)
+        }
+        compose.runOnIdle { assertEquals("block" to false, pageId to open) }
+    }
+
+    @Test
+    fun aTapOnTheEdgeDoesNotOpenTheLetters() {
+        show()
+        for (pixels in listOf(0, 60)) {
+            gestureAreas(pixels)
+            compose.waitForIdle()
+            for (dp in listOf(0, 1, 4, 12)) {
+                compose.onRoot().performTouchInput {
+                    down(Offset(width - 1f - dp * density, centerY))
+                    up()
+                }
+                compose.runOnIdle { assertFalse("$dp dp", open) }
+            }
+        }
+    }
 
     @Test
     fun offLeavesThePageAsItWas() {
@@ -560,7 +665,7 @@ class AlphabetIndexTest {
     private fun captureLargeText(darkTheme: Boolean) {
         show(darkTheme = darkTheme, navigation = NavigationStyle.Tabs)
         val index = compose.onAllNodesWithContentDescription("Índice alfabético")[0]
-        index.performTouchInput { down(place("M")) }
+        index.performTouchInput { slideFrom("M") }
         capture("large_text_pt", darkTheme)
         index.performTouchInput { up() }
     }

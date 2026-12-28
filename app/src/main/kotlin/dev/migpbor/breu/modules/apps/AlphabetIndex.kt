@@ -1,7 +1,5 @@
 package dev.migpbor.breu.modules.apps
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -21,16 +19,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -67,9 +64,9 @@ import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
- * The letters at the edge of every page. They are hidden until the finger touches them, which opens the list of every
- * app at that letter, and the list follows the finger until it is lifted. It is not a module: like the search, it is
- * there whatever the page has.
+ * The letters at the edge of every page. They are hidden until the finger slides or stays on them, which opens the list
+ * of every app at that letter, and the list follows the finger until it is lifted. It is not a module: like the search,
+ * it is there whatever the page has.
  */
 class AlphabetIndex(
     private val apps: AppsSource,
@@ -107,21 +104,26 @@ class AlphabetIndex(
         val focus = rememberScrollFocus(scroll, headings)
         val strip = indexStrip(edge)
         val fade = rememberFade(open) { _, opens -> opens }
-        Box(modifier = modifier.fillMaxSize()) {
-            // The page stays whole below the list, so that it is there at once when the list closes.
-            ScreenLayer(onScreen = !open, visible = { !open || fade.isRunning }) { page(strip) }
-            if (open) AppsByLetter(installed, groups, firstApps, scroll, focus, strip, style, Modifier.fadesIn(fade))
-            if (groups.isNotEmpty()) {
-                Letters(
-                    initials = groups.map { it.initial },
-                    strip = strip,
-                    onLetter = {
-                        focus.choose(firstApps[it])
-                        scroll.requestScrollToItem(firstApps[it] + it)
-                        onOpen()
-                    },
-                    modifier = Modifier.safeArea().padding(bottom = barHeight(navigation))
-                )
+        val viewConfiguration = LocalViewConfiguration.current
+        val touch = remember(viewConfiguration) { LettersTouch(viewConfiguration) }
+        val initials = remember(groups) { groups.map { it.initial } }
+        val bar = barHeight(navigation)
+        val spacing = BreuTheme.spacing.large
+        val onLetter = { index: Int ->
+            focus.choose(firstApps[index])
+            scroll.requestScrollToItem(firstApps[index] + index)
+            onOpen()
+        }
+        Box(modifier = modifier.fillMaxSize().opensLetters(touch, initials, strip, bar, spacing, onLetter)) {
+            CompositionLocalProvider(LocalViewConfiguration provides touch) {
+                // The page stays whole below the list, so that it is there at once when the list closes.
+                ScreenLayer(onScreen = !open, visible = { !open || fade.isRunning }) { page(strip) }
+                if (open) {
+                    AppsByLetter(installed, groups, firstApps, scroll, focus, strip, style, Modifier.fadesIn(fade))
+                }
+            }
+            if (initials.isNotEmpty()) {
+                Letters(initials, strip, touch, onLetter, Modifier.safeArea().padding(bottom = bar))
             }
         }
     }
@@ -193,21 +195,21 @@ private fun LetterInFocus(groups: List<AppGroup>, firstApps: List<Int>, focus: S
 }
 
 /**
- * What takes the touch at the edge. While the finger is there it also draws the letters, larger near the finger, with the
- * chosen one in a block. With little room some are not drawn, but each keeps its place, so the finger still finds it.
+ * What screen readers find at the edge. While the letters have the finger, as [touch] says, it also draws them, larger
+ * near the finger, with the chosen one in a block. With little room some are not drawn, but each keeps its place, so the
+ * finger still finds it.
  *
- * @param onLetter the finger is on a new letter.
+ * @param onLetter a screen reader opens the list at a letter.
  */
 @Composable
 private fun Letters(
     initials: List<String>,
     strip: IndexStrip,
+    touch: LettersTouch,
     onLetter: (index: Int) -> Unit,
     modifier: Modifier = Modifier
 ) = BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-    val currentInitials by rememberUpdatedState(initials)
     val currentOnLetter by rememberUpdatedState(onLetter)
-    var touched by remember { mutableStateOf<String?>(null) }
     val right = strip.edge == IndexEdge.Right
     // A few letters stay together instead of spreading over the whole edge.
     val spacing = minOf(maxHeight / initials.size, BreuTheme.spacing.large)
@@ -218,8 +220,7 @@ private fun Letters(
         modifier =
             Modifier
                 .align(if (right) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft)
-                .fromEdge(strip.fromEdge, right)
-                .size(strip.width, height)
+                .size(strip.reach, height)
                 .clearAndSetSemantics {
                     contentDescription = name
                     role = Role.Button
@@ -227,31 +228,9 @@ private fun Letters(
                         currentOnLetter(0)
                         true
                     }
-                }.pointerInput(Unit) {
-                    fun touch(y: Float) {
-                        val all = currentInitials
-                        val index = (y / size.height * all.size).toInt().coerceIn(all.indices)
-                        if (all[index] == touched) return
-                        touched = all[index]
-                        currentOnLetter(index)
-                    }
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        try {
-                            var change = down
-                            while (change.pressed) {
-                                change.consume()
-                                touch(change.position.y)
-                                change = awaitPointerEvent().changes.find { it.id == down.id } ?: break
-                            }
-                            change.consume()
-                        } finally {
-                            touched = null
-                        }
-                    }
                 }
     )
-    val chosen = initials.indexOf(touched)
+    val chosen = initials.indexOf(touch.letter)
     if (chosen < 0) return@BoxWithConstraints
     val top = (maxHeight - height) / 2
     LetterColumn(initials, chosen, spacing, right, Modifier.absoluteOffset(y = top).fillMaxWidth())
@@ -264,7 +243,7 @@ private fun Letters(
         modifier =
             Modifier
                 .align(if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft)
-                .fromEdge(maxOf(BlockFromEdge, strip.fromEdge + strip.width + beside), right)
+                .fromEdge(maxOf(BlockFromEdge, strip.reach + beside), right)
                 .absoluteOffset(y = (top + spacing * (chosen + 0.5f) - size / 2).coerceIn(0.dp, lowest))
                 .size(size)
                 .clearAndSetSemantics {
