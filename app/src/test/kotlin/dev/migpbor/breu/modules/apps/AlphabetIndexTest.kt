@@ -22,14 +22,19 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTextExactly
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -65,6 +70,7 @@ import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.modules.clock.ClockModule
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.brightParts
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -243,11 +249,105 @@ class AlphabetIndexTest {
         assertFalse("Back on the page", drawsAtTheEdge())
     }
 
+    /** As it is drawn: the name in focus is larger without another layout. */
     private fun textSize(node: SemanticsNodeInteraction): Float {
         val layouts = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        return layouts.single().layoutInput.style.fontSize.value
+        val layout = layouts.single()
+        val drawn = compose.onNode(hasTextExactly(layout.layoutInput.text.text), useUnmergedTree = true)
+        val scale = if (layout.layoutInput.text.length == 1) {
+            1f
+        } else {
+            drawn.fetchSemanticsNode().boundsInRoot.height / layout.size.height
+        }
+        return layout.layoutInput.style.fontSize.value * scale
     }
+
+    /** The app whose name is larger than the others. */
+    private fun appInFocus(): String {
+        compose.waitForIdle()
+        return someApps.single {
+            val node = compose.onNodeWithText(it)
+            node.isDisplayed() && textSize(node) > 18.5f
+        }
+    }
+
+    private fun scrollBy(pixels: Float) {
+        compose.onNode(hasScrollToIndexAction()).performTouchInput {
+            swipeWithVelocity(center, center - Offset(0f, pixels), endVelocity = 0f)
+        }
+        compose.waitForIdle()
+    }
+
+    private fun lineIsBeside(app: String) {
+        // Without what the top of the list cuts.
+        val row = compose.onNodeWithText(app).fetchSemanticsNode().boundsInRoot
+        val part = compose.screenImage().brightParts(density = 2).single()
+        assertEquals(app, row.center.y, (part.first + part.last + 1) / 2f, 1f)
+    }
+
+    /** The large letter and the line go with it, and it goes on from the letter without a jump. */
+    @Test
+    fun theFocusFollowsTheScrollFromTheChosenLetter() {
+        show()
+        touch("H")
+        lift()
+        assertEquals("Horas", appInFocus())
+        lineIsBeside("Horas")
+        val seen = mutableListOf("Horas")
+        // One row and its heading are taller than this.
+        while (seen.last() != "Zoom" && seen.size < 50) {
+            scrollBy(40f)
+            val app = appInFocus()
+            lineIsBeside(app)
+            // The heading in the list comes after it.
+            val letter = compose.onAllNodes(hasContentDescription(app.take(1).replace('É', 'E')) and isHeading())
+            assertEquals(0f, letter.onFirst().getUnclippedBoundsInRoot().top.value, 0f)
+            if (app != seen.last()) seen += app
+        }
+        assertEquals(someApps.dropWhile { it != "Horas" }, seen)
+    }
+
+    @Test
+    fun aLetterNearTheEndHasTheFocusOnItsFirstApp() {
+        show()
+        for (letter in listOf("V", "Z", "X", "#")) {
+            touch(letter)
+            lift()
+            val app = appInFocus()
+            assertEquals(if (letter == "#") "1" else letter, app.take(1))
+            lineIsBeside(app)
+        }
+    }
+
+    @Test
+    fun aTapOpensTheAppThatWasTappedAndNotTheOneInFocus() {
+        show()
+        touch("H")
+        lift()
+        scrollBy(300f)
+        val other = someApps[someApps.indexOf(appInFocus()) + 2]
+        compose.onNodeWithText(other).performClick()
+        assertEquals("com.$other", shadowOf(context).nextStartedActivity.component?.packageName)
+    }
+
+    private fun captureFocus(darkTheme: Boolean) {
+        show(darkTheme = darkTheme)
+        touch("#")
+        lift()
+        val list = compose.onNode(hasScrollToIndexAction())
+        // The end is where the last app comes on screen, before the space after it.
+        listOf("top" to 0, "middle" to 22, "end" to 45).forEach { (name, item) ->
+            list.performScrollToIndex(item)
+            capture("focus_$name", darkTheme)
+        }
+    }
+
+    @Test
+    fun focusDark() = captureFocus(darkTheme = true)
+
+    @Test
+    fun focusLight() = captureFocus(darkTheme = false)
 
     @Test
     fun theChosenLetterAndItsFirstAppAreLarger() {

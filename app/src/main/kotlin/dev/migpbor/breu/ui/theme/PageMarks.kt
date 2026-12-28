@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -19,10 +20,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 
 /**
- * Why a part of a page matters now. [Chosen] is the first app of the letter that the finger is on. The first of these
+ * Why a part of a page matters now. [Focus] is the item in focus of a list, which follows its scroll. The first of these
  * wins over the next ones.
  */
-enum class MattersNow { Typing, Chosen, Next }
+enum class MattersNow { Typing, Focus, Next }
+
+/** The one [place] that matters now on a page, in pixels, and why. */
+@Immutable
+internal data class Matter(val reason: MattersNow, val place: Rect)
 
 /**
  * What the modules of a page tell its background, which decides how to draw it. Every place is in pixels from the top
@@ -32,7 +37,7 @@ enum class MattersNow { Typing, Chosen, Next }
 @Stable
 class PageMarks internal constructor() {
     private var background: LayoutCoordinates? = null
-    private val matters = mutableStateListOf<Pair<MattersNow, Place>>()
+    private val matters = mutableStateListOf<Matters>()
     private val books = mutableStateListOf<Pair<Place, Float>>()
 
     /** The width that is empty on the left of the [content], in pixels. */
@@ -50,12 +55,15 @@ class PageMarks internal constructor() {
             .minByOrNull { (top, _) -> top }
             ?.second
 
-    /** The one place that matters now, or null. Of several with the same reason, it is the first from the top. */
-    internal val mattersNow: Rect?
+    /**
+     * The one place that matters now, or null. Of several with the same reason, it is the first from the top, and of
+     * several lists the focus of the first one. The focus moves by itself between two items, for a moment.
+     */
+    internal val mattersNow: Matter?
         get() = matters
-            .mapNotNull { (reason, place) -> place.onPage?.let { reason to it } }
-            .minWithOrNull(compareBy({ it.first }, { it.second.top }))
-            ?.second
+            .mapNotNull { (reason, place, part) -> place.onPage?.let { Triple(reason, it, part) } }
+            .sortedWith(compareBy({ it.first }, { it.second.top }))
+            .firstNotNullOfOrNull { (reason, place, part) -> part(place)?.let { Matter(reason, it) } }
 
     internal fun placeBackground(coordinates: LayoutCoordinates) {
         background = coordinates
@@ -73,8 +81,15 @@ class PageMarks internal constructor() {
     /** Gives the function that takes it back. */
     internal fun addProgress(place: Place, fraction: Float): () -> Unit = books.adding(place to fraction)
 
-    /** Gives the function that takes it back. */
-    internal fun addMatter(reason: MattersNow, place: Place): () -> Unit = matters.adding(reason to place)
+    /**
+     * Gives the function that takes it back.
+     *
+     * @param part what matters of the place, or null for nothing.
+     */
+    internal fun addMatter(reason: MattersNow, place: Place, part: (Rect) -> Rect? = { it }): () -> Unit =
+        matters.adding(Matters(reason, place, part))
+
+    private data class Matters(val reason: MattersNow, val place: Place, val part: (Rect) -> Rect?)
 
     private fun <T> MutableList<T>.adding(item: T): () -> Unit {
         add(item)
@@ -130,6 +145,25 @@ fun Modifier.mattersNow(reason: MattersNow?): Modifier {
     val place = remember { Place() }
     DisposableEffect(marks, reason) {
         val remove = marks.addMatter(reason, place)
+        onDispose { remove() }
+    }
+    return keepsIn(place, marks)
+}
+
+/**
+ * Goes on a list that scrolls and says which part of its height has the focus.
+ *
+ * @param mark in pixels from the top of the list. Read only while drawing, so its changes compose nothing.
+ */
+@Composable
+internal fun Modifier.scrollFocus(mark: () -> ClosedFloatingPointRange<Float>?): Modifier {
+    val marks = LocalPageMarks.current ?: return this
+    val current by rememberUpdatedState(mark)
+    val place = remember { Place() }
+    DisposableEffect(marks) {
+        val remove = marks.addMatter(MattersNow.Focus, place) { list ->
+            current()?.let { list.copy(top = list.top + it.start, bottom = list.top + it.endInclusive) }
+        }
         onDispose { remove() }
     }
     return keepsIn(place, marks)

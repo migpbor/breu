@@ -67,6 +67,7 @@ import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.brightParts
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -323,6 +324,29 @@ class AppModulesTest {
         ModuleIds.APP_LIST,
         listOf("A do tema", "Fresta", "Facho", "Losango", "Quadrado", "Ponto")
     )
+
+    /** At the top, in the middle and at the end of a list that scrolls. */
+    private fun captureFocus(theme: String) {
+        installApps()
+        val more = List(24) { app("Livro ${it + 10}") }
+        more.forEach { installApp(it, icon(0xFF3949AB.toInt(), Color.WHITE)) }
+        runBlocking { more.forEach { icons.icon(it) } }
+        show(darkTheme = theme == "dark")
+        waitFor("Agenda")
+        val list = compose.onNode(hasScrollToIndexAction())
+        val places = listOf("top" to 0, "middle" to 8, "end" to 29).map { (name, item) ->
+            list.performScrollToIndex(item)
+            capture("app_list_focus_${name}_$theme")
+            if (theme == "dark") compose.screenImage().brightParts(density = 2).single().first else 0
+        }
+        if (theme == "dark") assertTrue("$places", places[0] == 0 && places[1] in 400..900 && places[2] > 1200)
+    }
+
+    @Test
+    fun focusDark() = captureFocus("dark")
+
+    @Test
+    fun focusLight() = captureFocus("light")
 
     private fun captureNoApps(theme: String) {
         show(darkTheme = theme == "dark")

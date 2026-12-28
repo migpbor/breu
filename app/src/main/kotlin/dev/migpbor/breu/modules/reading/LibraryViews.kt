@@ -20,9 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withStarted
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.nav.followsScroll
+import dev.migpbor.breu.core.nav.rememberScrollFocus
 import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.library.LibraryBook
@@ -66,11 +68,10 @@ import dev.migpbor.breu.ui.theme.BreuPlainCover
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
-import dev.migpbor.breu.ui.theme.MattersNow
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.coverOutline
-import dev.migpbor.breu.ui.theme.mattersNow
 import dev.migpbor.breu.ui.theme.textScale
+import kotlin.math.roundToInt
 
 /** Where the covers come from, and whether they show color. */
 @Immutable
@@ -117,11 +118,6 @@ internal fun LibraryFilters(chosen: ReadingStage?, onChoose: (ReadingStage?) -> 
     }
 }
 
-/** The book that was opened last is what matters now, while it is still being read. */
-@Composable
-private fun Modifier.marksCurrent(book: LibraryBook, index: Int) =
-    mattersNow(if (index == 0 && book.progress.stage == ReadingStage.Reading) MattersNow.Next else null)
-
 /** @param stage the filter, each of which starts at the top. */
 @Composable
 internal fun CoverGrid(books: List<LibraryBook>, stage: ReadingStage?, covers: Covers, onOpen: (LibraryBook) -> Unit) =
@@ -129,26 +125,28 @@ internal fun CoverGrid(books: List<LibraryBook>, stage: ReadingStage?, covers: C
         val narrowest = if (LocalDensity.current.textScale() < LARGE_TEXT) NarrowestBook else NarrowestBookInLargeText
         val gap = BreuTheme.spacing.medium
         val columns = ((maxWidth + gap) / (narrowest + gap)).toInt().coerceAtLeast(2)
+        val besideCover = with(LocalDensity.current) { BesideCover.toPx() }
         key(stage) {
+            val scroll = rememberLazyGridState()
+            // Beside the covers, without the texts below them.
+            val focus = rememberScrollFocus(scroll, columns) { ((it - besideCover) / COVER_RATIO).roundToInt() }
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
-                state = rememberLazyGridState(),
+                modifier = Modifier.followsScroll(focus),
+                state = scroll,
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalArrangement = Arrangement.spacedBy(gap),
                 contentPadding = PaddingValues(bottom = gap)
             ) {
-                itemsIndexed(books, key = { _, book -> book.uri.toString() }) { index, book ->
-                    BookInGrid(book, covers, Modifier.opensBook { onOpen(book) }, Modifier.marksCurrent(book, index))
-                }
+                items(books, key = { it.uri.toString() }) { BookInGrid(it, covers, Modifier.opensBook { onOpen(it) }) }
             }
         }
     }
 
-/** @param coverModifier for the cover with its progress, without the texts. */
 @Composable
-private fun BookInGrid(book: LibraryBook, covers: Covers, modifier: Modifier, coverModifier: Modifier) =
+private fun BookInGrid(book: LibraryBook, covers: Covers, modifier: Modifier) =
     Column(modifier, verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
-        Box(coverModifier) {
+        Box {
             Cover(
                 book,
                 covers,
@@ -214,8 +212,18 @@ internal fun BookList(
     val groups = remember(books, headings) {
         if (headings) books.groupBy { it.progress.stage }.toSortedMap().toList() else listOf(null to books)
     }
+    // Their places in the list, each of them after the headings and the books before it.
+    val places = remember(groups, headings) {
+        if (!headings) return@remember emptyList()
+        groups.runningFold(0) { place, (_, group) -> place + 1 + group.size }.dropLast(1)
+    }
     key(stage) {
-        LazyColumn(state = rememberLazyListState(), contentPadding = PaddingValues(bottom = BreuTheme.spacing.medium)) {
+        val scroll = rememberLazyListState()
+        LazyColumn(
+            modifier = Modifier.followsScroll(rememberScrollFocus(scroll, places)),
+            state = scroll,
+            contentPadding = PaddingValues(bottom = BreuTheme.spacing.medium)
+        ) {
             groups.forEachIndexed { place, (heading, group) ->
                 if (heading != null) {
                     item(key = heading.name, contentType = ReadingStage::class) {
@@ -230,8 +238,8 @@ internal fun BookList(
                         )
                     }
                 }
-                itemsIndexed(group, key = { _, book -> book.uri.toString() }) { index, book ->
-                    Column(Modifier.marksCurrent(book, if (place == 0) index else -1)) {
+                items(group, key = { it.uri.toString() }) { book ->
+                    Column {
                         BreuDivider()
                         BookInList(book, covers, Modifier.opensBook { onOpen(book) })
                     }
