@@ -169,7 +169,7 @@ class AlphabetIndex(
                             icons = icons,
                             style = style,
                             pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
-                            onOpen = apps::open,
+                            source = apps,
                             favorites = favorites,
                             modifier = Modifier.fillMaxSize(),
                             scroll = scroll,

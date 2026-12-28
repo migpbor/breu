@@ -12,10 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -26,8 +30,11 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.module.LocalPressMenu
+import dev.migpbor.breu.core.module.MenuItem
+import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.isMenuOpen
 import dev.migpbor.breu.menuItems
+import dev.migpbor.breu.menuPlaces
 import dev.migpbor.breu.pressBackOnMenu
 import dev.migpbor.breu.tapOutsideMenu
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -48,19 +55,41 @@ class PressMenuTest {
     val compose = createComposeRule()
 
     private var settings = 0
+    private var edits = 0
+    private var undone = 0
+    private var chosen = 0
     private var taps = 0
     private var longPresses = 0
     private var row by mutableStateOf(true)
+
+    /** The menu of an app with everything it can have, which every press then opens. */
+    private var ofApp by mutableStateOf(false)
+
+    private fun appItems() =
+        listOf("New message", "Scan a code", "Search", "Contacts").map { MenuItem(it) { chosen++ } } +
+            MenuItem(R.string.unpin_app) { chosen++ } +
+            MenuItem(R.string.add_to_folder, more = listOf("Work", "University").map { MenuItem(it) { chosen++ } }) +
+            listOf(R.string.app_info, R.string.uninstall_app).map { MenuItem(it) { chosen++ } }
 
     /** The menu of a module, over a page with a row that goes away with its long press, as an unpinned app does. */
     private fun show(darkTheme: Boolean = true) = compose.setContent {
         BreuTheme(darkTheme = darkTheme) {
             Surface(Modifier.fillMaxSize()) {
-                PressMenuHost(onOpenSettings = { settings++ }) { menus ->
+                PressMenuHost(onEditPage = { edits++ }, onOpenSettings = { settings++ }) { menus ->
                     val menu = menus.menu {
                         listOf(MenuItem(R.string.edit_page) {}, MenuItem(R.string.settings_of_module) {})
                     }
-                    Column(Modifier.fillMaxSize().opensMenu { menu }) {
+                    shownMenu = menu
+                    Column(
+                        if (ofApp) {
+                            Modifier.fillMaxSize().combinedClickable(
+                                onLongClick = { menu.openFor { appItems() } },
+                                onClick = {}
+                            )
+                        } else {
+                            Modifier.fillMaxSize().opensMenu { menu }
+                        }
+                    ) {
                         val rowMenu = LocalPressMenu.current
                         if (row) {
                             Text(
@@ -81,15 +110,18 @@ class PressMenuTest {
         }
     }
 
-    private fun captureCorners(name: String, darkTheme: Boolean) {
+    private lateinit var shownMenu: PressMenu
+
+    private fun captureCorners(name: String, darkTheme: Boolean, menu: String = "press_menu", items: Int = 3) {
         row = false
         show(darkTheme)
         for ((corner, place) in corners) {
             compose.onRoot().performTouchInput {
                 longClick(Offset(place.x * (width - 1), place.y * (height - 1)))
             }
-            assertEquals(3, compose.menuItems().size)
-            compose.captureScreen("press_menu_${corner}${name}_${if (darkTheme) "dark" else "light"}")
+            assertEquals(items, compose.menuItems().size)
+            assertWhole()
+            compose.captureScreen("${menu}_${corner}${name}_${if (darkTheme) "dark" else "light"}")
             compose.pressBackOnMenu()
         }
     }
@@ -107,6 +139,113 @@ class PressMenuTest {
     @Test
     @Config(qualifiers = "+pt", fontScale = 2f)
     fun cornersWithLargeTextLight() = captureCorners("_large_text_pt", darkTheme = false)
+
+    /** Every line is on the screen without scrolling. */
+    private fun assertWhole() {
+        val screen = compose.onAllNodes(isRoot()).onFirst().fetchSemanticsNode().size
+        compose.menuPlaces().forEach { place ->
+            assertTrue("$place", place.left >= 0 && place.top >= 0 && place.width > 0 && place.height > 0)
+            assertTrue("$place in $screen", place.right <= screen.width && place.bottom <= screen.height)
+        }
+    }
+
+    private fun captureAppCorners(name: String, darkTheme: Boolean) {
+        ofApp = true
+        captureCorners(name, darkTheme, menu = "app_menu", items = 10)
+    }
+
+    @Test
+    fun appCornersDark() = captureAppCorners("", darkTheme = true)
+
+    @Test
+    fun appCornersLight() = captureAppCorners("", darkTheme = false)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun appCornersWithLargeTextDark() = captureAppCorners("_large_text_pt", darkTheme = true)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun appCornersWithLargeTextLight() = captureAppCorners("_large_text_pt", darkTheme = false)
+
+    /** The list of folders takes the place of the menu, and a choice there closes it. */
+    private fun captureFolders(darkTheme: Boolean) {
+        row = false
+        ofApp = true
+        show(darkTheme)
+        compose.onRoot().performTouchInput { longClick() }
+        compose.chooseInMenu("Add to folder")
+        assertEquals(0, chosen)
+        compose.captureScreen("app_menu_folders_${if (darkTheme) "dark" else "light"}")
+        compose.onNodeWithText("University").performClick()
+        compose.onNodeWithText("Work").assertDoesNotExist()
+        assertEquals(1, chosen)
+    }
+
+    @Test
+    fun foldersDark() = captureFolders(darkTheme = true)
+
+    @Test
+    fun foldersLight() = captureFolders(darkTheme = false)
+
+    @Test
+    fun theMenuOfAnAppAlsoLeadsToEditModeAndTheSettings() {
+        ofApp = true
+        row = false
+        show()
+        compose.onRoot().performTouchInput { longClick() }
+        compose.chooseInMenu("Edit page")
+        compose.onRoot().performTouchInput { longClick() }
+        compose.chooseInMenu("Breu settings")
+        assertEquals(listOf(1, 1, 0), listOf(edits, settings, chosen))
+        assertFalse(compose.isMenuOpen())
+    }
+
+    private fun offerUndo(isDone: Boolean = true) = compose.runOnIdle {
+        shownMenu.offerUndo(R.string.unpinned, isDone = { isDone }) { undone++ }
+    }
+
+    private fun captureUndo(name: String, darkTheme: Boolean) {
+        show(darkTheme)
+        offerUndo()
+        compose.captureScreen("undo${name}_${if (darkTheme) "dark" else "light"}")
+    }
+
+    @Test
+    fun undoDark() = captureUndo("", darkTheme = true)
+
+    @Test
+    fun undoLight() = captureUndo("", darkTheme = false)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun undoWithLargeTextDark() = captureUndo("_large_text_pt", darkTheme = true)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun undoWithLargeTextLight() = captureUndo("_large_text_pt", darkTheme = false)
+
+    @Test
+    fun undoIsThereForAFewSecondsAndWorksOnce() {
+        show()
+        offerUndo(isDone = false)
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+
+        offerUndo()
+        compose.onNodeWithText("Undo").performClick()
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+        assertEquals(1, undone)
+
+        offerUndo()
+        compose.mainClock.advanceTimeBy(4_000)
+        compose.onNodeWithText("Undo").assertIsDisplayed()
+        // The page below still gets its touches.
+        compose.onNodeWithText("Row").performClick()
+        assertEquals(1, taps)
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+        assertEquals(1, undone)
+    }
 
     @Test
     fun theMenuIsNearTheFingerAndAlwaysInside() {

@@ -256,10 +256,11 @@ class FavoriteFoldersTest {
     }
 
     @Test
-    fun aLongPressOnAnAppInAFolderPinsIt() {
+    fun theMenuOfAnAppInAFolderPinsIt() {
         show()
         open()
         compose.onNode(hasText("Biblioteca") and inFolder).performTouchInput { longClick() }
+        compose.chooseInMenu("Add to favorites")
         waitFor(hasText("Biblioteca") and hasContentDescription("Pinned"))
     }
 

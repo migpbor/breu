@@ -40,7 +40,7 @@ class AppListModule(
         AppList(
             installed = installed.value(),
             pinned = (pinned.value() as? DataResult.Ok)?.value.orEmpty(),
-            onOpen = apps::open,
+            source = apps,
             icons = icons,
             favorites = favorites,
             style = AppStyle.of(settings[AppStyle.setting]),

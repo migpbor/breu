@@ -75,7 +75,7 @@ class UiTestSourcesTest {
         val favorites = FavoritesSource(AppsSource(context, scope), File(folder.root, "favorites.json"), scope)
         collect(favorites.favorites)
         waitForResults(1)
-        favorites.toggle(clock)
+        favorites.pin(clock)
         waitForResults(2)
     }
 

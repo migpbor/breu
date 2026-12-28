@@ -597,7 +597,7 @@ class MainActivityTest {
         compose.onNodeWithContentDescription("Page 2 of 2").assertIsDisplayed()
         pressHome()
         compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
-        compose.onNodeWithText("Touch and hold an app to pin it here.").assertIsDisplayed()
+        compose.onNodeWithText("Touch and hold an app and choose “Add to favorites”.").assertIsDisplayed()
     }
 
     @Test

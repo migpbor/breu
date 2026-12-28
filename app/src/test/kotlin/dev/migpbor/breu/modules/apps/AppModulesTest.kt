@@ -38,6 +38,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.edit.ModuleSettingsForm
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleIds
@@ -62,7 +63,6 @@ import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.isMenuOpen
-import dev.migpbor.breu.pressBackOnMenu
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -467,17 +467,18 @@ class AppModulesTest {
 
     private val pageWithFavorites = arrayOf("favorites", ModuleIds.APP_LIST)
 
-    /** Long-presses [label] in the app list, which is always the last place it shows. */
-    private fun longPress(label: String) {
+    /** Holds [label] in the app list, which is always the last place it shows, and chooses [item]. */
+    private fun choose(item: String, label: String) {
         compose.onAllNodesWithText(label).onLast().performTouchInput { longClick() }
-        closeMenu()
+        compose.chooseInMenu(item)
+        assertFalse(compose.isMenuOpen())
     }
 
-    /** The menu opens as well as the app is pinned or unpinned. */
-    private fun closeMenu() {
-        assertTrue(compose.isMenuOpen())
-        compose.pressBackOnMenu()
-        assertFalse(compose.isMenuOpen())
+    private fun add(label: String) = choose("Add to favorites", label)
+
+    private fun removeFavorite(label: String) {
+        compose.onAllNodesWithText(label).onFirst().performTouchInput { longClick() }
+        compose.chooseInMenu("Remove from favorites")
     }
 
     private fun waitForCount(label: String, count: Int) = compose.waitUntil(timeoutMillis = 5_000) {
@@ -485,7 +486,7 @@ class AppModulesTest {
     }
 
     private fun pin(label: String) {
-        longPress(label)
+        add(label)
         waitForCount(label, 2)
     }
 
@@ -501,7 +502,7 @@ class AppModulesTest {
     private fun captureFavorites(theme: String) {
         installApps()
         show(*pageWithFavorites, darkTheme = theme == "dark")
-        waitFor("Touch and hold an app to pin it here.")
+        waitFor("Touch and hold an app and choose “Add to favorites”.")
         waitFor("Notas")
         capture("favorites_empty_$theme")
 
@@ -509,22 +510,22 @@ class AppModulesTest {
         pin("Banco")
         assertBefore("Notas", "Banco")
         assertTrue(top("Banco") < top("Agenda"))
-        compose.onNodeWithText("Touch and hold an app to pin it here.").assertDoesNotExist()
+        compose.onNodeWithText("Touch and hold an app and choose “Add to favorites”.").assertDoesNotExist()
         capture("favorites_$theme")
     }
 
     @Test
-    fun longPressPinsInOrderDark() = captureFavorites("dark")
+    fun theMenuAddsInOrderDark() = captureFavorites("dark")
 
     @Test
-    fun longPressPinsInOrderLight() = captureFavorites("light")
+    fun theMenuAddsInOrderLight() = captureFavorites("light")
 
     /** Two pages, so that the dots are in the picture. */
     private fun captureLargeText(theme: String) {
         installApps()
         installApp(app("Configurações do sistema"), icon(Color.WHITE, Color.BLACK))
         show(*pageWithFavorites, darkTheme = theme == "dark", pages = 2)
-        waitFor("Toque e segure um app para fixá-lo aqui.")
+        waitFor("Toque e segure um app e escolha “Adicionar aos favoritos”.")
         // The list is short with this text, so the last apps are not drawn.
         waitFor("Agenda")
         capture("page_large_text_pt_$theme")
@@ -590,7 +591,7 @@ class AppModulesTest {
         show("favorites", ModuleIds.APP_LIST)
         waitFor("Notas")
         listOf("Notas", "Mapas", "Banco").forEach(::pin)
-        longPress("Agenda")
+        add("Agenda")
         compose.waitForIdle()
         // The fourth one is only in the list, with its star.
         compose.onAllNodesWithText("Agenda").onLast().assertIsDisplayed()
@@ -644,10 +645,12 @@ class AppModulesTest {
     fun closedFavoritesLight() = captureClosedWithApps("light")
 
     @Test
-    fun closedEmptyFavoritesDark() = captureClosedFavorites("_empty", "Touch and hold an app to pin it here.", "dark")
+    fun closedEmptyFavoritesDark() =
+        captureClosedFavorites("_empty", "Touch and hold an app and choose “Add to favorites”.", "dark")
 
     @Test
-    fun closedEmptyFavoritesLight() = captureClosedFavorites("_empty", "Touch and hold an app to pin it here.", "light")
+    fun closedEmptyFavoritesLight() =
+        captureClosedFavorites("_empty", "Touch and hold an app and choose “Add to favorites”.", "light")
 
     private fun captureClosedUnreadableFavorites(theme: String) {
         folder.newFolder("favorites.json")
@@ -663,12 +666,12 @@ class AppModulesTest {
     @Test
     @Config(qualifiers = "+pt", fontScale = 2f)
     fun closedFavoritesWithLargeTextDark() =
-        captureClosedFavorites("_large_text_pt", "Toque e segure um app para fixá-lo aqui.", "dark")
+        captureClosedFavorites("_large_text_pt", "Toque e segure um app e escolha “Adicionar aos favoritos”.", "dark")
 
     @Test
     @Config(qualifiers = "+pt", fontScale = 2f)
     fun closedFavoritesWithLargeTextLight() =
-        captureClosedFavorites("_large_text_pt", "Toque e segure um app para fixá-lo aqui.", "light")
+        captureClosedFavorites("_large_text_pt", "Toque e segure um app e escolha “Adicionar aos favoritos”.", "light")
 
     @Test
     fun onlyTheAppListNeverClosesAndOnlyTheCurrentBookAsksToStartOpen() {
@@ -700,17 +703,17 @@ class AppModulesTest {
         pin("Notas")
         blockSaving()
 
-        longPress("Banco")
+        add("Banco")
         waitForCount(SAVE_FAILED, 1)
         assertTrue(top("Notas") < top(SAVE_FAILED))
         assertTrue(top(SAVE_FAILED) < top("Agenda"))
         waitForCount("Banco", 1)
         capture("favorites_save_failed_$theme")
 
-        // The line moves to the list that was pressed last.
-        compose.onAllNodesWithText("Notas").onFirst().performTouchInput { longClick() }
-        closeMenu()
+        // The line moves to the list that was changed last. There is nothing to undo.
+        removeFavorite("Notas")
         compose.waitUntil(timeoutMillis = 5_000) { top(SAVE_FAILED) < top("Notas") }
+        compose.onNodeWithText("Undo").assertDoesNotExist()
         waitForCount(SAVE_FAILED, 1)
         waitForCount("Notas", 2)
 
@@ -726,7 +729,7 @@ class AppModulesTest {
     fun aPinThatCannotBeSavedShowsOneLineLight() = captureFailedPin("light")
 
     @Test
-    fun aPinnedAppWithANewEntryStaysOnceAndOneLongPressUnpinsIt() {
+    fun aPinnedAppWithANewEntryStaysOnceAndIsRemovedAtOnce() {
         installApps()
         show(*pageWithFavorites)
         waitFor("Notas")
@@ -738,26 +741,25 @@ class AppModulesTest {
         waitForCount("Notas 2", 2)
         assertBefore("Notas 2", "Banco")
 
-        longPress("Notas 2")
+        choose("Remove from favorites", "Notas 2")
         waitForCount("Notas 2", 1)
         waitForCount("Banco", 2)
     }
 
     @Test
-    fun longPressUnpinsFromTheListAndFromTheFavorites() {
+    fun theMenuRemovesFromTheListAndFromTheFavorites() {
         installApps()
         show(*pageWithFavorites)
         waitFor("Agenda")
         pin("Agenda")
         pin("Banco")
 
-        longPress("Agenda")
+        choose("Remove from favorites", "Agenda")
         waitForCount("Agenda", 1)
 
-        compose.onAllNodesWithText("Banco").onFirst().performTouchInput { longClick() }
-        closeMenu()
+        removeFavorite("Banco")
         waitForCount("Banco", 1)
-        compose.onNodeWithText("Touch and hold an app to pin it here.").assertIsDisplayed()
+        compose.onNodeWithText("Touch and hold an app and choose “Add to favorites”.").assertIsDisplayed()
         assertNull(shadowOf(context).nextStartedActivity)
     }
 

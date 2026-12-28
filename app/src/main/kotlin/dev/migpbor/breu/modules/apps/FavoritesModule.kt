@@ -16,7 +16,6 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.Loading
-import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -85,7 +84,7 @@ class FavoritesModule(
             onPauseOrDispose { openFolder = null }
         }
         val organize = LocalStartSetup.current
-        val menu = LocalPressMenu.current
+        val menu = rememberAppMenu(apps, favorites, change)
         val pinned = entries.filterIsInstance<Favorite.Pinned>().map { it.app }
         Column(modifier) {
             if (change.failed) QuietLine(stringResource(R.string.save_failed))
@@ -97,12 +96,8 @@ class FavoritesModule(
                         style = style,
                         named = named,
                         marked = false,
-                        longClickLabel = stringResource(R.string.unpin_app),
                         onClick = { apps.open(favorite.app) },
-                        onLongClick = {
-                            change.last = favorites.toggle(favorite.app)
-                            menu.open()
-                        },
+                        onLongClick = { menu.open(favorite.app) },
                         modifier = rowModifier,
                         place = RowPlace.Favorites
                     )
@@ -128,7 +123,7 @@ class FavoritesModule(
                                 if (favorite.apps.isEmpty()) {
                                     QuietLine(stringResource(R.string.empty_folder))
                                 } else {
-                                    AppColumn(favorite.apps, icons, style, pinned, apps::open, favorites)
+                                    AppColumn(favorite.apps, icons, style, pinned, apps, favorites)
                                 }
                             }
                         }

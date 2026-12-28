@@ -15,6 +15,12 @@ data class App(
     val detail: String? = null
 )
 
+/** Something that an app lets the launcher open at once, such as a new message. */
+data class AppShortcut(val id: String, val label: String)
+
+/** What Android offers for one app. */
+data class AppOffers(val shortcuts: List<AppShortcut> = emptyList(), val canUninstall: Boolean = false)
+
 /**
  * Sorts by label as the phone's language does, so "Água" comes before "Banco". Apps with the same label always keep the
  * same order.

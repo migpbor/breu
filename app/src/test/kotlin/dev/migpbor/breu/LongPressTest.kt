@@ -126,18 +126,19 @@ class LongPressTest {
         compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
     }
 
-    @Test
-    fun theSettingsOpenFromAnAppWhichIsStillPinnedOrUnpinned() {
-        waitForPage()
-        pressApp(1)
-        assertEquals(listOf("Edit page", "Settings of this module", "Breu settings"), compose.menuItems())
-        openSettingsAndGoBack()
-        waitForText("Touch and hold an app to pin it here.")
+    private val ofApp =
+        listOf("Remove from favorites", "App info", "Uninstall", "Edit page", "Breu settings")
 
-        compose.onNodeWithText("Agenda").performTouchInput { longClick() }
-        assertTrue(compose.isMenuOpen())
-        compose.pressBackOnMenu()
+    /** In the favorites and in the list. */
+    @Test
+    fun theSettingsOpenFromAnApp() {
         waitForPage()
+        for (index in 0..1) {
+            pressApp(index)
+            assertEquals(ofApp, compose.menuItems())
+            openSettingsAndGoBack()
+            waitForPage()
+        }
         assertNull(shadowOf(app as Application).nextStartedActivity)
     }
 
@@ -152,7 +153,7 @@ class LongPressTest {
         compose.onNodeWithContentDescription("Search apps").performTextInput("agenda")
         waitForText("Agenda")
         compose.onNodeWithText("Agenda").performTouchInput { longClick() }
-        assertEquals(listOf("Breu settings"), compose.menuItems())
+        assertEquals(ofApp, compose.menuItems())
         openSettingsAndGoBack()
         assertFalse(searchIsOpen())
 
@@ -172,7 +173,7 @@ class LongPressTest {
         compose.onNodeWithContentDescription("Alphabet index").performTouchInput { longClick() }
         assertFalse(compose.isMenuOpen())
         compose.onNodeWithText("Agenda").performTouchInput { longClick() }
-        assertEquals(listOf("Breu settings"), compose.menuItems())
+        assertEquals(ofApp, compose.menuItems())
         openSettingsAndGoBack()
     }
 

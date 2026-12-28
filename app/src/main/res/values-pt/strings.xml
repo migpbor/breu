@@ -59,7 +59,7 @@
     <string name="no_apps">Nenhum app para mostrar.</string>
     <string name="apps_unreadable">Não foi possível ler os apps.</string>
     <string name="favorites">Favoritos</string>
-    <string name="no_favorites">Toque e segure um app para fixá-lo aqui.</string>
+    <string name="no_favorites">Toque e segure um app e escolha “Adicionar aos favoritos”.</string>
     <plurals name="favorite_apps">
         <item quantity="one">%1$d app</item>
         <item quantity="many">%1$d apps</item>
@@ -67,7 +67,7 @@
     </plurals>
     <string name="favorites_unreadable">Não foi possível ler os favoritos.</string>
     <string name="organize_favorites">Organizar favoritos</string>
-    <string name="organize_favorites_hint">Toque em uma pasta para mudá-la. Toque e segure um app em uma lista para fixá-lo.</string>
+    <string name="organize_favorites_hint">Toque em uma pasta para mudá-la. Para adicionar um app, toque nele e segure em qualquer lista.</string>
     <string name="folder">Pasta</string>
     <string name="folder_name">Nome da pasta</string>
     <string name="new_folder">Nova pasta</string>
@@ -86,8 +86,13 @@
     <string name="delete_folder">Excluir pasta</string>
     <string name="delete_folder_question">Excluir %1$s?</string>
     <string name="delete_folder_note">Os apps dela continuam nos favoritos.</string>
-    <string name="pin_app">Fixar nos favoritos</string>
+    <string name="pin_app">Adicionar aos favoritos</string>
     <string name="unpin_app">Remover dos favoritos</string>
+    <string name="unpinned">Removido dos favoritos</string>
+    <string name="undo">Desfazer</string>
+    <string name="add_to_folder">Adicionar à pasta</string>
+    <string name="app_info">Informações do app</string>
+    <string name="uninstall_app">Desinstalar</string>
     <string name="pinned">Fixado</string>
     <string name="app_list_description">Todos os apps do celular, em ordem alfabética.</string>
     <string name="favorites_description">Os apps que você fixou, a um toque.</string>
@@ -292,7 +297,7 @@
     <string name="gesture_tips_description">Mostra cada gesto do Breu uma vez.</string>
     <string name="tip_search">Deslize para cima para buscar apps.</string>
     <string name="tip_index">Deslize pelas letras para chegar a qualquer app.</string>
-    <string name="tip_long_press">Toque e segure a página para editá-la.</string>
+    <string name="tip_long_press">Toque e segure um app ou a página para ver o menu.</string>
     <string name="dismiss_tip">Dispensar esta dica</string>
     <string name="layout">Layout</string>
     <string name="restore_layout">Restaurar layout padrão</string>

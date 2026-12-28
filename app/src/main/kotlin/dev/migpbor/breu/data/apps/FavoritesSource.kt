@@ -46,6 +46,18 @@ sealed interface Favorite {
     }
 }
 
+/** An app that is leaving the favorites. */
+interface Removal {
+    /** Saves the change, as every other one of [FavoritesSource] does. */
+    val job: Job
+
+    /** Waits for the end, and returns false when nothing was removed. */
+    suspend fun wasSaved(): Boolean
+
+    /** Puts the app back in its place, also when the others changed meanwhile. */
+    fun undo(): Job
+}
+
 /**
  * The apps the user pinned and the folders with more of them, saved as JSON in [file], which is read and written in
  * [scope]. Create only one per file.
@@ -105,11 +117,34 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
         }
     }
 
-    /** Pins [app] after the others, or unpins it. The folders it is in do not change. */
-    fun toggle(app: App): Job = change { entries, installed ->
-        // Every pin that shows as this app goes, so that none of them brings it back.
-        val others = entries.filterNot { it is Entry.Pinned && installed.standsFor(it.pin, app) }
-        if (others.size < entries.size) others else entries + Entry.Pinned(app.pin)
+    /** Pins [app] after the others, unless it is already pinned. The folders it is in do not change. */
+    fun pin(app: App): Job = change { entries, installed ->
+        if (entries.any { it.isPinOf(app, installed) }) entries else entries + Entry.Pinned(app.pin)
+    }
+
+    /** Unpins [app]. The folders it is in do not change. */
+    fun unpin(app: App): Removal = object : Removal {
+        /** Null until the change is saved. Set and read only in a change, or after this one ended. */
+        private var before: List<Entry>? = null
+
+        private lateinit var removed: Set<Entry>
+
+        override val job = change(::onSaved) { entries, installed ->
+            // Every pin that shows as this app goes, so that none of them brings it back.
+            removed = entries.filter { it.isPinOf(app, installed) }.toSet()
+            entries - removed
+        }
+
+        private fun onSaved(old: List<Entry>, new: List<Entry>) {
+            if (new.size < old.size) before = old
+        }
+
+        override suspend fun wasSaved(): Boolean {
+            job.join()
+            return before != null
+        }
+
+        override fun undo(): Job = change { entries, _ -> before?.let { entries.puttingBack(removed, it) } ?: entries }
     }
 
     /** Moves [favorite] by one place, up with -1 or down with 1. */
@@ -123,6 +158,11 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
     fun addFolder(id: String): Job = change { entries, _ -> entries + Entry.Folder(id) }
 
     fun renameFolder(id: String, name: String): Job = changeFolder(id) { folder, _ -> folder.copy(name = name) }
+
+    /** Puts [app] at the end of the folder, unless it is already there. It stays among the favorites if it was pinned. */
+    fun addToFolder(id: String, app: App): Job = changeFolder(id) { folder, installed ->
+        if (folder.apps.any { installed.standsFor(it, app) }) folder else folder.copy(apps = folder.apps + app.pin)
+    }
 
     /** Puts [app] at the end of the folder, or takes it out. It stays among the favorites if it was pinned. */
     fun toggleInFolder(id: String, app: App): Job = changeFolder(id) { folder, installed ->
@@ -154,24 +194,55 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
             entries.map { if (it is Entry.Folder && it.id == id) change(it, installed) else it }
         }
 
-    /** Starts at once in the thread of the caller, so that the changes line up in the order of the calls. */
-    private fun change(change: (List<Entry>, InstalledEntries) -> List<Entry>): Job =
-        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            changes.withLock {
-                try {
-                    dataStore.updateData { saved ->
-                        val installed = InstalledEntries((apps.apps.first() as? DataResult.Ok)?.value.orEmpty())
-                        val changed = change(saved.entries, installed)
-                        if (changed == saved.entries) saved else SavedFavorites(entries = changed)
-                    }
-                    mutableFailedChange.value = null
-                } catch (e: IOException) {
-                    Log.w("Breu", "The favorites could not be saved", e)
-                    mutableFailedChange.value = coroutineContext.job
+    /**
+     * Starts at once in the thread of the caller, so that the changes line up in the order of the calls.
+     *
+     * @param onSaved gets the entries from before and after, while no other change can start.
+     */
+    private fun change(
+        onSaved: (old: List<Entry>, new: List<Entry>) -> Unit = { _, _ -> },
+        change: (List<Entry>, InstalledEntries) -> List<Entry>
+    ): Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        changes.withLock {
+            try {
+                var old = emptyList<Entry>()
+                val new = dataStore.updateData { saved ->
+                    old = saved.entries
+                    val installed = InstalledEntries((apps.apps.first() as? DataResult.Ok)?.value.orEmpty())
+                    val changed = change(saved.entries, installed)
+                    if (changed == saved.entries) saved else SavedFavorites(entries = changed)
                 }
+                onSaved(old, new.entries)
+                mutableFailedChange.value = null
+            } catch (e: IOException) {
+                Log.w("Breu", "The favorites could not be saved", e)
+                mutableFailedChange.value = coroutineContext.job
             }
         }
+    }
 }
+
+private fun Entry.isPinOf(app: App, installed: InstalledEntries) = this is Entry.Pinned && installed.standsFor(pin, app)
+
+/**
+ * This list with the [removed] entries where they were in the list [before]: each one right after the closest entry
+ * above it that is still here.
+ */
+private fun List<Entry>.puttingBack(removed: Set<Entry>, before: List<Entry>): List<Entry> {
+    val restored = (this - removed).toMutableList()
+    before.forEachIndexed { index, entry ->
+        if (entry !in removed) return@forEachIndexed
+        val above = before.take(index).asReversed().firstNotNullOfOrNull { earlier ->
+            restored.indexOfFirst { it.isSamePlaceAs(earlier) }.takeIf { it >= 0 }
+        }
+        restored.add(if (above == null) 0 else above + 1, entry)
+    }
+    return restored
+}
+
+/** A folder is the same one after its name or its apps change. */
+private fun Entry.isSamePlaceAs(other: Entry) =
+    if (this is Entry.Folder && other is Entry.Folder) id == other.id else this == other
 
 private fun InstalledEntries.standsFor(pin: Pin, app: App) = pin == app.pin || entryOf(pin)?.pin == app.pin
 

@@ -173,7 +173,7 @@ class ModuleSizesTest {
             folders.keep(chosen.koreader, FolderUse.Koreader)
             folders.keep(chosen.books.single(), FolderUse.Books)
             assertEquals(DataResult.Ok(Unit), folders.save(chosen))
-            installedApps.forEach { favorites.toggle(it).join() }
+            installedApps.forEach { favorites.pin(it).join() }
         }
     }
 
@@ -520,7 +520,7 @@ class ModuleSizesTest {
     private fun captureTips(theme: String) {
         show(theme)
         place("gesture_tips" to null)
-        for (tip in listOf("Swipe up", "Slide over the letters", "Touch and hold the page")) {
+        for (tip in listOf("Swipe up", "Slide over the letters", "Touch and hold an app or the page")) {
             compose.onNodeWithText(tip, substring = true).assertIsDisplayed()
             assertNoTextIsCut()
             compose.captureScreen("gesture_tips_${tip.substringBefore(' ').lowercase()}_$theme")

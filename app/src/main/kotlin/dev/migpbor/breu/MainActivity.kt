@@ -242,7 +242,7 @@ open class MainActivity : ComponentActivity() {
 
                 LauncherScreen.Search -> {
                     if (home.searchOpen) SearchBackHandler()
-                    PressMenuHost(onOpenSettings = ::openSettings) {
+                    PressMenuHost(onEditPage = { edit(layout) }, onOpenSettings = ::openSettings) {
                         search.Screen(
                             style = AppStyle.chosenIn(layout),
                             onClose = ::closeSearch,
@@ -254,7 +254,7 @@ open class MainActivity : ComponentActivity() {
 
                 is LauncherScreen.Pages -> {
                     if (screen.indexOpen) BackHandler(onBack = home::close)
-                    PressMenuHost(onOpenSettings = ::openSettings) {
+                    PressMenuHost(onEditPage = { edit(layout) }, onOpenSettings = ::openSettings) {
                         index.Around(
                             edge = layout.index,
                             navigation = layout.navigation,
@@ -380,6 +380,7 @@ open class MainActivity : ComponentActivity() {
 
     private fun edit(layout: Layout, moduleId: String? = null) {
         saveFailures = 0
+        closeSearch()
         home.edit(layout.pages.getOrNull(layout.indexOfPage(home.pageId))?.id, moduleId)
     }
 

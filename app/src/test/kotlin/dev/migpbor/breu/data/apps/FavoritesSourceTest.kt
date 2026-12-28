@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -62,7 +63,9 @@ class FavoritesSourceTest {
         }
     }
 
-    private fun toggle(vararg apps: App) = withSource { source -> apps.forEach { source.toggle(it).join() } }
+    private fun pin(vararg apps: App) = withSource { source -> apps.forEach { source.pin(it).join() } }
+
+    private fun unpin(app: App) = withSource { source -> assertTrue(source.unpin(app).wasSaved()) }
 
     private fun saved() = withSource { it.favorites.first() }
 
@@ -72,30 +75,30 @@ class FavoritesSourceTest {
     @Test
     fun favoritesAndTheirOrderSurviveARestart() {
         installApp(zoom)
-        toggle(zoom, water, clock)
+        pin(zoom, water, clock)
         assertEquals(DataResult.Ok(listOf(zoom, water, clock)), saved())
     }
 
     @Test
     fun unpinningKeepsTheOrderAndPinningAgainGoesLast() {
         installApp(zoom)
-        toggle(zoom, water, clock)
-        toggle(zoom)
+        pin(zoom, water, clock)
+        unpin(zoom)
         assertEquals(DataResult.Ok(listOf(water, clock)), saved())
-        toggle(zoom)
+        pin(zoom)
         assertEquals(DataResult.Ok(listOf(water, clock, zoom)), saved())
     }
 
     @Test
     fun unpinningTheLastOneIsMissing() {
-        toggle(clock)
-        toggle(clock)
+        pin(clock)
+        unpin(clock)
         assertEquals(DataResult.Missing, saved())
     }
 
     @Test
     fun anAppThatIsNotInstalledIsLeftOutAndKeepsItsPlace() {
-        toggle(clock, zoom, water)
+        pin(clock, zoom, water)
         assertEquals(DataResult.Ok(listOf(clock, water)), saved())
         installApp(zoom)
         assertEquals(DataResult.Ok(listOf(clock, zoom, water)), saved())
@@ -103,7 +106,7 @@ class FavoritesSourceTest {
 
     @Test
     fun anUpdatedAppStaysPinned() {
-        toggle(clock.copy(label = "Old clock", apkPath = "/data/app/first/base.apk"))
+        pin(clock.copy(label = "Old clock", apkPath = "/data/app/first/base.apk"))
         assertEquals(DataResult.Ok(listOf(clock)), saved())
     }
 
@@ -161,7 +164,7 @@ class FavoritesSourceTest {
     @Test
     fun aFolderAndEveryChangeToItSurviveARestart() {
         installApp(zoom)
-        change({ toggle(clock) }, { addFolder("uni") })
+        change({ pin(clock) }, { addFolder("uni") })
         assertEquals(DataResult.Ok(pinned(clock) + folder("")), savedEntries())
 
         change({
@@ -181,7 +184,7 @@ class FavoritesSourceTest {
     @Test
     fun deletingAFolderLeavesItsAppsInItsPlaceOnce() {
         installApp(zoom)
-        change({ addFolder("uni") }, { toggle(clock) })
+        change({ addFolder("uni") }, { pin(clock) })
         listOf(zoom, clock, water).forEach { change({ toggleInFolder("uni", it) }) }
         change({ deleteFolder("uni") })
         assertEquals(DataResult.Ok(pinned(zoom, water, clock)), savedEntries())
@@ -191,9 +194,9 @@ class FavoritesSourceTest {
     fun anAppInAFolderIsPinnedAndUnpinnedApart() {
         change({ addFolder("uni") }, { toggleInFolder("uni", clock) })
         assertEquals(DataResult.Missing, saved())
-        change({ toggle(clock) })
+        change({ pin(clock) })
         assertEquals(DataResult.Ok(listOf(folder("", clock)) + pinned(clock)), savedEntries())
-        change({ toggle(clock) })
+        change({ unpin(clock).job })
         assertEquals(DataResult.Ok(listOf(folder("", clock))), savedEntries())
     }
 
@@ -208,7 +211,7 @@ class FavoritesSourceTest {
 
     @Test
     fun movingGoesPastTheNextOneOnScreenAndNoFurtherThanTheEnds() {
-        change({ toggle(clock) }, { toggle(zoom) }, { toggle(water) }, { addFolder("uni") })
+        change({ pin(clock) }, { pin(zoom) }, { pin(water) }, { addFolder("uni") })
         listOf(clock, zoom, water).forEach { change({ toggleInFolder("uni", it) }) }
         // Zoom is not installed, so nobody sees it between the other two.
         change({
@@ -232,7 +235,7 @@ class FavoritesSourceTest {
 
     @Test
     fun changingAFolderThatIsGoneChangesNothing() {
-        change({ toggle(clock) }, { renameFolder("uni", "Universidade") }, { deleteFolder("uni") })
+        change({ pin(clock) }, { renameFolder("uni", "Universidade") }, { deleteFolder("uni") })
         assertEquals(DataResult.Ok(pinned(clock)), savedEntries())
     }
 
@@ -247,7 +250,7 @@ class FavoritesSourceTest {
         repeat(2) { assertEquals(DataResult.Invalid, saved()) }
         assertEquals(mapOf("favorites.json.corrupt" to CORRUPT), copies())
 
-        toggle(clock)
+        pin(clock)
         assertEquals(DataResult.Ok(listOf(clock)), saved())
         assertEquals(mapOf("favorites.json.corrupt" to CORRUPT), copies())
     }
@@ -256,7 +259,7 @@ class FavoritesSourceTest {
     fun aLaterCorruptFileGetsItsOwnCopy() {
         for (corrupt in listOf(CORRUPT, "")) {
             file.writeText(corrupt)
-            toggle(clock)
+            pin(clock)
         }
         assertEquals(mapOf("favorites.json.corrupt" to CORRUPT, "favorites.json.corrupt.2" to ""), copies())
     }
@@ -266,49 +269,113 @@ class FavoritesSourceTest {
         file.writeText(CORRUPT)
         // A folder with something in it cannot be replaced by the copy.
         File(folder.root, "favorites.json.corrupt/blocker").apply { parentFile?.mkdirs() }.writeText("")
-        toggle(clock)
+        pin(clock)
         assertEquals(DataResult.Invalid, saved())
         assertEquals(CORRUPT, file.readText())
     }
 
     @Test
-    fun aToggleThatCannotBeSavedIsKnownUntilOneIsSaved() {
-        toggle(clock)
+    fun aPinThatCannotBeSavedIsKnownUntilOneIsSaved() {
+        pin(clock)
         val blocker = File(folder.root, "favorites.json.tmp/blocker").apply { parentFile?.mkdirs() }
         blocker.writeText("")
         withSource { source ->
-            val failed = source.toggle(water)
+            val failed = source.pin(water)
             failed.join()
             assertEquals(failed, source.failedChange.value)
             assertEquals(DataResult.Ok(listOf(clock)), source.favorites.first())
 
             blocker.parentFile?.deleteRecursively()
-            source.toggle(water).join()
+            source.pin(water).join()
             assertNull(source.failedChange.value)
             assertEquals(DataResult.Ok(listOf(clock, water)), source.favorites.first())
         }
     }
 
+    @Test
+    fun pinningAgainChangesNothing() {
+        pin(water, clock, water)
+        assertEquals(DataResult.Ok(listOf(water, clock)), saved())
+    }
+
+    @Test
+    fun undoingPutsAnAppBackInEachPlace() {
+        installApp(zoom)
+        pin(zoom, water, clock)
+        for (app in listOf(zoom, water, clock)) {
+            withSource { source ->
+                val removal = source.unpin(app)
+                assertTrue(removal.wasSaved())
+                assertEquals(DataResult.Ok(listOf(zoom, water, clock) - app), source.favorites.first())
+                removal.undo().join()
+            }
+            assertEquals(DataResult.Ok(listOf(zoom, water, clock)), saved())
+        }
+    }
+
+    /** What changed meanwhile stays, and the app is back after the one that was above it. */
+    @Test
+    fun undoingAfterOtherChangesKeepsThem() {
+        installApp(zoom)
+        val mail = App("com.mail", "com.mail.Main", "Mail")
+        installApp(mail)
+        change({ pin(zoom) }, { addFolder("uni") }, { pin(water) }, { pin(clock) })
+        withSource { source ->
+            val removal = source.unpin(water)
+            source.renameFolder("uni", "Universidade")
+            source.addToFolder("uni", water)
+            source.unpin(zoom)
+            source.pin(mail)
+            source.pin(water).join()
+            removal.undo().join()
+            // A second time changes nothing.
+            removal.undo().join()
+        }
+        assertEquals(DataResult.Ok(listOf(folder("Universidade", water)) + pinned(water, clock, mail)), savedEntries())
+    }
+
+    @Test
+    fun aRemovalThatCannotBeSavedOffersNothingToUndo() {
+        pin(water, clock)
+        val blocker = File(folder.root, "favorites.json.tmp/blocker").apply { parentFile?.mkdirs() }
+        blocker.writeText("")
+        withSource { source ->
+            val removal = source.unpin(water)
+            assertFalse(removal.wasSaved())
+            assertEquals(removal.job, source.failedChange.value)
+            blocker.parentFile?.deleteRecursively()
+            removal.undo().join()
+            assertFalse("Not pinned", source.unpin(zoom).wasSaved())
+        }
+        assertEquals(DataResult.Ok(listOf(water, clock)), saved())
+    }
+
+    @Test
+    fun addingToAFolderNeverTakesTheAppOut() {
+        change({ addFolder("uni") }, { addToFolder("uni", clock) }, { addToFolder("uni", clock) })
+        assertEquals(DataResult.Ok(listOf(folder("", clock))), savedEntries())
+    }
+
     private fun entry(name: String) = App("com.zoom", "com.zoom.$name", "Zoom")
 
     @Test
-    fun anAppWithAnotherEntryKeepsItsPlaceAndOneToggleUnpinsIt() {
+    fun anAppWithAnotherEntryKeepsItsPlaceAndUnpinningTakesIt() {
         installApp(zoom)
-        toggle(clock, zoom, water)
+        pin(clock, zoom, water)
         updateApp(entry("Alternative"))
         assertEquals(DataResult.Ok(listOf(clock, entry("Alternative"), water)), saved())
 
-        toggle(entry("Alternative"))
+        unpin(entry("Alternative"))
         assertEquals(DataResult.Ok(listOf(clock, water)), saved())
         updateApp(zoom)
         assertEquals(DataResult.Ok(listOf(clock, water)), saved())
     }
 
     @Test
-    fun severalPinsOfOneEntryShowOnceAndOneToggleUnpinsThemAll() {
+    fun severalPinsOfOneEntryShowOnceAndUnpinningTakesThemAll() {
         installApp(entry("First"))
         installApp(entry("Second"))
-        toggle(entry("First"), clock, entry("Second"), water)
+        pin(entry("First"), clock, entry("Second"), water)
 
         // The entry that is still there does not move.
         updateApp(entry("Second"))
@@ -317,14 +384,14 @@ class FavoritesSourceTest {
         updateApp(entry("Third"))
         assertEquals(DataResult.Ok(listOf(entry("Third"), clock, water)), saved())
 
-        toggle(entry("Third"))
+        unpin(entry("Third"))
         assertEquals(DataResult.Ok(listOf(clock, water)), saved())
     }
 
     @Test
     fun anAppWithSeveralOtherEntriesIsLeftOutAndKeepsItsPlace() {
         installApp(zoom)
-        toggle(zoom, clock)
+        pin(zoom, clock)
         updateApp(entry("First"))
         installApp(entry("Second"))
         assertEquals(DataResult.Ok(listOf(clock)), saved())
@@ -335,7 +402,7 @@ class FavoritesSourceTest {
     @Test
     fun anUnreadableFileIsInvalidAndPinningDoesNotCrash() {
         file.mkdirs()
-        toggle(clock)
+        pin(clock)
         assertEquals(DataResult.Invalid, saved())
     }
 

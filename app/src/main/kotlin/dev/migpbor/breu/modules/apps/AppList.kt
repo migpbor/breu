@@ -53,7 +53,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withStarted
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Loading
-import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.core.nav.ScrollFocus
 import dev.migpbor.breu.core.nav.followsScroll
@@ -63,6 +62,7 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppGroup
 import dev.migpbor.breu.data.apps.AppIconSource
+import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.OTHER_INITIALS
@@ -82,7 +82,7 @@ import kotlinx.coroutines.Job
 internal fun AppList(
     installed: DataResult<List<App>>?,
     pinned: List<App>,
-    onOpen: (App) -> Unit,
+    source: AppsSource,
     icons: AppIconSource,
     favorites: FavoritesSource,
     style: AppStyle,
@@ -101,7 +101,7 @@ internal fun AppList(
             icons = icons,
             style = style,
             pinned = pinned,
-            onOpen = onOpen,
+            source = source,
             favorites = favorites,
             modifier = modifier,
             scroll = scroll,
@@ -128,8 +128,8 @@ internal enum class RowPlace {
 }
 
 /**
- * The apps, one per line. A tap opens one, a long press pins or unpins it and opens the menu. A line above says when that could not be
- * saved.
+ * The apps, one per line. A tap opens one, and a long press opens its menu. A line above says when what was chosen there
+ * could not be saved.
  *
  * @param groups the same apps by letter, to show a heading above each group, or null for a plain list. A heading is an
  * item of the list, as an app is. The first group has none, because the letter in focus is above the list.
@@ -142,7 +142,7 @@ internal fun AppColumn(
     icons: AppIconSource,
     style: AppStyle,
     pinned: List<App>,
-    onOpen: (App) -> Unit,
+    source: AppsSource,
     favorites: FavoritesSource,
     modifier: Modifier = Modifier,
     scroll: LazyListState = rememberLazyListState(),
@@ -151,25 +151,20 @@ internal fun AppColumn(
     endSpace: Dp = 0.dp
 ) {
     val change = rememberFavoritesChange(favorites)
-    val menu = LocalPressMenu.current
+    val menu = rememberAppMenu(source, favorites, change)
     Column(modifier) {
         if (change.failed) QuietLine(stringResource(R.string.save_failed))
         val key = { app: App -> "${app.packageName}/${app.activityName}" }
         val row = @Composable { index: Int, app: App, place: RowPlace ->
-            val isPinned = app in pinned
             AppRow(
                 app = app,
                 icons = icons,
                 style = style,
                 named = true,
                 place = place,
-                marked = isPinned,
-                longClickLabel = stringResource(if (isPinned) R.string.unpin_app else R.string.pin_app),
-                onClick = { onOpen(app) },
-                onLongClick = {
-                    change.last = favorites.toggle(app)
-                    menu.open()
-                },
+                marked = app in pinned,
+                onClick = { source.open(app) },
+                onLongClick = { menu.open(app) },
                 modifier = Modifier.fillMaxWidth(),
                 inFocus = focus?.closenessTo(index)
             )
@@ -297,7 +292,6 @@ internal fun AppRow(
     style: AppStyle,
     named: Boolean,
     marked: Boolean,
-    longClickLabel: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -309,7 +303,7 @@ internal fun AppRow(
     named = named,
     place = place,
     clickLabel = null,
-    longClickLabel = longClickLabel,
+    longClickLabel = stringResource(R.string.open_menu),
     onClick = onClick,
     onLongClick = onLongClick,
     start = {
