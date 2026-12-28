@@ -318,7 +318,10 @@ class MainActivityTest {
     /** Touches the last letter, M. */
     private fun openIndex() {
         waitForPage(INDEX)
-        compose.onNodeWithContentDescription(INDEX).performTouchInput { click(bottomCenter - Offset(0f, 4f)) }
+        compose.onNodeWithContentDescription(INDEX).performTouchInput {
+            // To the last letter. A tap would go to what is below.
+            swipe(bottomCenter - Offset(0f, 44f), bottomCenter - Offset(0f, 4f))
+        }
         compose.onNode(headingM).assertIsDisplayed()
     }
 
