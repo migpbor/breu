@@ -78,6 +78,7 @@ data class PageMargins(val left: Dp, val right: Dp)
 @Serializable
 data class TypeScale(
     val clock: TypeToken,
+    val moduleTitle: TypeToken,
     val bookTitle: TypeToken,
     val articleTitle: TypeToken,
     val listTitle: TypeToken,
@@ -90,9 +91,12 @@ data class TypeScale(
     val firstAppName: TypeToken,
     val appName: TypeToken,
     val favoriteName: TypeToken,
+    val filter: TypeToken,
+    val chosenFilter: TypeToken,
     val body: TypeToken,
     val bodySmall: TypeToken,
     val label: TypeToken,
+    val coverTitle: TypeToken,
     val caption: TypeToken
 )
 

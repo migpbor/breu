@@ -143,6 +143,29 @@
         <item quantity="many">%1$d livros · %2$s</item>
         <item quantity="other">%1$d livros · %2$s</item>
     </plurals>
+    <string name="library">Biblioteca</string>
+    <string name="library_description">Todos os livros das suas pastas, em capas ou em lista.</string>
+    <string name="library_view">Visualização</string>
+    <string name="library_view_note">O botão no topo da biblioteca também troca.</string>
+    <string name="library_covers">Capas</string>
+    <string name="library_list">Lista</string>
+    <string name="show_as_covers">Ver em capas</string>
+    <string name="show_as_list">Ver em lista</string>
+    <string name="library_all">Todos</string>
+    <string name="library_reading">Lendo</string>
+    <string name="library_not_read">Não lidos</string>
+    <string name="library_read">Lidos</string>
+    <string name="library_empty">Nenhum livro nas suas pastas.</string>
+    <string name="library_none_here">Nenhum livro aqui.</string>
+    <string name="library_unreadable">Livros ilegíveis. Toque para ver as pastas.</string>
+    <string name="library_book_not_opened">Não foi possível abrir o livro.</string>
+    <!-- Beside a book, where there is little room. -->
+    <string name="library_progress_unreadable">Progresso ilegível</string>
+    <plurals name="library_summary">
+        <item quantity="one">%1$d livro</item>
+        <item quantity="many">%1$d livros</item>
+        <item quantity="other">%1$d livros</item>
+    </plurals>
     <string name="reading_folders">Pastas de leitura</string>
     <string name="koreader_folder">Pasta do KOReader</string>
     <string name="koreader_folder_hint">A pasta chamada koreader.</string>
@@ -173,10 +196,13 @@
     <string name="open_menu">Abrir menu</string>
     <string name="pages">Páginas</string>
     <string name="new_page">Nova página</string>
-    <string name="pages_hint">Toque em uma página para renomear. O botão Início abre a primeira.</string>
+    <string name="pages_hint">Toque em uma página para renomear ou para torná-la a página inicial, que o botão Início abre.</string>
     <string name="rename_page">Renomear página</string>
     <string name="page_name">Nome da página</string>
     <string name="page_name_hint">Deixe vazio para usar o nome automático.</string>
+    <string name="start_page">Página inicial</string>
+    <string name="is_start_page">O botão Início abre esta página.</string>
+    <string name="make_start_page">Tornar página inicial</string>
     <string name="delete_page">Excluir página</string>
     <string name="delete_page_named">Excluir %1$s</string>
     <string name="delete_page_question">Excluir %1$s?</string>

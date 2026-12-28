@@ -119,6 +119,19 @@ class LayoutEditsTest {
     }
 
     @Test
+    fun theStartPageStaysTheSameWhenThePagesMoveAndIsTheFirstAgainWhenItIsDeleted() {
+        assertEquals(0, layout.startIndex)
+        val started = layout.startingAt("apps")
+        assertEquals(1, started.startIndex)
+        assertEquals(0, started.reorderingPages(listOf("apps", "home")).startIndex)
+        assertEquals("apps", started.deletingPage("home").start)
+        val without = started.deletingPage("apps")
+        assertEquals(null, without.start)
+        assertEquals(0, without.startIndex)
+        assertEquals(layout, layout.startingAt("gone").repaired())
+    }
+
+    @Test
     fun thePageWithTheOnlyAppListCanBeDeleted() {
         assertTrue(layout.canDelete("apps"))
         assertEquals(listOf("home"), layout.deletingPage("apps").pageIds())

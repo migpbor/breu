@@ -216,14 +216,18 @@ class ModuleSetupTest {
         waitForText(SlotModule.LINE)
         edit("Leitura")
         tap("Add module")
-        compose.onNodeWithText("Tap a page to rename it. Home opens the first one.").performScrollTo().performClick()
+        compose.onNodeWithText(
+            "Tap a page to rename it or to make it the start page, which Home opens."
+        ).performScrollTo().performClick()
         tap("Pick folder")
         answer(SlotModule.PICK, "content://books")
         waitForText("Edit: Leitura")
         assertEquals("content://books", app.shared.folder)
 
         tap("Add module")
-        compose.onNodeWithText("Tap a page to rename it. Home opens the first one.").performScrollTo().performClick()
+        compose.onNodeWithText(
+            "Tap a page to rename it or to make it the start page, which Home opens."
+        ).performScrollTo().performClick()
         waitUntil("The second one is added") { savedLayout().instances.count { it.moduleId == "shared" } == 2 }
         waitForText("Edit: Leitura")
         compose.onNodeWithText("Pick folder").assertDoesNotExist()

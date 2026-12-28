@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 // What modules show that is drawn in the same way in every theme, with its tokens. It has no slot.
@@ -21,6 +29,50 @@ import androidx.compose.ui.unit.dp
 /** Separates a cover as dark or as light as the page, and marks the place of one that is missing. */
 @Composable
 fun Modifier.coverOutline(): Modifier = border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outlineVariant)
+
+/** The gray cover of a book that has none, with its [title], or empty while its own cover is being read. */
+@Composable
+fun BreuPlainCover(title: String?, modifier: Modifier = Modifier) = Box(
+    // Screen readers find the title beside it.
+    modifier.background(MaterialTheme.colorScheme.outlineVariant).clearAndSetSemantics {}
+) {
+    if (title != null) {
+        Text(
+            text = title,
+            style = BreuTheme.typography.coverTitle,
+            color = MaterialTheme.colorScheme.onBackground,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(BreuTheme.spacing.small)
+        )
+    }
+}
+
+/** One of the things that a list can be limited to. The chosen one has a line below it. */
+@Composable
+fun BreuFilter(label: String, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val line = BreuTheme.spacing.line * 2
+    val gap = BreuTheme.spacing.extraSmall
+    val least = LocalMinimumInteractiveComponentSize.current
+    Box(
+        modifier =
+            modifier
+                .selectable(selected = chosen, role = Role.Tab, onClick = onChoose)
+                // Unlike Material's own modifier, a short label stays at the start, in line with what is above it.
+                .sizeIn(minWidth = least, minHeight = least),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = label,
+            style = if (chosen) BreuTheme.typography.chosenFilter else BreuTheme.typography.filter,
+            color = if (chosen) colors.onBackground else colors.onSurfaceVariant,
+            modifier = Modifier.drawBehind {
+                val top = Offset(0f, size.height + gap.toPx())
+                if (chosen) drawRect(colors.onBackground, top, Size(size.width, line.toPx()))
+            }
+        )
+    }
+}
 
 /** The plain background of a screen that is not a page, so the page background of the theme is not on it. */
 @Composable

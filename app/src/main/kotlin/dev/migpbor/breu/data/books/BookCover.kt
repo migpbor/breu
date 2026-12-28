@@ -16,14 +16,14 @@ internal const val COVER_HEIGHT = 720
 /** Far more than any real cover. Some formats need memory for the whole image even to make a small one. */
 private const val MAX_PIXELS = 40_000_000L
 
-/** A small copy of the [image] file. Null when Android cannot read the format, as with SVG, or it is damaged or too large. */
-internal fun smallCover(image: ByteArray): Bitmap? {
+/** A copy of the [image] file of at most [maxWidth] x [maxHeight]. Null when Android cannot read the format, as with SVG, or it is damaged or too large. */
+internal fun smallCover(image: ByteArray, maxWidth: Int = COVER_WIDTH, maxHeight: Int = COVER_HEIGHT): Bitmap? {
     val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(image, 0, image.size, size)
     if (size.outWidth <= 0 || size.outHeight <= 0) return null
     if (size.outWidth.toLong() * size.outHeight > MAX_PIXELS) return null
 
-    val shrink = maxOf(size.outWidth / COVER_WIDTH.toFloat(), size.outHeight / COVER_HEIGHT.toFloat(), 1f)
+    val shrink = maxOf(size.outWidth / maxWidth.toFloat(), size.outHeight / maxHeight.toFloat(), 1f)
     val options = BitmapFactory.Options().apply { inSampleSize = shrink.toInt().takeHighestOneBit() }
     val decoded = BitmapFactory.decodeByteArray(image, 0, image.size, options) ?: return null
 

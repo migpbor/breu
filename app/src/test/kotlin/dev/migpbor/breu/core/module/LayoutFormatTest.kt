@@ -171,6 +171,36 @@ class LayoutFormatTest {
         assertEquals(eight, read.copy(version = 8, shared = eight.shared, previous = eight.previous))
     }
 
+    /** Before it, the page that Home opens was always the first one. */
+    @Test
+    fun versionEightOpensWhereItDidAndNothingElseChanges() {
+        val read = Layout.fromJson(fixture(8))
+        assertEquals(null, read.start)
+        assertEquals(0, read.startIndex)
+        assertEquals(read, read.migrated().repaired().fitted(registry))
+        assertEquals(0, read.undoingRestore().startIndex)
+        // Another first page is then the one that Home opens, as before.
+        assertEquals("everyday", read.reorderingPages(listOf("everyday", "reading")).let { it.pages[it.startIndex].id })
+
+        val nine = Layout.fromJson(fixture(9))
+        assertEquals(nine, read.copy(version = 9, start = "everyday", previous = nine.previous))
+        assertEquals(nine.previous, read.previous?.copy(version = 9, start = "apps"))
+    }
+
+    /** Earlier fixtures: every one still opens on its first page. */
+    @Test
+    fun everyOlderVersionOpensOnItsFirstPage() = (1..8).forEach { version ->
+        val read = Layout.fromJson(fixture(version)).migrated().repaired().fitted(registry)
+        assertEquals("Version $version", 0, read.indexOfPage(null))
+    }
+
+    @Test
+    fun versionNineKeepsTheStartPageAndTheOneOfThePreviousLayout() {
+        val read = Layout.fromJson(fixture(9))
+        assertEquals(1, read.repaired().fitted(registry).indexOfPage(null))
+        assertEquals("apps", read.undoingRestore().start)
+    }
+
     @Test
     fun versionEightKeepsTheMarkerAndTheOneOfThePreviousLayout() {
         val read = Layout.fromJson(fixture(8))
@@ -297,6 +327,7 @@ class LayoutFormatTest {
                 "count" to listOf("3", "5", "10"),
                 "cover_color" to emptyList()
             ),
+            "library" to mapOf("view" to listOf("covers", "list"), "cover_color" to emptyList()),
             "gesture_tips" to emptyMap(),
             "widget" to mapOf(
                 "color" to emptyList(),
@@ -340,11 +371,14 @@ class LayoutFormatTest {
         )
         assertEquals(
             listOf(
+                "library" to listOf("library"),
                 "reading" to listOf("clock", "current_book", "recent_books", "favorites"),
                 "everyday" to listOf("favorites", "gesture_tips")
             ),
             DefaultLayout.ids()
         )
+        assertEquals("reading", DefaultLayout.pages[DefaultLayout.startIndex].id)
+        assertEquals("reading", EarlierDefaultLayout.pages[EarlierDefaultLayout.startIndex].id)
     }
 
     @Test

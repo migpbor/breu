@@ -42,6 +42,7 @@ import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.atFullWidth
@@ -60,13 +61,14 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * Renders [layout] as swipeable pages or as bottom tabs. With motion a page follows the finger that swipes it. Only the
  * modules of what is on screen work.
  *
- * @param pageId the page to show; the first one when it is null or no longer exists.
+ * @param pageId the page to show; the start page when it is null or no longer exists.
  * @param onEdit starts editing the page on screen, from the menu that a long press opens. The dots and the tabs have
  * that menu too. The one of a tab is about its page, which opens only to be edited.
  * @param onSetUp starts the setup of a module that asks for it on the page.
  * @param onSearch opens the search. A swipe up calls it, also on the dots or the tabs, because an app list that fills
  * its page keeps every swipe on it.
  * @param onShow saves that a module is now the visible one of its stack.
+ * @param onSettingsChange saves a change that a module of the page makes to its own settings.
  * @param onConfigure opens the settings of a module of the page on screen, from the menu of a long press on it.
  * @param onOpenSettings opens the settings of Breu, from any of those menus.
  * @param onMenuOpen a long press opened one of those menus.
@@ -90,6 +92,7 @@ fun NavigationHost(
     modifier: Modifier = Modifier,
     strip: IndexStrip = IndexStrip.None,
     onShow: (instanceId: String) -> Unit = {},
+    onSettingsChange: (instanceId: String, change: (ModuleSettings) -> ModuleSettings) -> Unit = { _, _ -> },
     onConfigure: (instanceId: String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onMenuOpen: () -> Unit = {},
@@ -105,6 +108,7 @@ fun NavigationHost(
     val savedState = rememberSaveableStateHolder()
     val currentOnEdit by rememberUpdatedState(onEdit)
     val currentOnConfigure by rememberUpdatedState(onConfigure)
+    val currentOnSettingsChange by rememberUpdatedState(onSettingsChange)
     val currentOnShow by rememberUpdatedState(onShow)
     val stacks = remember { Stacks(onShow = { currentOnShow(it) }) }
     val buttonTouch = remember { ButtonTouch() }
@@ -119,6 +123,11 @@ fun NavigationHost(
                     val configure = MenuItem(R.string.settings_of_module) { currentOnConfigure(instance.id) }
                     val configurable = registry.find(instance.moduleId)?.hasSettings == true
                     menus.menu { if (configurable) listOf(editItem, configure) else listOf(editItem) }
+                }
+            }
+            val changeOf = remember {
+                { instance: ModuleInstance ->
+                    { change: (ModuleSettings) -> ModuleSettings -> currentOnSettingsChange(instance.id, change) }
                 }
             }
             // Without the keyboard, which must not change the grid. The page itself keeps what is typed above it.
@@ -198,6 +207,7 @@ fun NavigationHost(
                                     stacks = stacks,
                                     onSetUp = onSetUp,
                                     menuOf = menuOf,
+                                    changeOf = changeOf,
                                     modifier =
                                         Modifier
                                             .fillMaxSize()

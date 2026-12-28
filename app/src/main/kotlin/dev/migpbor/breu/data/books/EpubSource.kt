@@ -51,6 +51,21 @@ class EpubSource(context: Context, private val folder: File, private val dispatc
         }
     }
 
+    /**
+     * The [book] in the document [uri] with a cover of at most [maxWidth] x [maxHeight], or null when the file is not an
+     * EPUB, is damaged or too large, which only another version of it can change. Invalid when it could not be opened
+     * now. Reads the file each time and keeps nothing, because the list of every book has a cache of its own.
+     */
+    internal suspend fun bookForList(uri: Uri, maxWidth: Int, maxHeight: Int): DataResult<EpubBook?> = safely {
+        val version = resolver.versionOf(uri) ?: return@safely DataResult.Missing
+        val contents = if (version.size > MAX_BOOK_BYTES) null else withCopy(uri, ::readEpub)
+        DataResult.Ok(
+            contents?.let {
+                EpubBook(it.title, it.author, it.cover?.let { image -> smallCover(image, maxWidth, maxHeight) })
+            }
+        )
+    }
+
     private suspend fun <T> safely(read: () -> DataResult<T>): DataResult<T> = withContext(dispatcher) {
         reading.withLock {
             try {

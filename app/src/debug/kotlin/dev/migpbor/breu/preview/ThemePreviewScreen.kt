@@ -28,6 +28,7 @@ internal class StyleSample(@param:StringRes val name: Int, @param:StringRes val 
 
 internal fun BreuTypography.samples() = listOf(
     StyleSample(R.string.preview_clock, R.string.preview_clock_sample, clock),
+    StyleSample(R.string.preview_module_title, R.string.library, moduleTitle),
     StyleSample(R.string.preview_book_title, R.string.preview_book_title_sample, bookTitle),
     StyleSample(R.string.preview_article_title, R.string.preview_article_title_sample, articleTitle),
     StyleSample(R.string.preview_list_title, R.string.preview_list_title_sample, listTitle),
@@ -40,6 +41,9 @@ internal fun BreuTypography.samples() = listOf(
     StyleSample(R.string.preview_index_letter, R.string.preview_index_letter_sample, indexLetter),
     StyleSample(R.string.preview_page_title, R.string.preview_page_title_sample, pageTitle),
     StyleSample(R.string.preview_section_title, R.string.preview_section_title_sample, sectionTitle),
+    StyleSample(R.string.preview_filter, R.string.library_reading, filter),
+    StyleSample(R.string.preview_chosen_filter, R.string.library_all, chosenFilter),
+    StyleSample(R.string.preview_cover_title, R.string.preview_list_title_sample, coverTitle),
     StyleSample(R.string.preview_body, R.string.preview_text_sample, body),
     StyleSample(R.string.preview_body_small, R.string.preview_text_sample, bodySmall),
     StyleSample(R.string.preview_label, R.string.preview_label_sample, label),

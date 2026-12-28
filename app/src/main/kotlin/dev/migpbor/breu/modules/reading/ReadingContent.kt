@@ -88,6 +88,7 @@ private fun <T> DataResult<T>.toState(): ReadingState<T> = when (this) {
  *
  * Every reading module lacks KOReader or the folders at the same time, so only the first one on the page says so.
  *
+ * @param frame is around whatever is shown, and gone with a module that hides itself.
  * @param notReady replaces the line about either of them. It gets whether KOReader is installed.
  */
 @Composable
@@ -97,6 +98,7 @@ internal fun <T> ReadingContent(
     @StringRes nothingText: Int,
     @StringRes unreadableText: Int,
     modifier: Modifier = Modifier,
+    frame: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
     notReady: @Composable (koreaderInstalled: Boolean) -> Unit = { installed ->
         if (installed) {
             SetupLine(stringResource(R.string.no_reading_folders), modifier)
@@ -110,24 +112,46 @@ internal fun <T> ReadingContent(
     val state = states.value()
     // What went wrong with a tap, until the next read.
     var refused by remember(state) { mutableStateOf<ReadingState<T>?>(null) }
-    when (val current = refused ?: state) {
+    val current = refused ?: state
+    val lacksSetup = current == ReadingState.NoKoreader || current == ReadingState.NoFolders
+    if (refused == null && lacksSetup && LocalSetupAsked.current) return
+    frame {
+        Shown(current, koreader, nothingText, unreadableText, modifier, notReady, { refused = it }, ready)
+    }
+}
+
+/** @param onRefused a tap on a book went wrong in this way, or null when it did not. */
+@Composable
+private fun <T> Shown(
+    state: ReadingState<T>?,
+    koreader: KoreaderApp,
+    @StringRes nothingText: Int,
+    @StringRes unreadableText: Int,
+    modifier: Modifier,
+    notReady: @Composable (koreaderInstalled: Boolean) -> Unit,
+    onRefused: (ReadingState<T>?) -> Unit,
+    ready: @Composable (value: T, onOpen: (KoreaderBook) -> Unit) -> Unit
+) {
+    when (state) {
         null -> Loading(modifier)
 
-        ReadingState.NoKoreader -> if (refused != null || !LocalSetupAsked.current) notReady(false)
+        ReadingState.NoKoreader -> notReady(false)
 
-        ReadingState.NoFolders -> if (!LocalSetupAsked.current) notReady(true)
+        ReadingState.NoFolders -> notReady(true)
 
         ReadingState.NoBook -> QuietLine(stringResource(nothingText), modifier)
 
         // Often a folder that Breu lost its access to, and the setup tells which one.
         ReadingState.Unreadable -> SetupLine(stringResource(unreadableText), modifier)
 
-        is ReadingState.Ready -> ready(current.value) { book ->
-            refused = when (koreader.open(book.uri, book.type)) {
-                is DataResult.Ok -> null
-                DataResult.Missing -> ReadingState.NoKoreader
-                DataResult.Invalid -> ReadingState.Unreadable
-            }
+        is ReadingState.Ready -> ready(state.value) { book ->
+            onRefused(
+                when (koreader.open(book.uri, book.type)) {
+                    is DataResult.Ok -> null
+                    DataResult.Missing -> ReadingState.NoKoreader
+                    DataResult.Invalid -> ReadingState.Unreadable
+                }
+            )
         }
     }
 }

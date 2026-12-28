@@ -46,4 +46,8 @@
     <string name="book_open_progress_not_saved">O KOReader ainda não salvou o progresso.</string>
     <string name="book_open_progress_central">O KOReader guarda o progresso em uma pasta central.</string>
     <string name="book_open_progress_unreadable">Não foi possível ler o progresso.</string>
+    <string name="preview_module_title">Título de módulo</string>
+    <string name="preview_filter">Filtro</string>
+    <string name="preview_chosen_filter">Filtro escolhido</string>
+    <string name="preview_cover_title">Título na capa</string>
 </resources>

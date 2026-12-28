@@ -33,6 +33,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.DefaultPages
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -402,7 +403,7 @@ class ModuleSizesTest {
         showDefault(registry, "reading")
         compose.captureScreen(name)
         assertNoTextIsCut()
-        compose.onNodeWithContentDescription("Página 1 de 2").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Página 2 de 3").assertIsDisplayed()
         val shown = texts().map { it.text }
         val book = listOf("Continuar", "O capitão que atravessou os sete mares e voltou só", "fim", "Ramalho Ortigão")
         val expected = listOf("21:41", "quarta-feira, 30 de setembro") + book + titles.drop(1) +
@@ -444,7 +445,7 @@ class ModuleSizesTest {
             assertTrue("$it is below the book", row.top >= book.bottom)
             assertTrue("$it can be touched", row.height >= 40 * compose.density.density)
         }
-        compose.onNodeWithContentDescription("Página 1 de 3").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Página 2 de 4").assertIsDisplayed()
         compose.onRoot().performTouchInput { swipeLeft() }
         compose.waitForIdle()
         installedApps.take(4).forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
@@ -659,7 +660,7 @@ class ModuleSizesTest {
     fun theFirstPageInReticula() {
         inReticula = true
         show(hours = 24)
-        modules = DefaultLayout.pages.first().modules
+        modules = DefaultLayout.pages.first { it.id == DefaultPages.READING }.modules
         compose.waitForIdle()
         compose.captureScreen("default_reading_reticula_pt_dark")
         val shown = listOf("Continuar") + TITLES.take(3) + installedApps.take(8).map { it.label }

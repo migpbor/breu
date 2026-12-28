@@ -18,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w360dp-h1000dp-xhdpi")
+@Config(qualifiers = "w360dp-h1300dp-xhdpi")
 class ThemePreviewTest {
     @get:Rule
     val compose = createComposeRule()

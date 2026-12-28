@@ -1,0 +1,409 @@
+package dev.migpbor.breu.modules.reading
+
+import android.app.Application
+import android.content.Intent
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.UiTestSources
+import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.edit.ModuleSettingsForm
+import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.DefaultPages
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.PAGE_ROWS
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.books.EpubSource
+import dev.migpbor.breu.data.folders.FakePhone
+import dev.migpbor.breu.data.folders.FolderUse
+import dev.migpbor.breu.data.folders.Folders
+import dev.migpbor.breu.data.folders.FoldersSource
+import dev.migpbor.breu.data.folders.STORAGE
+import dev.migpbor.breu.data.koreader.KOREADER_PACKAGE
+import dev.migpbor.breu.data.koreader.KoreaderApp
+import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.data.koreader.inKoreaderProvider
+import dev.migpbor.breu.data.koreader.installKoreader
+import dev.migpbor.breu.data.library.LibrarySource
+import dev.migpbor.breu.data.library.MadeUpBook
+import dev.migpbor.breu.data.library.add
+import dev.migpbor.breu.data.library.everything
+import dev.migpbor.breu.data.library.opened
+import dev.migpbor.breu.data.library.progress
+import dev.migpbor.breu.data.library.write
+import dev.migpbor.breu.menuItems
+import dev.migpbor.breu.ui.theme.AllClosed
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.BuiltInSlots
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The module on a real page, on top of the real sources and made-up books. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-w360dp-h780dp-xhdpi")
+class LibraryModuleTest {
+    @get:Rule(order = 0)
+    val temporary = TemporaryFolder()
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private lateinit var phone: FakePhone
+    private lateinit var folders: FoldersSource
+    private lateinit var module: LibraryModule
+
+    private var settings by mutableStateOf(ModuleSettings())
+    private var closed by mutableStateOf(false)
+    private var pageId by mutableStateOf<String?>(null)
+    private var setups = 0
+
+    /** Those of the drawings, and more states. */
+    private val books = listOf(
+        MadeUpBook("Memórias Póstumas de Brás Cubas", "Machado de Assis", progress(0.15), 0xFF1F3A5F.toInt()),
+        MadeUpBook("Noite na Taverna", "Álvares de Azevedo", progress(0.62), 0xFF7A1F2B.toInt()),
+        MadeUpBook("O Guarani", "José de Alencar", progress(0.3, "abandoned"), 0xFF2E5D34.toInt()),
+        MadeUpBook("Helena", "Machado de Assis", progress(0.98, "complete"), 0xFFB5651D.toInt()),
+        MadeUpBook("A Moreninha", "Joaquim Manuel de Macedo", null, 0xFF5B3A78.toInt()),
+        MadeUpBook("Dom Casmurro", "Machado de Assis", null, 0xFF2B6777.toInt()),
+        MadeUpBook("Iracema", "José de Alencar", progress(1.0), 0xFF8A7B1F.toInt()),
+        MadeUpBook("O Alienista", "Machado de Assis", null, color = null),
+        MadeUpBook("Senhora", "José de Alencar", "return {", 0xFF44546A.toInt()),
+        MadeUpBook("Triste Fim de Policarpo Quaresma", "Lima Barreto", null, 0xFF99582A.toInt())
+    )
+
+    @Before
+    fun setUp() {
+        phone = FakePhone.setUp(temporary.newFolder("storage"))
+        phone.createKoreader()
+        folders = FoldersSource(app, File(temporary.root, "folders.json"), File(STORAGE), UiTestSources.scope())
+        val epubs = EpubSource(app, File(temporary.root, "cache"), UiTestSources.dispatcher)
+        val koreader = KoreaderBooksSource(app, folders, epubs, UiTestSources.dispatcher)
+        val library = LibrarySource(
+            app,
+            folders,
+            koreader,
+            epubs,
+            File(temporary.root, "library"),
+            UiTestSources.dispatcher
+        )
+        module = LibraryModule(folders, library, KoreaderApp(app))
+        // Without this, Robolectric starts activities that do not exist.
+        shadowOf(app).checkActivities(true)
+    }
+
+    private fun addBooks(books: List<MadeUpBook> = this.books) {
+        books.forEach(phone::add)
+        phone.opened(*books.filter { it.progress != null }.take(4).toTypedArray())
+        // Its content is not a book, so only its name is known.
+        phone.write("Books/Quincas Borba.epub", "Damaged".encodeToByteArray())
+    }
+
+    private fun chooseFolders() = runBlocking {
+        File(phone.root, "Books").mkdirs()
+        val chosen = Folders(phone.pick("koreader"), listOf(phone.pick("Books")))
+        folders.keep(chosen.koreader, FolderUse.Koreader)
+        folders.keep(chosen.books.single(), FolderUse.Books)
+        assertEquals(DataResult.Ok(Unit), folders.save(chosen))
+    }
+
+    private fun show(theme: String = "dark") {
+        compose.setContent {
+            val instance = ModuleInstance("library", module.id, settings, ModuleSize(PAGE_ROWS))
+            BreuTheme(
+                darkTheme = theme == "dark",
+                theme = if (closed) AllClosed.theme else DefaultTheme,
+                registry = if (closed) AllClosed.registry else BuiltInSlots
+            ) {
+                NavigationHost(
+                    layout = Layout(pages = listOf(Page("1", modules = listOf(instance)), Page("2"))),
+                    registry = ModuleRegistry(listOf(module)),
+                    pageId = pageId,
+                    onPageChange = { pageId = it },
+                    onEdit = {},
+                    onSetUp = { setups++ },
+                    onSearch = {},
+                    onSettingsChange = { _, change -> settings = change(settings) }
+                )
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun showLibrary(theme: String = "dark") {
+        app.installKoreader()
+        addBooks()
+        chooseFolders()
+        show(theme)
+    }
+
+    private fun leaveAndComeBack(whileAway: () -> Unit) {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        whileAway()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
+
+    private fun assertLine(text: String) = compose.onNodeWithText(text).assertIsDisplayed()
+
+    private fun choose(filter: String) {
+        compose.onAllNodesWithText(filter)[0].performClick()
+        compose.waitForIdle()
+    }
+
+    private fun shown(title: String) = compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()
+
+    /** Those that are on screen without a scroll, whatever the view. */
+    private fun assertFilter(filter: String, vararg expected: String) {
+        choose(filter)
+        val titles = (books.map { it.title } + "Quincas Borba.epub").filter(::shown)
+        assertEquals(filter, expected.toSet(), titles.toSet())
+    }
+
+    private fun captureFilters(view: String, theme: String) {
+        settings = settings.with(LibraryModule.view, view)
+        showLibrary(theme)
+        assertLine(books[0].title)
+        compose.captureScreen("library_${view}_all_$theme")
+        assertFilter("Reading", books[0].title, "Noite na Taverna", "O Guarani", "Senhora")
+        assertLine("30% read, on hold")
+        assertLine("Progress not readable")
+        compose.captureScreen("library_${view}_reading_$theme")
+        assertFilter(
+            "Not read",
+            "A Moreninha",
+            "Dom Casmurro",
+            "O Alienista",
+            "Triste Fim de Policarpo Quaresma",
+            "Quincas Borba.epub"
+        )
+        compose.captureScreen("library_${view}_not_read_$theme")
+        assertFilter("Read", "Helena", "Iracema")
+        compose.captureScreen("library_${view}_read_$theme")
+    }
+
+    @Test
+    fun coversDark() = captureFilters("covers", "dark")
+
+    @Test
+    fun coversLight() = captureFilters("covers", "light")
+
+    @Test
+    fun listDark() = captureFilters("list", "dark")
+
+    @Test
+    fun listLight() = captureFilters("list", "light")
+
+    private fun captureGray(theme: String) {
+        settings = settings.with(LibraryModule.coverColor, false)
+        showLibrary(theme)
+        compose.captureScreen("library_covers_gray_$theme")
+    }
+
+    @Test
+    fun grayDark() = captureGray("dark")
+
+    @Test
+    fun grayLight() = captureGray("light")
+
+    /** Each problem follows from the one before, as the user solves them. */
+    private fun captureProblems(theme: String) {
+        show(theme)
+        assertLine("Library")
+        assertLine("KOReader is not installed.")
+        compose.captureScreen("library_no_koreader_$theme")
+
+        leaveAndComeBack { app.installKoreader() }
+        assertLine("Tap to choose your reading folders.")
+        compose.captureScreen("library_no_folder_$theme")
+
+        chooseFolders()
+        assertLine("No books in your folders.")
+        compose.captureScreen("library_no_books_$theme")
+
+        leaveAndComeBack {
+            phone.add(books[4])
+            phone.write("koreader/settings.reader.lua", CENTRAL.encodeToByteArray())
+        }
+        assertLine("No progress: set KOReader’s book metadata location to book folder.")
+        compose.captureScreen("library_central_folder_$theme")
+        choose("Read")
+        assertLine("No books here.")
+        compose.captureScreen("library_none_in_filter_$theme")
+
+        leaveAndComeBack {
+            phone.forgetPicks()
+            phone.removeAccess(FakePhone.tree("primary:Books"))
+        }
+        assertLine(UNREADABLE)
+        compose.captureScreen("library_unreadable_$theme")
+        compose.onNodeWithText(UNREADABLE).performClick()
+        assertEquals(1, setups)
+    }
+
+    @Test
+    fun problemsDark() = captureProblems("dark")
+
+    @Test
+    fun problemsLight() = captureProblems("light")
+
+    private fun captureClosed(theme: String) {
+        closed = true
+        showLibrary(theme)
+        val line = assertLine("Library").fetchSemanticsNode()
+        assertEquals(listOf("Library", "11 books"), line.config[SemanticsProperties.Text].map { it.text })
+        assertTrue("Closed, it opens no book", phone.opened.none { it.endsWith(".epub") })
+        compose.captureScreen("library_closed_$theme")
+    }
+
+    @Test
+    fun closedDark() = captureClosed("dark")
+
+    @Test
+    fun closedLight() = captureClosed("light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun largeTextInPortuguese() {
+        showLibrary()
+        compose.captureScreen("library_covers_large_text_pt_dark")
+        compose.onNodeWithContentDescription("Ver em lista").performClick()
+        compose.waitForIdle()
+        compose.captureScreen("library_list_large_text_pt_dark")
+    }
+
+    @Test
+    fun theButtonChangesTheViewAndTheSettingKeepsIt() {
+        showLibrary()
+        compose.onNodeWithContentDescription("Show as a list").performClick()
+        assertEquals("list", settings[LibraryModule.view])
+        compose.onNodeWithContentDescription("Show as covers").performClick()
+        assertEquals("covers", settings[LibraryModule.view])
+    }
+
+    @Test
+    fun aTapSendsTheBookToKoreaderAndChangesNothing() {
+        showLibrary()
+        val before = phone.everything()
+        phone.writes.clear()
+        for (view in listOf("covers", "list")) {
+            settings = settings.with(LibraryModule.view, view)
+            compose.waitForIdle()
+            compose.onNodeWithText("Noite na Taverna").performClick()
+            val request = shadowOf(app).nextStartedActivity
+            assertEquals(KOREADER_PACKAGE, request.`package`)
+            assertEquals(Intent.ACTION_VIEW, request.action)
+            assertEquals("application/epub+zip", request.type)
+            assertEquals(inKoreaderProvider("Books/Noite na Taverna.epub"), request.data)
+        }
+        assertEquals(before, phone.everything())
+        assertEquals(emptyList<String>(), phone.writes)
+    }
+
+    /** KOReader would open its last book instead. The others stay. */
+    @Test
+    fun aBookThatIsGoneLeavesALineAboveTheOthers() {
+        showLibrary()
+        assertTrue(File(phone.root, books[1].path).delete())
+        compose.onNodeWithText("Noite na Taverna").performClick()
+        assertLine("The book could not be opened.")
+        assertLine("Helena")
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun aLongPressAndASwipeOnABookBelongToThePage() {
+        showLibrary()
+        compose.onNodeWithText("Noite na Taverna").performTouchInput { longClick() }
+        assertEquals(listOf("Edit page", "Settings of this module", "Breu settings"), compose.menuItems())
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun aSwipeOnTheBooksChangesThePage() {
+        showLibrary()
+        compose.onNodeWithText("Noite na Taverna").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertEquals("2", pageId)
+    }
+
+    @Test
+    fun aLongLibraryScrollsByItself() {
+        app.installKoreader()
+        val many = List(60) { MadeUpBook("Livro ${it + 100}", color = null) }
+        addBooks(many)
+        chooseFolders()
+        show()
+        for (view in listOf("covers", "list")) {
+            settings = settings.with(LibraryModule.view, view)
+            compose.waitForIdle()
+            compose.onNodeWithText("Livro 159").assertDoesNotExist()
+            compose.onNode(hasScrollToIndexAction()).performScrollToIndex(60)
+            assertLine("Livro 159")
+            // The title and the filters stay.
+            assertLine("Library")
+            assertLine("All")
+        }
+    }
+
+    @Test
+    fun theDefaultLayoutHasItOnThePageBeforeTheStartPage() {
+        val page = DefaultLayout.pages.first()
+        assertEquals(DefaultPages.LIBRARY, page.id)
+        assertEquals(listOf(module.id), page.modules.map { it.moduleId })
+        assertEquals(1, DefaultLayout.startIndex)
+        val instance = ModuleInstance("library", module.id)
+        compose.setContent {
+            BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, {}, null, onChange = {}) } }
+        }
+        compose.onNodeWithText("Covers").assertIsSelected()
+        compose.onNodeWithText("Show the covers in color").assertIsOn()
+        compose.onAllNodesWithText("Can use more battery.").assertCountEquals(2)
+    }
+
+    private companion object {
+        const val UNREADABLE = "Books not readable. Tap to check folders."
+        const val CENTRAL = """return { ["document_metadata_folder"] = "dir" }"""
+    }
+}

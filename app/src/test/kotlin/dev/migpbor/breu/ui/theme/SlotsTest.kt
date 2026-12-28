@@ -430,6 +430,35 @@ class SlotsTest {
         }
     }
 
+    private val progressBeside = capture("progress_line_beside") {
+        listOf(0.0 to false, 0.01 to false, 0.47 to false, 1.0 to false, 0.8 to true).forEach { (fraction, finished) ->
+            Labeled("${(fraction * 100).toInt()}%" + if (finished) ", finished" else "") {
+                BreuProgress(fraction, finished, ProgressSize.Beside, Modifier.height(BreuTheme.spacing.large * 2))
+            }
+        }
+    }
+
+    @Test fun progressBesideACoverDark() = progressBeside("dark")
+
+    @Test fun progressBesideACoverLight() = progressBeside("light")
+
+    /** What lists show that no theme draws in its own way: a filter, and the cover of a book that has none. */
+    private val listParts = capture("list_parts") {
+        Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+            BreuFilter("Chosen", chosen = true, onChoose = {})
+            BreuFilter("Another", chosen = false, onChoose = {})
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+            listOf("O Alienista", "A title that is much too long for the cover of a book in a grid", null).forEach {
+                BreuPlainCover(it, Modifier.size(74.dp, 111.dp))
+            }
+        }
+    }
+
+    @Test fun listPartsDark() = listParts("dark")
+
+    @Test fun listPartsLight() = listParts("light")
+
     @Composable
     private fun BookStates(progress: @Composable (fraction: Double, finished: Boolean) -> Unit) =
         listOf(0.0 to false, 0.01 to false, 0.47 to false, 1.0 to false, 0.8 to true).forEach { (fraction, finished) ->

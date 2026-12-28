@@ -35,7 +35,7 @@ import kotlin.math.sin
 // The parts of Reticula. All the dots of a part are drawn together, and none is a composable of its own, except in the
 // page indicator, which has only a few.
 
-/** One dot per 1% in the full size, in rows of a quarter, and one per 10% in the compact one. */
+/** One dot per 1% in the full size, in rows of a quarter, and one per 10% in a row or beside a cover. */
 internal object DotsProgress : ProgressVariant {
     override val id = "dots"
 
@@ -74,6 +74,7 @@ internal object DotsProgress : ProgressVariant {
     internal fun gridOf(size: ProgressSize) = when (size) {
         ProgressSize.Full -> DotGrid(columns = 25, rows = 4)
         ProgressSize.Compact -> DotGrid(columns = 10, rows = 1)
+        ProgressSize.Beside -> DotGrid(columns = 1, rows = 10)
     }
 }
 

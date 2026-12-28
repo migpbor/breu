@@ -52,4 +52,8 @@
     <string name="book_open_progress_not_saved">KOReader has not saved any progress.</string>
     <string name="book_open_progress_central">KOReader keeps progress in a central folder.</string>
     <string name="book_open_progress_unreadable">The progress cannot be read.</string>
+    <string name="preview_module_title">Module title</string>
+    <string name="preview_filter">Filter</string>
+    <string name="preview_chosen_filter">Chosen filter</string>
+    <string name="preview_cover_title">Title on a cover</string>
 </resources>

@@ -40,6 +40,11 @@ data class Layout(
     /** Not saved before version 4. An older layout gets the index too. */
     val index: IndexEdge = IndexEdge.Right,
     val pages: List<Page> = emptyList(),
+    /**
+     * The id of the page that Home, Back and a cold start open, or null for the first one, whichever it is. Not saved
+     * before version 9, when it always was the first one, so an older layout opens where it did.
+     */
+    val start: String? = null,
     /** The values of [BreuModule.sharedSettings]. Not saved before version 8, when all had their defaults. */
     val shared: ModuleSettings = ModuleSettings(),
     /**
@@ -56,18 +61,26 @@ data class Layout(
     internal val keptInstances: List<ModuleInstance>
         get() = instances + previous?.instances.orEmpty()
 
-    /** The first page when [id] is null or no longer exists. */
-    fun indexOfPage(id: String?): Int = pages.indexOfFirst { it.id == id }.coerceAtLeast(0)
+    /** Where the page that Home opens is among [pages]. */
+    val startIndex: Int
+        get() = pages.indexOfFirst { it.id == start }.coerceAtLeast(0)
+
+    /** The start page when [id] is null or no longer exists. */
+    fun indexOfPage(id: String?): Int = pages.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: startIndex
 
     /**
      * This layout without the modules that no longer exist, whatever version saved it, and with every stack whole. Their
      * pages stay, even empty. A layout without pages gets one with the app list, because everything opens from a page.
+     * A start page that is gone is forgotten, because a new page can get its id.
      */
     fun repaired(): Layout {
         val kept = pages.map { page ->
             page.copy(modules = page.modules.filter { it.moduleId !in RemovedModuleIds }).withWholeStacks()
         }
-        return copy(pages = kept.ifEmpty { listOf(Page("page_1", modules = listOf(FirstAppList))) })
+        return copy(
+            pages = kept.ifEmpty { listOf(Page("page_1", modules = listOf(FirstAppList))) },
+            start = start?.takeIf { id -> pages.any { it.id == id } }
+        )
     }
 
     /**
@@ -93,7 +106,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 8
+        const val CURRENT_VERSION = 9
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)

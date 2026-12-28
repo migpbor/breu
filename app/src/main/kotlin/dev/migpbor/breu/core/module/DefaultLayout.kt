@@ -2,6 +2,7 @@ package dev.migpbor.breu.core.module
 
 /** The ids of the pages of the default layouts. They have no saved name, so their labels follow the phone's language. */
 object DefaultPages {
+    const val LIBRARY = "library"
     const val READING = "reading"
     const val EVERYDAY = "everyday"
 
@@ -12,10 +13,13 @@ object DefaultPages {
 
 /**
  * What a new install starts with, and what the user can go back to. Each page fills one screen. The search and the
- * alphabet index have every app, so there is no app list. A change here never reaches a layout that already exists.
+ * alphabet index have every app, so there is no app list. The library is on the left of the page that Home opens. A
+ * change here never reaches a layout that already exists.
  */
 val DefaultLayout = Layout(
+    start = DefaultPages.READING,
     pages = listOf(
+        Page(DefaultPages.LIBRARY, modules = listOf(first("library", rows = PAGE_ROWS))),
         Page(
             DefaultPages.READING,
             modules = listOf(
@@ -48,11 +52,12 @@ private fun first(moduleId: String, number: String = "1", rows: Int? = null) =
     ModuleInstance(id = "${moduleId}_$number", moduleId = moduleId, size = rows?.let(::ModuleSize))
 
 /**
- * Whether the pages, the navigation, the index and the shared settings are the ones of [DefaultLayout], whatever ids its
- * modules have.
+ * Whether the pages, the start page, the navigation, the index and the shared settings are the ones of [DefaultLayout],
+ * whatever ids its modules have.
  */
 fun Layout.isDefault(): Boolean = navigation == DefaultLayout.navigation && index == DefaultLayout.index &&
-    shared == DefaultLayout.shared && pages.withoutModuleIds() == DefaultLayout.pages.withoutModuleIds()
+    shared == DefaultLayout.shared && startIndex == DefaultLayout.startIndex &&
+    pages.withoutModuleIds() == DefaultLayout.pages.withoutModuleIds()
 
 private fun List<Page>.withoutModuleIds() = map { page -> page.copy(modules = page.modules.map { it.copy(id = "") }) }
 
@@ -68,6 +73,7 @@ fun Layout.restoringDefault(): Layout {
         navigation = DefaultLayout.navigation,
         index = DefaultLayout.index,
         shared = DefaultLayout.shared,
+        start = DefaultLayout.start,
         pages = DefaultLayout.pages.map { page ->
             page.copy(modules = page.modules.map { it.copy(id = freeId(it.moduleId, taken).also(taken::add)) })
         },

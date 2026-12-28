@@ -39,6 +39,7 @@ import dev.migpbor.breu.core.module.reorderingStack
 import dev.migpbor.breu.core.module.rowsMissing
 import dev.migpbor.breu.core.module.showing
 import dev.migpbor.breu.core.module.shrinks
+import dev.migpbor.breu.core.module.startingAt
 import dev.migpbor.breu.core.module.subjectOf
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.core.nav.savedGrid
@@ -254,6 +255,11 @@ fun EditScreen(
                         page = renamed.value,
                         index = renamed.index,
                         onRename = { name -> onChange({ it.renaming(renamed.value.id, name) }, {}) },
+                        onStart = if (renamed.index == layout.startIndex) {
+                            null
+                        } else {
+                            { onChange({ it.startingAt(renamed.value.id) }, {}) }
+                        },
                         onDone = { renamedId = null }
                     )
                 }

@@ -37,6 +37,7 @@ import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.edit.ModuleSettingsForm
 import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.core.module.DefaultPages
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -643,7 +644,7 @@ class RecentBooksModuleTest {
 
     @Test
     fun theDefaultLayoutHoldsTheModuleAndItsColorSettingHasTheBatteryNote() {
-        assertTrue(DefaultLayout.pages.first().modules.any { it.moduleId == module.id })
+        assertTrue(DefaultLayout.pages.first { it.id == DefaultPages.READING }.modules.any { it.moduleId == module.id })
         val instance = ModuleInstance("books", module.id)
         compose.setContent {
             BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, {}, null, onChange = {}) } }

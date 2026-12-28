@@ -38,6 +38,7 @@ import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.LINE_ROWS
+import dev.migpbor.breu.core.module.LocalChangeSettings
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalSetupAsked
 import dev.migpbor.breu.core.module.LocalStartSetup
@@ -69,6 +70,7 @@ import kotlin.math.roundToInt
  * @param spaceBelow how much of the window, without the system bars, is below this in pixels. The keyboard covers that
  * first.
  * @param menuOf the menu of a long press on a module.
+ * @param changeOf saves a change that a module makes to its own settings.
  * @param opened the id of the place that the user opened, or null while the page is as it starts.
  * @param onOpen the user opens the place with this id, which closes the other one when the theme shows only one.
  */
@@ -80,6 +82,7 @@ internal fun PageContent(
     stacks: Stacks,
     onSetUp: (ModuleInstance) -> Unit,
     menuOf: (ModuleInstance) -> PressMenu,
+    changeOf: (ModuleInstance) -> ((ModuleSettings) -> ModuleSettings) -> Unit,
     modifier: Modifier = Modifier,
     opened: String? = null,
     onOpen: (placeId: String) -> Unit = {}
@@ -145,6 +148,7 @@ internal fun PageContent(
                         val content = @Composable { (instance, module): PlacedModule ->
                             CompositionLocalProvider(
                                 LocalStartSetup provides { onSetUp(instance) },
+                                LocalChangeSettings provides remember(changeOf, instance.id) { changeOf(instance) },
                                 LocalSetupAsked provides cells.takeWhile { it.id != cell.id }.any {
                                     val shared = module.setup?.sharedId
                                     shared != null && stacks.shownIn(it).module.setup?.sharedId == shared

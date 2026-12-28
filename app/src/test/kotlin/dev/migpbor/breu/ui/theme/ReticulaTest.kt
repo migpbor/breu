@@ -222,7 +222,12 @@ class ReticulaTest {
             books.forEach { (fraction, finished) ->
                 val mark = if (finished) ", finished" else ""
                 Labeled("${(fraction * 100).toInt()}%$mark: ${bookProgressText(fraction, finished)}") {
-                    BreuProgress(fraction, finished, size)
+                    BreuProgress(
+                        fraction,
+                        finished,
+                        size,
+                        if (size == ProgressSize.Beside) Modifier.height(48.dp) else Modifier
+                    )
                 }
             }
         }
@@ -232,6 +237,10 @@ class ReticulaTest {
     @Test fun fullProgressDark() = captureProgress(ProgressSize.Full, "dark")
 
     @Test fun fullProgressLight() = captureProgress(ProgressSize.Full, "light")
+
+    @Test fun progressBesideACoverDark() = captureProgress(ProgressSize.Beside, "dark")
+
+    @Test fun progressBesideACoverLight() = captureProgress(ProgressSize.Beside, "light")
 
     @Test fun compactProgressDark() = captureProgress(ProgressSize.Compact, "dark")
 

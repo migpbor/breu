@@ -8,6 +8,7 @@ import android.content.Intent
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -28,6 +29,12 @@ class FakePhone : ContentProvider() {
 
     /** The paths of the files that were opened, in order. */
     val opened = mutableListOf<String>()
+
+    /** The paths of the folders whose content was read, in order. */
+    val listed = mutableListOf<String>()
+
+    /** Every attempt to change something, which Breu must never make. */
+    val writes = mutableListOf<String>()
 
     /** The folders that the picker gave to this run of the app. */
     private val picked = mutableSetOf<Uri>()
@@ -65,23 +72,30 @@ class FakePhone : ContentProvider() {
     ): Cursor? {
         val file = fileOf(uri) ?: return null
         val columns = projection ?: arrayOf(Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
+        val isList = uri.lastPathSegment == "children"
+        if (isList) listed += file.toRelativeString(root)
+        val rows = if (isList) file.listFiles().orEmpty().toList() else listOf(file)
         return MatrixCursor(columns).apply {
-            addRow(
-                columns.map {
-                    when (it) {
-                        Document.COLUMN_MIME_TYPE -> typeOf(file)
-                        Document.COLUMN_SIZE -> file.length()
-                        Document.COLUMN_LAST_MODIFIED -> file.lastModified()
-                        else -> null
+            rows.forEach { row ->
+                addRow(
+                    columns.map {
+                        when (it) {
+                            Document.COLUMN_DISPLAY_NAME -> row.name
+                            Document.COLUMN_MIME_TYPE -> typeOf(row)
+                            Document.COLUMN_SIZE -> row.length()
+                            Document.COLUMN_LAST_MODIFIED -> row.lastModified()
+                            else -> null
+                        }
                     }
-                }
-            )
+                )
+            }
         }
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         val file = fileOf(uri) ?: throw FileNotFoundException("$uri")
         opened += file.toRelativeString(root)
+        if (mode != "r") writes += "open $mode $uri"
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
     }
 
@@ -121,11 +135,26 @@ class FakePhone : ContentProvider() {
 
     override fun getType(uri: Uri) = fileOf(uri)?.let(::typeOf)
 
-    override fun insert(uri: Uri, values: ContentValues?) = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? {
+        writes += "insert $uri"
+        return null
+    }
 
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
+        writes += "delete $uri"
+        return 0
+    }
 
-    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+    /** How Android creates, renames, moves and deletes documents. */
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        writes += "call $method"
+        return null
+    }
+
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int {
+        writes += "update $uri"
+        return 0
+    }
 
     companion object {
         private const val AUTHORITY = "com.android.externalstorage.documents"

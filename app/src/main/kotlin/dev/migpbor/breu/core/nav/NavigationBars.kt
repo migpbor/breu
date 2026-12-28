@@ -170,6 +170,7 @@ internal fun Page.label(index: Int): String = name?.takeIf { it.isNotBlank() } ?
 /** What the page is called while it has no name. */
 @Composable
 internal fun Page.automaticLabel(index: Int): String = when (id) {
+    DefaultPages.LIBRARY -> stringResource(R.string.library)
     DefaultPages.READING -> stringResource(R.string.page_reading)
     DefaultPages.EVERYDAY -> stringResource(R.string.page_everyday)
     DefaultPages.APPS -> stringResource(R.string.page_apps)
