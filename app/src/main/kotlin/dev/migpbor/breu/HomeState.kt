@@ -8,7 +8,7 @@ import dev.migpbor.breu.core.module.Layout
 
 /** Where the user is in the launcher. */
 class HomeState {
-    /** Null means the first page. */
+    /** Null means the start page of the layout. */
     var pageId by mutableStateOf<String?>(null)
     var settingsOpen by mutableStateOf(false)
         private set
@@ -76,19 +76,19 @@ class HomeState {
         buttonSettingsOpen = false
     }
 
-    /** What Back does on a page. On the first one it changes nothing. */
-    fun openFirstPage() {
+    /** What Back does on a page. On the start page it changes nothing. */
+    fun openStartPage() {
         pageId = null
     }
 
     /** Forgets a page that was deleted, because a new one can get the same id. */
     fun keepPageIn(layout: Layout) {
-        if (layout.pages.none { it.id == pageId }) openFirstPage()
+        if (layout.pages.none { it.id == pageId }) openStartPage()
     }
 
-    /** What the Home button does: back to the first page. */
+    /** What the Home button does: back to the start page. */
     fun goHome() {
-        openFirstPage()
+        openStartPage()
         close()
     }
 

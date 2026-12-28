@@ -1,0 +1,181 @@
+package dev.migpbor.breu.modules.reading
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LastKnown
+import dev.migpbor.breu.core.module.LocalChangeSettings
+import dev.migpbor.breu.core.module.LocalPressMenu
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSetup
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
+import dev.migpbor.breu.core.module.PAGE_ROWS
+import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.folders.FoldersSource
+import dev.migpbor.breu.data.koreader.BookProgress
+import dev.migpbor.breu.data.koreader.BookStatus
+import dev.migpbor.breu.data.koreader.KoreaderApp
+import dev.migpbor.breu.data.library.LibraryBook
+import dev.migpbor.breu.data.library.LibrarySource
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.isBookRead
+
+/** Every book of the chosen folders, in covers or in a list. A tap opens one in KOReader, where the reader left it. */
+class LibraryModule(folders: FoldersSource, private val library: LibrarySource, private val koreader: KoreaderApp) :
+    BreuModule {
+    override val id = "library"
+    override val name = R.string.library
+    override val description = R.string.library_description
+    override val settings = listOf(view, coverColor)
+
+    /** The title, the filters and a row of covers. */
+    override val sizes = ModuleSizes(minimum = ModuleSize(12), default = ModuleSize(PAGE_ROWS))
+
+    /** Android asks for the folders during the setup, not with a runtime permission. */
+    override val permissions = emptySet<String>()
+    override val setup: ModuleSetup = FoldersSetup(folders)
+
+    private val states = LastKnown(readingStates(koreader, folders, library.library))
+    private val summaries = LastKnown(readingStates(koreader, folders, library.count))
+
+    @Composable
+    override fun Content(settings: ModuleSettings, modifier: Modifier) {
+        val inList = settings[view] == LIST_ID
+        val change = LocalChangeSettings.current
+        ReadingContent(
+            states = states,
+            koreader = koreader,
+            nothingText = R.string.library_empty,
+            unreadableText = R.string.library_unreadable,
+            // The title is there at once, also while the books are read.
+            frame = { content ->
+                Column(modifier.fillMaxHeight()) {
+                    LibraryTitle(
+                        inList,
+                        onChangeView = { change { it.with(view, if (inList) COVERS_ID else LIST_ID) } }
+                    )
+                    content()
+                }
+            }
+        ) { shown, _ ->
+            // The other books can still open, so what went wrong with a tap does not take their place.
+            var problem by remember { mutableStateOf<Int?>(null) }
+            Books(
+                books = shown.books,
+                inList = inList,
+                covers = Covers(library, coverPolicy(inColor = settings[coverColor])),
+                problem = problem,
+                onOpen = { book ->
+                    problem = when (koreader.open(book.uri, book.type)) {
+                        is DataResult.Ok -> null
+                        DataResult.Missing -> R.string.koreader_missing
+                        DataResult.Invalid -> R.string.library_book_not_opened
+                    }
+                }
+            )
+        }
+    }
+
+    @Composable
+    override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(
+        states = summaries,
+        nothingText = R.string.library_empty,
+        unreadableText = R.string.library_unreadable
+    ) { count -> pluralStringResource(R.plurals.library_summary, count, count) }
+
+    companion object {
+        private const val COVERS_ID = "covers"
+        private const val LIST_ID = "list"
+
+        /** Has battery impact because covers in color cost more on an OLED screen. */
+        val view = Setting.Choice(
+            key = "view",
+            label = R.string.library_view,
+            default = COVERS_ID,
+            batteryImpact = true,
+            options = listOf(
+                Setting.Option(COVERS_ID, R.string.library_covers),
+                Setting.Option(LIST_ID, R.string.library_list)
+            ),
+            note = R.string.library_view_note
+        )
+
+        /** Has battery impact because color costs more on an OLED screen. */
+        val coverColor =
+            Setting.Toggle(key = "cover_color", label = R.string.covers_color, default = true, batteryImpact = true)
+    }
+}
+
+/** What a book is for its reader. The [label] is the filter that shows only these, and their heading in the list. */
+internal enum class ReadingStage(@param:StringRes val label: Int) {
+    Reading(R.string.library_reading),
+    NotRead(R.string.library_not_read),
+    Read(R.string.library_read)
+}
+
+/** A book on hold is still being read, and so is one whose progress was saved but cannot be read. */
+internal val BookProgress.stage: ReadingStage
+    get() = when (this) {
+        is BookProgress.Known ->
+            if (isBookRead(fraction, status == BookStatus.Finished)) ReadingStage.Read else ReadingStage.Reading
+
+        BookProgress.Unreadable -> ReadingStage.Reading
+
+        BookProgress.NotSaved, BookProgress.InCentralFolder -> ReadingStage.NotRead
+    }
+
+/** @param problem what went wrong with the last tap, or null. */
+@Composable
+private fun Books(
+    books: List<LibraryBook>,
+    inList: Boolean,
+    covers: Covers,
+    @StringRes problem: Int?,
+    onOpen: (LibraryBook) -> Unit
+) = Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small)) {
+    // Null shows every book.
+    var stage by rememberSaveable { mutableStateOf<ReadingStage?>(null) }
+    LibraryFilters(stage, onChoose = { stage = it })
+    // Once for the whole library, because the reason is the same for every book.
+    if (books.any { it.progress == BookProgress.InCentralFolder }) {
+        SmallText(stringResource(R.string.progress_in_central_folder))
+    }
+    problem?.let { SmallText(stringResource(it)) }
+    val shown = remember(books, stage) { if (stage == null) books else books.filter { it.progress.stage == stage } }
+    when {
+        shown.isEmpty() ->
+            SmallText(stringResource(R.string.library_none_here), Modifier.padding(vertical = BreuTheme.spacing.small))
+
+        inList -> BookList(shown, headings = stage == null, stage, covers, onOpen)
+
+        else -> CoverGrid(shown, stage, covers, onOpen)
+    }
+}
+
+@Composable
+internal fun Modifier.opensBook(onOpen: () -> Unit) = combinedClickable(
+    onClickLabel = stringResource(R.string.open_in_koreader),
+    role = Role.Button,
+    onLongClickLabel = stringResource(R.string.open_menu),
+    // The books fill the page, whose long press they must not take.
+    onLongClick = LocalPressMenu.current::open,
+    onClick = onOpen
+)

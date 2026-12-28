@@ -142,6 +142,28 @@
         <item quantity="one">%1$d book · %2$s</item>
         <item quantity="other">%1$d books · %2$s</item>
     </plurals>
+    <string name="library">Library</string>
+    <string name="library_description">Every book in your folders, in covers or in a list.</string>
+    <string name="library_view">View</string>
+    <string name="library_view_note">The button at the top of the library changes it too.</string>
+    <string name="library_covers">Covers</string>
+    <string name="library_list">List</string>
+    <string name="show_as_covers">Show as covers</string>
+    <string name="show_as_list">Show as a list</string>
+    <string name="library_all">All</string>
+    <string name="library_reading">Reading</string>
+    <string name="library_not_read">Not read</string>
+    <string name="library_read">Read</string>
+    <string name="library_empty">No books in your folders.</string>
+    <string name="library_none_here">No books here.</string>
+    <string name="library_unreadable">Books not readable. Tap to check folders.</string>
+    <string name="library_book_not_opened">The book could not be opened.</string>
+    <!-- Beside a book, where there is little room. -->
+    <string name="library_progress_unreadable">Progress not readable</string>
+    <plurals name="library_summary">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
     <string name="reading_folders">Reading folders</string>
     <string name="koreader_folder">KOReader folder</string>
     <string name="koreader_folder_hint">The folder named koreader.</string>
@@ -173,10 +195,13 @@
     <string name="open_menu">Open menu</string>
     <string name="pages">Pages</string>
     <string name="new_page">New page</string>
-    <string name="pages_hint">Tap a page to rename it. Home opens the first one.</string>
+    <string name="pages_hint">Tap a page to rename it or to make it the start page, which Home opens.</string>
     <string name="rename_page">Rename page</string>
     <string name="page_name">Page name</string>
     <string name="page_name_hint">Leave it empty to use the automatic name.</string>
+    <string name="start_page">Start page</string>
+    <string name="is_start_page">Home opens this page.</string>
+    <string name="make_start_page">Make it the start page</string>
     <string name="delete_page">Delete page</string>
     <string name="delete_page_named">Delete %1$s</string>
     <string name="delete_page_question">Delete %1$s?</string>

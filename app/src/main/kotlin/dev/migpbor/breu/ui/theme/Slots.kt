@@ -16,8 +16,11 @@ sealed interface SlotVariant {
     val id: String
 }
 
-/** [Full] is for the book of the current book module and [Compact] for lists. */
-enum class ProgressSize { Full, Compact }
+/**
+ * [Full] is for the book of the current book module and [Compact] for lists. [Beside] is a narrow column on the left of a
+ * cover, at most as tall as it, which fills from the top.
+ */
+enum class ProgressSize { Full, Compact, Beside }
 
 interface ProgressVariant : SlotVariant {
     /**

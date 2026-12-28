@@ -49,7 +49,7 @@ class WindowThemeTest {
     }
 
     private fun waitForFirstPage() = compose.waitUntil(timeoutMillis = 5_000) {
-        compose.onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty()
+        compose.onAllNodesWithContentDescription("Page 2 of 3").fetchSemanticsNodes().isNotEmpty()
     }
 
     /** Opens them from the Everyday page, which is still without favorites. */

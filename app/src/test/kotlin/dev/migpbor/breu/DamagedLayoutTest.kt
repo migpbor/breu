@@ -43,9 +43,9 @@ class DamagedLayoutTest {
     @Test
     fun opensOnTheDefaultPagesAndSaysSoUntilTheLineIsTapped() {
         compose.waitUntil(timeoutMillis = 5_000) {
-            compose.onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithContentDescription("Page 2 of 3").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Page 2 of 3").assertIsDisplayed()
         compose.onNodeWithText(RESET).assertDoesNotExist()
         assertEquals(DAMAGED, File(folder, "layout.json.corrupt").readText())
 

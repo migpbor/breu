@@ -33,6 +33,7 @@ private val Fresta =
         type =
             TypeScale(
                 clock = TypeToken(size = 84f, lineHeight = 92f, weight = 300),
+                moduleTitle = TypeToken(size = 32f, lineHeight = 42f, weight = 400),
                 bookTitle = TypeToken(size = 28f, lineHeight = 32f, weight = 400),
                 articleTitle = TypeToken(size = 20f, lineHeight = 28f, weight = 500),
                 listTitle = TypeToken(size = 17f, lineHeight = 22f, weight = 400),
@@ -45,9 +46,12 @@ private val Fresta =
                 firstAppName = TypeToken(size = 21f, lineHeight = 28f, weight = 400),
                 appName = TypeToken(size = 18f, lineHeight = 24f, weight = 400),
                 favoriteName = TypeToken(size = 15f, lineHeight = 20f, weight = 400),
+                filter = TypeToken(size = 15f, lineHeight = 20f, weight = 400),
+                chosenFilter = TypeToken(size = 15f, lineHeight = 20f, weight = 600),
                 body = TypeToken(size = 16f, lineHeight = 24f, weight = 400),
                 bodySmall = TypeToken(size = 14f, lineHeight = 20f, weight = 400),
                 label = TypeToken(size = 14f, lineHeight = 20f, weight = 500),
+                coverTitle = TypeToken(size = 12f, lineHeight = 14f, weight = 400),
                 caption = TypeToken(size = 12f, lineHeight = 16f, weight = 400)
             ),
         slots =

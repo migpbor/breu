@@ -1,5 +1,6 @@
 package dev.migpbor.breu
 
+import android.content.Intent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -15,9 +16,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
@@ -60,9 +64,9 @@ class NewInstallTest {
         waitFor(position) { compose.onAllNodesWithContentDescription(position).fetchSemanticsNodes().isNotEmpty() }
 
     private fun openEveryday() {
-        waitForPage("Page 1 of 2")
+        waitForPage("Page 2 of 3")
         compose.onRoot().performTouchInput { swipeLeft() }
-        waitForPage("Page 2 of 2")
+        waitForPage("Page 3 of 3")
     }
 
     /** After what was just opened is on screen, because only then does it get Back. */
@@ -74,11 +78,73 @@ class NewInstallTest {
 
     @Test
     fun theDefaultLayoutIsSavedBeforeTheUserChangesAnything() {
-        waitForPage("Page 1 of 2")
+        waitForPage("Page 2 of 3")
         assertEquals(DefaultLayout, Layout.fromJson(File(app.filesDir, "layout.json").readText()))
         compose.activityRule.scenario.recreate()
-        waitForPage("Page 1 of 2")
+        waitForPage("Page 2 of 3")
         assertEquals(DefaultLayout, savedLayout())
+    }
+
+    private fun pressHome() {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        compose.runOnUiThread {
+            InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(compose.activity, home)
+        }
+    }
+
+    /** The library is on the left of the page that Home, Back and a cold start open. */
+    @Test
+    fun homeAndBackLeadToTheStartPage() {
+        waitForPage("Page 2 of 3")
+        for (goBack in listOf(::pressBack, ::pressHome)) {
+            compose.onRoot().performTouchInput { swipeRight() }
+            waitForPage("Page 1 of 3")
+            compose.onNodeWithText("Library").assertIsDisplayed()
+            goBack()
+            waitForPage("Page 2 of 3")
+            compose.onRoot().performTouchInput { swipeLeft() }
+            waitForPage("Page 3 of 3")
+            goBack()
+            waitForPage("Page 2 of 3")
+        }
+        pressBack()
+        waitForPage("Page 2 of 3")
+    }
+
+    @Test
+    fun aColdStartOpensTheStartPageWhereverTheUserLeft() {
+        waitForPage("Page 2 of 3")
+        compose.onRoot().performTouchInput { swipeRight() }
+        waitForPage("Page 1 of 3")
+        compose.activityRule.scenario.close()
+        ActivityScenario.launch(MainActivity::class.java).use { waitForPage("Page 2 of 3") }
+    }
+
+    /** As in every version before the start page. */
+    @Test
+    fun aLayoutWithoutAStartPageOpensOnItsFirstPage() {
+        val earlier = Layout.fromJson(checkNotNull(javaClass.getResource("/layout/version_8.json")).readText())
+        runBlocking { app.layoutStore.update { earlier.copy(previous = null) } }
+        compose.activityRule.scenario.close()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForPage("Page 1 of ${earlier.pages.size}")
+            assertEquals(earlier.pages.map { it.id }, savedLayout().pages.map { it.id })
+        }
+    }
+
+    @Test
+    fun anotherStartPageCanBeChosen() {
+        waitForPage("Page 2 of 3")
+        compose.onRoot().performTouchInput { longClick() }
+        compose.chooseInMenu("Edit page")
+        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithText("Start page", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Everyday").performClick()
+        compose.onNodeWithText("Make it the start page").performClick()
+        waitFor("Saved") { savedLayout().start == "everyday" }
+        waitForText("Home opens this page.")
+        pressHome()
+        waitForPage("Page 3 of 3")
     }
 
     @Test
@@ -96,7 +162,7 @@ class NewInstallTest {
         pressBack()
         waitForText(PRESS_TIP)
 
-        compose.onNodeWithContentDescription("Page 2 of 2").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Page 3 of 3").performTouchInput { longClick() }
         assertTrue(compose.isMenuOpen())
         compose.pressBackOnMenu()
         compose.onNodeWithText(PRESS_TIP).assertDoesNotExist()
@@ -118,7 +184,7 @@ class NewInstallTest {
 
     @Test
     fun theDefaultLayoutCanBeRestoredAndThatCanBeUndoneAfterARestart() {
-        waitForPage("Page 1 of 2")
+        waitForPage("Page 2 of 3")
         runBlocking {
             app.layoutStore.update {
                 it.adding("everyday", "clock").copy(navigation = NavigationStyle.Tabs, index = IndexEdge.Left)

@@ -18,6 +18,7 @@ import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.data.motion.MotionSource
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
@@ -99,6 +100,18 @@ open class BreuApplication : Application() {
     /** Lives here so that what was read is kept while the screen is away. */
     val koreaderBooksSource by lazy { KoreaderBooksSource(this, foldersSource, epubSource, sourceDispatcher) }
 
+    /** Lives here so that what was read is kept, and because its cache can only have one owner. */
+    val librarySource by lazy {
+        LibrarySource(
+            this,
+            foldersSource,
+            koreaderBooksSource,
+            epubSource,
+            File(cacheDir, "library"),
+            sourceDispatcher
+        )
+    }
+
     /** Only the UI tests change it. */
     open val modules: ModuleRegistry by lazy {
         appModules(
@@ -109,6 +122,7 @@ open class BreuApplication : Application() {
             widgets = WidgetSource(this, sourceDispatcher),
             folders = foldersSource,
             books = koreaderBooksSource,
+            library = librarySource,
             koreader = KoreaderApp(this),
             tips = gestureTipsSource
         )

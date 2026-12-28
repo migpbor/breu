@@ -33,6 +33,7 @@ import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.core.module.configuring
 import dev.migpbor.breu.core.module.isDefault
 import dev.migpbor.breu.core.module.restoringDefault
 import dev.migpbor.breu.core.module.showing
@@ -141,7 +142,7 @@ open class MainActivity : ComponentActivity() {
         setContent {
             // The settings, the search and edit mode have their own, which come first. Without this one, Android may close the
             // launcher and build it again.
-            BackHandler(onBack = home::openFirstPage)
+            BackHandler(onBack = home::openStartPage)
             layout?.let {
                 BreuTheme(
                     darkTheme = it.theme == ThemeStyle.Dark,
@@ -278,6 +279,7 @@ open class MainActivity : ComponentActivity() {
                                     },
                                     strip = strip,
                                     onShow = { id -> change({ it.showing(id) }) },
+                                    onSettingsChange = { id, new -> change({ it.configuring(id, new) }) },
                                     onConfigure = { id -> edit(layout, moduleId = id) },
                                     onOpenSettings = ::openSettings,
                                     onMenuOpen = { tips.done(Gesture.LongPress) },

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +28,7 @@ import kotlin.math.roundToInt
 
 /**
  * The full size is the line that [LinePageBackground] draws in the margin. The compact one is a thin horizontal line
- * with the read part thick and bright.
+ * with the read part thick and bright. Beside a cover it is a thin vertical one, bright down to the part that was read.
  */
 internal object LineProgress : ProgressVariant {
     override val id = "line"
@@ -37,6 +38,7 @@ internal object LineProgress : ProgressVariant {
     override fun Progress(fraction: Float, finished: Boolean, size: ProgressSize, modifier: Modifier) = when (size) {
         ProgressSize.Full -> OnPage(fraction, modifier)
         ProgressSize.Compact -> Horizontal(fraction, modifier)
+        ProgressSize.Beside -> Vertical(fraction, modifier)
     }
 
     /** Takes no room. Outside a page nothing is drawn, and the text says the progress. */
@@ -60,6 +62,23 @@ internal object LineProgress : ProgressVariant {
         Box(Modifier.fillMaxWidth().height(BreuTheme.spacing.line).background(colors.outlineVariant))
         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(colors.onSurface))
     }
+
+    @Composable
+    private fun Vertical(fraction: Float, modifier: Modifier) {
+        val colors = MaterialTheme.colorScheme
+        val least = BreuTheme.spacing.extraSmall
+        Box(
+            modifier.width(BreuTheme.spacing.line * BESIDE_LINE).fillMaxHeight().drawBehind {
+                drawRect(colors.outlineVariant)
+                // So that a book that was only started shows too.
+                val read = if (fraction > 0) maxOf(size.height * fraction, least.toPx()) else 0f
+                drawRect(colors.onBackground, size = Size(size.width, read.coerceAtMost(size.height)))
+            }
+        )
+    }
+
+    /** How many times the line of the theme the one beside a cover is wide. */
+    private const val BESIDE_LINE = 3
 }
 
 /** A square outline that is filled when on. For one of several values the square stands on a corner. */

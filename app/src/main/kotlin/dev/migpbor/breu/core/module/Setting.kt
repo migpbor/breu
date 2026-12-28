@@ -1,6 +1,7 @@
 package dev.migpbor.breu.core.module
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -71,6 +72,12 @@ sealed interface Setting<T> : SavedValue<T> {
 
     data class Option(val id: String, @get:StringRes val label: Int)
 }
+
+/**
+ * Saves a change to the settings of the module instance being drawn, for a choice that the user can also make on the
+ * page. The page provides it, and draws the module again with the new settings.
+ */
+val LocalChangeSettings = staticCompositionLocalOf<(change: (ModuleSettings) -> ModuleSettings) -> Unit> { {} }
 
 /** The values the user changed in one module instance, and the answers of its setup. Anything missing or invalid reads as its default. */
 @Serializable

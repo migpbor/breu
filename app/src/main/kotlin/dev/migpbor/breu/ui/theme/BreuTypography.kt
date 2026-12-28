@@ -15,6 +15,8 @@ import dev.migpbor.breu.R
 @Immutable
 data class BreuTypography(
     val clock: TextStyle,
+    /** The name of a module that fills its page, at the top of it. */
+    val moduleTitle: TextStyle,
     val bookTitle: TextStyle,
     val articleTitle: TextStyle,
     /** A book in a list with one line for each. */
@@ -35,14 +37,20 @@ data class BreuTypography(
     val appName: TextStyle,
     /** An app or a folder among the favorites, two of which share a line. */
     val favoriteName: TextStyle,
+    /** What a list can be limited to. */
+    val filter: TextStyle,
+    val chosenFilter: TextStyle,
     val body: TextStyle,
     val bodySmall: TextStyle,
     val label: TextStyle,
+    /** On the gray cover of a book that has none. */
+    val coverTitle: TextStyle,
     val caption: TextStyle
 )
 
 internal fun TypeScale.toTypography() = BreuTypography(
     clock = clock.style(R.font.literata).copy(fontFeatureSettings = "lnum, tnum"),
+    moduleTitle = moduleTitle.style(R.font.literata),
     bookTitle = bookTitle.style(R.font.literata),
     articleTitle = articleTitle.style(R.font.literata),
     listTitle = listTitle.style(R.font.literata),
@@ -55,9 +63,12 @@ internal fun TypeScale.toTypography() = BreuTypography(
     firstAppName = firstAppName.style(R.font.inter),
     appName = appName.style(R.font.inter),
     favoriteName = favoriteName.style(R.font.inter),
+    filter = filter.style(R.font.inter),
+    chosenFilter = chosenFilter.style(R.font.inter),
     body = body.style(R.font.inter),
     bodySmall = bodySmall.style(R.font.inter),
     label = label.style(R.font.inter),
+    coverTitle = coverTitle.style(R.font.literata),
     caption = caption.style(R.font.inter)
 )
 

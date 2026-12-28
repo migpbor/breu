@@ -43,6 +43,7 @@ internal fun PageList(
     // Keeps the new order on screen after a move, until the saved one replaces it.
     val state = remember(saved) { ReorderState(saved, heights = emptyMap()) }
     val byId = layout.pages.associateBy { it.id }
+    val startId = layout.pages.getOrNull(layout.startIndex)?.id
     Column {
         Title(stringResource(R.string.pages), onDone)
         Note(stringResource(R.string.pages_hint))
@@ -55,7 +56,11 @@ internal fun PageList(
             key(id) {
                 EditRow(
                     name = name,
-                    note = if (deletable) null else stringResource(R.string.last_page),
+                    note = when {
+                        !deletable -> stringResource(R.string.last_page)
+                        id == startId -> stringResource(R.string.start_page)
+                        else -> null
+                    },
                     steps = listOf(-1, 1).filter { index + it in saved.indices },
                     onMove = {
                         state.move(id, it)
@@ -107,12 +112,19 @@ internal fun DeletePageQuestion(
 }
 
 /**
- * The name of one page. As everywhere in edit mode, each change is saved at once, so leaving in any way keeps it.
+ * The name of one page, and whether Home opens it. As everywhere in edit mode, each change is saved at once, so leaving in any way keeps it.
  *
  * @param onRename receives the text as typed, which can be blank.
+ * @param onStart makes this the start page, or null when it already is.
  */
 @Composable
-internal fun PageNameForm(page: Page, index: Int, onRename: (String) -> Unit, onDone: () -> Unit) {
+internal fun PageNameForm(
+    page: Page,
+    index: Int,
+    onRename: (String) -> Unit,
+    onStart: (() -> Unit)?,
+    onDone: () -> Unit
+) {
     Title(stringResource(R.string.rename_page), onDone)
     NameField(
         name = page.name.orEmpty(),
@@ -123,6 +135,11 @@ internal fun PageNameForm(page: Page, index: Int, onRename: (String) -> Unit, on
         onDone = onDone
     )
     Note(stringResource(R.string.page_name_hint))
+    if (onStart == null) {
+        Note(stringResource(R.string.is_start_page))
+    } else {
+        BreuTextButton(onClick = onStart) { Text(stringResource(R.string.make_start_page)) }
+    }
 }
 
 @Composable

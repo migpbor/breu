@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The books that KOReader opened, with their progress. Reads on [dispatcher]. Create only one, so that every module
@@ -80,6 +81,26 @@ class KoreaderBooksSource(
             }
         }.then { DataResult.Ok(RecentSummary(it.size, latest.orEmpty())) }
     }.flowOn(dispatcher)
+
+    /**
+     * What KOReader knows about the order and the progress of its books. What cannot be read counts as empty, because a
+     * list of files does not need it.
+     */
+    internal suspend fun readingOrder(): ReadingOrder = reading.withLock {
+        val settings = (readSettings() as? DataResult.Ok)?.value
+        val history = (readHistory() as? DataResult.Ok)?.value.orEmpty()
+        val last = settings?.lastFile?.takeUnless(::isKoreaderGuide)
+        ReadingOrder(listOfNotNull(last) + history, settings?.keepsProgressInCentralFolder == true)
+    }
+
+    /** What the [file] beside a book says, which the caller keeps: with many books they do not fit in [progress]. */
+    internal suspend fun savedProgress(file: Uri): BookProgress = withContext(dispatcher) {
+        when (val saved = LuaFileCache(resolver, ::progressIn).read(file)) {
+            is DataResult.Ok -> saved.value
+            DataResult.Missing -> BookProgress.NotSaved
+            DataResult.Invalid -> BookProgress.Unreadable
+        }
+    }
 
     private suspend fun readSettings() = folders.findInKoreader(SETTINGS_FILE).then(settings::read)
 
@@ -181,6 +202,12 @@ class KoreaderBooksSource(
         const val UNKNOWN_TYPE = "application/octet-stream"
     }
 }
+
+/**
+ * @param paths of the books that were opened, the last one first, as KOReader wrote them. One can be there twice.
+ * @param keepsProgressInCentralFolder whether a book without a progress file may have its progress somewhere else.
+ */
+internal class ReadingOrder(val paths: List<String>, val keepsProgressInCentralFolder: Boolean)
 
 /** Reads what is needed of the book in a document, which KOReader knows by its path. */
 private typealias ReadBook<T> = suspend (uri: Uri, path: String, settings: ReaderSettings) -> DataResult<T>

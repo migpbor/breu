@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -13,6 +14,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.SystemScreen
+import dev.migpbor.breu.data.books.FileVersion
 import dev.migpbor.breu.data.keepCorruptCopy
 import java.io.File
 import java.io.IOException
@@ -153,6 +155,48 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
         }
     }
 
+    /**
+     * What is right in the folder at the path [inside] the chosen [folder], without what is in the folders there.
+     * Missing when there is no such folder. Invalid when it cannot be read.
+     */
+    suspend fun list(folder: Uri, inside: String = ""): DataResult<List<FolderEntry>> = inScope {
+        try {
+            val id = DocumentsContract.getDocumentId(documentIn(folder, inside))
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, id)
+            val cursor = resolver.query(children, LISTED, null, null, null)
+            cursor?.use { DataResult.Ok(it.entries(folder, inside)) } ?: DataResult.Missing
+        } catch (e: IllegalArgumentException) {
+            // How Android answers for a folder that is gone.
+            Log.w("Breu", "A folder is gone", e)
+            DataResult.Missing
+        } catch (e: RuntimeException) {
+            Log.w("Breu", "A folder could not be listed", e)
+            DataResult.Invalid
+        }
+    }
+
+    private fun Cursor.entries(folder: Uri, inside: String): List<FolderEntry> = buildList {
+        while (moveToNext()) {
+            val name = getString(0) ?: continue
+            val path = if (inside.isEmpty()) name else "$inside/$name"
+            val type = getString(1).orEmpty()
+            add(
+                FolderEntry(
+                    uri = documentIn(folder, path),
+                    name = name,
+                    inside = path,
+                    isFolder = type == Document.MIME_TYPE_DIR,
+                    type = type,
+                    // Zero for what is not told.
+                    version = FileVersion(size = getLong(2), modified = getLong(3))
+                )
+            )
+        }
+    }
+
+    /** The path in the phone of what is at the path [inside] the chosen [folder], or null outside the internal storage. */
+    internal fun pathOf(folder: Uri, inside: String): File? = pathOf(folder)?.resolve(inside)?.normalize()
+
     /** The path of [folder] inside the internal storage, to show to the user. */
     fun nameOf(folder: Uri): String {
         val path = pathOf(folder) ?: return folder.lastPathSegment.orEmpty()
@@ -204,7 +248,7 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
     }
 
     /** In the internal storage, the id of a document is its path. */
-    private fun documentIn(folder: Uri, inside: String): Uri {
+    internal fun documentIn(folder: Uri, inside: String): Uri {
         val id = DocumentsContract.getTreeDocumentId(folder)
         val separator = if (inside.isEmpty() || id.endsWith(":")) "" else "/"
         return DocumentsContract.buildDocumentUriUsingTree(folder, id + separator + inside)
@@ -217,7 +261,7 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
     }
 
     /** Without `..`, which could lead out of a folder, and without the other name of the internal storage. */
-    private fun realPath(path: String): File {
+    internal fun realPath(path: String): File {
         val file = File(path).normalize()
         return if (file.startsWith(SDCARD)) storage.resolve(file.toRelativeString(SDCARD)).normalize() else file
     }
@@ -234,6 +278,13 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
     private companion object {
         /** One is enough. KOReader makes the folder on its first start, and writes the file only later. */
         val KOREADER_CONTENT = listOf("settings.reader.lua", "styletweaks")
+
+        val LISTED = arrayOf(
+            Document.COLUMN_DISPLAY_NAME,
+            Document.COLUMN_MIME_TYPE,
+            Document.COLUMN_SIZE,
+            Document.COLUMN_LAST_MODIFIED
+        )
 
         /** Another name of the internal storage, which KOReader may have written. */
         @SuppressLint("SdCardPath")

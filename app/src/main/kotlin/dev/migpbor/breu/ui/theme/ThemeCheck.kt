@@ -68,9 +68,19 @@ private fun Dp.isIn(smallest: Dp, largest: Dp) = value in smallest.value..larges
 
 private fun TypeScale.isValid() =
     listOf(clock, initial, indexLetter, bookProgress).all { it.isValid(sizes = 32f..96f) } &&
-        listOf(bookTitle, articleTitle, listTitle, groupInitial, pageTitle, sectionTitle, firstAppName, appName)
-            .all { it.isValid(sizes = 14f..40f) } &&
-        listOf(favoriteName, body, bodySmall, label, caption).all { it.isValid(sizes = 10f..24f) }
+        listOf(
+            moduleTitle,
+            bookTitle,
+            articleTitle,
+            listTitle,
+            groupInitial,
+            pageTitle,
+            sectionTitle,
+            firstAppName,
+            appName
+        ).all { it.isValid(sizes = 14f..40f) } &&
+        listOf(favoriteName, filter, chosenFilter, body, bodySmall, label, coverTitle, caption)
+            .all { it.isValid(sizes = 10f..24f) }
 
 private fun TypeToken.isValid(sizes: ClosedFloatingPointRange<Float>) =
     size in sizes && lineHeight / size in LineHeights && weight in Weights

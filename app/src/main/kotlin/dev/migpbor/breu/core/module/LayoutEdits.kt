@@ -56,9 +56,15 @@ fun Layout.reorderingPages(pageIds: List<String>): Layout = copy(pages = pages.i
 /** False for the only page. */
 fun Layout.canDelete(pageId: String): Boolean = pages.any { it.id != pageId }
 
-/** Deletes the page and its modules. Changes nothing when it is the only page. */
-fun Layout.deletingPage(pageId: String): Layout =
-    if (canDelete(pageId)) copy(pages = pages.filter { it.id != pageId }) else this
+/** Deletes the page and its modules. Without the start page, the first one is. Changes nothing when it is the only page. */
+fun Layout.deletingPage(pageId: String): Layout = if (canDelete(pageId)) {
+    copy(pages = pages.filter { it.id != pageId }, start = start.takeIf { it != pageId })
+} else {
+    this
+}
+
+/** Makes this the page that Home opens, wherever it is moved to. Changes nothing when it is gone. */
+fun Layout.startingAt(pageId: String): Layout = if (pages.any { it.id == pageId }) copy(start = pageId) else this
 
 internal fun <T> List<T>.inOrder(ids: List<String>, id: (T) -> String?): List<T> {
     val moving = filter { id(it) in ids }.sortedBy { ids.indexOf(id(it)) }.iterator()
