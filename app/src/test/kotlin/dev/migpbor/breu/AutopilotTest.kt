@@ -92,6 +92,28 @@ class AutopilotTest {
     }
 
     @Test
+    fun reviewerSeesOnlyACopyOfTheCommittedFiles() {
+        assertEquals(
+            0,
+            run("bash", "-ec", "echo rules > AGENTS.md; git add AGENTS.md; git commit -qm rules; git push -q")
+        )
+        File(repo, "local.properties").writeText("untracked")
+        assertEquals(0, autopilot("1 completed success"))
+        val reviewer = File(fake, "reviewer-8").readLines()
+        val work = reviewer.first { it.startsWith("work ") }.removePrefix("work ")
+        assertEquals("cwd $work/repo", reviewer.first())
+        assertEquals(listOf("file ./AGENTS.md"), reviewer.filter { it.startsWith("file ") })
+        val args = reviewer.first { it.startsWith("args ") }
+        assertTrue(args, args.contains("\"toolPermission\":\"request-review\""))
+        assertTrue(args, args.contains("\"allow\":[\"read_file($work)\"]"))
+        assertTrue(args, !args.contains("--dangerously-skip-permissions"))
+        // The model got the paths of the real checkout wrong, so it must not see them.
+        val prompt = File(fake, "review-8").readText()
+        assertTrue(prompt, prompt.contains("Read $work/repo/AGENTS.md"))
+        assertTrue(prompt, !prompt.contains(repo.path) && !args.contains(repo.path))
+    }
+
+    @Test
     fun repairWithABlockingReviewIsFixedBeforeTheMerge() {
         File(fake, "reviews").writeText("The cause is not fixed\n")
         assertEquals(0, autopilot("2 completed failure", "1 completed success"))
