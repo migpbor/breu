@@ -30,6 +30,7 @@ Run all gates before saying a task is done.
 - Layers: ui and modules -> data -> platform. Modules never touch ContentResolver, PackageManager, files or the network directly.
 - Only modules.news and its data source may use the network.
 - Data sources return a sealed result (Ok / Missing / Invalid). No exceptions cross a layer boundary.
+- State in memory that follows a file is set under the same lock that reads or changes the file, never after going back to another thread. Two reads may run at once.
 - KOReader folders are read-only. Never write, rename or delete anything there.
 - No analytics, no telemetry, no account login.
 - Lua is parsed with LuaJ in a sandbox: no standard libraries, size and instruction limits.

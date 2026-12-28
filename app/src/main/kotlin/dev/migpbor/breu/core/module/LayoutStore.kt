@@ -37,7 +37,11 @@ class LayoutStore(
     scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
     private val first: () -> Layout = { DefaultLayout }
 ) {
-    /** Exists from a reset until [dismissReset], so the notice is not lost when the app closes. */
+    /**
+     * Exists from a reset until [dismissReset], so the notice is not lost when the app closes. Whoever reads or changes
+     * it also sets [mutableWasReset] before letting go of its lock: the screen and the cleanup of the modules read the
+     * layout at the same time, and an answer from before a reset must not hide it.
+     */
     private val resetMarker = File(file.path + RESET_SUFFIX)
     private val fileContext = scope.coroutineContext.minusKey(Job)
     private val mutableWasReset = MutableStateFlow(false)
@@ -51,8 +55,10 @@ class LayoutStore(
             corruptionHandler = ReplaceFileCorruptionHandler {
                 file.keepCorruptCopy(file.readBytes())
                 // Also stops the replacement when it fails, so the layout is never reset without a notice.
-                resetMarker.createNewFile()
-                mutableWasReset.value = true
+                synchronized(resetMarker) {
+                    resetMarker.createNewFile()
+                    mutableWasReset.value = true
+                }
                 DefaultLayout
             },
             scope = scope,
@@ -111,13 +117,15 @@ class LayoutStore(
     private fun ready(layout: Layout) = layout.repaired().fitted(modules())
 
     /** The user has read that the layout was reset. */
-    suspend fun dismissReset() {
-        withContext(fileContext) { resetMarker.delete() }
-        readResetMarker()
+    suspend fun dismissReset() = withContext(fileContext) {
+        synchronized(resetMarker) {
+            resetMarker.delete()
+            mutableWasReset.value = resetMarker.exists()
+        }
     }
 
-    private suspend fun readResetMarker() {
-        mutableWasReset.value = withContext(fileContext) { resetMarker.exists() }
+    private suspend fun readResetMarker() = withContext(fileContext) {
+        synchronized(resetMarker) { mutableWasReset.value = resetMarker.exists() }
     }
 
     /**

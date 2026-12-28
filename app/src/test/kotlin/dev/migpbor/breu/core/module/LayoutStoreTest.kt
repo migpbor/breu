@@ -1,11 +1,17 @@
 package dev.migpbor.breu.core.module
 
 import java.io.File
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -163,6 +169,48 @@ class LayoutStoreTest {
         }
         assertFalse(wasReset())
         assertEquals("{", corruptCopy.readText())
+    }
+
+    /**
+     * Opens the layout as the screen does, and lets [meanwhile] happen when the screen has gone on [steps] times and
+     * what it asked for next is already known. The first step starts it, and each file it asks about takes one more.
+     */
+    private fun wasResetAfter(steps: Int, meanwhile: suspend (LayoutStore) -> Unit) = withStore { store ->
+        val ready = LinkedBlockingQueue<Runnable>()
+        val onDemand = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = ready.put(block)
+        }
+
+        fun next() = checkNotNull(ready.poll(5, TimeUnit.SECONDS)) { "The screen does not go on" }
+
+        coroutineScope {
+            val screen = launch(onDemand) { store.layout.first() }
+            repeat(steps) { next().run() }
+            val held = next()
+            meanwhile(store)
+            held.run()
+            while (!screen.isCompleted) next().run()
+        }
+        store.wasReset.value
+    }
+
+    /** When the app starts, the cleanup of the modules reads the same file as the screen. */
+    @Test
+    fun aResetFoundByAnotherReadIsKnownWhateverTheScreenIsDoing() {
+        for (steps in 0..2) {
+            file.writeText("{")
+            assertTrue("After $steps steps", wasResetAfter(steps) { it.saved() })
+            assertTrue(File(folder.root, "layout.json.reset").delete())
+        }
+    }
+
+    @Test
+    fun aDismissedResetStaysDismissedWhateverTheScreenIsDoing() {
+        for (steps in 0..2) {
+            file.writeText("{")
+            assertTrue(wasReset())
+            assertFalse("After $steps steps", wasResetAfter(steps) { it.dismissReset() })
+        }
     }
 
     @Test
