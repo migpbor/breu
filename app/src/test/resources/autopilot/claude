@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# A fake claude for AutopilotTest. It writes each session to $FAKE/calls and its arguments to $FAKE/claude-args.
+# A fake claude for AutopilotTest. It writes each session, and its effort if one was given, to $FAKE/calls.
+# It writes its arguments to $FAKE/claude-args.
 # $FAKE/claude-result says how the first turn ends: "error", "no pr", or anything else to open the repair PR.
 set -euo pipefail
 
 printf '%s\n' "$*" >> "$FAKE/claude-args"
 tree=""
+effort=""
 while [ $# -gt 0 ]; do
   [ "$1" != --worktree ] || tree="$2"
+  [ "$1" != --effort ] || effort=" $2"
   shift
 done
-if [ -n "$tree" ]; then echo "claude $tree" >> "$FAKE/calls"; else echo "claude resumed" >> "$FAKE/calls"; fi
+echo "claude ${tree:-resumed}$effort" >> "$FAKE/calls"
 
 result="$(cat "$FAKE/claude-result" 2> /dev/null || true)"
 if [ "$result" = error ]; then echo '{"is_error":true}'; exit 0; fi
