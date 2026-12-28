@@ -96,6 +96,7 @@ internal class PressMenus(
     private val settings = MenuItem(R.string.launcher_settings, onOpenSettings)
     private val ofPage = listOf(MenuItem(R.string.edit_page, onEditPage), settings)
     private var reading: Job? = null
+    private var offering: Job? = null
 
     var open by mutableStateOf<OpenMenu?>(null)
         private set
@@ -124,7 +125,9 @@ internal class PressMenus(
     }
 
     override fun offerUndo(text: Int, isDone: suspend () -> Boolean, onUndo: () -> Unit) {
-        scope.launch { if (isDone()) undo = UndoOffer(text, onUndo) }
+        // The line that is there ends now, so that its end does not take the new one with it.
+        endUndo()
+        offering = scope.launch { if (isDone()) undo = UndoOffer(text, onUndo) }
     }
 
     fun choose(item: MenuItem) {
@@ -138,7 +141,9 @@ internal class PressMenus(
         open = null
     }
 
+    /** Also the one that still waits for its change to be saved, so that none appears after Breu was left. */
     fun endUndo() {
+        offering?.cancel()
         undo = null
     }
 }

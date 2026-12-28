@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,6 +27,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
 import dev.migpbor.breu.captureScreen
@@ -38,6 +44,7 @@ import dev.migpbor.breu.menuPlaces
 import dev.migpbor.breu.pressBackOnMenu
 import dev.migpbor.breu.tapOutsideMenu
 import dev.migpbor.breu.ui.theme.BreuTheme
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -75,7 +82,7 @@ class PressMenuTest {
     private fun show(darkTheme: Boolean = true) = compose.setContent {
         BreuTheme(darkTheme = darkTheme) {
             Surface(Modifier.fillMaxSize()) {
-                PressMenuHost(onEditPage = { edits++ }, onOpenSettings = { settings++ }) { menus ->
+                HostOnScreen { menus ->
                     val menu = menus.menu {
                         listOf(MenuItem(R.string.edit_page) {}, MenuItem(R.string.settings_of_module) {})
                     }
@@ -111,6 +118,18 @@ class PressMenuTest {
     }
 
     private lateinit var shownMenu: PressMenu
+
+    @Composable
+    private fun HostOnScreen(content: @Composable (PressMenus) -> Unit) =
+        CompositionLocalProvider(LocalLifecycleOwner provides screen) {
+            PressMenuHost(onEditPage = { edits++ }, onOpenSettings = { settings++ }, content = content)
+        }
+
+    /** Breu on the screen, until a test leaves it. */
+    private val screen = object : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        override val lifecycle: Lifecycle get() = registry
+    }
 
     private fun captureCorners(name: String, darkTheme: Boolean, menu: String = "press_menu", items: Int = 3) {
         row = false
@@ -201,8 +220,10 @@ class PressMenuTest {
         assertFalse(compose.isMenuOpen())
     }
 
-    private fun offerUndo(isDone: Boolean = true) = compose.runOnIdle {
-        shownMenu.offerUndo(R.string.unpinned, isDone = { isDone }) { undone++ }
+    private fun offerUndo(isDone: Boolean = true) = offerUndo { isDone }
+
+    private fun offerUndo(isDone: suspend () -> Boolean) = compose.runOnIdle {
+        shownMenu.offerUndo(R.string.unpinned, isDone) { undone++ }
     }
 
     private fun captureUndo(name: String, darkTheme: Boolean) {
@@ -245,6 +266,35 @@ class PressMenuTest {
         compose.mainClock.advanceTimeBy(3_000)
         compose.onNodeWithText("Undo").assertDoesNotExist()
         assertEquals(1, undone)
+    }
+
+    @Test
+    fun undoIsNotOfferedWhenBreuIsLeftBeforeTheChangeIsSaved() {
+        show()
+        val saved = CompletableDeferred<Boolean>()
+        offerUndo { saved.await() }
+        compose.runOnIdle { screen.registry.currentState = Lifecycle.State.STARTED }
+        compose.runOnIdle { saved.complete(true) }
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+
+        compose.runOnIdle { screen.registry.currentState = Lifecycle.State.RESUMED }
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+        offerUndo()
+        compose.onNodeWithText("Undo").assertIsDisplayed()
+    }
+
+    @Test
+    fun aNewUndoTakesThePlaceOfTheOneBefore() {
+        show()
+        offerUndo()
+        compose.onNodeWithText("Undo").assertIsDisplayed()
+        val saved = CompletableDeferred<Boolean>()
+        offerUndo { saved.await() }
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+        // Longer than the line before would have stayed.
+        compose.mainClock.advanceTimeBy(7_000)
+        compose.runOnIdle { saved.complete(true) }
+        compose.onNodeWithText("Undo").assertIsDisplayed()
     }
 
     @Test
