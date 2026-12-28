@@ -1,17 +1,14 @@
 package dev.migpbor.breu.core.module
 
 import java.io.File
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -171,27 +168,49 @@ class LayoutStoreTest {
         assertEquals("{", corruptCopy.readText())
     }
 
+    /** Keeps what it is given until the test runs it, in the thread of the test. */
+    private class OnDemand : CoroutineDispatcher() {
+        private val waiting = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) = waiting.addLast(block)
+
+        fun runNext() = waiting.removeFirst().run()
+
+        fun runAll() {
+            while (waiting.isNotEmpty()) runNext()
+        }
+    }
+
     /**
      * Opens the layout as the screen does, and lets [meanwhile] happen when the screen has gone on [steps] times and
      * what it asked for next is already known. The first step starts it, and each file it asks about takes one more.
+     * Only the thread of the test runs anything, so the order is always the same.
      */
-    private fun wasResetAfter(steps: Int, meanwhile: suspend (LayoutStore) -> Unit) = withStore { store ->
-        val ready = LinkedBlockingQueue<Runnable>()
-        val onDemand = object : CoroutineDispatcher() {
-            override fun dispatch(context: CoroutineContext, block: Runnable) = ready.put(block)
+    private fun wasResetAfter(steps: Int, meanwhile: suspend (LayoutStore) -> Unit): Boolean {
+        val screen = OnDemand()
+        val files = OnDemand()
+        val job = Job()
+        val store = LayoutStore(file, { modules }, CoroutineScope(files + job))
+
+        fun goOn() {
+            screen.runNext()
+            files.runAll()
         }
 
-        fun next() = checkNotNull(ready.poll(5, TimeUnit.SECONDS)) { "The screen does not go on" }
-
-        coroutineScope {
-            val screen = launch(onDemand) { store.layout.first() }
-            repeat(steps) { next().run() }
-            val held = next()
-            meanwhile(store)
-            held.run()
-            while (!screen.isCompleted) next().run()
+        val opening = CoroutineScope(screen).async { store.layout.first() }
+        repeat(steps) { goOn() }
+        val other = CoroutineScope(files).async { meanwhile(store) }
+        files.runAll()
+        assertTrue("The screen was already open after $steps steps", opening.isActive)
+        while (opening.isActive) goOn()
+        job.cancel()
+        files.runAll()
+        assertTrue("The store is still open", job.isCompleted)
+        runBlocking {
+            other.await()
+            assertEquals(DefaultLayout, opening.await())
         }
-        store.wasReset.value
+        return store.wasReset.value
     }
 
     /** When the app starts, the cleanup of the modules reads the same file as the screen. */
