@@ -100,6 +100,7 @@ class AlphabetIndexTest {
     private lateinit var view: View
     private var pageId by mutableStateOf<String?>(null)
     private var open by mutableStateOf(false)
+    private var shownEdge by mutableStateOf(IndexEdge.Right)
     private var searches = 0
 
     /** Fills the page, so that its bounds are those of the page. */
@@ -142,10 +143,11 @@ class AlphabetIndexTest {
         val index = AlphabetIndex(source, icons, FavoritesSource(source, File(folder.root, "favorites.json"), scope))
         val pages = listOf("clock", "block").map { Page(it, modules = listOf(ModuleInstance(it, it))) }
         val registry = ModuleRegistry(listOf(ClockModule(ClockSource(this.context)), Block))
+        shownEdge = edge
         compose.setContent {
             view = LocalView.current
             BreuTheme(darkTheme = darkTheme) {
-                index.Around(edge, navigation, AppStyle.ColorIcons, open, onOpen = { open = true }) { strip ->
+                index.Around(shownEdge, navigation, AppStyle.ColorIcons, open, onOpen = { open = true }) { strip ->
                     NavigationHost(
                         layout = Layout(pages = pages, navigation = navigation),
                         registry = registry,
@@ -490,6 +492,28 @@ class AlphabetIndexTest {
         touch("K")
         assertFingerIsOn("K")
         lift()
+    }
+
+    /** Android may leave a slow swipe to Breu. A finger that has moved is not one that stays, however long it takes. */
+    @Test
+    fun aSlowSidewaysSwipeOnTheBackGestureOpensNothing() {
+        for (edge in listOf(IndexEdge.Right, IndexEdge.Left)) {
+            if (edge == IndexEdge.Right) show() else compose.runOnIdle { shownEdge = edge }
+            gestureAreas(60)
+            compose.waitForIdle()
+            val inwards = if (edge == IndexEdge.Right) -1 else 1
+            compose.onRoot().performTouchInput {
+                down(Offset(if (edge == IndexEdge.Right) width - 1f else 0f, centerY))
+                moveBy(Offset(inwards * (viewConfiguration.touchSlop + 1), 0f))
+                // Stays there, and then goes on.
+                advanceEventTime(viewConfiguration.longPressTimeoutMillis * 2)
+                moveBy(Offset(inwards * 30f, 4f), delayMillis = viewConfiguration.longPressTimeoutMillis)
+            }
+            compose.runOnIdle { assertEquals("$edge", Triple(false, null, 0), Triple(open, pageId, searches)) }
+            fingerLetter.assertDoesNotExist()
+            compose.onRoot().performTouchInput { up() }
+            compose.runOnIdle { assertEquals("$edge", Triple(false, null, 0), Triple(open, pageId, searches)) }
+        }
     }
 
     /** A thumb turns as it slides, so it may begin a little sideways. */

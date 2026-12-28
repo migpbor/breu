@@ -139,35 +139,38 @@ internal fun Modifier.opensLetters(
 
 /**
  * Where the finger is once it slides or has stayed for [holdMillis], or null when it was lifted before, or when Android
- * or the page takes it.
+ * or the page takes it. A finger that has moved no longer counts as one that stays, however slow it is.
  */
 private suspend fun AwaitPointerEventScope.awaitSlideOrHold(
     down: PointerInputChange,
     holdMillis: Long,
     sideways: Sideways
 ): Offset? {
-    var place = down.position
-    val slides = withTimeoutOrNull(holdMillis) {
-        var slides: Boolean? = null
-        while (slides == null) {
-            val change = awaitPointerEvent(PointerEventPass.Initial).changes.find { it.id == down.id }
-            if (change == null || !change.pressed || change.isConsumed) {
-                slides = false
-            } else {
-                place = change.position
-                val x = abs(place.x - down.position.x)
-                val y = abs(place.y - down.position.y)
-                if (maxOf(x, y) > viewConfiguration.touchSlop) {
-                    slides = when {
-                        y > x || sideways == Sideways.OpensLetters -> true
-                        sideways == Sideways.GoesToPage -> false
-                        else -> null
-                    }
-                    if (slides != false) change.consume()
-                }
-            }
-        }
-        slides
+    val slop = viewConfiguration.touchSlop
+    var change = down
+    val moved = withTimeoutOrNull(holdMillis) {
+        do {
+            change = awaitMoveOf(down) ?: return@withTimeoutOrNull false
+        } while (maxOf(change.sideways(down), change.upOrDown(down)) <= slop)
+        true
     }
-    return place.takeIf { slides != false }
+    if (moved == null) return change.position
+    if (!moved) return null
+    while (true) {
+        val upOrDown = change.upOrDown(down)
+        val slides = upOrDown > slop && upOrDown > change.sideways(down)
+        if (!slides && sideways == Sideways.GoesToPage) return null
+        change.consume()
+        if (slides || sideways == Sideways.OpensLetters) return change.position
+        change = awaitMoveOf(down) ?: return null
+    }
 }
+
+/** The next move of the finger that went [down], or null when it was lifted or something else took it. */
+private suspend fun AwaitPointerEventScope.awaitMoveOf(down: PointerInputChange): PointerInputChange? =
+    awaitPointerEvent(PointerEventPass.Initial).changes.find { it.id == down.id }
+        ?.takeIf { it.pressed && !it.isConsumed }
+
+private fun PointerInputChange.sideways(down: PointerInputChange) = abs(position.x - down.position.x)
+
+private fun PointerInputChange.upOrDown(down: PointerInputChange) = abs(position.y - down.position.y)
