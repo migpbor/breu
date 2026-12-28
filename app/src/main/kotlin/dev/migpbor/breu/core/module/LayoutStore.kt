@@ -51,8 +51,7 @@ class LayoutStore(
             corruptionHandler = ReplaceFileCorruptionHandler {
                 file.keepCorruptCopy(file.readBytes())
                 // Also stops the replacement when it fails, so the layout is never reset without a notice.
-                resetMarker.createNewFile()
-                mutableWasReset.value = true
+                changeResetMarker { createNewFile() }
                 DefaultLayout
             },
             scope = scope,
@@ -112,12 +111,18 @@ class LayoutStore(
 
     /** The user has read that the layout was reset. */
     suspend fun dismissReset() {
-        withContext(fileContext) { resetMarker.delete() }
-        readResetMarker()
+        withContext(fileContext) { changeResetMarker { delete() } }
     }
 
-    private suspend fun readResetMarker() {
-        mutableWasReset.value = withContext(fileContext) { resetMarker.exists() }
+    private suspend fun readResetMarker() = withContext(fileContext) { changeResetMarker {} }
+
+    /**
+     * Does the [change] and says what is there after it, as one step. Several reads can go on at the same time, and one
+     * that looked before a reset must not hide it.
+     */
+    private fun changeResetMarker(change: File.() -> Unit) = synchronized(resetMarker) {
+        resetMarker.change()
+        mutableWasReset.value = resetMarker.exists()
     }
 
     /**
