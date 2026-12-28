@@ -188,8 +188,9 @@ private object ButtonSerializer : Serializer<SavedButton> {
 
     override suspend fun readFrom(input: InputStream): SavedButton = try {
         ButtonJson.decodeFromString(input.readBytes().decodeToString())
-    } catch (e: IllegalArgumentException) {
-        Log.w("Breu", "The saved shortcut button is not valid", e)
+    } catch (_: IllegalArgumentException) {
+        // Without the exception, whose text has the names of the apps.
+        Log.w("Breu", "The saved shortcut button is not valid")
         defaultValue
     }
 

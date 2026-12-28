@@ -408,6 +408,39 @@ class AppModulesTest {
         waitFor("Banco")
     }
 
+    /** The favorites are above the list, and both have the two apps. */
+    private fun captureSameName(name: String, theme: String) {
+        installApps()
+        val twins = listOf("com.azure.authenticator", "com.google.android.apps.authenticator2")
+            .map { App(it, "$it.Main", "Authenticator") }
+        twins.forEach { installApp(it, icon(0xFF3949AB.toInt(), Color.WHITE)) }
+        val pins = twins.joinToString {
+            """{"type":"app","pin":{"packageName":"${it.packageName}","activityName":"${it.activityName}"}}"""
+        }
+        File(folder.root, "favorites.json").writeText("""{"version":2,"entries":[$pins]}""")
+        show(*pageWithFavorites, darkTheme = theme == "dark")
+        waitForCount("Azure", 2)
+        waitForCount("Google", 2)
+        capture("same_name_${name}_$theme")
+
+        compose.onAllNodesWithText("Google").onFirst().performClick()
+        assertEquals(twins[1].packageName, shadowOf(context).nextStartedActivity.component?.packageName)
+    }
+
+    @Test
+    fun sameNameDark() = captureSameName("normal", "dark")
+
+    @Test
+    fun sameNameLight() = captureSameName("normal", "light")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun sameNameWithLargeTextDark() = captureSameName("large_text_pt", "dark")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun sameNameWithLargeTextLight() = captureSameName("large_text_pt", "light")
+
     private val pageWithFavorites = arrayOf("favorites", ModuleIds.APP_LIST)
 
     /** Long-presses [label] in the app list, which is always the last place it shows. */

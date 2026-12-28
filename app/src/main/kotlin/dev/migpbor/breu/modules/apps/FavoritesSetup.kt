@@ -134,7 +134,12 @@ class FavoritesSetup(private val apps: AppsSource, private val favorites: Favori
 
             is DataResult.Ok -> LazyColumn {
                 items(current.value, key = { "${it.packageName}/${it.activityName}" }) { app ->
-                    Toggle(label = app.label, checked = app in folder.apps, onChange = { onToggle(app) })
+                    Toggle(
+                        label = app.label,
+                        checked = app in folder.apps,
+                        onChange = { onToggle(app) },
+                        note = app.detail
+                    )
                 }
             }
         }
@@ -179,11 +184,15 @@ private fun FavoriteList(
                         is Favorite.Pinned -> favorite.app.label
                         is Favorite.Folder -> favorite.label
                     },
-                    note = folder?.apps?.size?.let { count ->
-                        if (count == 0) {
-                            stringResource(R.string.empty_folder)
-                        } else {
-                            pluralStringResource(R.plurals.folder_apps, count, count)
+                    note = when (favorite) {
+                        is Favorite.Pinned -> favorite.app.detail
+
+                        is Favorite.Folder -> favorite.apps.size.let { count ->
+                            if (count == 0) {
+                                stringResource(R.string.empty_folder)
+                            } else {
+                                pluralStringResource(R.plurals.folder_apps, count, count)
+                            }
                         }
                     },
                     steps = stepsAt(index, entries.size),
@@ -225,7 +234,7 @@ private fun FolderForm(
             key(app.packageName, app.activityName) {
                 EditRow(
                     name = app.label,
-                    note = null,
+                    note = app.detail,
                     steps = stepsAt(index, folder.apps.size),
                     onMove = { onMove(app, it) },
                     removeLabel = stringResource(R.string.remove_from_folder, app.label),

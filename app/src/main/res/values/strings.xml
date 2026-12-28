@@ -50,7 +50,7 @@
     <string name="app_marker_dot">Dot</string>
     <string name="search">Search</string>
     <string name="suggest_apps">Suggest apps before typing</string>
-    <string name="suggest_apps_note">The last ones you opened from search, then the newest. Only their names are kept, on this phone.</string>
+    <string name="suggest_apps_note">The ones you open most often and most recently from Breu, except your favorites. Which apps you open is kept only on this phone.</string>
     <string name="search_web">Search the web too</string>
     <string name="search_web_note">Offers it below the apps. Enter does it when no app matches. The text goes to your search app or browser, only when you ask.</string>
     <string name="search_web_missing">No app on this phone can search the web.</string>

@@ -8,7 +8,10 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import kotlin.math.log2
+import kotlin.math.pow
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -21,10 +24,19 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * What the search offers before the user types. Saves in [file] only which apps were opened from it, never what was
+ * What the search offers before the user types: the apps that are opened most often and most recently from Breu, without
+ * the [favorites], which are already at hand. Saves in [file] only which apps were opened and how much, never what was
  * typed, and nothing at all while it is off. Reads and writes in [scope]. Create only one per file.
+ *
+ * @param now the time in milliseconds.
  */
-class SuggestedAppsSource(private val apps: AppsSource, file: File, private val scope: CoroutineScope) {
+class SuggestedAppsSource(
+    apps: AppsSource,
+    favorites: FavoritesSource,
+    file: File,
+    private val scope: CoroutineScope,
+    private val now: () -> Long = System::currentTimeMillis
+) {
     private val dataStore =
         DataStoreFactory.create(serializer = SuggestionsSerializer, scope = scope, produceFile = { file })
 
@@ -36,35 +48,36 @@ class SuggestedAppsSource(private val apps: AppsSource, file: File, private val 
     /** Whether the user wants suggestions. */
     val enabled: Flow<Boolean> = saved.map { it.enabled }.distinctUntilChanged()
 
-    /** Up to [COUNT] apps: the last opened from the search, then the last installed. Missing when there is none to show. */
-    val suggestions: Flow<DataResult<List<App>>> = combine(apps.apps, saved) { installed, saved ->
-        when {
-            !saved.enabled -> DataResult.Missing
+    /** Up to [COUNT] apps, the most used first. Missing when there is none to show, as before any was opened. */
+    val suggestions: Flow<DataResult<List<App>>> =
+        combine(apps.apps, favorites.favorites, saved) { installed, favorites, saved ->
+            when {
+                !saved.enabled -> DataResult.Missing
 
-            installed is DataResult.Ok -> {
-                val opened = saved.opened.shownIn(InstalledEntries(installed.value))
-                val newest = if (opened.size <
-                    COUNT
-                ) {
-                    apps.newestFirst(installed.value - opened.toSet())
-                } else {
-                    emptyList()
+                installed is DataResult.Ok -> {
+                    val pinned = (favorites as? DataResult.Ok)?.value.orEmpty().map { it.pin }.toSet()
+                    val suggested = saved.used
+                        .sortedByDescending { it.rank }
+                        .map { it.app }
+                        .shownIn(InstalledEntries(installed.value))
+                        .filter { it.pin !in pinned }
+                        .take(COUNT)
+                    if (suggested.isEmpty()) DataResult.Missing else DataResult.Ok(suggested)
                 }
-                val suggested = (opened + newest).take(COUNT)
-                if (suggested.isEmpty()) DataResult.Missing else DataResult.Ok(suggested)
+
+                else -> installed
             }
+        }.flowOn(scope.coroutineContext.minusKey(Job))
 
-            else -> installed
-        }
-    }.flowOn(scope.coroutineContext.minusKey(Job))
+    init {
+        // Listens from now on, not when the scope gets to it, so that no opening is lost.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { apps.opened.collect { onOpened(it) } }
+    }
 
-    /** Puts [app] first the next time. Finishes even if the screen that asked for it is gone. */
-    fun onOpened(app: App): Job = scope.launch {
+    /** Counts that [app] was opened now. Finishes even if the screen that opened it is gone. */
+    internal fun onOpened(app: App): Job = scope.launch {
         try {
-            dataStore.updateData { saved ->
-                val opened = (listOf(app.pin) + (saved.opened - app.pin)).take(COUNT)
-                if (saved.enabled) saved.copy(opened = opened) else saved
-            }
+            dataStore.updateData { saved -> if (saved.enabled) saved.counting(app.pin, now()) else saved }
         } catch (e: IOException) {
             Log.w("Breu", "The suggested apps could not be saved", e)
         }
@@ -84,9 +97,34 @@ class SuggestedAppsSource(private val apps: AppsSource, file: File, private val 
     }
 }
 
-/** @param opened the last opened first. */
+/** More than are shown, because some are favorites, and an app that is opened more and more needs its count. */
+private const val KEPT = 30
+
+/** A week, in milliseconds. */
+private const val HALF_LIFE = 7 * 24 * 60 * 60 * 1000.0
+
+/** Files from before the apps were counted have a list called "opened" instead, which is left out. */
 @Serializable
-private data class Suggestions(val enabled: Boolean = true, val opened: List<Pin> = emptyList())
+private data class Suggestions(val enabled: Boolean = true, val used: List<Usage> = emptyList()) {
+    /** Only the [KEPT] most used stay, and always the one that was just opened, or a new app would never get in. */
+    fun counting(app: Pin, now: Long): Suggestions {
+        // The clock of the phone may have been ahead, and those apps would stay first until it gets there.
+        val before = used.map { if (it.lastOpened > now) it.copy(lastOpened = now) else it }
+        val (same, others) = before.partition { it.app == app }
+        val opened = Usage(app, score = 1 + same.sumOf { it.scoreAt(now) }, lastOpened = now)
+        return copy(used = listOf(opened) + others.sortedByDescending { it.rank }.take(KEPT - 1))
+    }
+}
+
+/** @param score one for each time the app was opened, which is worth half after each [HALF_LIFE], as it was at [lastOpened]. */
+@Serializable
+private data class Usage(val app: Pin, val score: Double, val lastOpened: Long) {
+    /** Puts apps in the order of their scores at any same time, because all of them fade alike. */
+    val rank: Double
+        get() = log2(score) + lastOpened / HALF_LIFE
+
+    fun scoreAt(time: Long): Double = score * 2.0.pow((lastOpened - time) / HALF_LIFE)
+}
 
 /** Off, because the user may have turned it off. */
 private val Unreadable = Suggestions(enabled = false)
@@ -101,8 +139,9 @@ private object SuggestionsSerializer : Serializer<Suggestions> {
 
     override suspend fun readFrom(input: InputStream): Suggestions = try {
         SuggestionsJson.decodeFromString(input.readBytes().decodeToString())
-    } catch (e: IllegalArgumentException) {
-        Log.w("Breu", "The saved suggested apps are not valid", e)
+    } catch (_: IllegalArgumentException) {
+        // Without the exception, whose text has the names of the apps.
+        Log.w("Breu", "The saved suggested apps are not valid")
         Unreadable
     }
 

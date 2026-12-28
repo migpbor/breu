@@ -243,8 +243,9 @@ private class FavoritesSerializer(private val file: File) : Serializer<SavedFavo
             } else {
                 FavoritesJson.decodeFromJsonElement<FavoritesVersion1>(json).migrated()
             }
-        } catch (e: IllegalArgumentException) {
-            Log.w("Breu", "The saved favorites are not valid", e)
+        } catch (_: IllegalArgumentException) {
+            // Without the exception, whose text has the names of the apps.
+            Log.w("Breu", "The saved favorites are not valid")
             file.keepCorruptCopy(content)
             SavedFavorites(damaged = true)
         }

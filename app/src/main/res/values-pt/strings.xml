@@ -48,7 +48,7 @@
     <string name="app_marker_dot">Ponto</string>
     <string name="search">Busca</string>
     <string name="suggest_apps">Sugerir apps antes de digitar</string>
-    <string name="suggest_apps_note">Os últimos que você abriu pela busca, depois os mais novos. Só os nomes deles ficam guardados, neste celular.</string>
+    <string name="suggest_apps_note">Os que você abre com mais frequência e há menos tempo pelo Breu, menos os favoritos. Os apps que você abre ficam guardados só neste celular.</string>
     <string name="search_web">Buscar também na web</string>
     <string name="search_web_note">Aparece abaixo dos apps. O Enter faz isso quando nenhum app corresponde. O texto vai para o seu app de busca ou navegador, só quando você pede.</string>
     <string name="search_web_missing">Nenhum app deste celular pode buscar na web.</string>

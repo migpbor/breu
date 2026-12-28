@@ -228,8 +228,13 @@ internal fun FavoriteColumns(
         else -> 1
     }
     val lines = favorites.chunked(columns)
-    val name = with(LocalDensity.current) { BreuTheme.typography.favoriteName.lineHeight.toDp() }
-    val lowest = maxOf(LowestRow, name + BreuTheme.spacing.small)
+    val hasDetails = favorites.any { it is Favorite.Pinned && it.app.detail != null }
+    val lowest = with(LocalDensity.current) {
+        val name = BreuTheme.typography.favoriteName.lineHeight.toDp()
+        val detail = BreuTheme.typography.caption.lineHeight.toDp()
+        val text = if (hasDetails) name + detail + BreuTheme.spacing.extraSmall else name + BreuTheme.spacing.small
+        maxOf(LowestRow, text)
+    }
     val shown = (maxHeight / lowest).toInt().coerceIn(1, lines.size.coerceAtLeast(1))
     // In whole pixels, because rounding up would leave no room for the last line.
     val share = with(LocalDensity.current) { (constraints.maxHeight / shown).toDp() }
@@ -285,6 +290,7 @@ internal fun AppRow(
     place: RowPlace = RowPlace.List
 ) = ListRow(
     name = app.label,
+    detail = app.detail,
     named = named,
     place = place,
     clickLabel = null,
@@ -304,7 +310,11 @@ internal fun AppRow(
     modifier = modifier
 )
 
-/** One item of a list of apps. Without its name on screen, screen readers still read it. */
+/**
+ * One item of a list of apps. Without its name on screen, screen readers still read it.
+ *
+ * @param detail a quiet line below the name, which tells it apart from another one with the same name.
+ */
 @Composable
 internal fun ListRow(
     name: String,
@@ -316,7 +326,8 @@ internal fun ListRow(
     start: @Composable () -> Unit,
     mark: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
-    place: RowPlace = RowPlace.List
+    place: RowPlace = RowPlace.List,
+    detail: String? = null
 ) = Row(
     modifier =
         modifier
@@ -327,7 +338,16 @@ internal fun ListRow(
                 onLongClick = onLongClick,
                 onClick = onClick
             )
-            .then(if (named) Modifier else Modifier.semantics { contentDescription = name })
+            .then(
+                if (named) {
+                    Modifier
+                } else {
+                    Modifier.semantics {
+                        contentDescription =
+                            listOfNotNull(name, detail).joinToString()
+                    }
+                }
+            )
             .then(
                 if (named && place == RowPlace.Favorites) {
                     Modifier
@@ -342,14 +362,25 @@ internal fun ListRow(
 ) {
     start()
     if (named) {
-        Text(
-            text = name,
-            style = place.nameStyle,
-            // Large text needs the second line for names that fit in one otherwise.
-            maxLines = if (place == RowPlace.Favorites) 1 else 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = name,
+                style = place.nameStyle,
+                // Large text needs the second line for names that fit in one otherwise.
+                maxLines = if (place == RowPlace.Favorites) 1 else 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = BreuTheme.typography.caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    // Two long ones differ at the end.
+                    overflow = TextOverflow.StartEllipsis
+                )
+            }
+        }
         mark?.invoke()
     }
 }

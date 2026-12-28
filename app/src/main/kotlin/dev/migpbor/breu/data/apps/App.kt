@@ -10,7 +10,9 @@ data class App(
     val activityName: String,
     val label: String,
     /** Android changes it on every update, so an updated app is a new value and its icon is read again. */
-    val apkPath: String = ""
+    val apkPath: String = "",
+    /** A short text that tells it apart from the installed apps with the same [label], or null when there are none. */
+    val detail: String? = null
 )
 
 /**

@@ -121,13 +121,13 @@ class AppSearchTest {
     ): AppSearch {
         val scope = UiTestSources.scope()
         val apps = AppsSource(context, scope)
-        suggested = SuggestedAppsSource(apps, File(folder.root, "suggested.json"), scope)
+        val favorites = FavoritesSource(apps, File(folder.root, "favorites.json"), scope)
+        suggested = SuggestedAppsSource(apps, favorites, File(folder.root, "suggested.json"), scope) { NOW }
         val web = WebSearchSource(this.context, File(folder.root, "web.json"), scope)
         runBlocking {
             prepare(suggested)
             if (searchesWeb) web.setEnabled(true)
         }
-        val favorites = FavoritesSource(apps, File(folder.root, "favorites.json"), scope)
         val search = AppSearch(apps, icons, favorites, suggested, web)
         compose.setContent {
             focus = LocalFocusManager.current
@@ -160,11 +160,14 @@ class AppSearchTest {
         compose.captureScreen("search_${name}_${if (darkTheme) "dark" else "light"}")
     }
 
+    private suspend fun SuggestedAppsSource.open(vararg labels: String) = labels.forEach { onOpened(app(it)).join() }
+
     private fun captureStates(darkTheme: Boolean) {
         installApps()
-        show(darkTheme = darkTheme) { it.onOpened(app("Mapas")).join() }
+        show(darkTheme = darkTheme) { it.open("Agenda", "Banco", "Mapas", "Mapas") }
         waitFor("Mapas")
-        assertEquals(listOf("Mapas", "Agenda", "Água", "Banco", "Câmera"), shown())
+        assertEquals("Mapas", shown().first())
+        assertEquals(setOf("Mapas", "Agenda", "Banco"), shown().toSet())
         capture("empty", darkTheme)
 
         field.performTextInput("ag")
@@ -296,9 +299,63 @@ class AppSearchTest {
         assertEquals(component("Viagens"), opened())
 
         compose.runOnIdle(search::clear)
-        compose.waitUntil(timeoutMillis = 5_000) { shown().firstOrNull() == "Viagens" }
-        assertEquals(5, shown().size)
+        compose.waitUntil(timeoutMillis = 5_000) { shown() == listOf("Viagens") }
     }
+
+    private fun captureNothingToSuggest(darkTheme: Boolean) {
+        installApps()
+        show(darkTheme = darkTheme)
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), shown())
+        capture("nothing_to_suggest", darkTheme)
+    }
+
+    @Test
+    fun beforeAnyAppWasOpenedNothingIsSuggestedDark() = captureNothingToSuggest(darkTheme = true)
+
+    @Test
+    fun beforeAnyAppWasOpenedNothingIsSuggestedLight() = captureNothingToSuggest(darkTheme = false)
+
+    @Test
+    fun anAppThatIsPinnedLeavesTheSuggestions() {
+        installApps()
+        show { it.open("Mapas", "Banco") }
+        waitFor("Mapas")
+        compose.onNodeWithText("Mapas").performTouchInput { longClick() }
+        compose.waitUntil(timeoutMillis = 5_000) { shown() == listOf("Banco") }
+    }
+
+    /** Both are suggested, and both match. */
+    private fun captureSameName(name: String, hint: String, darkTheme: Boolean) {
+        installApps()
+        val twins = listOf("com.azure.authenticator", "com.google.android.apps.authenticator2")
+            .map { App(it, "$it.Main", "Authenticator") }
+        twins.forEach { installApp(it, icon(0xFF3949AB.toInt())) }
+        show(darkTheme = darkTheme) { source -> twins.forEach { source.onOpened(it).join() } }
+        waitFor("Google")
+        waitFor("Azure")
+        compose.onNodeWithContentDescription(hint).performTextInput("aut")
+        waitFor("Google")
+        waitFor("Azure")
+        capture(name, darkTheme)
+
+        compose.onNodeWithText("Google").performClick()
+        assertEquals("com.google.android.apps.authenticator2", opened()?.packageName)
+    }
+
+    @Test
+    fun sameNameDark() = captureSameName("same_name", "Search apps", darkTheme = true)
+
+    @Test
+    fun sameNameLight() = captureSameName("same_name", "Search apps", darkTheme = false)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun sameNameLargeTextDark() = captureSameName("same_name_large_text_pt", "Buscar apps", darkTheme = true)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun sameNameLargeTextLight() = captureSameName("same_name_large_text_pt", "Buscar apps", darkTheme = false)
 
     @Test
     fun enterOpensTheFirstOne() {
@@ -323,7 +380,7 @@ class AppSearchTest {
     private fun captureWebSearch(darkTheme: Boolean) {
         installApps()
         installWebSearch()
-        show(darkTheme = darkTheme, searchesWeb = true)
+        show(darkTheme = darkTheme, searchesWeb = true) { it.open("Agenda") }
         waitFor("Agenda")
         compose.onNodeWithText("Search the web", substring = true).assertDoesNotExist()
 
@@ -440,14 +497,15 @@ class AppSearchTest {
             file.exists() && "com.Viagens" in file.readText()
         }
         val expected =
-            """{"enabled":true,"opened":[{"packageName":"com.Viagens","activityName":"com.Viagens.Main"}]}"""
+            """{"enabled":true,"used":[{"app":{"packageName":"com.Viagens","activityName":"com.Viagens.Main"},""" +
+                """"score":1.0,"lastOpened":$NOW}]}"""
         assertEquals(expected, file.readText())
     }
 
     @Test
     fun swipeDownClosesAndOtherSwipesDoNot() {
         installApps()
-        show()
+        show { it.open("Agenda") }
         waitFor("Agenda")
         compose.onRoot().performTouchInput { swipeUp() }
         compose.onRoot().performTouchInput { swipeDown(startY = 300f, endY = 350f) }
@@ -577,5 +635,9 @@ class AppSearchTest {
         assertEquals(AppStyle.Dots, AppStyle.chosenIn(layout(favorites)))
         assertEquals(AppStyle.ColorIcons, AppStyle.chosenIn(layout()))
         assertTrue(AppStyle.setting.batteryImpact)
+    }
+
+    private companion object {
+        const val NOW = 1_800_000_000_000L
     }
 }
