@@ -26,7 +26,7 @@ private val Fresta =
                 outline = Color(0xFF737373),
                 faintOutline = Color(0xFF888888)
             ),
-        corners = Corners(buttons = Corner.Full, other = Corner.Radius(0.dp)),
+        corners = Corners(buttons = Corner.Radius(0.dp), other = Corner.Radius(0.dp)),
         spacing =
             Spacing(line = 1.dp, extraSmall = 4.dp, small = 8.dp, medium = 16.dp, large = 24.dp, extraLarge = 32.dp),
         type =
@@ -45,9 +45,9 @@ private val Fresta =
         slots =
             SlotIds(
                 progress = LineProgress.id,
-                checkbox = OutlineCheckbox.id,
+                checkbox = SquareCheckbox.id,
                 divider = LineDivider.id,
-                pageIndicator = DotsPageIndicator.id,
+                pageIndicator = LinesPageIndicator.id,
                 moduleFrame = NoModuleFrame.id,
                 pageBackground = PlainPageBackground.id,
                 pageArrangement = AllOpen.id

@@ -1,7 +1,6 @@
 package dev.migpbor.breu.core.edit
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -11,12 +10,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
@@ -79,7 +80,7 @@ import kotlin.math.roundToInt
 
 /**
  * The whole [page], smaller than it is, to change how much room each module takes. The modules are drawn at their real
- * size and then scaled, and do not react to touches. While the user drags, only the frames change: a module, and with
+ * size and then scaled, and do not react to touches. While the user drags, only the lines beside them change: a module, and with
  * it a widget, gets its new size once, after the drag.
  *
  * @param selectedId the module to resize; the first one when it is not on the page.
@@ -118,7 +119,7 @@ internal fun ResizeScreen(
             grid = grid,
             selectedId = selected.id,
             actionsOf = { cell ->
-                // Only the selected module can change, so that the frame and what is read are of the same one.
+                // Only the selected module can change, so that the line and what is read are of the same one.
                 if (cell.id == selected.id) steps(state.size, minimumRows, save) else emptyList()
             },
             onSelect = onSelect,
@@ -210,7 +211,7 @@ private fun PagePreview(
     onDrop: () -> Unit,
     modifier: Modifier
 ) = BoxWithConstraints(
-    // Room for the frames, and for the handle of the last module.
+    // Room for the lines, and for the handle of the last module.
     modifier = modifier.fillMaxWidth().padding(top = BreuTheme.spacing.small, bottom = BreuTheme.spacing.large),
     contentAlignment = Alignment.TopCenter
 ) {
@@ -280,15 +281,19 @@ private fun PreviewModule(
             modifier =
                 Modifier
                     .requiredSize(maxWidth + BreuTheme.spacing.small, maxHeight + BreuTheme.spacing.small)
-                    .border(
-                        width = if (selected) BreuTheme.spacing.line * 2 else BreuTheme.spacing.line,
-                        color = if (selected) colors.onBackground else colors.outline,
-                        shape = BreuTheme.shapes.other
-                    ).selectable(selected = selected, onClick = onSelect)
+                    .selectable(selected = selected, onClick = onSelect)
                     .semantics {
                         contentDescription = description
                         customActions = actions
                     }
+        )
+        // How much room it takes, also where it is empty. It stays out of the content.
+        Box(
+            Modifier
+                .offset(x = -BreuTheme.spacing.small)
+                .width(if (selected) BreuTheme.spacing.extraSmall else BreuTheme.spacing.line)
+                .fillMaxHeight()
+                .background(if (selected) colors.onBackground else colors.outline)
         )
     }
 }
