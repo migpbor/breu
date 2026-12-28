@@ -12,10 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -60,6 +62,11 @@ fun BreuProgress(
         }
     )
 }
+
+/** Whether the theme draws [ProgressSize.Full] outside the module, whose content then needs no room for it. */
+val fullProgressIsOutside: Boolean
+    @Composable @ReadOnlyComposable
+    get() = BreuTheme.slots.progress.drawnByBackground != null
 
 /** The mark of a value. What the user taps is the row around it, which has the label. */
 @Composable
@@ -112,14 +119,26 @@ fun BreuTabMark(current: Boolean, modifier: Modifier = Modifier) =
 
 /** What is around the place of a module, or of a stack. It says nothing to screen readers, unlike its [content]. */
 @Composable
-fun BreuModuleFrame(content: @Composable () -> Unit) = BreuTheme.slots.moduleFrame.Frame(content)
+fun BreuModuleFrame(content: @Composable () -> Unit) = ModulePlace { place ->
+    CompositionLocalProvider(LocalModulePlace provides place) { BreuTheme.slots.moduleFrame.Frame(content) }
+}
 
-/** The background of a page, in the background color in every theme. It says nothing to screen readers. */
+/**
+ * The background of a page, in the background color in every theme. It says nothing to screen readers. The [content]
+ * marks where its modules are with [pageContent].
+ */
 @Composable
-fun BreuPageBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-    Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
-        BreuTheme.slots.pageBackground.Background(content)
+fun BreuPageBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val marks = remember { PageMarks() }
+    Surface(
+        modifier = modifier.onGloballyPositioned(marks::placeBackground),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        CompositionLocalProvider(LocalPageMarks provides marks) {
+            BreuTheme.slots.pageBackground.Background(marks, content)
+        }
     }
+}
 
 /** Whether the theme closes any module of a page. */
 val closesModules: Boolean

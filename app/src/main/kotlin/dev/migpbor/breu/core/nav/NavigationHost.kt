@@ -171,6 +171,7 @@ fun NavigationHost(
                                         .opensMenu { pageMenu }
                                         .semantics { customActions = listOf(search) }
                                         .absolutePadding(left = strip.left, right = strip.right),
+                                leftMargin = strip.freeLeftMargin(BreuTheme.spacing.medium),
                                 opened = openModules.on(screenId),
                                 onOpen = { openModules.open(screenId, it) }
                             )

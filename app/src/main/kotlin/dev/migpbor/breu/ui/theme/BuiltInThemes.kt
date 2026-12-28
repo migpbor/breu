@@ -49,7 +49,7 @@ private val Fresta =
                 divider = LineDivider.id,
                 pageIndicator = LinesPageIndicator.id,
                 moduleFrame = NoModuleFrame.id,
-                pageBackground = PlainPageBackground.id,
+                pageBackground = LinePageBackground.id,
                 pageArrangement = AllOpen.id
             )
     )

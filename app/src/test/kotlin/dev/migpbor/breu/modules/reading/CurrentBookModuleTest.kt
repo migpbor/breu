@@ -63,8 +63,10 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BuiltInSlots
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.brightParts
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -491,6 +493,54 @@ class CurrentBookModuleTest {
         compose.onNodeWithText("Finished").assertSaysOnlyRead("Finished", "Ann Example")
         assertEquals(full, otherProgress.drawings)
     }
+
+    /** What the text beside the cover says at each progress, and how much of the line beside the module is bright. */
+    private fun captureProgress(theme: String) {
+        installKoreader()
+        chooseFolders()
+        openBookInColor("As Farpas")
+        show(theme)
+        var saved = "0.46666666666667"
+        // Null for the 8 dp that a started book has at least.
+        listOf(
+            Triple("0", "0% read", 0f),
+            Triple("0.01", "1% read", null),
+            Triple("0.47", "47% read", 0.47f),
+            Triple("1", "Read", 1f)
+        ).forEach { (fraction, text, share) ->
+            leaveAndComeBack { progressFile("Color").edit("] = $saved", "] = $fraction") }
+            saved = fraction
+            assertProgress(theme, text, share)
+            compose.captureScreen("current_book_at_${(fraction.toFloat() * 100).roundToInt()}_$theme")
+        }
+        leaveAndComeBack {
+            progressFile("Color").edit("] = 1,", "] = 0.8,")
+            progressFile("Color").edit("\"reading\"", "\"complete\"")
+        }
+        assertProgress(theme, "Read", 1f)
+        compose.captureScreen("current_book_finished_at_80_$theme")
+
+        leaveAndComeBack { assertTrue(progressFile("Color").delete()) }
+        assertProgress(theme, null, 0f)
+        compose.captureScreen("current_book_without_progress_$theme")
+    }
+
+    private fun assertProgress(theme: String, text: String?, share: Float?) {
+        val book = compose.onNodeWithText("As Farpas").fetchSemanticsNode()
+        val spoken = book.config[SemanticsProperties.Text].map { it.text }
+        assertEquals(listOfNotNull("As Farpas", "Ramalho Ortigão", text), spoken)
+        if (theme != "dark") return
+        val top = book.positionInRoot.y.roundToInt()
+        val read = share?.let { (book.size.height * it).roundToInt() } ?: 16
+        val expected = listOf(top until top + read).filterNot { it.isEmpty() }
+        assertEquals(text, expected, compose.screenImage().brightParts(density = 2))
+    }
+
+    @Test
+    fun progressDark() = captureProgress("dark")
+
+    @Test
+    fun progressLight() = captureProgress("light")
 
     private fun captureFinished(theme: String) {
         installKoreader()

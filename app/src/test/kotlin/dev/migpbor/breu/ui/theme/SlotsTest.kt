@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -103,7 +104,7 @@ class SlotsTest {
         }
 
         @Composable
-        override fun Background(content: @Composable () -> Unit) = Column {
+        override fun Background(marks: PageMarks, content: @Composable () -> Unit) = Column {
             Text("background")
             content()
         }
@@ -163,7 +164,9 @@ class SlotsTest {
         BreuTheme(darkTheme = darkTheme, theme = theme, registry = registry) {
             BreuPageBackground(Modifier.fillMaxSize()) {
                 Column(
-                    modifier = Modifier.padding(BreuTheme.spacing.medium),
+                    modifier = Modifier.fillMaxSize().padding(
+                        BreuTheme.spacing.medium
+                    ).pageContent(BreuTheme.spacing.medium),
                     verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
                     content = content
                 )
@@ -190,6 +193,21 @@ class SlotsTest {
         val without = json.replace("\"divider\":\"line\",", "")
         assertEquals(json.length - "\"divider\":\"line\",".length, without.length)
         assertEquals(DefaultTheme, themeFromJson(without))
+    }
+
+    /** The progress of Fresta is drawn by its page background, so nothing would show it on another one. */
+    @Test
+    fun aProgressWithoutThePageBackgroundThatDrawsItGivesTheDefaultTheme() {
+        val named = DefaultTheme.copy(id = "named")
+        assertEquals(LinePageBackground.id, LineProgress.drawnByBackground)
+        val apart = named.copy(slots = named.slots.copy(pageBackground = PlainPageBackground.id))
+        assertEquals(DefaultTheme, apart.orDefault())
+        assertEquals(DefaultTheme, themeFromJson(apart.toJson()))
+        // A progress that draws itself works on both.
+        listOf(PlainPageBackground, LinePageBackground).forEach { background ->
+            val other = named.copy(slots = named.slots.copy(progress = Written.id, pageBackground = background.id))
+            assertEquals(other, other.orDefault(registry))
+        }
     }
 
     @Test
@@ -381,7 +399,7 @@ class SlotsTest {
     /** @param name of the slot and its variant. */
     private fun capture(name: String, drawn: Theme = DefaultTheme, content: @Composable ColumnScope.() -> Unit) =
         { theme: String ->
-            show(darkTheme = theme == "dark", theme = drawn, registry = BuiltInSlots, content = content)
+            show(darkTheme = theme == "dark", theme = drawn, content = content)
             compose.captureScreen("slot_${name}_$theme")
         }
 
@@ -396,13 +414,22 @@ class SlotsTest {
     }
 
     private val progress = capture("progress_line") {
-        ProgressSize.entries.forEach { size ->
-            Labeled("$size, 0%") { BreuProgress(0.0, finished = false, size) }
-            Labeled("$size, 47%") { BreuProgress(0.47, finished = false, size) }
-            Labeled("$size, 100%") { BreuProgress(1.0, finished = false, size) }
-            Labeled("$size, finished at 80%") { BreuProgress(0.8, finished = true, size) }
+        BookStates { fraction, finished -> BreuProgress(fraction, finished, ProgressSize.Compact) }
+        // The full size is beside each module.
+        BookStates { fraction, finished ->
+            Box(Modifier.height(BreuTheme.spacing.large)) { BreuProgress(fraction, finished, ProgressSize.Full) }
         }
     }
+
+    @Composable
+    private fun BookStates(progress: @Composable (fraction: Double, finished: Boolean) -> Unit) =
+        listOf(0.0 to false, 0.01 to false, 0.47 to false, 1.0 to false, 0.8 to true).forEach { (fraction, finished) ->
+            BreuModuleFrame {
+                Labeled("${(fraction * 100).toInt()}%" + if (finished) ", finished" else "") {
+                    progress(fraction, finished)
+                }
+            }
+        }
 
     private val checkbox = capture("checkbox_square") {
         CheckboxKind.entries.forEach { kind ->
@@ -441,8 +468,19 @@ class SlotsTest {
         BreuModuleFrame { Text("The next module", style = BreuTheme.typography.body) }
     }
 
-    private val pageBackground = capture("page_background_plain") {
+    /** Only with a progress that draws itself. */
+    private val plain =
+        DefaultTheme.copy(
+            slots = DefaultTheme.slots.copy(progress = Written.id, pageBackground = PlainPageBackground.id)
+        )
+
+    private val pageBackground = capture("page_background_plain", plain) {
         Text("A page", style = BreuTheme.typography.body)
+    }
+
+    private val linePageBackground = capture("page_background_line") {
+        Text("A page", style = BreuTheme.typography.body)
+        Text("What matters now", Modifier.mattersNow(MattersNow.Next), style = BreuTheme.typography.body)
     }
 
     /** The same modules, as [openModules] says for the current theme. */
@@ -535,6 +573,10 @@ class SlotsTest {
     @Test fun moduleFrameDark() = moduleFrame("dark")
 
     @Test fun moduleFrameLight() = moduleFrame("light")
+
+    @Test fun linePageBackgroundDark() = linePageBackground("dark")
+
+    @Test fun linePageBackgroundLight() = linePageBackground("light")
 
     @Test fun pageBackgroundDark() = pageBackground("dark")
 

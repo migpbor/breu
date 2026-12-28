@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,8 +55,11 @@ import dev.migpbor.breu.data.apps.matching
 import dev.migpbor.breu.data.apps.startsOneOf
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.ui.theme.BreuDivider
-import dev.migpbor.breu.ui.theme.BreuScreen
+import dev.migpbor.breu.ui.theme.BreuPageBackground
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.MattersNow
+import dev.migpbor.breu.ui.theme.mattersNow
+import dev.migpbor.breu.ui.theme.pageContent
 import kotlin.math.abs
 
 /**
@@ -99,10 +103,11 @@ class AppSearch(
             suggested.onOpened(it)
         }
         val searchWeb: (String) -> Unit = { webFailed = web.search(it.trim()) !is DataResult.Ok }
-        BreuScreen(
+        BreuPageBackground(
             modifier.fillMaxSize().swipeDown(starts = { !scroll.canScrollBackward }, onSwipe = onClose)
         ) {
-            Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = BreuTheme.spacing.medium)) {
+            val margin = BreuTheme.spacing.medium
+            Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = margin).pageContent(margin)) {
                 SearchField(input) {
                     // Reads the text again, because Enter can come before the last letter is drawn.
                     val text = input.text.toString()
@@ -180,11 +185,18 @@ private fun SearchField(state: TextFieldState, onEnter: () -> Unit) {
     val hint = stringResource(R.string.search_apps)
     val colors = MaterialTheme.colorScheme
     val focus = remember { FocusRequester() }
+    var typing by remember { mutableStateOf(false) }
     LaunchedEffect(focus) { focus.requestFocus() }
     Column {
         BasicTextField(
             state = state,
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = hint },
+            modifier =
+                Modifier
+                    .mattersNow(if (typing) MattersNow.Typing else null)
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .onFocusChanged { typing = it.isFocused }
+                    .semantics { contentDescription = hint },
             textStyle = BreuTheme.typography.body.copy(color = colors.onBackground),
             cursorBrush = SolidColor(colors.onBackground),
             lineLimits = TextFieldLineLimits.SingleLine,
