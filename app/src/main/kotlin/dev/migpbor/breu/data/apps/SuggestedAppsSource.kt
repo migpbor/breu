@@ -48,7 +48,10 @@ class SuggestedAppsSource(
     /** Whether the user wants suggestions. */
     val enabled: Flow<Boolean> = saved.map { it.enabled }.distinctUntilChanged()
 
-    /** Up to [COUNT] apps, the most used first. Missing when there is none to show, as before any was opened. */
+    /**
+     * Up to [COUNT] apps, the most used first, and a new list only when it changes. Missing when there is none to show,
+     * as before any was opened.
+     */
     val suggestions: Flow<DataResult<List<App>>> =
         combine(apps.apps, favorites.favorites, saved) { installed, favorites, saved ->
             when {
@@ -67,7 +70,10 @@ class SuggestedAppsSource(
 
                 else -> installed
             }
-        }.flowOn(scope.coroutineContext.minusKey(Job))
+        }
+            // The favorites follow the apps too, so one change of the apps gets here twice.
+            .distinctUntilChanged()
+            .flowOn(scope.coroutineContext.minusKey(Job))
 
     init {
         // Listens from now on, not when the scope gets to it, so that no opening is lost.
