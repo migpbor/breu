@@ -1,9 +1,12 @@
 package dev.migpbor.breu.core.module
 
 import java.io.File
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -163,6 +166,70 @@ class LayoutStoreTest {
         }
         assertFalse(wasReset())
         assertEquals("{", corruptCopy.readText())
+    }
+
+    /** Keeps what it is given until the test runs it, in the thread of the test. */
+    private class OnDemand : CoroutineDispatcher() {
+        private val waiting = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) = waiting.addLast(block)
+
+        fun runNext() = waiting.removeFirst().run()
+
+        fun runAll() {
+            while (waiting.isNotEmpty()) runNext()
+        }
+    }
+
+    /**
+     * Opens the layout as the screen does, and lets [meanwhile] happen when the screen has gone on [steps] times and
+     * what it asked for next is already known. The first step starts it, and each file it asks about takes one more.
+     * Only the thread of the test runs anything, so the order is always the same.
+     */
+    private fun wasResetAfter(steps: Int, meanwhile: suspend (LayoutStore) -> Unit): Boolean {
+        val screen = OnDemand()
+        val files = OnDemand()
+        val job = Job()
+        val store = LayoutStore(file, { modules }, CoroutineScope(files + job))
+
+        fun goOn() {
+            screen.runNext()
+            files.runAll()
+        }
+
+        val opening = CoroutineScope(screen).async { store.layout.first() }
+        repeat(steps) { goOn() }
+        val other = CoroutineScope(files).async { meanwhile(store) }
+        files.runAll()
+        assertTrue("The screen was already open after $steps steps", opening.isActive)
+        while (opening.isActive) goOn()
+        job.cancel()
+        files.runAll()
+        assertTrue("The store is still open", job.isCompleted)
+        runBlocking {
+            other.await()
+            assertEquals(DefaultLayout, opening.await())
+        }
+        return store.wasReset.value
+    }
+
+    /** When the app starts, the cleanup of the modules reads the same file as the screen. */
+    @Test
+    fun aResetFoundByAnotherReadIsKnownWhateverTheScreenIsDoing() {
+        for (steps in 0..2) {
+            file.writeText("{")
+            assertTrue("After $steps steps", wasResetAfter(steps) { it.saved() })
+            assertTrue(File(folder.root, "layout.json.reset").delete())
+        }
+    }
+
+    @Test
+    fun aDismissedResetStaysDismissedWhateverTheScreenIsDoing() {
+        for (steps in 0..2) {
+            file.writeText("{")
+            assertTrue(wasReset())
+            assertFalse("After $steps steps", wasResetAfter(steps) { it.dismissReset() })
+        }
     }
 
     @Test
