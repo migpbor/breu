@@ -51,12 +51,14 @@ import dev.migpbor.breu.core.module.hasSettings
 import dev.migpbor.breu.data.apps.ButtonSide
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
+import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.ui.theme.BreuPageBackground
+import dev.migpbor.breu.ui.theme.BreuScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
- * Renders [layout] as swipeable pages or as bottom tabs. Only the current page is composed, and it replaces the
- * previous one at once, as on an e-ink screen.
+ * Renders [layout] as swipeable pages or as bottom tabs. With motion a page follows the finger that swipes it. Only the
+ * modules of what is on screen work.
  *
  * @param pageId the page to show; the first one when it is null or no longer exists.
  * @param onEdit starts editing the page on screen, from the menu that a long press opens. The dots and the tabs have
@@ -73,6 +75,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * single screen.
  * @param onAction does what the user chose for the tap or the swipe up on that button.
  * @param onButtonSettings opens the settings of that button, from a long press on it.
+ * @param searchPull what a swipe up moves with motion.
  * @param openModules which module the user opened on each screen, for a theme that does not show all of them open.
  */
 @Composable
@@ -93,7 +96,8 @@ fun NavigationHost(
     button: ShortcutButton = ShortcutButton(),
     onAction: (QuickAction) -> Unit = {},
     onButtonSettings: () -> Unit = {},
-    openModules: OpenModules = remember { OpenModules() }
+    openModules: OpenModules = remember { OpenModules() },
+    searchPull: SearchPull? = null
 ) {
     // Which screen is open of a page that needs more than one.
     var partOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -106,7 +110,7 @@ fun NavigationHost(
     val buttonTouch = remember { ButtonTouch() }
     val swipeable = layout.navigation == NavigationStyle.Pages
 
-    BreuPageBackground(modifier.fillMaxSize()) {
+    BreuScreen(modifier.fillMaxSize()) {
         PressMenuHost(onOpenSettings, onMenuOpen) { menus ->
             val editItem = remember { MenuItem(R.string.edit_page) { currentOnEdit() } }
             val pageMenu = remember(menus) { menus.menu { listOf(editItem) } }
@@ -133,6 +137,7 @@ fun NavigationHost(
                 val first = screens.indexOfFirst { it.pageIndex == layout.indexOfPage(pageId) }
                 val parts = screens.count { it.pageIndex == layout.indexOfPage(pageId) }
                 val current = if (partOf == pageId) first + part.coerceIn(0, maxOf(parts - 1, 0)) else first
+                val slide = rememberPageSlide(current)
                 val goTo = { index: Int ->
                     screens.getOrNull(index)?.let {
                         partOf = it.page.id
@@ -140,41 +145,70 @@ fun NavigationHost(
                         onPageChange(it.page.id)
                     } ?: Unit
                 }
+                val follows = if (LocalMotion.current == Motion.None) {
+                    null
+                } else {
+                    FollowsFinger(
+                        sideways = { slide.follow(it, screens.size) },
+                        up = { searchPull?.follow(it) },
+                        letGo = {
+                            slide.letGo()
+                            searchPull?.letGo()
+                        }
+                    )
+                }
                 var bar by remember { mutableIntStateOf(0) }
                 val search = CustomAccessibilityAction(stringResource(R.string.search_apps)) {
                     onSearch()
                     true
                 }
+                val turn = { step: Int ->
+                    if (current + step in screens.indices) {
+                        if (follows != null) slide.turnTo(current + step)
+                        goTo(current + step)
+                    }
+                }
                 Column(
                     Modifier.pageGestures(
                         stacks = stacks,
                         button = buttonTouch,
-                        onSwipe = if (swipeable) ({ goTo(current + it) }) else null,
-                        onSwipeUp = onSearch,
-                        onButtonSwipeUp = { onAction(button.swipeUp) }
+                        onSwipe = if (swipeable) turn else null,
+                        onSwipeUp = {
+                            if (follows != null) searchPull?.open()
+                            onSearch()
+                        },
+                        onButtonSwipeUp = { onAction(button.swipeUp) },
+                        follows = follows
                     )
                 ) {
-                    screens.getOrNull(current)?.let { screen ->
-                        val screenId = "${screen.page.id}/${screen.part}"
-                        savedState.SaveableStateProvider(screenId) {
-                            PageContent(
-                                cells = screen.cells,
-                                rows = rows,
-                                spaceBelow = { bar },
-                                stacks = stacks,
-                                onSetUp = onSetUp,
-                                menuOf = menuOf,
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth()
-                                        .opensMenu { pageMenu }
-                                        .semantics { customActions = listOf(search) }
-                                        .absolutePadding(left = strip.left, right = strip.right),
-                                leftMargin = strip.freeLeftMargin(BreuTheme.spacing.medium),
-                                opened = openModules.on(screenId),
-                                onOpen = { openModules.open(screenId, it) }
-                            )
+                    SlidingPages(
+                        screens = screens,
+                        current = current,
+                        slide = slide,
+                        reachable = swipeable,
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    ) { screen ->
+                        savedState.SaveableStateProvider(screen.id) {
+                            // Each page has its own, which comes and goes with it.
+                            BreuPageBackground {
+                                PageContent(
+                                    cells = screen.cells,
+                                    rows = rows,
+                                    spaceBelow = { bar },
+                                    stacks = stacks,
+                                    onSetUp = onSetUp,
+                                    menuOf = menuOf,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .opensMenu { pageMenu }
+                                            .semantics { customActions = listOf(search) }
+                                            .absolutePadding(left = strip.left, right = strip.right),
+                                    leftMargin = strip.freeLeftMargin(BreuTheme.spacing.medium),
+                                    opened = openModules.on(screen.id),
+                                    onOpen = { openModules.open(screen.id, it) }
+                                )
+                            }
                         }
                     }
                     val hasButton = button.side != ButtonSide.Off
@@ -242,7 +276,9 @@ fun NavigationHost(
 }
 
 /** What is on screen at once: a whole page, or a [part] of one that has too many modules for this screen. */
-internal data class Screen(val page: Page, val pageIndex: Int, val part: Int, val cells: List<GridCell>)
+internal data class Screen(val page: Page, val pageIndex: Int, val part: Int, val cells: List<GridCell>) {
+    val id = "${page.id}/$part"
+}
 
 /**
  * The screens of every page, with at most [rows] rows each. Without [halves], every module has the full width. Nothing

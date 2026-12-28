@@ -17,7 +17,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -131,7 +131,7 @@ fun BreuModuleFrame(content: @Composable () -> Unit) = ModulePlace { place ->
 fun BreuPageBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val marks = remember { PageMarks() }
     Surface(
-        modifier = modifier.onGloballyPositioned(marks::placeBackground),
+        modifier = modifier.onPlaced(marks::placeBackground),
         color = MaterialTheme.colorScheme.background
     ) {
         CompositionLocalProvider(LocalPageMarks provides marks) {

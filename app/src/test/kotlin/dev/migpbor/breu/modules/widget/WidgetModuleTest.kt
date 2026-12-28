@@ -152,8 +152,8 @@ class WidgetModuleTest {
         else -> emptyList()
     }
 
-    /** From top to bottom, because a view that was added later comes last in its parent. */
-    private fun shown() = compose.activity.window.decorView.texts().sortedBy(::top)
+    /** What can be seen, from top to bottom, because a view that was added later comes last in its parent. */
+    private fun shown() = compose.activity.window.decorView.texts().filter { it.isShown }.sortedBy(::top)
 
     private fun shownTexts() = shown().map { it.text.toString() }
 
@@ -687,18 +687,36 @@ class WidgetModuleTest {
         assertEquals(listOf("Inbox", "Forecast"), shownTexts())
     }
 
+    /** The page stays ready, so that it is back at once, but its widgets rest: what is sent to them waits. */
     @Test
-    fun listensOnlyWhileItsPageIsOpenAndLetsTheViewsGo() {
+    fun listensOnlyWhileItsPageIsOpenAndDrawsWhatCameWhenItIsBack() {
         addBoth()
         val clears = FakeWidgetHost.clears
         compose.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = left) }
         waitUntil("The page is left") { shownTexts().isEmpty() }
         assertFalse(FakeWidgetHost.listening)
-        assertEquals(clears + 1, FakeWidgetHost.clears)
+        assertEquals("The views stay for the way back", clears, FakeWidgetHost.clears)
+        val view = FakeWidgetHost.views.getValue(checkNotNull(savedWidget("a")))
+        fun mail() = view.texts().map { it.text.toString() }
+        val news = RemoteViews(app.packageName, android.R.layout.simple_list_item_1)
+        news.setTextViewText(android.R.id.text1, "One new message")
+        compose.runOnUiThread { view.updateAppWidget(news) }
+        assertEquals(listOf("Inbox"), mail())
 
         compose.onRoot().performTouchInput { swipeRight() }
-        waitUntil("Both are back") { shownTexts() == listOf("Inbox", "Forecast") }
+        waitUntil("Both are back") { shownTexts() == listOf("One new message", "Forecast") }
         assertTrue(FakeWidgetHost.listening)
+    }
+
+    /** Edit mode can show the same widgets, and the system updates only the last view of each. */
+    @Test
+    fun editModeLetsTheViewsGo() {
+        addBoth()
+        val clears = FakeWidgetHost.clears
+        compose.onRoot().performTouchInput { longClick(bottomCenter - Offset(0f, 60f)) }
+        compose.chooseInMenu("Edit page")
+        waitUntil("The views are gone") { FakeWidgetHost.clears == clears + 1 }
+        assertFalse(FakeWidgetHost.listening)
     }
 
     /** As after Android stopped Breu in the middle of a setup: a new process does not know what the old one reserved. */

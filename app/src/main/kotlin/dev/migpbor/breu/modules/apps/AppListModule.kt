@@ -5,12 +5,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
+import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
@@ -29,10 +31,15 @@ class AppListModule(
     override val permissions = emptySet<String>()
     override val neverCloses = true
 
+    private val installed = LastKnown(apps.apps)
+    private val pinned = LastKnown(favorites.favorites)
+
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
         AppList(
-            apps = apps,
+            installed = installed.value(),
+            pinned = (pinned.value() as? DataResult.Ok)?.value.orEmpty(),
+            onOpen = apps::open,
             icons = icons,
             favorites = favorites,
             style = AppStyle.of(settings[AppStyle.setting]),

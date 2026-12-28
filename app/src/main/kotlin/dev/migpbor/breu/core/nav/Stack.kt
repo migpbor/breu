@@ -38,26 +38,34 @@ import dev.migpbor.breu.ui.theme.PageIndicatorSize
 internal class Stacks(private val onShow: (instanceId: String) -> Unit) {
     /** The modules shown since this was created, by the id of their place. */
     private val shown = mutableStateMapOf<String, String>()
-    private var touched: Pair<PointerId, (Int) -> Boolean>? = null
+    private var touched: Pair<PointerId, StackTouch>? = null
 
     fun shownIn(cell: GridCell): PlacedModule = cell.modules.find { it.instance.id == shown[cell.id] } ?: cell.shown
 
     /** Shows the next module with 1, or the previous one with -1. False when there is none. */
     fun step(cell: GridCell, step: Int): Boolean {
-        val next = cell.modules.getOrNull(cell.modules.indexOf(shownIn(cell)) + step) ?: return false
+        val next = next(cell, step) ?: return false
         shown[cell.id] = next.instance.id
         onShow(next.instance.id)
         return true
     }
 
+    fun canStep(cell: GridCell, step: Int): Boolean = next(cell, step) != null
+
+    private fun next(cell: GridCell, step: Int): PlacedModule? =
+        cell.modules.getOrNull(cell.modules.indexOf(shownIn(cell)) + step)
+
     /** The finger went down on a stack, before the page gets the same event. */
-    fun touch(pointer: PointerId, onSwipe: (Int) -> Boolean) {
-        touched = pointer to onSwipe
+    fun touch(pointer: PointerId, stack: StackTouch) {
+        touched = pointer to stack
     }
 
     /** What a sideways swipe of [pointer] does before it changes the page, or null when it began outside a stack. */
-    fun touchedBy(pointer: PointerId): ((Int) -> Boolean)? = touched?.takeIf { it.first == pointer }?.second
+    fun touchedBy(pointer: PointerId): StackTouch? = touched?.takeIf { it.first == pointer }?.second
 }
+
+/** The stack under a finger. Both take 1 for the next module or -1 for the previous one, and are false without one. */
+internal class StackTouch(val canStep: (Int) -> Boolean, val step: (Int) -> Boolean)
 
 /**
  * The visible module of a stack, drawn by [content], with small marks of its position above it. The other modules are
@@ -97,7 +105,8 @@ internal fun Stack(
     Box(
         size.pointerInput(stacks) {
             awaitEachGesture {
-                stacks.touch(awaitFirstDown(requireUnconsumed = false).id, goTo)
+                val touch = StackTouch(canStep = { stacks.canStep(currentCell, it) }, step = goTo)
+                stacks.touch(awaitFirstDown(requireUnconsumed = false).id, touch)
             }
         }
     ) {

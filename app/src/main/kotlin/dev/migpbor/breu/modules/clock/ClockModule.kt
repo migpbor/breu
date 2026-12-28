@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.FirstBaseline
@@ -27,9 +26,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LastKnown
+import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
@@ -45,7 +45,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** The time and the date, in the phone's language and 12 or 24 hour format. */
-class ClockModule(private val clock: ClockSource) : BreuModule {
+class ClockModule(clock: ClockSource) : BreuModule {
     override val id = "clock"
     override val name = R.string.clock
     override val description = R.string.clock_description
@@ -53,12 +53,13 @@ class ClockModule(private val clock: ClockSource) : BreuModule {
     override val sizes = ModuleSizes(minimum = ModuleSize(2, ModuleWidth.Half), default = ModuleSize(2))
     override val permissions = emptySet<String>()
 
+    private val time = LastKnown(clock.time)
+
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
-        // Null until the time is read. Stops listening while the launcher is not on screen.
-        val result by clock.time.collectAsStateWithLifecycle(initialValue = null)
-        when (val current = result) {
-            null -> Unit
+        // Null until the time is read. Stops listening while the module is not on screen.
+        when (val current = time.value()) {
+            null -> Loading(modifier)
 
             is DataResult.Ok -> Clock(current.value, settings[showDate], modifier)
 
@@ -73,7 +74,7 @@ class ClockModule(private val clock: ClockSource) : BreuModule {
 
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary {
-        val result by clock.time.collectAsStateWithLifecycle(initialValue = null)
+        val result = time.value()
         val locale = LocalConfiguration.current.locales[0]
         return when (val current = result) {
             null -> ModuleSummary.NameOnly

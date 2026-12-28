@@ -21,6 +21,7 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.ui.theme.BreuButton
 import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -32,6 +33,9 @@ fun SettingsScreen(
     onNavigationChange: (NavigationStyle) -> Unit,
     theme: ThemeStyle,
     onThemeChange: (ThemeStyle) -> Unit,
+    motion: Motion,
+    motionRemoved: Boolean,
+    onMotionChange: (Motion) -> Unit,
     index: IndexEdge,
     onIndexChange: (IndexEdge) -> Unit,
     saveFailures: Int,
@@ -96,6 +100,16 @@ fun SettingsScreen(
                         onSelect = { onThemeChange(style) },
                         // Light pixels cost battery on an OLED screen.
                         note = if (style == ThemeStyle.Light) stringResource(R.string.battery_note) else null
+                    )
+                }
+            }
+            Section(R.string.motion, note = if (motionRemoved) R.string.motion_removed else null) {
+                Motion.entries.forEach { choice ->
+                    Option(
+                        label = stringResource(choice.label),
+                        selected = choice == motion,
+                        onSelect = { onMotionChange(choice) },
+                        note = if (choice == Motion.Subtle) stringResource(R.string.battery_note) else null
                     )
                 }
             }
@@ -209,6 +223,12 @@ private val ThemeStyle.label: Int
     get() = when (this) {
         ThemeStyle.Dark -> R.string.theme_dark
         ThemeStyle.Light -> R.string.theme_light
+    }
+
+private val Motion.label: Int
+    get() = when (this) {
+        Motion.Subtle -> R.string.motion_subtle
+        Motion.None -> R.string.motion_none
     }
 
 private val IndexEdge.label: Int

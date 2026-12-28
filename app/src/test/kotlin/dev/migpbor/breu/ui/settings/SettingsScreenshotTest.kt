@@ -9,6 +9,7 @@ import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -83,7 +84,7 @@ class SettingsScreenshotTest {
     @Config(qualifiers = "+pt", fontScale = 2f)
     fun layoutInLargeTextLight() = captureLayout("light", "large_text_pt_light")
 
-    /** [problems]: the last change was not saved, Breu is not the Home app and no app can search the web. */
+    /** [problems]: the last change was not saved, Breu is not the Home app, Android has animations off and no app can search the web. */
     private fun capture(darkTheme: Boolean, name: String, problems: Boolean = false, layoutWasReset: Boolean = false) {
         show(darkTheme, problems, layoutWasReset)
         compose.captureScreen(name)
@@ -102,6 +103,9 @@ class SettingsScreenshotTest {
                     onNavigationChange = {},
                     theme = if (darkTheme) ThemeStyle.Dark else ThemeStyle.Light,
                     onThemeChange = {},
+                    motion = Motion.Subtle,
+                    motionRemoved = problems,
+                    onMotionChange = {},
                     index = IndexEdge.Right,
                     onIndexChange = {},
                     saveFailures = if (problems) 1 else 0,

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
@@ -75,20 +76,30 @@ class AppSearch(
     private val web: WebSearchSource
 ) {
     private val input = TextFieldState()
+    private val installedApps = LastKnown(apps.apps)
+    private val suggestions = LastKnown(suggested.suggestions)
+    private val pinnedApps = LastKnown(favorites.favorites)
 
     /** Forgets what was typed. Whoever closes the screen calls it. */
     fun clear() = input.clearText()
 
     /**
+     * @param typing whether it takes the focus, which opens the keyboard. Not while the finger still pulls it up.
      * @param onClose the user swiped down. An opened app covers the screen, so that is not a reason to close it here.
      * @param onOpenSettings opens the settings of Breu, which are found by the name of the app or by the word for them.
      */
     @Composable
-    fun Screen(style: AppStyle, onClose: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
-        // Null until they are read. Stops listening to the system while the launcher is not on screen.
-        val installed by apps.apps.collectAsStateWithLifecycle(initialValue = null)
-        val beforeTyping by suggested.suggestions.collectAsStateWithLifecycle(initialValue = null)
-        val pinned by favorites.favorites.collectAsStateWithLifecycle(initialValue = null)
+    fun Screen(
+        style: AppStyle,
+        onClose: () -> Unit,
+        onOpenSettings: () -> Unit,
+        modifier: Modifier = Modifier,
+        typing: Boolean = true
+    ) {
+        // Null until they are read. Stops listening to the system while the search is not on screen.
+        val installed = installedApps.value()
+        val beforeTyping = suggestions.value()
+        val pinned = pinnedApps.value()
         val offersWeb by web.offered.collectAsStateWithLifecycle(initialValue = false)
         val query = input.text.toString()
         var webFailed by remember(query) { mutableStateOf(false) }
@@ -108,7 +119,7 @@ class AppSearch(
         ) {
             val margin = BreuTheme.spacing.medium
             Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = margin).pageContent(margin)) {
-                SearchField(input) {
+                SearchField(input, typing) {
                     // Reads the text again, because Enter can come before the last letter is drawn.
                     val text = input.text.toString()
                     val now = find(text, installed, beforeTyping)
@@ -179,14 +190,14 @@ private fun find(query: String, installed: DataResult<List<App>>?, beforeTyping:
     else -> installed
 }
 
-/** Has the focus as soon as it shows, which opens the keyboard. */
+/** Has the focus from the moment that [takesFocus], which opens the keyboard. */
 @Composable
-private fun SearchField(state: TextFieldState, onEnter: () -> Unit) {
+private fun SearchField(state: TextFieldState, takesFocus: Boolean, onEnter: () -> Unit) {
     val hint = stringResource(R.string.search_apps)
     val colors = MaterialTheme.colorScheme
     val focus = remember { FocusRequester() }
     var typing by remember { mutableStateOf(false) }
-    LaunchedEffect(focus) { focus.requestFocus() }
+    LaunchedEffect(focus, takesFocus) { if (takesFocus) focus.requestFocus() }
     Column {
         BasicTextField(
             state = state,

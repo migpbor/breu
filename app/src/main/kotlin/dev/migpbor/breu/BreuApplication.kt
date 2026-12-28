@@ -18,6 +18,7 @@ import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.data.motion.MotionSource
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
@@ -70,6 +71,9 @@ open class BreuApplication : Application() {
 
     /** Lives here because a file can only have one store per process. */
     val webSearchSource by lazy { WebSearchSource(this, File(filesDir, "web_search.json"), sourceScope) }
+
+    /** Lives here because a file can only have one store per process. */
+    val motionSource by lazy { MotionSource(this, File(filesDir, "motion.json"), sourceScope) }
 
     /** Lives here because a file can only have one store per process. */
     val gestureTipsSource by lazy { GestureTipsSource(File(filesDir, "gesture_tips.json"), sourceScope) }

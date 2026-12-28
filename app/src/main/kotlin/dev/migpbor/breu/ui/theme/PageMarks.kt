@@ -12,14 +12,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.toSize
 
 /** Why a part of a page matters now. The first of these wins over the next ones. */
 enum class MattersNow { Typing, Next }
@@ -35,8 +32,7 @@ data class PlacedProgress(val place: Rect, val fraction: Float)
  */
 @Stable
 class PageMarks internal constructor() {
-    private var origin by mutableStateOf(Offset.Zero)
-    private var contentInRoot by mutableStateOf<Rect?>(null)
+    private var background: LayoutCoordinates? = null
     private val matters = mutableStateListOf<Pair<MattersNow, Place>>()
     private val books = mutableStateListOf<Pair<Place, Float>>()
 
@@ -45,32 +41,30 @@ class PageMarks internal constructor() {
         private set
 
     /** Where the modules are, without the margins and the dots or tabs. Null until the page is placed. */
-    internal val content: Rect?
-        get() = contentInRoot?.translate(-origin)
-
-    /** Where the modules begin, in the same pixels as [Place.inRoot]. Null until the page is placed. */
-    internal val contentTopInRoot: Float?
-        get() = contentInRoot?.top
+    internal var content by mutableStateOf<Rect?>(null)
+        private set
 
     /** Of every book that has its progress on the page. */
     internal val progress: List<PlacedProgress>
-        get() = books.mapNotNull { (place, fraction) -> place.onPage()?.let { PlacedProgress(it, fraction) } }
+        get() = books.mapNotNull { (place, fraction) -> place.onPage?.let { PlacedProgress(it, fraction) } }
 
     /** The one place that matters now, or null. Of several with the same reason, it is the first from the top. */
     internal val mattersNow: Rect?
         get() = matters
-            .mapNotNull { (reason, place) -> place.onPage()?.let { reason to it } }
+            .mapNotNull { (reason, place) -> place.onPage?.let { reason to it } }
             .minWithOrNull(compareBy({ it.first }, { it.second.top }))
             ?.second
 
-    private fun Place.onPage() = inRoot?.translate(-origin)
-
     internal fun placeBackground(coordinates: LayoutCoordinates) {
-        origin = coordinates.positionInRoot()
+        background = coordinates
     }
 
+    /** The same while the whole page moves, so that nothing is drawn again for it. */
+    internal fun onPage(coordinates: LayoutCoordinates): Rect? =
+        background?.takeIf { it.isAttached }?.localBoundingBoxOf(coordinates, clipBounds = false)
+
     internal fun placeContent(coordinates: LayoutCoordinates, margin: Float) {
-        contentInRoot = coordinates.inRoot()
+        content = onPage(coordinates)
         leftMargin = margin
     }
 
@@ -86,15 +80,14 @@ class PageMarks internal constructor() {
     }
 }
 
-/** Where something is on screen, also the part that is cut. */
+/** Where something is on its page, also the part that is cut. Null outside a page. */
 @Stable
 internal class Place {
-    var inRoot by mutableStateOf<Rect?>(null)
+    var onPage by mutableStateOf<Rect?>(null)
 }
 
-private fun LayoutCoordinates.inRoot() = Rect(positionInRoot(), size.toSize())
-
-private fun Modifier.keepsIn(place: Place) = onGloballyPositioned { place.inRoot = it.inRoot() }
+private fun Modifier.keepsIn(place: Place, marks: PageMarks?) =
+    if (marks == null) this else onGloballyPositioned { place.onPage = marks.onPage(it) }
 
 /** Null outside a page, such as in the settings. */
 internal val LocalPageMarks = staticCompositionLocalOf<PageMarks?> { null }
@@ -106,7 +99,7 @@ internal val LocalModulePlace = staticCompositionLocalOf<Place?> { null }
 @Composable
 internal fun ModulePlace(content: @Composable (Place) -> Unit) {
     val place = remember { Place() }
-    Box(Modifier.keepsIn(place), propagateMinConstraints = true) { content(place) }
+    Box(Modifier.keepsIn(place, LocalPageMarks.current), propagateMinConstraints = true) { content(place) }
 }
 
 /**
@@ -135,5 +128,5 @@ fun Modifier.mattersNow(reason: MattersNow?): Modifier {
         val remove = reason?.let { marks.addMatter(it, place) }
         onDispose { remove?.invoke() }
     }
-    return keepsIn(place)
+    return keepsIn(place, marks)
 }

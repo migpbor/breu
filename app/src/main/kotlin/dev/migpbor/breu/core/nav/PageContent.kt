@@ -185,7 +185,9 @@ internal fun PageContent(
             }
         }
     ) { measurables, constraints ->
-        val covered = keyboard.getBottom(this) - systemBars.getBottom(this) - spaceBelow()
+        // Only then does the keyboard matter, which also opens for the search over the page.
+        val covered =
+            if (focused == null) 0 else keyboard.getBottom(this) - systemBars.getBottom(this) - spaceBelow()
         val visible = constraints.maxHeight - covered.coerceIn(0, constraints.maxHeight)
         val grid = Grid(constraints.maxWidth, constraints.maxHeight, rows, gap = gap.roundToPx())
         val placed = grid.measure(lines, measurables)

@@ -43,16 +43,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withStarted
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppGroup
 import dev.migpbor.breu.data.apps.AppIconSource
-import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.OTHER_INITIALS
@@ -63,31 +66,34 @@ import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.textScale
 import kotlinx.coroutines.Job
 
-/** Every app, one per line. A star marks the pinned ones. */
+/**
+ * Every app, one per line. A star marks the [pinned] ones.
+ *
+ * @param installed null until the list is read.
+ */
 @Composable
 internal fun AppList(
-    apps: AppsSource,
+    installed: DataResult<List<App>>?,
+    pinned: List<App>,
+    onOpen: (App) -> Unit,
     icons: AppIconSource,
     favorites: FavoritesSource,
     style: AppStyle,
     modifier: Modifier = Modifier
 ) {
-    // Null until the list is read. Stops listening to the system while the launcher is not on screen.
-    val result by apps.apps.collectAsStateWithLifecycle(initialValue = null)
-    val pinned by favorites.favorites.collectAsStateWithLifecycle(initialValue = null)
-    when (val current = result) {
-        null -> Box(modifier)
+    when (installed) {
+        null -> Loading(modifier)
 
         DataResult.Missing -> QuietLine(stringResource(R.string.no_apps), modifier)
 
         DataResult.Invalid -> QuietLine(stringResource(R.string.apps_unreadable), modifier)
 
         is DataResult.Ok -> AppColumn(
-            apps = current.value,
+            apps = installed.value,
             icons = icons,
             style = style,
-            pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
-            onOpen = apps::open,
+            pinned = pinned,
+            onOpen = onOpen,
             favorites = favorites,
             modifier = modifier
         )
@@ -304,7 +310,9 @@ internal fun Mark(@DrawableRes icon: Int, description: String) = Icon(
 /** Leaves its space empty until the icon is read, or if it cannot be. */
 @Composable
 private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
-    val icon by produceState(initialValue = icons.cachedIcon(app), app, icons) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val icon by produceState(initialValue = icons.cachedIcon(app), app, icons, lifecycle) {
+        lifecycle.untilOnScreen()
         value = (icons.icon(app) as? DataResult.Ok)?.value
     }
     Box(Modifier.size(iconSize)) {
@@ -322,12 +330,19 @@ private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
 /** Only the outline when the icon has no color. */
 @Composable
 private fun ColorDot(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
-    val color by produceState(initialValue = icons.cachedMainColor(app), app, icons) { value = icons.mainColor(app) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val color by produceState(initialValue = icons.cachedMainColor(app), app, icons, lifecycle) {
+        lifecycle.untilOnScreen()
+        value = icons.mainColor(app)
+    }
     val fill = (color as? DataResult.Ok)
         ?.let { colorPolicy.flatColor(ColorContent.AppDot, Color(it.value)) }
         ?: Color.Transparent
     AppDot(fill)
 }
+
+/** A page that is ready beside the one on screen reads no icon. */
+private suspend fun Lifecycle.untilOnScreen() = withStarted {}
 
 internal val iconSize: Dp
     @Composable
