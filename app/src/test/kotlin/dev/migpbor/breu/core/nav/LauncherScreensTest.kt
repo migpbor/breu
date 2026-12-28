@@ -84,7 +84,7 @@ class LauncherScreensTest {
         compose.waitForIdle()
     }
 
-    private fun nameOf(screen: LauncherScreen) = screen.kind.substringAfterLast('$')
+    private fun nameOf(screen: LauncherScreen) = screen.kind.name
 
     private fun pullUp(by: Float) {
         compose.onRoot().performTouchInput {

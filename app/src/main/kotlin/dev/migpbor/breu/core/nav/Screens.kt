@@ -7,24 +7,23 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import dev.migpbor.breu.core.module.PlacedModule
 
+/** Which screen of the launcher it is, whatever its details are. */
+enum class ScreenKind { Pages, Search, Settings, ButtonSettings, Edit, Setup }
+
 /** One of the screens of the launcher, with what it needs to stay drawn while another one fades in over it. */
-sealed interface LauncherScreen {
+sealed class LauncherScreen(val kind: ScreenKind) {
     /** @param indexOpen whether the list of every app is over the page. */
-    data class Pages(val indexOpen: Boolean) : LauncherScreen
+    data class Pages(val indexOpen: Boolean) : LauncherScreen(ScreenKind.Pages)
 
-    data object Search : LauncherScreen
+    data object Search : LauncherScreen(ScreenKind.Search)
 
-    data object Settings : LauncherScreen
+    data object Settings : LauncherScreen(ScreenKind.Settings)
 
-    data object ButtonSettings : LauncherScreen
+    data object ButtonSettings : LauncherScreen(ScreenKind.ButtonSettings)
 
-    data object Edit : LauncherScreen
+    data object Edit : LauncherScreen(ScreenKind.Edit)
 
-    data class Setup(val placed: PlacedModule) : LauncherScreen
-
-    /** The same while only the details of a screen change. */
-    val kind: String
-        get() = this::class.java.name
+    data class Setup(val placed: PlacedModule) : LauncherScreen(ScreenKind.Setup)
 }
 
 /**
