@@ -46,15 +46,15 @@ sealed interface Favorite {
     }
 }
 
-/** An app that is leaving the favorites. */
+/** An app that is leaving its own place among the favorites, for good or for a folder. */
 interface Removal {
     /** Saves the change, as every other one of [FavoritesSource] does. */
     val job: Job
 
-    /** Waits for the end, and returns false when nothing was removed. */
+    /** Waits for the end, and returns false when no favorite left its place. */
     suspend fun wasSaved(): Boolean
 
-    /** Puts the app back in its place, also when the others changed meanwhile. */
+    /** Puts the app back in its place, and out of the folder it went to, also when the others changed meanwhile. */
     fun undo(): Job
 }
 
@@ -123,20 +123,75 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
     }
 
     /** Unpins [app]. The folders it is in do not change. */
-    fun unpin(app: App): Removal = object : Removal {
+    fun unpin(app: App): Removal = Leaving(app, change = { entries, pins, _ -> entries - pins })
+
+    /**
+     * Puts [app] at the end of the folder. If it was pinned, it leaves its own place. Changes nothing when the app is
+     * already there or the folder is gone.
+     */
+    fun moveToFolder(id: String, app: App): Removal = Leaving(
+        app,
+        change = { entries, pins, installed ->
+            val folder = entries.filterIsInstance<Entry.Folder>().find { it.id == id }
+            if (folder == null || folder.apps.any { installed.standsFor(it, app) }) {
+                entries
+            } else {
+                (entries - pins).map { if (it == folder) folder.copy(apps = folder.apps + app.pin) else it }
+            }
+        },
+        undoing = { entries ->
+            entries.map { if (it is Entry.Folder && it.id == id) it.copy(apps = it.apps - app.pin) else it }
+        }
+    )
+
+    /**
+     * Makes a folder with only [app], in the place of the app if it was pinned, or else after the others. Undoing it
+     * takes the folder away too, unless it got another app.
+     *
+     * @param name can be blank, as in [renameFolder].
+     */
+    fun moveToNewFolder(id: String, name: String, app: App): Removal {
+        val folder = Entry.Folder(id, name, listOf(app.pin))
+        return Leaving(
+            app,
+            change = { entries, pins, _ ->
+                val place = entries.indexOfFirst { it in pins }
+                if (place < 0) entries + folder else entries.toMutableList().apply { set(place, folder) } - pins
+            },
+            undoing = { entries ->
+                entries.mapNotNull {
+                    if (it is Entry.Folder && it.id == id) {
+                        it.copy(apps = it.apps - app.pin).takeIf { left -> left.apps.isNotEmpty() }
+                    } else {
+                        it
+                    }
+                }
+            }
+        )
+    }
+
+    /**
+     * @param change gets the entries and which of them are pins of [app]. Every one that shows as this app goes, so
+     * that none of them brings it back.
+     * @param undoing takes back the rest of [change], before the pins return to their places.
+     */
+    private inner class Leaving(
+        app: App,
+        change: (List<Entry>, pins: Set<Entry>, InstalledEntries) -> List<Entry>,
+        private val undoing: (List<Entry>) -> List<Entry> = { it }
+    ) : Removal {
         /** Null until the change is saved. Set and read only in a change, or after this one ended. */
         private var before: List<Entry>? = null
 
         private lateinit var removed: Set<Entry>
 
         override val job = change(::onSaved) { entries, installed ->
-            // Every pin that shows as this app goes, so that none of them brings it back.
-            removed = entries.filter { it.isPinOf(app, installed) }.toSet()
-            entries - removed
+            val pins = entries.filter { it.isPinOf(app, installed) }.toSet()
+            change(entries, pins, installed).also { removed = pins - it.toSet() }
         }
 
-        private fun onSaved(old: List<Entry>, new: List<Entry>) {
-            if (new.size < old.size) before = old
+        private fun onSaved(old: List<Entry>) {
+            if (removed.isNotEmpty()) before = old
         }
 
         override suspend fun wasSaved(): Boolean {
@@ -144,7 +199,9 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
             return before != null
         }
 
-        override fun undo(): Job = change { entries, _ -> before?.let { entries.puttingBack(removed, it) } ?: entries }
+        override fun undo(): Job = change { entries, _ ->
+            before?.let { undoing(entries).puttingBack(removed, it) } ?: entries
+        }
     }
 
     /** Moves [favorite] by one place, up with -1 or down with 1. */
@@ -158,11 +215,6 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
     fun addFolder(id: String): Job = change { entries, _ -> entries + Entry.Folder(id) }
 
     fun renameFolder(id: String, name: String): Job = changeFolder(id) { folder, _ -> folder.copy(name = name) }
-
-    /** Puts [app] at the end of the folder, unless it is already there. It stays among the favorites if it was pinned. */
-    fun addToFolder(id: String, app: App): Job = changeFolder(id) { folder, installed ->
-        if (folder.apps.any { installed.standsFor(it, app) }) folder else folder.copy(apps = folder.apps + app.pin)
-    }
 
     /** Puts [app] at the end of the folder, or takes it out. It stays among the favorites if it was pinned. */
     fun toggleInFolder(id: String, app: App): Job = changeFolder(id) { folder, installed ->
@@ -197,22 +249,22 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
     /**
      * Starts at once in the thread of the caller, so that the changes line up in the order of the calls.
      *
-     * @param onSaved gets the entries from before and after, while no other change can start.
+     * @param onSaved gets the entries from before, while no other change can start.
      */
     private fun change(
-        onSaved: (old: List<Entry>, new: List<Entry>) -> Unit = { _, _ -> },
+        onSaved: (old: List<Entry>) -> Unit = {},
         change: (List<Entry>, InstalledEntries) -> List<Entry>
     ): Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
         changes.withLock {
             try {
                 var old = emptyList<Entry>()
-                val new = dataStore.updateData { saved ->
+                dataStore.updateData { saved ->
                     old = saved.entries
                     val installed = InstalledEntries((apps.apps.first() as? DataResult.Ok)?.value.orEmpty())
                     val changed = change(saved.entries, installed)
                     if (changed == saved.entries) saved else SavedFavorites(entries = changed)
                 }
-                onSaved(old, new.entries)
+                onSaved(old)
                 mutableFailedChange.value = null
             } catch (e: IOException) {
                 Log.w("Breu", "The favorites could not be saved", e)

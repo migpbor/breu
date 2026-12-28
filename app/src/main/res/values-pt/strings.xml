@@ -91,6 +91,7 @@
     <string name="unpinned">Removido dos favoritos</string>
     <string name="undo">Desfazer</string>
     <string name="add_to_folder">Adicionar à pasta</string>
+    <string name="moved_to_folder">Movido para a pasta</string>
     <string name="app_info">Informações do app</string>
     <string name="uninstall_app">Desinstalar</string>
     <string name="pinned">Fixado</string>

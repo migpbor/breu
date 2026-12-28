@@ -1,12 +1,15 @@
 package dev.migpbor.breu.core.edit
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -28,7 +31,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.Placement
+import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.DismissibleNote
@@ -49,6 +55,7 @@ internal fun PageEditor(
     onResize: () -> Unit,
     onAdd: () -> Unit,
     onConfigure: (GridCell) -> Unit,
+    onSetupEntry: (ModuleInstance, SetupEntry) -> Unit,
     onOpenPages: () -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit
@@ -73,7 +80,8 @@ internal fun PageEditor(
             rows = cells.map { cell ->
                 val note = if (cell.isStack) stringResource(R.string.stack) else null
                 // Its modules are removed one by one, so that no tap removes them all.
-                OrderedRow(cell.id, cell.label(), note, removable = !cell.isStack)
+                val entries = if (cell.isStack) emptyList() else cell.shown.entries(onSetupEntry)
+                OrderedRow(cell.id, cell.label(), note, removable = !cell.isStack, entries = entries)
             },
             onReorder = { id, ids, onFailed -> onPlace(Placement.Reorder(id, page.id, ids), onFailed) },
             onRemove = { id -> onChange({ it.removing(id) }, {}) },
@@ -90,12 +98,20 @@ internal fun PageEditor(
     }
 }
 
+/** @param entries what else the row leads to, as buttons below the name. */
 internal data class OrderedRow(
     val id: String,
     val name: String,
     val note: String? = null,
-    val removable: Boolean = true
+    val removable: Boolean = true,
+    val entries: List<RowEntry> = emptyList()
 )
+
+internal class RowEntry(@param:StringRes val label: Int, val onClick: () -> Unit)
+
+/** The same ones that the menu of the module has on the page. */
+internal fun PlacedModule.entries(onOpen: (ModuleInstance, SetupEntry) -> Unit): List<RowEntry> =
+    module.setup?.entries.orEmpty().map { RowEntry(it.label) { onOpen(instance, it) } }
 
 /** The places of a page or the modules of a stack, which the user puts in order by dragging or with buttons. */
 @Composable
@@ -151,38 +167,46 @@ private fun EditedRow(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    EditRow(
-        name = row.name,
-        note = row.note,
-        steps = steps,
-        onMove = onMove,
-        removeLabel = if (row.removable) stringResource(R.string.remove_module, row.name) else null,
-        onRemove = onRemove,
-        clickLabel = stringResource(R.string.open_module_settings),
-        onClick = onOpen,
-        modifier =
-            modifier.background(
-                color = if (dragged) colors.surfaceContainerHigh else Color.Transparent,
-                shape = BreuTheme.shapes.other
-            )
+    Column(
+        modifier.background(
+            color = if (dragged) colors.surfaceContainerHigh else Color.Transparent,
+            shape = BreuTheme.shapes.other
+        )
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(LocalMinimumInteractiveComponentSize.current)
-                    .testTag("drag ${row.name}")
-                    .draggable(
-                        state = rememberDraggableState(onDrag),
-                        orientation = Orientation.Vertical,
-                        onDragStopped = { onDrop() }
-                    ),
-            contentAlignment = Alignment.CenterStart
+        EditRow(
+            name = row.name,
+            note = row.note,
+            steps = steps,
+            onMove = onMove,
+            removeLabel = if (row.removable) stringResource(R.string.remove_module, row.name) else null,
+            onRemove = onRemove,
+            clickLabel = stringResource(R.string.open_module_settings),
+            onClick = onOpen
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_drag_handle),
-                contentDescription = null,
-                tint = colors.onSurfaceVariant
-            )
+            Box(
+                modifier =
+                    Modifier
+                        .size(LocalMinimumInteractiveComponentSize.current)
+                        .testTag("drag ${row.name}")
+                        .draggable(
+                            state = rememberDraggableState(onDrag),
+                            orientation = Orientation.Vertical,
+                            onDragStopped = { onDrop() }
+                        ),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_drag_handle),
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant
+                )
+            }
+        }
+        if (row.entries.isNotEmpty()) {
+            // Below the name, which starts after the handle.
+            FlowRow(Modifier.padding(start = LocalMinimumInteractiveComponentSize.current)) {
+                row.entries.forEach { BreuTextButton(onClick = it.onClick) { Text(stringResource(it.label)) } }
+            }
         }
     }
 }

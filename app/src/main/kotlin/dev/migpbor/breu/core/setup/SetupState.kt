@@ -40,9 +40,9 @@ class SetupState(
         return layout.instances.find { open.isFor(it) }?.let(registry::place)
     }
 
-    fun start(instance: ModuleInstance) {
+    fun start(instance: ModuleInstance, draft: ModuleSettings = ModuleSettings()) {
         cancel()
-        if (registry.find(instance.moduleId)?.setup != null) current = OpenSetup(instance.id, instance.moduleId)
+        if (registry.find(instance.moduleId)?.setup != null) current = OpenSetup(instance.id, instance.moduleId, draft)
     }
 
     fun cancel() {

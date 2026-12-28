@@ -37,6 +37,13 @@ interface ModuleSetup {
     val sharedId: String?
         get() = null
 
+    /**
+     * Ways into the setup that the menu of the module and its row in edit mode have too. Empty for a setup that the
+     * user seldom needs again.
+     */
+    val entries: List<SetupEntry>
+        get() = emptyList()
+
     /** Whether to start right after the user adds the module. False when a shared answer already exists. */
     suspend fun startsWhenAdded(): Boolean = true
 
@@ -54,13 +61,16 @@ interface ModuleSetup {
     suspend fun onCancelled(draft: ModuleSettings) = Unit
 }
 
+/** @param draft what the setup starts with, to go straight to one of its steps. */
+class SetupEntry(@param:StringRes val label: Int, val draft: ModuleSettings = ModuleSettings())
+
 /** One setup in progress. It survives the launcher being rebuilt while a system screen is open. */
 interface SetupSession {
     /** The instance's saved settings, with the answer of an earlier setup if there is one. */
     val settings: ModuleSettings
 
     /**
-     * What the user chose so far. Starts empty. Only the values in [ModuleSetup.answers] are saved at the end, so it can
+     * What the user chose so far. Starts empty, or with the draft of a [SetupEntry]. Only the values in [ModuleSetup.answers] are saved at the end, so it can
      * also hold what only the setup needs, such as the current step.
      */
     var draft: ModuleSettings

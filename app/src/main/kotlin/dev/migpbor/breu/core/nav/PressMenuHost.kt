@@ -4,6 +4,7 @@ import android.view.View
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.paneTitle
@@ -55,8 +58,10 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.edit.NameField
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.MenuItem
+import dev.migpbor.breu.core.module.NameQuestion
 import dev.migpbor.breu.core.module.Press
 import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.core.module.PressMenuWindow
@@ -74,9 +79,15 @@ import kotlinx.coroutines.launch
 /**
  * @param finger where the press was on the screen, or null when there was none.
  * @param groups the items from top to bottom, with a line between two groups.
- * @param title what the items are about, or null for the menu itself.
+ * @param title what the items or the question are about, or null for the menu itself.
+ * @param question shown in place of the items.
  */
-internal class OpenMenu(val finger: Offset?, val groups: List<List<MenuItem>>, val title: MenuItem? = null)
+internal class OpenMenu(
+    val finger: Offset?,
+    val groups: List<List<MenuItem>>,
+    val title: MenuItem? = null,
+    val question: NameQuestion? = null
+)
 
 /** @param text what was done. */
 internal class UndoOffer(@param:StringRes val text: Int, val onUndo: () -> Unit)
@@ -133,7 +144,11 @@ internal class PressMenus(
     fun choose(item: MenuItem) {
         val finger = open?.finger
         close()
-        if (item.more.isEmpty()) item.onClick() else open = OpenMenu(finger, listOf(item.more), title = item)
+        when {
+            item.question != null -> open = OpenMenu(finger, emptyList(), title = item, question = item.question)
+            item.more.isNotEmpty() -> open = OpenMenu(finger, listOf(item.more), title = item)
+            else -> item.onClick()
+        }
     }
 
     fun close() {
@@ -228,12 +243,46 @@ private fun OpenMenuWindow(menu: OpenMenu, onChoose: (MenuItem) -> Unit, onClose
         BreuPanel(Modifier.sizeIn(maxWidth = width, maxHeight = height).semantics { paneTitle = title }) {
             // The items that take the place of others start from the top.
             val scroll = key(menu) { rememberScrollState() }
+            val question = menu.question
+            if (question != null) {
+                NameForm(title, question, onClose, Modifier.verticalScroll(scroll))
+                return@BreuPanel
+            }
             Column(Modifier.width(IntrinsicSize.Max).verticalScroll(scroll)) {
                 menu.groups.filter { it.isNotEmpty() }.forEachIndexed { index, items ->
                     if (index > 0) BreuDivider(Modifier.fillMaxWidth())
                     items.forEach { MenuLine(it.label) { onChoose(it) } }
                 }
             }
+        }
+    }
+}
+
+/** The name is only used once the user is done, so the last letters are read from the field itself. */
+@Composable
+private fun NameForm(title: String, question: NameQuestion, onClose: () -> Unit, modifier: Modifier) {
+    val field = rememberTextFieldState()
+    val finish = {
+        onClose()
+        question.onName(field.text.toString())
+    }
+    Column(
+        modifier = modifier.padding(BreuTheme.spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small)
+    ) {
+        Text(text = title, style = BreuTheme.typography.sectionTitle, modifier = Modifier.semantics { heading() })
+        NameField(
+            name = "",
+            automaticName = stringResource(question.automaticName),
+            description = stringResource(question.description),
+            startsFocused = true,
+            onRename = {},
+            onDone = finish,
+            state = field
+        )
+        Row(Modifier.align(Alignment.End)) {
+            BreuTextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
+            BreuTextButton(onClick = finish) { Text(stringResource(R.string.done)) }
         }
     }
 }

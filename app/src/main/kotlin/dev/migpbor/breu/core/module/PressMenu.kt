@@ -21,24 +21,43 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntRect
 import dev.migpbor.breu.ui.theme.BreuTheme
 
-/** One line of the menu. With [more], a tap on it shows those in place of the menu instead of calling [onClick]. */
+/**
+ * One line of the menu. With [more], a tap on it shows those in place of the menu instead of calling [onClick]. With a
+ * [question], it asks for that name there.
+ */
 class MenuItem private constructor(
     @param:StringRes private val resource: Int,
     private val text: String?,
     internal val more: List<MenuItem>,
+    internal val question: NameQuestion?,
     internal val onClick: () -> Unit
 ) {
-    constructor(@StringRes label: Int, onClick: () -> Unit) : this(label, null, emptyList(), onClick)
+    constructor(@StringRes label: Int, onClick: () -> Unit) : this(label, null, emptyList(), null, onClick)
 
-    constructor(@StringRes label: Int, more: List<MenuItem>) : this(label, null, more, {})
+    constructor(@StringRes label: Int, more: List<MenuItem>) : this(label, null, more, null, {})
+
+    constructor(@StringRes label: Int, question: NameQuestion) : this(label, null, emptyList(), question, {})
 
     /** With a name that comes from another app or from the user. */
-    constructor(label: String, onClick: () -> Unit) : this(0, label, emptyList(), onClick)
+    constructor(label: String, onClick: () -> Unit) : this(0, label, emptyList(), null, onClick)
 
     internal val label: String
         @Composable
         get() = text ?: stringResource(resource)
 }
+
+/**
+ * Asks how to name something new, before it is made. Closing the question makes nothing.
+ *
+ * @param description what the name is for.
+ * @param automaticName what is used when the name is left empty.
+ * @param onName gets the name as typed, which can be blank.
+ */
+class NameQuestion(
+    @param:StringRes internal val description: Int,
+    @param:StringRes internal val automaticName: Int,
+    internal val onName: (String) -> Unit
+)
 
 /** Draws the menus of one screen, and the line that offers to undo what was chosen in one. */
 internal interface PressMenuWindow {

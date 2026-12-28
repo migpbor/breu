@@ -46,6 +46,7 @@ import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.atFullWidth
 import dev.migpbor.breu.core.module.cells
 import dev.migpbor.breu.core.module.fit
@@ -66,6 +67,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * @param onEdit starts editing the page on screen, from the menu that a long press opens. The dots and the tabs have
  * that menu too. The one of a tab is about its page, which opens only to be edited.
  * @param onSetUp starts the setup of a module that asks for it on the page.
+ * @param onSetupEntry starts it at an entry that the menu of the module has.
  * @param onSearch opens the search. A swipe up calls it, also on the dots or the tabs, because an app list that fills
  * its page keeps every swipe on it.
  * @param onShow saves that a module is now the visible one of its stack.
@@ -95,6 +97,7 @@ fun NavigationHost(
     onShow: (instanceId: String) -> Unit = {},
     onSettingsChange: (instanceId: String, change: (ModuleSettings) -> ModuleSettings) -> Unit = { _, _ -> },
     onConfigure: (instanceId: String) -> Unit = {},
+    onSetupEntry: (ModuleInstance, SetupEntry) -> Unit = { _, _ -> },
     onOpenSettings: () -> Unit = {},
     onMenuOpen: () -> Unit = {},
     button: ShortcutButton = ShortcutButton(),
@@ -109,6 +112,7 @@ fun NavigationHost(
     val savedState = rememberSaveableStateHolder()
     val currentOnEdit by rememberUpdatedState(onEdit)
     val currentOnConfigure by rememberUpdatedState(onConfigure)
+    val currentOnSetupEntry by rememberUpdatedState(onSetupEntry)
     val currentOnSettingsChange by rememberUpdatedState(onSettingsChange)
     val currentOnShow by rememberUpdatedState(onShow)
     val stacks = remember { Stacks(onShow = { currentOnShow(it) }) }
@@ -122,8 +126,12 @@ fun NavigationHost(
             val menuOf = remember(menus, registry) {
                 { instance: ModuleInstance ->
                     val configure = MenuItem(R.string.settings_of_module) { currentOnConfigure(instance.id) }
-                    val configurable = registry.find(instance.moduleId)?.hasSettings == true
-                    menus.menu { if (configurable) listOf(editItem, configure) else listOf(editItem) }
+                    val module = registry.find(instance.moduleId)
+                    val entries = module?.setup?.entries.orEmpty().map { entry ->
+                        MenuItem(entry.label) { currentOnSetupEntry(instance, entry) }
+                    }
+                    val configurable = module?.hasSettings == true
+                    menus.menu { (if (configurable) listOf(editItem, configure) else listOf(editItem)) + entries }
                 }
             }
             val changeOf = remember {

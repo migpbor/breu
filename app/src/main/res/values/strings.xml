@@ -91,6 +91,7 @@
     <string name="unpinned">Removed from favorites</string>
     <string name="undo">Undo</string>
     <string name="add_to_folder">Add to folder</string>
+    <string name="moved_to_folder">Moved to folder</string>
     <string name="app_info">App info</string>
     <string name="uninstall_app">Uninstall</string>
     <string name="pinned">Pinned</string>

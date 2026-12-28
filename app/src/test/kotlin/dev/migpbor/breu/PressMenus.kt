@@ -58,6 +58,13 @@ fun ComposeTestRule.chooseFolderInMenu(folder: String) {
     waitForIdle()
 }
 
+/** What the folders and "New folder" are listed as, once "Add to folder" is chosen. */
+fun ComposeTestRule.foldersInMenu(): List<String> {
+    waitForIdle()
+    return onAllNodes(hasAnyAncestor(hasPaneTitle("Add to folder")) and hasClickAction()).fetchSemanticsNodes()
+        .map { it.config[SemanticsProperties.Text].single().text }
+}
+
 /** The menu has a window of its own, which gets the keys and the taps outside it. */
 private fun ComposeTestRule.inMenuWindow(action: (View) -> Unit) {
     val window = (onNode(isMenu).fetchSemanticsNode().root as ViewRootForTest).view.rootView

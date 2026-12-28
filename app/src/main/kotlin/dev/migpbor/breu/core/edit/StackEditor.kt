@@ -13,7 +13,9 @@ import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.GridCell
+import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -31,6 +33,7 @@ internal fun StackEditor(
     onReorder: (ids: List<String>, onFailed: () -> Unit) -> Unit,
     onRemove: (instanceId: String) -> Unit,
     onConfigure: (instanceId: String) -> Unit,
+    onSetupEntry: (ModuleInstance, SetupEntry) -> Unit,
     onShow: (instanceId: String) -> Unit,
     onStack: (() -> Unit)?,
     onResize: () -> Unit,
@@ -45,7 +48,9 @@ internal fun StackEditor(
         Note(stringResource(R.string.stack_hint))
     }
     OrderedRows(
-        rows = cell.modules.map { OrderedRow(it.instance.id, stringResource(it.module.name)) },
+        rows = cell.modules.map {
+            OrderedRow(it.instance.id, stringResource(it.module.name), entries = it.entries(onSetupEntry))
+        },
         onReorder = { _, ids, onFailed -> onReorder(ids, onFailed) },
         onRemove = onRemove,
         onOpen = onConfigure

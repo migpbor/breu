@@ -30,6 +30,7 @@ import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.LayoutEditor
 import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.ThemeStyle
@@ -233,7 +234,8 @@ open class MainActivity : ComponentActivity() {
                         onDismissReset = ::dismissReset,
                         onChange = ::change,
                         onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
-                        onSetUp = ::startSetup,
+                        onSetUp = { startSetup(it) },
+                        onSetupEntry = { instance, entry -> startSetup(instance, entry.draft) },
                         onOpenSettings = ::openSettings,
                         onClose = home::close,
                         openModuleId = home.editedModuleId
@@ -272,7 +274,7 @@ open class MainActivity : ComponentActivity() {
                                     pageId = home.pageId,
                                     onPageChange = { home.pageId = it },
                                     onEdit = { edit(layout) },
-                                    onSetUp = ::startSetup,
+                                    onSetUp = { startSetup(it) },
                                     onSearch = {
                                         home.openSearch()
                                         tips.done(Gesture.Search)
@@ -281,6 +283,7 @@ open class MainActivity : ComponentActivity() {
                                     onShow = { id -> change({ it.showing(id) }) },
                                     onSettingsChange = { id, new -> change({ it.configuring(id, new) }) },
                                     onConfigure = { id -> edit(layout, moduleId = id) },
+                                    onSetupEntry = { instance, entry -> startSetup(instance, entry.draft) },
                                     onOpenSettings = ::openSettings,
                                     onMenuOpen = { tips.done(Gesture.LongPress) },
                                     button = button ?: ShortcutButton(),
@@ -368,9 +371,9 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startSetup(instance: ModuleInstance) {
+    private fun startSetup(instance: ModuleInstance, draft: ModuleSettings = ModuleSettings()) {
         saveFailures = 0
-        setup.start(instance)
+        setup.start(instance, draft)
     }
 
     /** Does nothing if the user has already left edit mode. */

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
  * @param automaticName what is used while the field is empty.
  * @param startsFocused opens the keyboard as soon as it shows.
  * @param onRename receives the text as typed, which can be blank.
+ * @param state what is in the field, for a caller that reads it at the end.
  */
 @Composable
 internal fun NameField(
@@ -48,10 +50,10 @@ internal fun NameField(
     description: String,
     startsFocused: Boolean,
     onRename: (String) -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    state: TextFieldState = rememberTextFieldState(name)
 ) {
     val scope = rememberCoroutineScope()
-    val state = rememberTextFieldState(name)
     val currentOnRename by rememberUpdatedState(onRename)
     DisposableEffect(state) {
         var saved = state.text.toString()
