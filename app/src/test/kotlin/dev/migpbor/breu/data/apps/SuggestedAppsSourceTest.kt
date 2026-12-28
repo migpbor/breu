@@ -90,7 +90,9 @@ class SuggestedAppsSourceTest {
         now += count * 24 * 60 * 60 * 1000L
     }
 
-    private fun toggleFavorite(name: Char) = withSources { it.favorites.toggle(apps.getValue(name)).join() }
+    private fun pin(name: Char) = withSources { it.favorites.pin(apps.getValue(name)).join() }
+
+    private fun unpin(name: Char) = withSources { it.favorites.unpin(apps.getValue(name)).job.join() }
 
     private fun fixture(name: String) = file.writeText(checkNotNull(javaClass.getResource("/apps/$name")).readText())
 
@@ -129,17 +131,17 @@ class SuggestedAppsSourceTest {
     @Test
     fun favoritesAreLeftOutAndComeBackWhenUnpinned() {
         open("ABCDEFG")
-        toggleFavorite('G')
-        toggleFavorite('E')
+        pin('G')
+        pin('E')
         assertEquals("FDCBA", suggested())
-        toggleFavorite('G')
+        unpin('G')
         assertEquals("GFDCB", suggested())
     }
 
     @Test
     fun whenEveryOpenedAppIsAFavoriteItSuggestsNothing() {
         open("A")
-        toggleFavorite('A')
+        pin('A')
         assertEquals("Missing", suggested())
     }
 

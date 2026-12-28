@@ -34,11 +34,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.nav.PressMenuHost
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
@@ -132,7 +134,9 @@ class AppSearchTest {
         compose.setContent {
             focus = LocalFocusManager.current
             BreuTheme(darkTheme = darkTheme) {
-                search.Screen(style, onClose = { closes++ }, onOpenSettings = { settings++ })
+                PressMenuHost(onEditPage = {}, onOpenSettings = { settings++ }) {
+                    search.Screen(style, onClose = { closes++ }, onOpenSettings = { settings++ })
+                }
             }
         }
         return search
@@ -322,6 +326,8 @@ class AppSearchTest {
         show { it.open("Mapas", "Banco") }
         waitFor("Mapas")
         compose.onNodeWithText("Mapas").performTouchInput { longClick() }
+        assertEquals(setOf("Mapas", "Banco"), shown().toSet())
+        compose.chooseInMenu("Add to favorites")
         compose.waitUntil(timeoutMillis = 5_000) { shown() == listOf("Banco") }
     }
 
@@ -604,12 +610,13 @@ class AppSearchTest {
     fun settingsLight() = captureSettings(darkTheme = false)
 
     @Test
-    fun longPressPinsAnApp() {
+    fun theMenuPinsAnApp() {
         installApps()
         show()
         field.performTextInput("mapas")
         waitFor("Mapas")
         compose.onNodeWithText("Mapas").performTouchInput { longClick(center + Offset(1f, 0f)) }
+        compose.chooseInMenu("Add to favorites")
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodesWithText("Mapas").fetchSemanticsNodes().isNotEmpty() &&
                 "com.Mapas" in File(folder.root, "favorites.json").takeIf { it.exists() }?.readText().orEmpty()

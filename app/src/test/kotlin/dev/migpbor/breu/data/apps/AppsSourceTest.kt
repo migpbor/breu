@@ -1,12 +1,15 @@
 package dev.migpbor.breu.data.apps
 
 import android.app.Application
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.os.Looper
+import android.os.Process
+import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.data.DataResult
@@ -26,6 +29,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.w3c.dom.Element
 
@@ -139,6 +143,55 @@ class AppsSourceTest {
             broken = false
             assertEquals(DataResult.Ok(listOf(clock)), source.apps.first { it != DataResult.Invalid })
         }
+    }
+
+    /** The fixed ones first, each group in the order of the app, without the ones that are turned off. */
+    @Test
+    @Config(shadows = [OpensFromLauncherApps::class])
+    fun offersTheFirstFourShortcutsOfTheApp() {
+        install(clock)
+        install(water)
+        assertEquals(AppOffers(canUninstall = true), withSource { it.offers(clock) })
+
+        addShortcut(clock, "c", "Third", rank = 1)
+        addShortcut(clock, "b", "Second", rank = 0)
+        addShortcut(clock, "off", "Off", enabled = false)
+        addShortcut(clock, "a", "First", rank = 5, fixed = true)
+        addShortcut(water, "other", "Of another app")
+        addShortcut(clock, "e", "Fifth", rank = 3)
+        addShortcut(clock, "d", "Fourth", rank = 2)
+        val expected = listOf("a" to "First", "b" to "Second", "c" to "Third", "d" to "Fourth")
+        assertEquals(expected.map { (id, label) -> AppShortcut(id, label) }, withSource { it.offers(clock).shortcuts })
+
+        // As when Breu is not the Home app.
+        launcherAppsShadow.setHasShortcutHostPermission(false)
+        assertEquals(AppOffers(canUninstall = true), withSource { it.offers(clock) })
+    }
+
+    @Test
+    fun anAppOfTheSystemOrThatIsGoneCannotBeUninstalled() {
+        installApp(clock, cameWithPhone = true)
+        install(water)
+        assertEquals(
+            listOf(false, true, false),
+            withSource { source ->
+                listOf(clock, water, App("com.gone", "com.gone.Main", "Gone")).map { source.offers(it).canUninstall }
+            }
+        )
+        val users = shadowOf(context.getSystemService(UserManager::class.java))
+        users.setUserRestriction(Process.myUserHandle(), UserManager.DISALLOW_UNINSTALL_APPS, true)
+        assertFalse(withSource { it.offers(water).canUninstall })
+    }
+
+    @Test
+    @Config(shadows = [OpensFromLauncherApps::class])
+    fun whatAndroidRefusesToOpenDoesNotCrash() = withSource { source ->
+        for (failure in listOf(ActivityNotFoundException(), SecurityException(), IllegalStateException())) {
+            launcherAppsShadow.failure = failure
+            source.openShortcut(clock, AppShortcut("a", "First"))
+            source.openInfo(clock)
+        }
+        assertEquals(emptyList<String>(), launcherAppsShadow.opened)
     }
 
     @Test

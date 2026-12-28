@@ -191,14 +191,14 @@ class ModuleSetupTest {
         edit("Leitura")
         tap("Pinned")
         compose.onNodeWithText("This module has no settings.").assertDoesNotExist()
-        tap("Pin to favorites")
+        tap("Add to favorites")
         waitForText("Now: content://one")
         pressBack()
         // Back to the settings of the same module.
         waitForText("Move to another page")
         assertEquals("content://one", instance("current_book_1").settings[SlotModule.choice])
 
-        tap("Pin to favorites")
+        tap("Add to favorites")
         choose("content://two")
         waitForText("Move to another page")
         waitUntil("The answer is saved") {

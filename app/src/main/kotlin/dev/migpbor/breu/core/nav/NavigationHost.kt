@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.MenuItem
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -115,7 +116,7 @@ fun NavigationHost(
     val swipeable = layout.navigation == NavigationStyle.Pages
 
     BreuScreen(modifier.fillMaxSize()) {
-        PressMenuHost(onOpenSettings, onMenuOpen) { menus ->
+        PressMenuHost(onEdit, onOpenSettings, onMenuOpen) { menus ->
             val editItem = remember { MenuItem(R.string.edit_page) { currentOnEdit() } }
             val pageMenu = remember(menus) { menus.menu { listOf(editItem) } }
             val menuOf = remember(menus, registry) {

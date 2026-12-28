@@ -61,14 +61,14 @@
     <string name="no_apps">No apps to show.</string>
     <string name="apps_unreadable">The apps could not be read.</string>
     <string name="favorites">Favorites</string>
-    <string name="no_favorites">Touch and hold an app to pin it here.</string>
+    <string name="no_favorites">Touch and hold an app and choose “Add to favorites”.</string>
     <plurals name="favorite_apps">
         <item quantity="one">%1$d app</item>
         <item quantity="other">%1$d apps</item>
     </plurals>
     <string name="favorites_unreadable">The favorites could not be read.</string>
     <string name="organize_favorites">Organize favorites</string>
-    <string name="organize_favorites_hint">Tap a folder to change it. Touch and hold any app in a list to pin it.</string>
+    <string name="organize_favorites_hint">Tap a folder to change it. To add an app, touch and hold it in any list.</string>
     <string name="folder">Folder</string>
     <string name="folder_name">Folder name</string>
     <string name="new_folder">New folder</string>
@@ -86,8 +86,13 @@
     <string name="delete_folder">Delete folder</string>
     <string name="delete_folder_question">Delete %1$s?</string>
     <string name="delete_folder_note">Its apps stay in your favorites.</string>
-    <string name="pin_app">Pin to favorites</string>
-    <string name="unpin_app">Unpin from favorites</string>
+    <string name="pin_app">Add to favorites</string>
+    <string name="unpin_app">Remove from favorites</string>
+    <string name="unpinned">Removed from favorites</string>
+    <string name="undo">Undo</string>
+    <string name="add_to_folder">Add to folder</string>
+    <string name="app_info">App info</string>
+    <string name="uninstall_app">Uninstall</string>
     <string name="pinned">Pinned</string>
     <string name="app_list_description">Every app on the phone, in alphabetical order.</string>
     <string name="favorites_description">The apps you pinned, one tap away.</string>
@@ -288,7 +293,7 @@
     <string name="gesture_tips_description">Shows each gesture of Breu once.</string>
     <string name="tip_search">Swipe up to search your apps.</string>
     <string name="tip_index">Slide over the letters to reach any app.</string>
-    <string name="tip_long_press">Touch and hold the page to edit it.</string>
+    <string name="tip_long_press">Touch and hold an app or the page for its menu.</string>
     <string name="dismiss_tip">Dismiss this tip</string>
     <string name="layout">Layout</string>
     <string name="restore_layout">Restore default layout</string>

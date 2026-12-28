@@ -22,12 +22,26 @@ private const val ICON_ID = 1
 /**
  * Makes Robolectric list [app], with Android's default icon when [icon] is null. Nobody is told, so use it only before
  * anyone reads the list, and [installNewApp] after.
+ *
+ * @param cameWithPhone whether it is part of the system, so nobody can uninstall it.
  */
-fun installApp(app: App, icon: Drawable? = null) {
+fun installApp(app: App, icon: Drawable? = null, cameWithPhone: Boolean = false) {
     val context = ApplicationProvider.getApplicationContext<Application>()
     icon?.let { shadowOf(context.packageManager).addDrawableResolution(app.packageName, ICON_ID, it) }
     shadowOf(context.getSystemService(LauncherApps::class.java))
-        .addActivity(Process.myUserHandle(), app.toLauncherActivityInfo(if (icon == null) 0 else ICON_ID))
+        .addActivity(
+            Process.myUserHandle(),
+            app.toLauncherActivityInfo(
+                if (icon ==
+                    null
+                ) {
+                    0
+                } else {
+                    ICON_ID
+                },
+                cameWithPhone
+            )
+        )
 }
 
 /** Lists [app] and tells who listens, as Android does when the user installs it. */
@@ -90,7 +104,7 @@ private operator fun <A> Pair<A, *>.component1(): A = first
 private operator fun <B> Pair<*, B>.component2(): B = second
 
 /** Android has no public way to create one. */
-private fun App.toLauncherActivityInfo(iconId: Int): LauncherActivityInfo {
+private fun App.toLauncherActivityInfo(iconId: Int, cameWithPhone: Boolean): LauncherActivityInfo {
     val app = this
     val activity = ActivityInfo().apply {
         packageName = app.packageName
@@ -100,6 +114,7 @@ private fun App.toLauncherActivityInfo(iconId: Int): LauncherActivityInfo {
         applicationInfo = ApplicationInfo().apply {
             packageName = app.packageName
             sourceDir = app.apkPath
+            if (cameWithPhone) flags = ApplicationInfo.FLAG_SYSTEM
         }
     }
     val internalClass = Class.forName("android.content.pm.LauncherActivityInfoInternal")

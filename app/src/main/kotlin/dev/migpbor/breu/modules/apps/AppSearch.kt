@@ -152,7 +152,7 @@ class AppSearch(
                             icons = icons,
                             style = style,
                             pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
-                            onOpen = apps::open,
+                            source = apps,
                             favorites = favorites,
                             // Leaves room for the rows below, which stay on screen under a long list.
                             modifier = Modifier.weight(1f, fill = false),

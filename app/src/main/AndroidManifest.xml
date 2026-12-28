@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Lets the menu of an app ask Android to uninstall it. Android always asks the user first. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- Lets the app list see the apps that have a launcher icon. -->
     <queries>
         <intent>

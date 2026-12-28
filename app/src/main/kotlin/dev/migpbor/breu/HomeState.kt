@@ -60,8 +60,12 @@ class HomeState {
     var editedModuleId by mutableStateOf<String?>(null)
         private set
 
-    /** Keeps the page by its id, so that it stays open when the user puts another one first. */
+    /**
+     * Also ends the search and the alphabet index, so that leaving edit mode goes back to the page. Keeps the page by its
+     * id, so that it stays open when the user puts another one first.
+     */
     fun edit(pageId: String?, moduleId: String? = null) {
+        close()
         this.pageId = pageId
         editedModuleId = moduleId
         editing = true

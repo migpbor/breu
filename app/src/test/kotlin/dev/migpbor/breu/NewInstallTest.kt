@@ -217,7 +217,7 @@ class NewInstallTest {
     private companion object {
         const val SEARCH_TIP = "Swipe up to search your apps."
         const val INDEX_TIP = "Slide over the letters to reach any app."
-        const val PRESS_TIP = "Touch and hold the page to edit it."
+        const val PRESS_TIP = "Touch and hold an app or the page for its menu."
         const val RESTORE = "Restore default layout"
         const val UNDO = "Bring back previous layout"
     }
