@@ -40,7 +40,12 @@ else
   gh issue view "$issue" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$work/issue.md"
 fi
 gh pr view "$pr" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$work/pr.md"
-gh pr diff "$pr" > "$work/pr.diff"
+# GitHub refuses diffs with more than 300 files, so build those locally.
+if ! gh pr diff "$pr" > "$work/pr.diff" 2> /dev/null; then
+  base="$(gh pr view "$pr" --json baseRefName --jq .baseRefName)"
+  git fetch -q origin "+refs/heads/$base:refs/review/base-$pr" "+refs/pull/$pr/head:refs/review/pr-$pr"
+  git diff "refs/review/base-$pr...refs/review/pr-$pr" > "$work/pr.diff"
+fi
 
 prompt="You are reviewing PR #$pr for $subject.
 Read AGENTS.md, $work/issue.md, $work/pr.md and $work/pr.diff in full.
