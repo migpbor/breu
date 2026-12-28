@@ -106,7 +106,7 @@ class SlotsTest {
             content()
         }
 
-        override fun open(modules: List<ArrangedModule>) = emptySet<String>()
+        override fun open(modules: List<ArrangedModule>, opened: String?) = emptySet<String>()
     }
 
     private object Sample : BreuModule {
@@ -356,10 +356,11 @@ class SlotsTest {
     }
 
     /** @param name of the slot and its variant. */
-    private fun capture(name: String, content: @Composable ColumnScope.() -> Unit) = { theme: String ->
-        show(darkTheme = theme == "dark", registry = BuiltInSlots, content = content)
-        compose.captureScreen("slot_${name}_$theme")
-    }
+    private fun capture(name: String, drawn: Theme = DefaultTheme, content: @Composable ColumnScope.() -> Unit) =
+        { theme: String ->
+            show(darkTheme = theme == "dark", theme = drawn, registry = BuiltInSlots, content = content)
+            compose.captureScreen("slot_${name}_$theme")
+        }
 
     @Composable
     private fun Labeled(label: String, content: @Composable () -> Unit) = Row(
@@ -414,14 +415,10 @@ class SlotsTest {
         Text("A page", style = BreuTheme.typography.body)
     }
 
-    /** Every module in full, whatever each one says about being open. */
-    private val pageArrangement = capture("page_arrangement_all_open") {
-        val modules = listOf(
-            ArrangedModule("Can close", neverCloses = false, asksToStartOpen = false),
-            ArrangedModule("Asks to start open", neverCloses = false, asksToStartOpen = true),
-            ArrangedModule("Never closes", neverCloses = true, asksToStartOpen = false)
-        )
-        val open = openModules(modules)
+    /** The same modules, as [openModules] says for the current theme. */
+    @Composable
+    private fun Arranged(modules: List<ArrangedModule>, opened: String? = null) {
+        val open = openModules(modules, opened)
         modules.forEach { module ->
             if (module.id in open) {
                 Text("${module.id}: full content", style = BreuTheme.typography.articleTitle)
@@ -429,6 +426,41 @@ class SlotsTest {
                 BreuClosedLine(module.id, summary = "closed")
             }
         }
+    }
+
+    private val arranged = listOf(
+        ArrangedModule("Can close", neverCloses = false, asksToStartOpen = false),
+        ArrangedModule("Asks to start open", neverCloses = false, asksToStartOpen = true),
+        ArrangedModule("Never closes", neverCloses = true, asksToStartOpen = false)
+    )
+
+    /** Every module in full, whatever each one says about being open. */
+    private val pageArrangement = capture("page_arrangement_all_open") { Arranged(arranged) }
+
+    private val oneOpen = DefaultTheme.copy(slots = DefaultTheme.slots.copy(pageArrangement = OneOpen.id))
+
+    /** A page as it starts, and the same one after the user opened the first module. */
+    private val oneOpenArrangement = capture("page_arrangement_one_open", oneOpen) {
+        Arranged(arranged)
+        BreuDivider()
+        Arranged(arranged, opened = "Can close")
+    }
+
+    @Test
+    fun oneOpenChoosesOneModuleThatCanClose() {
+        fun module(id: String, neverCloses: Boolean = false, asks: Boolean = false) =
+            ArrangedModule(id, neverCloses, asks)
+        val plain = listOf(module("list", neverCloses = true), module("a"), module("b"))
+        val asking = plain + module("c", asks = true) + module("d", asks = true)
+        assertEquals(setOf("a"), OneOpen.open(plain, opened = null))
+        assertEquals(setOf("c"), OneOpen.open(asking, opened = null))
+        assertEquals(setOf("b"), OneOpen.open(asking, opened = "b"))
+        // One that never closes is not the open one, and one that is gone counts as none.
+        assertEquals(setOf("c"), OneOpen.open(asking, opened = "list"))
+        assertEquals(setOf("c"), OneOpen.open(asking, opened = "gone"))
+        assertEquals(setOf("a"), OneOpen.open(plain + module("e", neverCloses = true, asks = true), opened = null))
+        assertEquals(emptySet<String>(), OneOpen.open(plain.take(1), opened = null))
+        assertEquals(emptySet<String>(), OneOpen.open(emptyList(), opened = null))
     }
 
     private val closedLine = capture("closed_line") {
@@ -441,6 +473,10 @@ class SlotsTest {
     @Test fun pageArrangementDark() = pageArrangement("dark")
 
     @Test fun pageArrangementLight() = pageArrangement("light")
+
+    @Test fun oneOpenArrangementDark() = oneOpenArrangement("dark")
+
+    @Test fun oneOpenArrangementLight() = oneOpenArrangement("light")
 
     @Test fun closedLineDark() = closedLine("dark")
 

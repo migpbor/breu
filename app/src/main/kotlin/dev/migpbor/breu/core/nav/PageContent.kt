@@ -1,5 +1,6 @@
 package dev.migpbor.breu.core.nav
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -50,8 +52,10 @@ import dev.migpbor.breu.core.module.rows
 import dev.migpbor.breu.ui.theme.ArrangedModule
 import dev.migpbor.breu.ui.theme.BreuClosedLine
 import dev.migpbor.breu.ui.theme.BreuModuleFrame
+import dev.migpbor.breu.ui.theme.BreuOpenState
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.closesModules
 import dev.migpbor.breu.ui.theme.openModules
 import dev.migpbor.breu.ui.theme.textScale
 import kotlin.math.roundToInt
@@ -62,6 +66,8 @@ import kotlin.math.roundToInt
  * @param spaceBelow how much of the window, without the system bars, is below this in pixels. The keyboard covers that
  * first.
  * @param menuOf the menu of a long press on a module.
+ * @param opened the id of the place that the user opened, or null while the page is as it starts.
+ * @param onOpen the user opens the place with this id, which closes the other one when the theme shows only one.
  */
 @Composable
 internal fun PageContent(
@@ -71,7 +77,9 @@ internal fun PageContent(
     stacks: Stacks,
     onSetUp: (ModuleInstance) -> Unit,
     menuOf: (ModuleInstance) -> PressMenu,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    opened: String? = null,
+    onOpen: (placeId: String) -> Unit = {}
 ) {
     if (cells.isEmpty()) {
         Box(modifier = modifier.padding(BreuTheme.spacing.large), contentAlignment = Alignment.Center) {
@@ -92,9 +100,14 @@ internal fun PageContent(
         cells.map {
             val (instance, module) = stacks.shownIn(it)
             ArrangedModule(instance.id, module.neverCloses, module.asksToStartOpen)
-        }
+        },
+        opened = cells.find { it.id == opened }?.let { stacks.shownIn(it).instance.id }
     )
     val isOpen = { cell: GridCell -> stacks.shownIn(cell).instance.id in open }
+    // Read before a stack changes its module, so that the page stays as it is, whatever the next one asks for.
+    val openPlace = cells.find { isOpen(it) && !stacks.shownIn(it).module.neverCloses }?.id
+    // With every module open there is nothing to say about it.
+    val tellsState = closesModules
     val lines = cells.lines().map { line ->
         GridLine(
             rowsOf = line.map { it.id to it.size.rows },
@@ -131,15 +144,31 @@ internal fun PageContent(
                                 // Always the same one, because a new one would draw the whole module again.
                                 LocalPressMenu provides remember(menuOf, instance.id) { menuOf(instance) }
                             ) {
-                                if (instance.id in open) {
-                                    module.Content(instance.settings, Modifier.fillMaxWidth())
-                                } else {
-                                    Closed(module, instance.settings)
+                                val full = @Composable { module.Content(instance.settings, Modifier.fillMaxWidth()) }
+                                when {
+                                    instance.id !in open ->
+                                        Closed(module, instance.settings, onOpen = { onOpen(cell.id) })
+
+                                    // The marks of a stack say it.
+                                    tellsState && !cell.isStack -> WithOpenState(stringResource(module.name), full)
+
+                                    else -> full()
                                 }
                             }
                         }
                         BreuModuleFrame {
-                            if (cell.isStack) Stack(cell, stacks, isOpen(cell), content) else content(cell.shown)
+                            if (cell.isStack) {
+                                Stack(
+                                    cell = cell,
+                                    stacks = stacks,
+                                    open = isOpen(cell),
+                                    state = if (tellsState) stateOf(isOpen(cell)) else null,
+                                    onStep = { openPlace?.let(onOpen) },
+                                    content = content
+                                )
+                            } else {
+                                content(cell.shown)
+                            }
                         }
                     }
                 }
@@ -159,12 +188,42 @@ internal fun PageContent(
     }
 }
 
-/** Only the summary of [module] runs, and nothing is drawn for one that hides itself. */
+/** Only the summary of [module] runs, and nothing is drawn for one that hides itself. A tap on the line opens it. */
 @Composable
-private fun Closed(module: BreuModule, settings: ModuleSettings) = when (val summary = module.summary(settings)) {
-    ModuleSummary.Hidden -> Unit
-    ModuleSummary.NameOnly -> BreuClosedLine(stringResource(module.name), summary = null)
-    is ModuleSummary.Line -> BreuClosedLine(stringResource(module.name), summary.text)
+private fun Closed(module: BreuModule, settings: ModuleSettings, onOpen: () -> Unit) {
+    val summary = module.summary(settings)
+    if (summary == ModuleSummary.Hidden) return
+    BreuClosedLine(
+        name = stringResource(module.name),
+        summary = (summary as? ModuleSummary.Line)?.text,
+        modifier = Modifier.combinedClickable(
+            onClickLabel = stringResource(R.string.open_module),
+            role = Role.Button,
+            onLongClickLabel = stringResource(R.string.open_menu),
+            // The line must not take the long press of the page.
+            onLongClick = LocalPressMenu.current::open,
+            onClick = onOpen
+        )
+    )
+}
+
+@Composable
+private fun stateOf(open: Boolean) = stringResource(if (open) R.string.module_open else R.string.module_closed)
+
+/** The [content] of an open module, as if it were alone, and its state for screen readers unless it hides itself. */
+@Composable
+private fun WithOpenState(name: String, content: @Composable () -> Unit) = Layout(
+    content = {
+        Box { content() }
+        BreuOpenState(name)
+    }
+) { (module, state), constraints ->
+    val placed = module.measure(constraints)
+    val told = state.measure(Constraints.fixedWidth(placed.width))
+    layout(placed.width, placed.height) {
+        placed.place(0, 0)
+        if (placed.height > 0) told.place(0, 0)
+    }
 }
 
 /**

@@ -148,6 +148,10 @@
     <string name="launcher_settings">Configurações do Breu</string>
     <string name="settings_of_module">Configurações deste módulo</string>
     <string name="menu">Menu</string>
+    <!-- What screen readers say about a module on a page that shows only one in full. -->
+    <string name="module_open">Aberto</string>
+    <string name="module_closed">Fechado</string>
+    <string name="open_module">Abrir módulo</string>
     <string name="open_menu">Abrir menu</string>
     <string name="pages">Páginas</string>
     <string name="new_page">Nova página</string>

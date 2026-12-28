@@ -7,6 +7,7 @@ import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.LayoutStore
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.appModules
+import dev.migpbor.breu.core.nav.OpenModules
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
@@ -77,6 +78,9 @@ open class BreuApplication : Application() {
     val appSearch by lazy {
         AppSearch(appsSource, appIconSource, favoritesSource, suggestedAppsSource, webSearchSource)
     }
+
+    /** Lives here so that turning the phone keeps the same module open, and the end of the process does not. */
+    val openModules = OpenModules()
 
     val alphabetIndex by lazy { AlphabetIndex(appsSource, appIconSource, favoritesSource) }
 

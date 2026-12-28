@@ -71,11 +71,18 @@ interface PageBackgroundVariant : SlotVariant {
 data class ArrangedModule(val id: String, val neverCloses: Boolean, val asksToStartOpen: Boolean)
 
 interface PageArrangementVariant : SlotVariant {
+    /** Whether it closes any module. Only then do screen readers say which ones are open. */
+    val closesModules: Boolean
+        get() = true
+
     /**
-     * The ids of the open modules among [modules], which are all the ones of a page, from top to bottom. One that never
+     * The ids of the open modules among [modules], which are all the ones on screen, from top to bottom. One that never
      * closes is open whatever this gives.
+     *
+     * @param opened the module that the user opened, or null while the page is as it starts. It may be one that never
+     * closes, or no longer be here.
      */
-    fun open(modules: List<ArrangedModule>): Set<String>
+    fun open(modules: List<ArrangedModule>, opened: String?): Set<String>
 }
 
 /** The variant of each slot that a theme draws with. */
@@ -126,5 +133,5 @@ val BuiltInSlots =
         pageIndicator = listOf(DotsPageIndicator),
         moduleFrame = listOf(NoModuleFrame),
         pageBackground = listOf(PlainPageBackground),
-        pageArrangement = listOf(AllOpen)
+        pageArrangement = listOf(AllOpen, OneOpen)
     )

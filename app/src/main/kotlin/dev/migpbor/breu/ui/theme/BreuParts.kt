@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -11,9 +12,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -26,6 +29,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
+import dev.migpbor.breu.R
 
 /**
  * How much of a book was read. It is full when the book counts as finished, by the same rule as [bookProgressText].
@@ -117,29 +121,63 @@ fun BreuPageBackground(modifier: Modifier = Modifier, content: @Composable () ->
         BreuTheme.slots.pageBackground.Background(content)
     }
 
-/** The ids of the [modules] of a page that show their full content. The others show a [BreuClosedLine]. */
+/** Whether the theme closes any module of a page. */
+val closesModules: Boolean
+    @Composable @ReadOnlyComposable
+    get() = BreuTheme.slots.pageArrangement.closesModules
+
+/**
+ * The ids of the [modules] of a page that show their full content. The others show a [BreuClosedLine].
+ *
+ * @param opened the module that the user opened, or null while the page is as it starts.
+ */
 @Composable
-fun openModules(modules: List<ArrangedModule>): Set<String> {
+fun openModules(modules: List<ArrangedModule>, opened: String? = null): Set<String> {
     val arrangement = BreuTheme.slots.pageArrangement
-    return remember(arrangement, modules) {
-        arrangement.open(modules) + modules.filter { it.neverCloses }.map { it.id }
+    return remember(arrangement, modules, opened) {
+        arrangement.open(modules, opened) + modules.filter { it.neverCloses }.map { it.id }
     }
 }
 
 /**
- * A closed module, always in one line. Its top stays empty, as in every module, for the marks of a stack. Screen readers
- * read it as one, with the whole [summary] also when it is cut.
+ * Tells screen readers that the module [name] is open, before its content. It draws nothing, and goes in the space that
+ * every module leaves empty at its top. Only for a theme that [closesModules].
  */
 @Composable
-fun BreuClosedLine(name: String, summary: String?, modifier: Modifier = Modifier) = Box(
-    modifier =
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-            .padding(vertical = BreuTheme.spacing.small)
-            .semantics(mergeDescendants = true) {},
-    contentAlignment = Alignment.CenterStart
-) {
+fun BreuOpenState(name: String, modifier: Modifier = Modifier) {
+    val open = stringResource(R.string.module_open)
+    Box(
+        modifier.fillMaxWidth().height(BreuTheme.spacing.small).semantics {
+            contentDescription = name
+            stateDescription = open
+        }
+    )
+}
+
+/**
+ * A closed module, always in one line. Its top stays empty, as in every module, for the marks of a stack. Screen readers
+ * read it as one, with the whole [summary] also when it is cut, and say that it is closed.
+ *
+ * @param modifier also has what a tap on the line does.
+ */
+@Composable
+fun BreuClosedLine(name: String, summary: String?, modifier: Modifier = Modifier) {
+    val closed = stringResource(R.string.module_closed)
+    Box(
+        modifier =
+            modifier
+                .semantics(mergeDescendants = true) { stateDescription = closed }
+                .fillMaxWidth()
+                .heightIn(min = LocalMinimumInteractiveComponentSize.current)
+                .padding(vertical = BreuTheme.spacing.small),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        ClosedText(name, summary)
+    }
+}
+
+@Composable
+private fun ClosedText(name: String, summary: String?) =
     Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
         Text(
             text = name,
@@ -159,4 +197,3 @@ fun BreuClosedLine(name: String, summary: String?, modifier: Modifier = Modifier
             )
         }
     }
-}
