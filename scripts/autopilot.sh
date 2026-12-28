@@ -296,6 +296,7 @@ for n in "$@"; do
   merge_pr "$n" "$pr" "$sha" "Closes #$n"
 done
 
-wait_for_main
+# The relay sets this to start the next issue meanwhile: main is checked again before every merge.
+[ -n "${AUTOPILOT_SKIP_LAST_WAIT:-}" ] || wait_for_main
 say "Done. Report: $report"
 cat "$report"
