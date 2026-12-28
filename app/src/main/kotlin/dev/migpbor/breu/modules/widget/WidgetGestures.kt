@@ -44,6 +44,16 @@ internal class WidgetFrame(context: Context, val widget: View) : FrameLayout(con
             if (isAttachedToWindow) widget.dispatchWindowVisibilityChanged(if (value) windowVisibility else GONE)
         }
 
+    /** The page stays in the window, which is seen again when the user comes back to Breu on another page. */
+    override fun dispatchWindowVisibilityChanged(visibility: Int) =
+        super.dispatchWindowVisibilityChanged(if (isOnScreen) visibility else GONE)
+
+    /** Android tells the widget about the window right after this and without asking the frame, so it is corrected then. */
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        post { if (!isOnScreen && isAttachedToWindow) widget.dispatchWindowVisibilityChanged(GONE) }
+    }
+
     /** The widget asks for the whole gesture here. Only [keepGesture] may, or a sideways swipe would not reach the page. */
     override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) = Unit
 

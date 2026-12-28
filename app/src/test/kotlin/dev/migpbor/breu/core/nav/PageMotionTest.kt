@@ -66,6 +66,9 @@ class PageMotionTest {
     /** What every read waits for. */
     private var answer = CompletableDeferred(Unit)
 
+    /** What the reads of one module wait for instead. */
+    private val ownAnswers = mutableMapOf<String, CompletableDeferred<Unit>>()
+
     private inner class ReadingModule(override val id: String) : BreuModule {
         override val name = R.string.clock
         override val description = R.string.clock
@@ -77,7 +80,7 @@ class PageMotionTest {
                 reads += id
                 reading += id
                 try {
-                    answer.await()
+                    (ownAnswers[id] ?: answer).await()
                     emit("Text of $id")
                     awaitCancellation()
                 } finally {
@@ -302,15 +305,19 @@ class PageMotionTest {
 
     @Test
     fun aModuleKeepsItsPlaceWhileItIsReadForTheFirstTime() {
-        val slow = Page("page", modules = listOf("one", "below").map { ModuleInstance(it, it, size = ModuleSize(2)) })
-        val places = mutableListOf<Float>()
-        answer = CompletableDeferred()
-        show(Layout(pages = listOf(slow)))
-        compose.onNodeWithText("Text of below").assertDoesNotExist()
-        compose.runOnIdle { answer.complete(Unit) }
-        places += compose.onNodeWithText("Text of below").getUnclippedBoundsInRoot().top.value
+        val page = Page("page", modules = listOf("one", "below").map { ModuleInstance(it, it, size = ModuleSize(2)) })
+        val slow = CompletableDeferred<Unit>()
+        ownAnswers["one"] = slow
+        show(Layout(pages = listOf(page)))
+        fun top() = compose.onNodeWithText("Text of below").getUnclippedBoundsInRoot().top.value
+        compose.onNodeWithText("Text of one").assertDoesNotExist()
+        val whileLoading = top()
         // Two rows of ten in 780 dp, with a gap of 16 dp after each.
-        assertEquals((780 + 16) / 10f * 2, places.single(), 1f)
+        assertEquals((780 + 16) / 10f * 2, whileLoading, 1f)
+
+        compose.runOnIdle { slow.complete(Unit) }
+        compose.onNodeWithText("Text of one").assertIsDisplayed()
+        assertEquals(whileLoading, top(), 0f)
     }
 
     @Test

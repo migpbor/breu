@@ -3,7 +3,9 @@ package dev.migpbor.breu.core.nav
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import dev.migpbor.breu.core.module.PlacedModule
 
@@ -28,7 +30,8 @@ sealed class LauncherScreen(val kind: ScreenKind) {
 
 /**
  * Draws [current]. The pages stay ready below the search and the settings, so that they are back at once. Edit mode and
- * a setup may show the same widgets, and a widget has only one view, so the pages leave as soon as those are drawn.
+ * a setup may show the same widgets, and a widget has only one view, so the pages leave as soon as those are drawn, and
+ * come back only when the user goes back to them.
  *
  * With motion, every screen but the pages fades in over the one before, except a search that [pull] brings.
  */
@@ -47,7 +50,10 @@ fun LauncherScreens(
     val pages = current as? LauncherScreen.Pages
         ?: below as? LauncherScreen.Pages
         ?: LauncherScreen.Pages(indexOpen = false)
-    val keepsPages = below != null || (current !is LauncherScreen.Edit && current !is LauncherScreen.Setup)
+    val hadPages = remember { booleanArrayOf(false) }
+    val keepsPages = current is LauncherScreen.Pages || below is LauncherScreen.Pages ||
+        (hadPages[0] && !current.replacesPages && below?.replacesPages != true)
+    SideEffect { hadPages[0] = keepsPages }
     val screens = listOfNotNull(
         pages.takeIf { keepsPages },
         below.takeUnless { it is LauncherScreen.Pages },
@@ -70,6 +76,10 @@ fun LauncherScreens(
         }
     }
 }
+
+/** Whether it may show the same widgets as the pages. */
+private val LauncherScreen.replacesPages
+    get() = this is LauncherScreen.Edit || this is LauncherScreen.Setup
 
 /** Equal for every change that stays on the same screen. */
 private class ByKind(val screen: LauncherScreen) {

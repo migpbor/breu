@@ -3,6 +3,7 @@ package dev.migpbor.breu.core.nav
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -23,9 +24,18 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
@@ -45,6 +55,9 @@ class LauncherScreensTest {
 
     private var current by mutableStateOf<LauncherScreen>(LauncherScreen.Pages(indexOpen = false))
     private val lifecycles = mutableMapOf<String, Lifecycle>()
+
+    /** Every screen that was put together, in order, also when it left again at once. */
+    private val mounted = mutableListOf<String>()
     private var search: LayoutCoordinates? = null
     private val searchTop
         get() = compose.runOnUiThread { checkNotNull(search).positionInRoot().y }
@@ -59,6 +72,7 @@ class LauncherScreensTest {
                         val name = nameOf(screen)
                         DisposableEffect(Unit) {
                             lifecycles[name] = lifecycle
+                            mounted += name
                             onDispose { lifecycles -= name }
                         }
                         if (screen is LauncherScreen.Pages) {
@@ -82,6 +96,22 @@ class LauncherScreensTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    /** What the setup is for. */
+    private object SlotModule : BreuModule {
+        override val id = "slot"
+        override val name = R.string.widget
+        override val description = R.string.widget
+        override val settings = emptyList<Setting<*>>()
+        override val sizes = ModuleSizes(ModuleSize(2), default = ModuleSize(2))
+        override val permissions = emptySet<String>()
+
+        @Composable
+        override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
+
+        @Composable
+        override fun Content(settings: ModuleSettings, modifier: Modifier) = Unit
     }
 
     private fun nameOf(screen: LauncherScreen) = screen.kind.name
@@ -185,6 +215,41 @@ class LauncherScreensTest {
         repeat(5) { compose.mainClock.advanceTimeByFrame() }
         assertFalse("The page is back at once", isThere("Edit"))
         assertTrue(works("Pages"))
+    }
+
+    /** A widget has only one view, which edit mode and a setup may be showing. */
+    @Test
+    fun thePagesStayAwayUntilTheUserIsBackFromEditMode() {
+        show(Motion.Subtle)
+        goTo(LauncherScreen.Edit)
+        compose.waitForIdle()
+        mounted.clear()
+        val setup = LauncherScreen.Setup(PlacedModule(ModuleInstance("a", "slot"), SlotModule))
+        for (screen in listOf(setup, LauncherScreen.Edit, LauncherScreen.Settings)) {
+            goTo(screen)
+            compose.waitForIdle()
+        }
+        assertEquals(listOf("Setup", "Edit", "Settings"), mounted)
+        goTo(LauncherScreen.Pages(indexOpen = false))
+        compose.waitForIdle()
+        assertTrue(works("Pages"))
+    }
+
+    /** The views of the pages are no longer the last ones of their widgets once edit mode was there. */
+    @Test
+    fun thePagesLeaveWhenEditModeIsLeftBeforeItsFadeEnds() {
+        show(Motion.Subtle)
+        compose.mainClock.autoAdvance = false
+        goTo(LauncherScreen.Edit)
+        compose.mainClock.advanceTimeBy(48)
+        assertTrue(isThere("Pages") && isThere("Edit"))
+        goTo(LauncherScreen.Settings)
+        compose.mainClock.advanceTimeBy(48)
+        assertTrue(isThere("Settings"))
+        assertFalse(isThere("Pages"))
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertFalse(isThere("Pages"))
     }
 
     @Test
