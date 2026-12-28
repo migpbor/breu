@@ -54,8 +54,25 @@ private val Fresta =
             )
     )
 
+/** Made of dots, with the grays, the spacing and the type of Fresta. */
+internal val Reticula =
+    Fresta.copy(
+        id = "reticula",
+        corners = Corners(buttons = Corner.Full, other = Corner.Radius(12.dp)),
+        slots =
+            SlotIds(
+                progress = DotsProgress.id,
+                checkbox = DotCheckbox.id,
+                divider = DotsDivider.id,
+                pageIndicator = DotsPageIndicator.id,
+                moduleFrame = DotsModuleFrame.id,
+                pageBackground = PlainPageBackground.id,
+                pageArrangement = AllOpen.id
+            )
+    )
+
 /** An id is saved with the layout, so it must never change. */
-internal val BuiltInThemes = listOf(Fresta)
+internal val BuiltInThemes = listOf(Fresta, Reticula)
 
 /** Also takes the place of any theme that cannot be shown. */
 val DefaultTheme = Fresta

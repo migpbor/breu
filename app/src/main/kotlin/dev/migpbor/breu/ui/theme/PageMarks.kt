@@ -48,6 +48,10 @@ class PageMarks internal constructor() {
     internal val content: Rect?
         get() = contentInRoot?.translate(-origin)
 
+    /** Where the modules begin, in the same pixels as [Place.inRoot]. Null until the page is placed. */
+    internal val contentTopInRoot: Float?
+        get() = contentInRoot?.top
+
     /** Of every book that has its progress on the page. */
     internal val progress: List<PlacedProgress>
         get() = books.mapNotNull { (place, fraction) -> place.onPage()?.let { PlacedProgress(it, fraction) } }

@@ -32,9 +32,9 @@ class RecordedProgress : ProgressVariant {
 }
 
 /** What a screen reader says for a book, which is one item for it. */
-internal fun SemanticsNodeInteraction.assertSaysOnlyRead(title: String, author: String) {
+internal fun SemanticsNodeInteraction.assertSaysOnlyRead(title: String, author: String, progress: String = "Read") {
     val spoken = fetchSemanticsNode().config
-    assertEquals(listOf(title, author, "Read"), spoken.getOrNull(SemanticsProperties.Text)?.map { it.text })
+    assertEquals(listOf(title, author, progress), spoken.getOrNull(SemanticsProperties.Text)?.map { it.text })
     // Android would say a percentage for the range of a progress bar.
     val others = listOf(
         SemanticsProperties.StateDescription,

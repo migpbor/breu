@@ -43,9 +43,10 @@ internal fun BreuTypography.samples() = listOf(
  * Every text style, first in the dark theme and then in the light one.
  *
  * @param onOpenOneAtATime opens the launcher with one open module at a time.
+ * @param onOpenReticula opens the launcher in that theme.
  */
 @Composable
-fun ThemePreviewScreen(onOpenOneAtATime: () -> Unit) {
+fun ThemePreviewScreen(onOpenOneAtATime: () -> Unit, onOpenReticula: () -> Unit) {
     BreuTheme(darkTheme = true) {
         Column(
             modifier =
@@ -55,22 +56,26 @@ fun ThemePreviewScreen(onOpenOneAtATime: () -> Unit) {
                     .safeDrawingPadding()
                     .verticalScroll(rememberScrollState())
         ) {
-            Text(
-                text = stringResource(R.string.preview_one_open),
-                style = BreuTheme.typography.body,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = onOpenOneAtATime)
-                        .minimumInteractiveComponentSize()
-                        .padding(horizontal = BreuTheme.spacing.large)
-            )
+            OpenLauncher(R.string.preview_one_open, onOpenOneAtATime)
+            OpenLauncher(R.string.preview_reticula, onOpenReticula)
             TextStyles(R.string.preview_dark_theme)
             BreuTheme(darkTheme = false) { TextStyles(R.string.preview_light_theme) }
         }
     }
 }
+
+@Composable
+private fun OpenLauncher(@StringRes text: Int, onOpen: () -> Unit) = Text(
+    text = stringResource(text),
+    style = BreuTheme.typography.body,
+    color = MaterialTheme.colorScheme.onBackground,
+    modifier =
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onOpen)
+            .minimumInteractiveComponentSize()
+            .padding(horizontal = BreuTheme.spacing.large)
+)
 
 @Composable
 internal fun TextStyles(@StringRes title: Int) {

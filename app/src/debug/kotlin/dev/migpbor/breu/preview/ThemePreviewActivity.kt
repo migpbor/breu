@@ -15,7 +15,10 @@ class ThemePreviewActivity : ComponentActivity() {
         val darkBars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = darkBars, navigationBarStyle = darkBars)
         setContent {
-            ThemePreviewScreen(onOpenOneAtATime = { startActivity(Intent(this, OneOpenActivity::class.java)) })
+            ThemePreviewScreen(
+                onOpenOneAtATime = { startActivity(Intent(this, OneOpenActivity::class.java)) },
+                onOpenReticula = { startActivity(Intent(this, ReticulaActivity::class.java)) }
+            )
         }
     }
 }

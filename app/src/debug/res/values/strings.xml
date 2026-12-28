@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="preview_one_open">Launcher with one open module at a time</string>
+    <string name="preview_reticula">Launcher in Reticula</string>
     <string name="preview_dark_theme">Dark theme</string>
     <string name="preview_light_theme">Light theme</string>
     <string name="preview_clock">Clock</string>

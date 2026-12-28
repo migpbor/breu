@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -93,39 +92,6 @@ internal object LineDivider : DividerVariant {
         thickness = BreuTheme.spacing.line,
         color = MaterialTheme.colorScheme.outline
     )
-}
-
-/** Round dots, with the current one bright. For Reticula; no built-in theme uses it yet. */
-internal object DotsPageIndicator : PageIndicatorVariant {
-    override val id = "dots"
-
-    @Composable
-    override fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier) {
-        // The gaps are as wide as the dots.
-        val dot = when (size) {
-            PageIndicatorSize.Page -> BreuTheme.spacing.small
-            PageIndicatorSize.Stack -> BreuTheme.spacing.extraSmall
-        }
-        LayoutRow(
-            modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(dot, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val colors = MaterialTheme.colorScheme
-            repeat(count) { index -> Dot(dot, if (index == current) colors.onBackground else colors.outlineVariant) }
-        }
-    }
-
-    @Composable
-    override fun Tab(current: Boolean, modifier: Modifier) = Dot(
-        size = BreuTheme.spacing.extraSmall,
-        color = if (current) MaterialTheme.colorScheme.onBackground else Color.Transparent,
-        modifier = modifier
-    )
-
-    @Composable
-    private fun Dot(size: Dp, color: Color, modifier: Modifier = Modifier) =
-        Box(modifier.size(size).background(color, CircleShape))
 }
 
 /** Short vertical lines, with the current one bright and taller. */
