@@ -78,7 +78,8 @@ class LayoutRestoreTest {
                     ModuleInstance("later_1", "from_the_future")
                 )
             )
-        )
+        ),
+        shared = ModuleSettings().with(held, "shared")
     )
 
     @Before
@@ -107,6 +108,7 @@ class LayoutRestoreTest {
         val restored = saved()
         assertTrue(restored.isDefault())
         assertEquals(mine, restored.previous)
+        assertEquals("The shared settings go back too", ModuleSettings(), restored.shared)
         assertEquals("The theme is not part of the layout", ThemeStyle.Light, restored.theme)
         val ids = restored.keptInstances.map { it.id }
         assertEquals("Every module has an id of its own", ids.distinct(), ids)

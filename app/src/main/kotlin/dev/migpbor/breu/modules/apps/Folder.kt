@@ -34,7 +34,7 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.followsPress
 import dev.migpbor.breu.core.module.popupArea
 import dev.migpbor.breu.data.apps.Favorite
-import dev.migpbor.breu.ui.theme.AppDot
+import dev.migpbor.breu.ui.theme.BreuAppMarker
 import dev.migpbor.breu.ui.theme.BreuPanel
 import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -64,7 +64,7 @@ internal fun FolderRow(
         when (style) {
             AppStyle.ColorIcons, AppStyle.GrayIcons -> FolderIcon(name, named)
             AppStyle.TextOnly -> Unit
-            AppStyle.Dots, AppStyle.GrayDots -> AppDot(MaterialTheme.colorScheme.outline)
+            AppStyle.Dots, AppStyle.GrayDots -> BreuAppMarker(color = null)
         }
     },
     mark = if (style.hasIcon) null else ({ Mark(R.drawable.ic_folder, stringResource(R.string.folder)) }),

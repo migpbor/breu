@@ -40,6 +40,8 @@ data class Layout(
     /** Not saved before version 4. An older layout gets the index too. */
     val index: IndexEdge = IndexEdge.Right,
     val pages: List<Page> = emptyList(),
+    /** The values of [BreuModule.sharedSettings]. Not saved before version 8, when all had their defaults. */
+    val shared: ModuleSettings = ModuleSettings(),
     /**
      * What the user had before going back to the default layout, to undo it, or null. It has no [previous] of its own.
      * Not saved before version 6.
@@ -91,7 +93,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 7
+        const val CURRENT_VERSION = 8
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)

@@ -58,7 +58,8 @@ private val Fresta =
                 pageIndicator = LinesPageIndicator.id,
                 moduleFrame = NoModuleFrame.id,
                 pageBackground = LinePageBackground.id,
-                pageArrangement = AllOpen.id
+                pageArrangement = AllOpen.id,
+                appMarker = SlitMarker.id
             )
     )
 
@@ -76,7 +77,8 @@ internal val Reticula =
                 pageIndicator = DotsPageIndicator.id,
                 moduleFrame = DotsModuleFrame.id,
                 pageBackground = PlainPageBackground.id,
-                pageArrangement = AllOpen.id
+                pageArrangement = AllOpen.id,
+                appMarker = DotMarker.id
             )
     )
 

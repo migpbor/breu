@@ -49,6 +49,8 @@ object BreuTheme {
  * Draws [content] with [theme], or with the default one when it is not valid.
  *
  * @param darkTheme the dark version, whatever the system uses; the light paper version is the user's choice.
+ * @param appMarker the id of the app marker that the user chose, or null for the one of the theme. An unknown one is the
+ * same as null.
  * @param registry the variants that [theme] can name. It must have the ones of the default theme.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,12 +60,16 @@ fun BreuTheme(
     theme: Theme = DefaultTheme,
     colorPolicy: ColorPolicy = ColorPolicy(),
     registry: SlotRegistry = BuiltInSlots,
+    appMarker: String? = null,
     content: @Composable () -> Unit
 ) {
     val shown = remember(theme, registry) { theme.orDefault(registry) }
     val colors = remember(shown, darkTheme) { (if (darkTheme) shown.dark else shown.paper).toColorScheme() }
     val typography = remember(shown) { shown.type.toTypography() }
-    val slots = remember(shown, registry) { registry.variantsOf(shown) }
+    val slots = remember(shown, registry, appMarker) {
+        val ofTheme = registry.variantsOf(shown)
+        ofTheme.copy(appMarker = registry.appMarker.find { it.id == appMarker } ?: ofTheme.appMarker)
+    }
     val shapes = remember(shown) { shown.corners.toShapes() }
     MaterialTheme(
         colorScheme = colors,

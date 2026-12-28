@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 
 /**
  * One way to draw a part of the interface, or to arrange a page. A variant only draws: what a screen reader says comes
@@ -80,6 +81,16 @@ interface PageBackgroundVariant : SlotVariant {
     fun Background(marks: PageMarks, content: @Composable () -> Unit)
 }
 
+interface AppMarkerVariant : SlotVariant {
+    /**
+     * The mark beside the name of an app, without a border.
+     *
+     * @param color already seen on the background, or transparent to only keep the place.
+     */
+    @Composable
+    fun Marker(color: Color, modifier: Modifier)
+}
+
 /** What a page arrangement knows about a module, or about the visible one of a stack. */
 @Immutable
 data class ArrangedModule(val id: String, val neverCloses: Boolean, val asksToStartOpen: Boolean)
@@ -108,7 +119,8 @@ data class SlotVariants(
     val pageIndicator: PageIndicatorVariant,
     val moduleFrame: ModuleFrameVariant,
     val pageBackground: PageBackgroundVariant,
-    val pageArrangement: PageArrangementVariant
+    val pageArrangement: PageArrangementVariant,
+    val appMarker: AppMarkerVariant
 ) {
     /** Whether no variant needs another one that is not here. */
     internal val workTogether: Boolean
@@ -124,7 +136,8 @@ data class SlotRegistry(
     val pageIndicator: List<PageIndicatorVariant>,
     val moduleFrame: List<ModuleFrameVariant>,
     val pageBackground: List<PageBackgroundVariant>,
-    val pageArrangement: List<PageArrangementVariant>
+    val pageArrangement: List<PageArrangementVariant>,
+    val appMarker: List<AppMarkerVariant>
 ) {
     /** Null when any of [ids] is not registered in its slot. */
     fun find(ids: SlotIds): SlotVariants? {
@@ -135,7 +148,8 @@ data class SlotRegistry(
             pageIndicator = pageIndicator.withId(ids.pageIndicator) ?: return null,
             moduleFrame = moduleFrame.withId(ids.moduleFrame) ?: return null,
             pageBackground = pageBackground.withId(ids.pageBackground) ?: return null,
-            pageArrangement = pageArrangement.withId(ids.pageArrangement) ?: return null
+            pageArrangement = pageArrangement.withId(ids.pageArrangement) ?: return null,
+            appMarker = appMarker.withId(ids.appMarker) ?: return null
         )
     }
 
@@ -151,5 +165,6 @@ val BuiltInSlots =
         pageIndicator = listOf(LinesPageIndicator, DotsPageIndicator),
         moduleFrame = listOf(NoModuleFrame, DotsModuleFrame),
         pageBackground = listOf(PlainPageBackground, LinePageBackground),
-        pageArrangement = listOf(AllOpen, OneOpen)
+        pageArrangement = listOf(AllOpen, OneOpen),
+        appMarker = listOf(SlitMarker, LyingSlitMarker, BeamMarker, DiamondMarker, SquareMarker, DotMarker)
     )

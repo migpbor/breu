@@ -6,8 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -16,19 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 // What modules show that is drawn in the same way in every theme, with its tokens. It has no slot.
-
-/** The outline keeps a color close to the background visible, and stands alone when [fill] is transparent. */
-@Composable
-fun AppDot(fill: Color, modifier: Modifier = Modifier) = Box(
-    modifier
-        .size(BreuTheme.spacing.small + BreuTheme.spacing.extraSmall)
-        .background(fill, CircleShape)
-        .border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline, CircleShape)
-)
 
 /** Separates a cover as dark or as light as the page, and marks the place of one that is missing. */
 @Composable

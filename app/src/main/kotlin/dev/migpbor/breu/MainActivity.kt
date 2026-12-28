@@ -49,6 +49,7 @@ import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.data.tips.Gesture
+import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.ButtonSettingsScreen
@@ -142,7 +143,11 @@ open class MainActivity : ComponentActivity() {
             // launcher and build it again.
             BackHandler(onBack = home::openFirstPage)
             layout?.let {
-                BreuTheme(darkTheme = it.theme == ThemeStyle.Dark, theme = shownTheme) {
+                BreuTheme(
+                    darkTheme = it.theme == ThemeStyle.Dark,
+                    theme = shownTheme,
+                    appMarker = AppMarkerChoice.chosenIn(it)
+                ) {
                     CompositionLocalProvider(LocalMotion provides motion) { Launcher(it) }
                 }
             }

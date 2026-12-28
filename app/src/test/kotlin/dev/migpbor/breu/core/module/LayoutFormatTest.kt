@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.modules.apps.AppListModule
+import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.FavoritesModule
 import kotlinx.serialization.json.Json
@@ -157,6 +158,26 @@ class LayoutFormatTest {
         assertEquals(kept.migrated().pages, now.undoingRestore().migrated().pages)
     }
 
+    /** It had no shared settings, so the marker is the one of the theme and nothing else changes. */
+    @Test
+    fun versionSevenOpensUnchangedWithTheMarkerOfTheTheme() {
+        val read = Layout.fromJson(fixture(7))
+        assertEquals(ModuleSettings(), read.shared)
+        assertEquals(null, AppMarkerChoice.chosenIn(read))
+        assertEquals(read, read.migrated())
+        val eight = Layout.fromJson(fixture(8))
+        assertEquals(eight.pages, read.pages)
+        assertEquals(eight.previous?.pages, read.previous?.pages)
+        assertEquals(eight, read.copy(version = 8, shared = eight.shared, previous = eight.previous))
+    }
+
+    @Test
+    fun versionEightKeepsTheMarkerAndTheOneOfThePreviousLayout() {
+        val read = Layout.fromJson(fixture(8))
+        assertEquals("beam", AppMarkerChoice.chosenIn(read))
+        assertEquals("square", AppMarkerChoice.chosenIn(read.undoingRestore()))
+    }
+
     /** They had no index. They get it at the right edge and keep the app list that they have. */
     @Test
     fun olderVersionsGetTheAlphabetIndex() = listOf(1, 2, 3).forEach { version ->
@@ -167,7 +188,7 @@ class LayoutFormatTest {
 
     @Test
     fun anUnknownEdgeIsTheRightOne() =
-        assertEquals(IndexEdge.Right, Layout.fromJson("""{"version":8,"index":"Top"}""").index)
+        assertEquals(IndexEdge.Right, Layout.fromJson("""{"version":9,"index":"Top"}""").index)
 
     /** Every module and setting stays on its page, because these pages fit. */
     @Test
@@ -287,6 +308,17 @@ class LayoutFormatTest {
             module.id to module.settings.associate { it.key to it.options() } + answers
         }
         assertEquals(expected, registered)
+    }
+
+    /** Add new shared settings and options here. Never rename or remove one without a migration. */
+    @Test
+    fun everySharedSettingKeyAndOptionIsKnown() {
+        val marker = mapOf("app_marker" to listOf("theme", "slit", "beam", "diamond", "square", "dot"))
+        assertEquals(
+            mapOf("favorites" to marker, "app_list" to marker),
+            registry.modules.filter { it.sharedSettings.isNotEmpty() }
+                .associate { module -> module.id to module.sharedSettings.associate { it.key to it.options() } }
+        )
     }
 
     private fun Setting<*>.options(): List<String> = when (this) {

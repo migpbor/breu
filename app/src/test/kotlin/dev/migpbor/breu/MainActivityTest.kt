@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -41,6 +42,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleIds
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Placement
@@ -51,6 +55,7 @@ import dev.migpbor.breu.core.module.placing
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installNewApp
 import dev.migpbor.breu.data.search.installWebSearch
+import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -504,6 +509,40 @@ class MainActivityTest {
         waitForText("9 of 30 rows, full width")
         pressBack()
         compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
+    }
+
+    /** Chosen in the settings of the favorites, and the same in the ones of the app list. */
+    @Test
+    @Config(qualifiers = "en")
+    fun theAppMarkerIsOneChoiceAndSurvivesARestart() {
+        val modules = (compose.activity.application as BreuApplication).modules
+        val pages = listOf(
+            Page("page_1", modules = listOf(ModuleInstance("favorites_1", ModuleIds.FAVORITES, size = ModuleSize(9)))),
+            Page("page_2", modules = listOf(ModuleInstance("app_list_1", ModuleIds.APP_LIST)))
+        )
+        runBlocking { store.update { it.copy(pages = pages).fitted(modules) } }
+        fun openSettingsOf(module: String) {
+            compose.onRoot().performTouchInput { longClick() }
+            compose.chooseInMenu("Edit page")
+            compose.onNodeWithText(module).performClick()
+        }
+        waitForPage("Page 1 of 2")
+        openSettingsOf("Favorites")
+        compose.onNodeWithText("Diamond").performScrollTo()
+        choose("Diamond")
+        waitForSaved("Marker") { AppMarkerChoice.chosenIn(it) == "diamond" && it.pages == pages }
+
+        compose.activityRule.scenario.recreate()
+        waitForText("Diamond")
+        pressBack()
+        waitForText("Resize modules")
+        pressBack()
+        waitForPage("Page 1 of 2")
+        compose.onRoot().performTouchInput { swipeLeft() }
+        waitForPage("Page 2 of 2")
+        openSettingsOf("App list")
+        compose.onNodeWithText("Diamond").assertIsSelected()
+        compose.onNodeWithText("Color icons").assertIsSelected()
     }
 
     @Test

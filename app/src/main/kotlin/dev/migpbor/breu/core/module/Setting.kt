@@ -55,7 +55,9 @@ sealed interface Setting<T> : SavedValue<T> {
         @get:StringRes override val label: Int,
         override val default: String,
         override val batteryImpact: Boolean,
-        val options: List<Option>
+        val options: List<Option>,
+        /** One line that says where the choice counts, or null. */
+        @get:StringRes val note: Int? = null
     ) : Setting<String> {
         init {
             require(options.any { it.id == default }) { "The default of $key is not one of its options" }

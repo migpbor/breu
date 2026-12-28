@@ -43,6 +43,7 @@ class FavoritesModule(
     override val name = R.string.favorites
     override val description = R.string.favorites_description
     override val settings = listOf(AppStyle.setting)
+    override val sharedSettings = listOf(AppMarkerChoice.setting)
     override val sizes = ModuleSizes(minimum = ModuleSize(6, ModuleWidth.Half), default = ModuleSize(9))
     override val permissions = emptySet<String>()
     override val setup = FavoritesSetup(apps, favorites)

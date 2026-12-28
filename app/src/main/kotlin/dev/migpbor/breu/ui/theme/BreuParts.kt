@@ -17,6 +17,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -116,6 +117,25 @@ fun BreuPageIndicator(
 @Composable
 fun BreuTabMark(current: Boolean, modifier: Modifier = Modifier) =
     BreuTheme.slots.pageIndicator.Tab(current, modifier.clearAndSetSemantics {})
+
+/**
+ * The mark beside the name of an app, or of a folder of them. The [color] of an icon gets lighter or darker where it
+ * would not be seen on the page. Screen readers skip it, because the name says all.
+ *
+ * @param color as the icon has it, transparent while it is not known yet, or null for one without a color, which is gray.
+ */
+@Composable
+fun BreuAppMarker(color: Color?, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) {
+    val colors = MaterialTheme.colorScheme
+    val shown = remember(color, colorPolicy, colors.background, colors.outline) {
+        when (color) {
+            null -> colors.outline
+            Color.Transparent -> color
+            else -> colorPolicy.flatColor(ColorContent.AppMarker, color).seenOn(colors.background)
+        }
+    }
+    BreuTheme.slots.appMarker.Marker(shown, modifier.clearAndSetSemantics {})
+}
 
 /** What is around the place of a module, or of a stack. It says nothing to screen readers, unlike its [content]. */
 @Composable

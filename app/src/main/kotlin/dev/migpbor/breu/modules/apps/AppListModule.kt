@@ -27,6 +27,7 @@ class AppListModule(
     override val name = R.string.app_list
     override val description = R.string.app_list_description
     override val settings = listOf(AppStyle.setting)
+    override val sharedSettings = listOf(AppMarkerChoice.setting)
     override val sizes = ModuleSizes(ModuleSize(9, ModuleWidth.Half), default = ModuleSize(9), fillsPage = true)
     override val permissions = emptySet<String>()
     override val neverCloses = true
