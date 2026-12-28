@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.nav.ActionButton
+import dev.migpbor.breu.core.nav.ButtonTouch
+import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.screenImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -284,7 +288,10 @@ class ReticulaTest {
             BreuTextButton(onClick = {}) { Text("Text button") }
             BreuButtonLabel("Button label")
             BreuPanel { Text("Panel", Modifier.padding(BreuTheme.spacing.medium), style = BreuTheme.typography.body) }
-            IndexLetter("B", Modifier.size(80.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+                IndexLetter("B", Modifier.size(80.dp))
+                ActionButton(ShortcutButton(), remember { ButtonTouch() }, onAction = {}, onLongPress = {})
+            }
         }
         compose.captureScreen("reticula_corners_$theme")
     }

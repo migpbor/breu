@@ -97,7 +97,7 @@ internal fun ActionButton(
             modifier =
                 Modifier
                     .size(BreuTheme.spacing.extraLarge)
-                    .border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline, BreuTheme.shapes.other),
+                    .border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline, BreuTheme.shapes.button),
             contentAlignment = Alignment.Center
         ) {
             Icon(
