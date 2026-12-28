@@ -24,7 +24,7 @@ Acceptance criteria:
 - [ ] A module without a screen works as before, and every existing screenshot passes without being recorded again
 
 ### Issue: Store tasks and notes
-Description: Add the data source of tasks and notes, with no screen yet. A task has a title, done or not, an optional date, an optional time and an optional list. Dates and times are kept as the user wrote them, without a time zone, so 9:00 stays 9:00 on a trip. A note has a title, a text and optional checklist items in order. Room is in the stack but not in the project, and it brings a code generator (KSP) that must work with the Kotlin and Android plugin versions in gradle/libs.versions.toml, so settle the build first. Commit the exported database schema, so that a later change without a migration fails a test. A damaged database is kept as a copy and reported, never erased in silence. Tasks and notes have a database of their own, so that nothing done to the news can reach them.
+Description: Add the data source of tasks and notes, with no screen yet. A task has a title, done or not, an optional date, an optional time and an optional list. Dates and times are kept as the user wrote them, without a time zone, so 9:00 stays 9:00 on a trip. A note has a title, a text and optional checklist items in order. Room is in the stack but not in the project, and it brings a code generator (KSP) that must work with the Kotlin and Android plugin versions in gradle/libs.versions.toml, so settle the build first. Commit the exported database schema, so that a later change without a migration fails a test. A damaged database is kept as a copy and reported, never erased in silence. Tasks and notes have a database of their own, so that nothing done to the news can reach them. A list has a color, one of a small fixed set, or gray. A new list gets the next color of the set.
 Specs: docs/ARCHITECTURE.md (Stack, Packages, Constraints), docs/PRD.md (F12), AGENTS.md (Architecture rules)
 Depends on: none
 Acceptance criteria:
@@ -34,8 +34,8 @@ Acceptance criteria:
 - [ ] The optimized build opens the database on the emulator
 
 ### Issue: Tasks module
-Description: Show the open tasks on the page, with a field to add one and a checkbox to finish it. The module id must be `tasks`, which layouts from before #105 already hold on their Day page. This issue also adds the module to `DefaultLayout`, on the Everyday page, above the favorites; the calendar joins its place later. Tasks with a date come first, by date and time, late ones on top and marked in words, then the ones without a date. Typing a title and confirming on the keyboard adds a task. The checkbox comes from the theme slot. Its closed summary is the number of tasks for today, or of open tasks. Long lists scroll by themselves, as in the app list.
-Specs: docs/PRD.md (F12, Default layout), docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules, UI rules)
+Description: Show the open tasks on the page, with a field to add one and a checkbox to finish it. The module id must be `tasks`, which layouts from before #105 already hold on their Day page. This issue also adds the module to `DefaultLayout`, on the Everyday page, above the favorites; the calendar joins its place later. Tasks with a date come first, by date and time, late ones on top and marked in words, then the ones without a date. Typing a title and confirming on the keyboard adds a task. The checkbox comes from the theme slot. Its closed summary is the number of tasks for today, or of open tasks. Long lists scroll by themselves, as in the app list. Each task has a thin bar in the color of its list before the checkbox.
+Specs: docs/PRD.md (F12, Default layout), docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules, UI rules), docs/design/calendar/tasks (PNG and HTML with every measure in dp: build this layout, and put the result beside the drawing in the PR; its names and events are made up)
 Depends on: Store tasks and notes
 Owner decisions:
 - A finished task stays on screen, checked, until the page is left, so that a wrong tap can be undone.
@@ -46,8 +46,8 @@ Acceptance criteria:
 - [ ] Screen readers read the title, the date and whether a task is done
 
 ### Issue: Task details and lists
-Description: A tap on a task opens the module's screen, where the user changes the title, date, time and list, or deletes the task. Offer today, tomorrow and no date in one tap, and a picker for the rest that follows the theme and is not animated. Lists are created, renamed and deleted from the same screen; deleting a list keeps its tasks, without a list. One setting of the module chooses which list it shows, all by default, so two modules can show two lists. Because the lists are the user's own data, this setting cannot be a fixed choice of the settings schema; use the module's screen or its setup. Finished tasks can be seen, reopened and deleted here.
-Specs: docs/PRD.md (F12), docs/ARCHITECTURE.md (Module contract), AGENTS.md (UI rules)
+Description: A tap on a task opens the module's screen, where the user changes the title, date, time and list, or deletes the task. Offer today, tomorrow and no date in one tap, and a picker for the rest that follows the theme and is not animated. Lists are created, renamed and deleted from the same screen; deleting a list keeps its tasks, without a list. One setting of the module chooses which list it shows, all by default, so two modules can show two lists. Because the lists are the user's own data, this setting cannot be a fixed choice of the settings schema; use the module's screen or its setup. Finished tasks can be seen, reopened and deleted here. The color of a list is chosen here, from the fixed set or gray.
+Specs: docs/PRD.md (F12), docs/ARCHITECTURE.md (Module contract), AGENTS.md (UI rules), docs/design/calendar/task (PNG and HTML with every measure in dp: build this layout, and put the result beside the drawing in the PR; its names and events are made up)
 Depends on: Let a module open its own screen, Tasks module
 Owner decisions:
 - A task belongs to one list at most. "Lists or categories" in F12 is read as one thing.
@@ -114,7 +114,7 @@ Acceptance criteria:
 ## Group B: calendar
 
 ### Issue: Read the calendar events
-Description: Add the data source of the calendar events that Android already syncs, Google included, read-only. Give the events of a range of days, with repeated events already expanded by Android, in the time zone of the phone. One query covers the whole visible month, with the days of the neighboring months that complete its rows, and never one query per day. All-day events are saved by Android in UTC and must not move to the day before; an event past midnight belongs to each of its days. Use only the calendars that Android marks as visible, and leave out cancelled and declined events. Read when Breu is on screen and when Android says that something changed, and do nothing while it is not. Update F11 in docs/PRD.md with the owner's decision: a month view by default and a week view as an option, titles inside the days, the tasks of each day, and a button that opens the calendar app on a new event, with Breu itself still read-only. Build the test events by hand: docs/VERIFICATION.md asks the owner for them, so correct its Fixtures section for the calendar, tasks and news.
+Description: Add the data source of the calendar events that Android already syncs, Google included, read-only. Give the events of a range of days, with repeated events already expanded by Android, in the time zone of the phone. One query covers the whole visible month, with the days of the neighboring months that complete its rows, and never one query per day. All-day events are saved by Android in UTC and must not move to the day before; an event past midnight belongs to each of its days. Use only the calendars that Android marks as visible, and leave out cancelled and declined events. Read when Breu is on screen and when Android says that something changed, and do nothing while it is not. Update F11 in docs/PRD.md with the owner's decision: a month view by default and a week view as an option, titles inside the days, the tasks of each day, and a button that opens the calendar app on a new event, with Breu itself still read-only. Build the test events by hand: docs/VERIFICATION.md asks the owner for them, so correct its Fixtures section for the calendar, tasks and news. Give each event the color that Android has for it: its own, or else the one of its calendar. Correct the rule on color in docs/PRD.md (F5, Non-functional requirements) and in the UI rules of AGENTS.md too: events and tasks may show color, always through the color policy, on by default, with one setting that turns them gray.
 Specs: docs/PRD.md (F11), docs/ARCHITECTURE.md (Constraints), docs/VERIFICATION.md (Fixtures), AGENTS.md (Architecture rules, Battery rules)
 Depends on: none
 Acceptance criteria:
@@ -124,8 +124,8 @@ Acceptance criteria:
 - [ ] A test fails if the app asks for permission to write to the calendar, and F11 describes the month and week views
 
 ### Issue: Add the calendar day slot
-Description: Add the calendar day slot with its month cell in the three themes, as described in docs/ARCHITECTURE.md; the week form comes in its own issue. Fresta: a bright thin line beside the selected day, and a short mark below a day with items. Reticula: a dot sized by how busy the day is, and a ring on the selected day. Persiana: a normal month grid that works in the inverted colors of the open slat, with no slats. In every theme today is recognizable even when another day is selected, and days of the neighboring months are dimmed. The cell gets the state of the day and its number of items, and knows nothing about the calendar module. Add the slot to the theme data, to the check of a valid theme and to the previews of the theme picker.
-Specs: docs/ARCHITECTURE.md (Themes), docs/PRD.md (F5, F11, F23), AGENTS.md (UI rules)
+Description: Add the calendar day slot with its month cell in the three themes, as described in docs/ARCHITECTURE.md; the week form comes in its own issue. Fresta: a bright thin line beside the selected day, and a short mark below a day with items. Reticula: a dot sized by how busy the day is, and a ring on the selected day. Persiana: a normal month grid that works in the inverted colors of the open slat, with no slats. In every theme today is recognizable even when another day is selected, and days of the neighboring months are dimmed. The cell gets the state of the day and its number of items, and knows nothing about the calendar module. Add the slot to the theme data, to the check of a valid theme and to the previews of the theme picker. The mark of a day has one small segment for each item, three at most, in the color of the item.
+Specs: docs/ARCHITECTURE.md (Themes), docs/PRD.md (F5, F11, F23), AGENTS.md (UI rules), docs/design/calendar/month-titles, docs/design/calendar/month-marks and docs/design/persiana/day (PNG and HTML with every measure in dp: build this layout, and put the result beside the drawing in the PR; its names and events are made up)
 Depends on: none
 Acceptance criteria:
 - [ ] Screenshots in dark and paper show, in each theme, empty and busy days, today, the selected day, one day that is both, and dimmed days
@@ -134,8 +134,8 @@ Acceptance criteria:
 - [ ] Screen readers read the full date, whether it is today or selected, and the number of items, in the same way in every theme
 
 ### Issue: Calendar module
-Description: Show a full month and, below the grid, the events of the selected day with full titles. The module id must be `calendar`, which layouts from before #105 already hold on their Day page. This issue also puts it in `DefaultLayout`, on the Everyday page: above the favorites, in one stack with the tasks and visible first, with sizes that fill one screen. The week starts as the phone's language does. Two buttons go to the previous and next month, because a sideways swipe changes page, and a third goes back to today. It opens with today selected, and Home brings that back. Tapping a day selects it; tapping a dimmed day also goes to its month. In the list, all-day events come first, and a tap on an event opens it in the calendar app. A setup asks for the permission through one quiet line; no calendars, no events and unreadable events have their own line, and the grid stays. The closed summary is the next event of today, or that there is none. The day changes at midnight on the same broadcast as the clock, with no timer. In this issue each day shows only the mark of the theme.
-Specs: docs/PRD.md (F11, Default layout), docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules, Battery rules)
+Description: Show a full month and, below the grid, the events of the selected day with full titles. The module id must be `calendar`, which layouts from before #105 already hold on their Day page. This issue also puts it in `DefaultLayout`, on the Everyday page: above the favorites, in one stack with the tasks and visible first, with sizes that fill one screen. The week starts as the phone's language does. Two buttons go to the previous and next month, because a sideways swipe changes page, and a third goes back to today. It opens with today selected, and Home brings that back. Tapping a day selects it; tapping a dimmed day also goes to its month. In the list, all-day events come first, and a tap on an event opens it in the calendar app. A setup asks for the permission through one quiet line; no calendars, no events and unreadable events have their own line, and the grid stays. The closed summary is the next event of today, or that there is none. The day changes at midnight on the same broadcast as the clock, with no timer. In this issue each day shows only the mark of the theme. The grid may pass the side margins of the theme as far as the drawing does, so that a day is as wide as possible. In the list, each event has a thin bar in its color. One setting shows events and tasks in color, the default, or in gray.
+Specs: docs/PRD.md (F11, Default layout), docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules, Battery rules), docs/design/calendar/month-titles, docs/design/calendar/month-marks and docs/design/persiana/day (PNG and HTML with every measure in dp: build this layout, and put the result beside the drawing in the PR; its names and events are made up)
 Depends on: Ask for permissions from a setup, Read the calendar events, Add the calendar day slot
 Owner decisions:
 - The month view is essential and is the default.
@@ -148,8 +148,8 @@ Acceptance criteria:
 - [ ] Without the permission or a calendar app, the rest of the page works, and the version 1 layout fixture shows the module without editing anything
 
 ### Issue: Event titles inside the month
-Description: Show the titles of up to two items inside each day of the month and then "+N" for the rest, in place of the mark of the theme. One setting turns the titles off, on by default; when off, the days are as in the issue before. An event is a filled gray block, drawn by the shared theme code and the same in every theme, grays only. Titles are cut at the edge of the cell, because the full ones are in the list below. When the text is so large that the titles no longer fit, they give way to the marks by themselves, and the setting stays as it is. All-day events come first, then by time. Screen readers still read the date and the number of items, not the titles.
-Specs: docs/PRD.md (F11), docs/ARCHITECTURE.md (Themes, Module contract), AGENTS.md (UI rules)
+Description: Show the titles of up to two items inside each day of the month and then "+N" for the rest, in place of the mark of the theme. One setting turns the titles off, on by default; when off, the days are as in the issue before. An event is a block filled with its color, drawn by the shared theme code and the same in every theme. A color that is too light for its white text gets darker, with the same hue. In gray, the block is gray. Titles are cut at the edge of the cell, because the full ones are in the list below. When the text is so large that the titles no longer fit, they give way to the marks by themselves, and the setting stays as it is. All-day events come first, then by time. Screen readers still read the date and the number of items, not the titles.
+Specs: docs/PRD.md (F11), docs/ARCHITECTURE.md (Themes, Module contract), AGENTS.md (UI rules), docs/design/calendar/month-titles (PNG and HTML with every measure in dp: build this layout, and put the result beside the drawing in the PR; its names and events are made up)
 Depends on: Calendar module
 Owner decisions:
 - Titles are on by default, with up to two items per day.
@@ -157,11 +157,11 @@ Acceptance criteria:
 - [ ] Screenshots at the width of the S25, in dark and paper, show a busy month in each theme with titles on and off, in 5 and 6 rows
 - [ ] Tests cover days with 0, 1, 2, 3 and 12 items, and an event of several days, which appears on each of them
 - [ ] With the phone's text at 200%, the marks replace the titles and no day number is cut (screenshots)
-- [ ] The text on the gray block reaches a contrast of 4.5:1 in every theme, and the setting survives a restart
+- [ ] The text on the block reaches a contrast of 4.5:1 in every theme, for a wide range of colors and in gray, and the setting survives a restart
 
 ### Issue: Show dated tasks in the calendar
-Description: Show each task with a date on its day, together with the events. In the list below the grid, a task with a time goes in its place among the events, and one without a time after the all-day events, each with the checkbox of the theme, so that it can be finished there. Inside the month, a task has a bar on its side instead of the filled block of an event, and a finished one is struck through, also in the list. Tasks count for the two items, for "+N" and for the marks. The calendar reads them from the tasks repository, never from the tasks module, and works without that module on any page. Without permission to read the calendar, the tasks still appear, together with the line that asks for it.
-Specs: docs/PRD.md (F11, F12), docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules)
+Description: Show each task with a date on its day, together with the events. In the list below the grid, a task with a time goes in its place among the events, and one without a time after the all-day events, each with the checkbox of the theme, so that it can be finished there. Inside the month, a task has a bar on its side instead of the filled block of an event, and a finished one is struck through, also in the list. Tasks count for the two items, for "+N" and for the marks. The calendar reads them from the tasks repository, never from the tasks module, and works without that module on any page. Without permission to read the calendar, the tasks still appear, together with the line that asks for it. The bar of a task has the color of its list.
+Specs: docs/PRD.md (F11, F12), docs/ARCHITECTURE.md (Module contract, Themes), AGENTS.md (Module rules), docs/design/calendar/month-titles and docs/design/calendar/month-marks (PNG and HTML with every measure in dp: build this layout, and put the result beside the drawing in the PR; its names and events are made up)
 Depends on: Task details and lists, Event titles inside the month
 Acceptance criteria:
 - [ ] Screenshots in dark and paper show, in each theme, a busy month with events, tasks and finished tasks, which can be told apart without color, with titles on and off
@@ -188,8 +188,8 @@ Acceptance criteria:
 - [ ] A test proves that a page with the current book and the calendar shows both the progress and the segment
 
 ### Issue: Week view of the calendar
-Description: Add the week form of the calendar day slot in the three themes, and one setting of the calendar that chooses month, the default, or week. Fresta: every day has a thin line, bright on the selected one. Reticula: a dot sized by how busy the day is, with a ring on the selected one. Persiana: each day is a slat, and the selected one is open. The week shows one row of days with the marks of the theme and no titles inside them, and the same list below. The buttons go to the previous and next week and to today. The events, the tasks, the "+" button and the next event work as in the month, with the same code.
-Specs: docs/PRD.md (F11), docs/ARCHITECTURE.md (Themes, Module contract), AGENTS.md (UI rules)
+Description: Add the week form of the calendar day slot in the three themes, and one setting of the calendar that chooses month, the default, or week. Fresta: every day has a thin line, bright on the selected one. Reticula: a dot sized by how busy the day is, with a ring on the selected one. Persiana: each day is a slat, and the selected one is open. The week shows one row of days with the marks of the theme and no titles inside them, and the same list below. The buttons go to the previous and next week and to today. The events, the tasks, the "+" button and the next event work as in the month, with the same code. The marks and the list have the same colors as in the month.
+Specs: docs/PRD.md (F11), docs/ARCHITECTURE.md (Themes, Module contract), AGENTS.md (UI rules), docs/design/calendar/week (PNG and HTML with every measure in dp: build this layout, and put the result beside the drawing in the PR; its names and events are made up)
 Depends on: Show dated tasks in the calendar, New event from the calendar, Mark the next event
 Owner decisions:
 - Month is the default and week is an option.
@@ -203,7 +203,7 @@ Acceptance criteria:
 ## Group C: export and import
 
 ### Issue: Export to one file
-Description: Add "Export" to the launcher settings. It writes one readable file, where the user chooses, with the layout and chosen theme, the favorites, and the tasks, lists and notes. The file has a version and one separate section for each kind of data, so that later data, such as the news sources, can be added and a missing section is not an error. Leave out what is valid only on this phone: the answers of a setup, such as the id of a widget, the KOReader folders and the permissions. The screen says that the file is not encrypted and can be read by whoever has it. If some data cannot be read, say which and write nothing.
+Description: Add "Export" to the launcher settings. It writes one readable file, where the user chooses, with the layout and chosen theme, the favorites, and the tasks, lists and notes. The file has a version and one separate section for each kind of data, so that later data, such as the news sources, can be added and a missing section is not an error. Leave out what is valid only on this phone: the answers of a setup, such as the id of a widget, the KOReader folders and the permissions. The screen says that the file is not encrypted and can be read by whoever has it. If some data cannot be read, say which and write nothing. The colors of the lists are part of them.
 Specs: docs/PRD.md (F14), docs/ARCHITECTURE.md (Module contract), AGENTS.md (Module rules, Architecture rules)
 Depends on: Store tasks and notes
 Owner decisions:
@@ -321,12 +321,18 @@ Decided by the owner on 2026-12-26, in #105:
 
 - The default layout puts the month calendar above the favorites on the Everyday page, stacked with the tasks, instead of a separate Day page. An existing layout never changes by itself: one that still has the Day page shows both modules there, and any other gets them from edit mode or from "Restore default layout".
 
+Decided by the owner on 2026-12-28:
+
+- Events and tasks have color, to tell calendars and lists apart. Events use the color of the calendar app, and each list of tasks has a color that the user chooses. Color is on by default, and one setting turns it gray.
+- The drawings in docs/design/calendar and docs/design/persiana are approved. The month starts with titles.
+- Color never carries a meaning alone: events are blocks, tasks have a bar and a checkbox, and finished tasks are struck through.
+
 ## Ambiguities
 
 Decided by the owner on 2026-12-26:
 
 - The month view is essential and is the default; the week is an option. F11 in docs/PRD.md changes in the first calendar issue.
-- Titles appear inside the days, on by default, up to two and then "+N". Events are filled blocks, tasks have a side bar and finished tasks are struck through, in grays only.
+- Titles appear inside the days, on by default, up to two and then "+N". Events are filled blocks, tasks have a side bar and finished tasks are struck through, in color (see 2026-12-28).
 - "+" opens the calendar app on a new event. Breu never writes to the calendar.
 
 Unclear in the docs, resolved here and accepted by the owner:
