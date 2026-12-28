@@ -1,16 +1,20 @@
 package dev.migpbor.breu.modules.apps
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.MenuItem
+import dev.migpbor.breu.core.module.NameQuestion
 import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.Removal
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 
 /** What holding an app opens, the same in every place that shows apps. Nothing changes until the user chooses. */
@@ -39,22 +43,32 @@ internal class AppMenu(
             } else {
                 add(MenuItem(R.string.pin_app) { change.last = favorites.pin(app) })
             }
-            if (folders.isNotEmpty()) add(MenuItem(R.string.add_to_folder, more = folders.map { it.itemFor(app) }))
+            add(MenuItem(R.string.add_to_folder, more = folders.map { it.itemFor(app) } + newFolderFor(app)))
             add(MenuItem(R.string.app_info) { apps.openInfo(app) })
             if (offers.canUninstall) add(MenuItem(R.string.uninstall_app) { apps.uninstall(app) })
         }
     }
 
-    private fun unpin(app: App) {
-        val removal = favorites.unpin(app)
+    private fun unpin(app: App) = offerUndo(R.string.unpinned, favorites.unpin(app))
+
+    /** An app that was not a favorite leaves no place, so there is nothing to undo. */
+    private fun offerUndo(@StringRes text: Int, removal: Removal) {
         change.last = removal.job
-        menu.offerUndo(R.string.unpinned, isDone = removal::wasSaved) { change.last = removal.undo() }
+        menu.offerUndo(text, isDone = removal::wasSaved) { change.last = removal.undo() }
     }
 
     private fun Favorite.Folder.itemFor(app: App): MenuItem {
-        val add: () -> Unit = { change.last = favorites.addToFolder(id, app) }
+        val add = { offerUndo(R.string.moved_to_folder, favorites.moveToFolder(id, app)) }
         return if (name.isBlank()) MenuItem(R.string.folder, add) else MenuItem(name, add)
     }
+
+    private fun newFolderFor(app: App) = MenuItem(
+        R.string.new_folder,
+        NameQuestion(R.string.folder_name, automaticName = R.string.folder) { name ->
+            val id = UUID.randomUUID().toString()
+            offerUndo(R.string.moved_to_folder, favorites.moveToNewFolder(id, name, app))
+        }
+    )
 }
 
 /** An update of the app changes the rest of it. */

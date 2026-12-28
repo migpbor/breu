@@ -21,6 +21,7 @@ import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Placement
 import dev.migpbor.breu.core.module.STACK_MODULES
+import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.Shrink
 import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.cells
@@ -55,6 +56,7 @@ import dev.migpbor.breu.ui.settings.ScreenFrame
  * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
  * @param onRequestPermissions asks for what a module needs, right after the user adds it.
  * @param onSetUp starts a module's setup again, from its settings.
+ * @param onSetupEntry starts it at an entry that the row of the module has.
  * @param openModuleId starts on the settings of this module instead of the page. Back then closes edit mode.
  */
 @Composable
@@ -71,6 +73,7 @@ fun EditScreen(
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onSetupEntry: (ModuleInstance, SetupEntry) -> Unit = { _, _ -> },
     openModuleId: String? = null
 ) {
     val index = layout.indexOfPage(pageId)
@@ -240,6 +243,7 @@ fun EditScreen(
                         onReorder = { ids, onFailed -> onChange({ it.reorderingStack(ids) }, onFailed) },
                         onRemove = { id -> onChange({ it.removing(id) }, {}) },
                         onConfigure = configure,
+                        onSetupEntry = onSetupEntry,
                         onShow = { id -> onChange({ it.showing(id) }, {}) },
                         onStack = if (page.hasRoomInPlaceOf(stack.id)) ({ stackingOnto = stack.id }) else null,
                         onResize = { resize(stack.id) },
@@ -318,6 +322,7 @@ fun EditScreen(
                         },
                         onAdd = { adding = true },
                         onConfigure = { if (it.isStack) stackId = it.stackId else configure(it.id) },
+                        onSetupEntry = onSetupEntry,
                         onOpenPages = { pagesOpen = true },
                         onOpenSettings = onOpenSettings,
                         onClose = onClose

@@ -5,8 +5,10 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -37,6 +40,7 @@ import dev.migpbor.breu.data.apps.OpensFromLauncherApps
 import dev.migpbor.breu.data.apps.addShortcut
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.apps.launcherAppsShadow
+import dev.migpbor.breu.foldersInMenu
 import dev.migpbor.breu.isMenuOpen
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.pressBackOnMenu
@@ -217,9 +221,11 @@ class AppMenuTest {
         // Not a favorite, and already in the only folder.
         holdInList("Notes")
         assertEquals(
-            listOf("Add to favorites", "App info", "Uninstall", "Edit page", "Breu settings"),
+            listOf("Add to favorites", "Add to folder", "App info", "Uninstall", "Edit page", "Breu settings"),
             compose.menuItems()
         )
+        compose.chooseInMenu("Add to folder")
+        assertEquals(listOf("New folder"), compose.foldersInMenu())
     }
 
     @Test
@@ -265,8 +271,85 @@ class AppMenuTest {
         compose.onNodeWithText("Undo").assertDoesNotExist()
 
         holdFavorite("Mail")
+        compose.chooseInMenu("Add to folder")
+        assertEquals(listOf("Work", "New folder"), compose.foldersInMenu())
+        compose.onNodeWithText("New folder").assertIsDisplayed()
+        compose.onNode(hasText("Work") and hasAnyAncestor(isPopup())).performClick()
+        waitForOrder("Agenda", "Work", "Notes", "Mail", "Phone", "Notes")
+    }
+
+    @Test
+    fun aFavoriteLeavesItsPlaceForAFolderAndUndoBringsItBack() {
+        holdFavorite("Mail")
         compose.chooseFolderInMenu("Work")
-        waitForOrder("Agenda", "Work", "Notes", "Mail", "Mail", "Phone", "Notes")
+        waitForOrder("Agenda", "Work", "Notes", "Mail", "Phone")
+        // Only in the list now.
+        waitForCount("Mail", 1)
+        compose.onNodeWithText("Moved to folder").assertIsDisplayed()
+        compose.onNodeWithText("Undo").performClick()
+        waitForCount("Mail", 2)
+        compose.onNodeWithText("Work").performClick()
+        compose.onNode(hasText("Notes") and hasAnyAncestor(isPopup())).assertIsDisplayed()
+        compose.onNode(hasText("Mail") and hasAnyAncestor(isPopup())).assertDoesNotExist()
+    }
+
+    /** The keyboard of a new folder has the focus at once. */
+    private fun nameNewFolder(name: String) {
+        compose.chooseFolderInMenu("New folder")
+        val field = compose.onNodeWithContentDescription("Folder name").assertIsFocused()
+        if (name.isNotEmpty()) field.performTextInput(name)
+    }
+
+    @Test
+    fun aNewFolderHoldsTheAppInItsPlaceAndUndoTakesItAway() {
+        holdFavorite("Agenda")
+        nameNewFolder("Study")
+        assertEquals("Nothing before the end", listOf("Agenda", "Work", "Notes", "Mail", "Phone"), order())
+        compose.onNodeWithContentDescription("Folder name").performImeAction()
+        waitForOrder("Study", "Agenda", "Work", "Notes", "Mail", "Phone")
+        waitForCount("Agenda", 1)
+        compose.onNodeWithText("Undo").performClick()
+        waitForOrder("Agenda", "Work", "Notes", "Mail", "Phone")
+        waitForCount("Study", 0)
+    }
+
+    @Test
+    fun aNewFolderWithoutANameGetsTheAutomaticOne() {
+        holdFavorite("Mail")
+        nameNewFolder("")
+        compose.onNodeWithText("Done").performClick()
+        waitForCount("Mail", 1)
+        compose.onNodeWithText("Folder").performClick()
+        compose.onNode(hasText("Mail") and hasAnyAncestor(isPopup())).assertIsDisplayed()
+    }
+
+    @Test
+    fun cancellingTheNameMakesNoFolder() {
+        val before = favoritesFile.readText()
+        holdFavorite("Mail")
+        nameNewFolder("Study")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Folder name").assertDoesNotExist()
+        assertEquals(before, favoritesFile.readText())
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    /** Only with the menus, from the page to the folder. */
+    @Test
+    fun twoAppsMakeAFolder() {
+        holdFavorite("Agenda")
+        nameNewFolder("Study")
+        compose.onNodeWithText("Done").performClick()
+        waitForOrder("Study", "Agenda", "Work", "Notes", "Mail", "Phone")
+        holdFavorite("Mail")
+        compose.chooseFolderInMenu("Study")
+        waitForOrder("Study", "Agenda", "Mail", "Work", "Notes", "Phone")
+        compose.activityRule.scenario.recreate()
+        waitForCount("Mail", 1)
+        compose.onNodeWithText("Study").performClick()
+        for (label in listOf("Agenda", "Mail")) {
+            compose.onNode(hasText(label) and hasAnyAncestor(isPopup())).assertIsDisplayed()
+        }
     }
 
     private fun pressBack() {
@@ -317,6 +400,38 @@ class AppMenuTest {
         waitForCount("Mail", 1)
         compose.captureScreen("app_removed_on_page_$name")
     }
+
+    private fun captureNewFolder(name: String, folder: String, texts: List<String>) {
+        val (add, new, done) = texts
+        waitForCount("Mail", 2)
+        compose.onAllNodesWithText("Mail").onFirst().performTouchInput { longClick() }
+        compose.onNodeWithText(add).performClick()
+        compose.captureScreen("app_menu_add_to_folder_$name")
+        compose.onNodeWithText(new).performClick()
+        compose.captureScreen("app_menu_new_folder_empty_$name")
+        compose.onNode(hasSetTextAction()).performTextInput(folder)
+        compose.captureScreen("app_menu_new_folder_$name")
+        compose.onNodeWithText(done).performClick()
+        waitForOrder("Agenda", "Work", "Notes", folder, "Mail", "Phone")
+        waitForCount("Mail", 1)
+        compose.captureScreen("app_moved_to_folder_$name")
+    }
+
+    private val english = listOf("Add to folder", "New folder", "Done")
+
+    @Test
+    fun newFolderDark() = captureNewFolder("dark", "Study", english)
+
+    @Test
+    fun newFolderLight() {
+        runBlocking { assertTrue(app.layoutStore.update { layout(ThemeStyle.Light) }) }
+        captureNewFolder("light", "Study", english)
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun newFolderWithLargeText() =
+        captureNewFolder("large_text_pt_dark", "Estudo", listOf("Adicionar à pasta", "Nova pasta", "Concluir"))
 
     @Test
     fun onThePageDark() = capture(ThemeStyle.Dark)

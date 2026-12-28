@@ -2,6 +2,7 @@ package dev.migpbor.breu.modules.apps
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,12 +52,14 @@ class FavoritesModule(
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
+        // The free space below the apps is of the module too, so that holding it opens the menu of the module.
+        val whole = modifier.fillMaxHeight()
         // Null until the favorites are read. Stops listening while the module is not on screen.
         when (val current = entries.value()) {
-            null -> Loading(modifier)
-            DataResult.Missing -> QuietLine(stringResource(R.string.no_favorites), modifier)
-            DataResult.Invalid -> QuietLine(stringResource(R.string.favorites_unreadable), modifier)
-            is DataResult.Ok -> FavoriteRows(current.value, AppStyle.of(settings[AppStyle.setting]), modifier)
+            null -> Loading(whole)
+            DataResult.Missing -> QuietLine(stringResource(R.string.no_favorites), whole)
+            DataResult.Invalid -> QuietLine(stringResource(R.string.favorites_unreadable), whole)
+            is DataResult.Ok -> FavoriteRows(current.value, AppStyle.of(settings[AppStyle.setting]), whole)
         }
     }
 

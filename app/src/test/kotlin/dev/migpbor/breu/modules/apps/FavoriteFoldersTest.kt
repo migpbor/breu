@@ -49,6 +49,7 @@ import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.apps.uninstallApp
+import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.screenImage
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -358,6 +359,78 @@ class FavoriteFoldersTest {
         compose.onNodeWithText("Organize favorites").performScrollTo().performClick()
         waitFor(hasText("New folder"))
     }
+
+    private fun holdFreeSpace() {
+        waitFor(hasText("Vazia"))
+        compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.4f)) }
+    }
+
+    /** The menu of the module and its row in edit mode lead to the same screen, and go back to where they were. */
+    @Test
+    fun theMenuAndTheRowOfTheModuleLeadToOrganizeFavorites() {
+        show()
+        holdFreeSpace()
+        assertEquals(
+            listOf("Edit page", "Settings of this module", "Organize favorites", "New folder", "Breu settings"),
+            compose.menuItems()
+        )
+        compose.chooseInMenu("Organize favorites")
+        waitFor(hasContentDescription("Move Vazia up"))
+        tap("Done")
+
+        holdFreeSpace()
+        compose.chooseInMenu("Edit page")
+        tap("Organize favorites")
+        waitFor(hasContentDescription("Move Vazia up"))
+        tap("Done")
+        waitFor(hasText("Edit: Page 1"))
+    }
+
+    /** It starts at the name, and is made once. */
+    @Test
+    fun newFolderInTheMenuAndInTheRowOfTheModuleStartsAtItsName() {
+        show()
+        for ((name, isRow) in listOf("Leitura" to false, "Viagem" to true)) {
+            holdFreeSpace()
+            if (isRow) {
+                compose.chooseInMenu("Edit page")
+                tap("New folder")
+            } else {
+                compose.chooseInMenu("New folder")
+            }
+            waitFor(hasContentDescription("Folder name"))
+            compose.onNodeWithContentDescription("Folder name").assertIsFocused().performTextInput(name)
+            compose.activityRule.scenario.recreate()
+            waitFor(hasText(name))
+            tap("Done")
+            if (isRow) {
+                waitFor(hasText("Edit: Page 1"))
+                tap("Done")
+            }
+            waitFor(hasText("Vazia"))
+        }
+        val names = Regex(""""name":"(\w*)"""").findAll(File(app.filesDir, "favorites.json").readText())
+        assertEquals(listOf("Universidade", "Vazia", "Leitura", "Viagem"), names.map { it.groupValues[1] }.toList())
+    }
+
+    private fun captureEntries(name: String, theme: ThemeStyle, editPage: String) {
+        show(theme = theme)
+        holdFreeSpace()
+        compose.captureScreen("favorites_menu$name".of(theme))
+        compose.onNodeWithText(editPage).performClick()
+        compose.waitForIdle()
+        compose.captureScreen("edit_page_favorites$name".of(theme))
+    }
+
+    @Test
+    fun entriesDark() = captureEntries("", ThemeStyle.Dark, "Edit page")
+
+    @Test
+    fun entriesLight() = captureEntries("", ThemeStyle.Light, "Edit page")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun entriesWithLargeText() = captureEntries("_large_text_pt", ThemeStyle.Dark, "Editar página")
 
     @Test
     fun aFolderThatCannotBeSavedShowsOneLine() {

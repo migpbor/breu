@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +26,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.edit.EditRow
 import dev.migpbor.breu.core.edit.NameField
+import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
+import dev.migpbor.breu.core.module.SetupAnswer
+import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.SetupSession
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
@@ -46,6 +50,10 @@ import kotlinx.coroutines.Job
 class FavoritesSetup(private val apps: AppsSource, private val favorites: FavoritesSource) : ModuleSetup {
     override val name = R.string.organize_favorites
     override val savesAtOnce = true
+    override val entries = listOf(
+        SetupEntry(R.string.organize_favorites),
+        SetupEntry(R.string.new_folder, draft = ModuleSettings().with(firstStep, FolderStep.Edit.name))
+    )
 
     /** The module works without folders. */
     override suspend fun startsWhenAdded() = false
@@ -58,6 +66,19 @@ class FavoritesSetup(private val apps: AppsSource, private val favorites: Favori
         val save = { job: Job -> change.last = job }
         var folderId by rememberSaveable { mutableStateOf<String?>(null) }
         var step by rememberSaveable { mutableStateOf(FolderStep.Edit) }
+        val addFolder = {
+            val id = UUID.randomUUID().toString()
+            save(favorites.addFolder(id))
+            step = FolderStep.Edit
+            folderId = id
+        }
+        LaunchedEffect(session) {
+            if (session.draft[firstStep] == FolderStep.Edit.name) {
+                // Only once, also if Android rebuilds the launcher.
+                session.draft = ModuleSettings()
+                addFolder()
+            }
+        }
         val entries = (result ?: return).let { (it as? DataResult.Ok)?.value.orEmpty() }
         val folder = entries.filterIsInstance<Favorite.Folder>().find { it.id == folderId }
         Column(modifier) {
@@ -72,12 +93,7 @@ class FavoritesSetup(private val apps: AppsSource, private val favorites: Favori
                             step = FolderStep.Edit
                             folderId = it
                         },
-                        onAdd = {
-                            val id = UUID.randomUUID().toString()
-                            save(favorites.addFolder(id))
-                            step = FolderStep.Edit
-                            folderId = id
-                        }
+                        onAdd = addFolder
                     )
                 }
 
@@ -145,6 +161,9 @@ class FavoritesSetup(private val apps: AppsSource, private val favorites: Favori
         }
     }
 }
+
+/** Only in the draft: [FolderStep.Edit] when the setup starts by making a folder. */
+private val firstStep = SetupAnswer(key = "first_step")
 
 private enum class FolderStep { Edit, ChooseApps, Delete }
 

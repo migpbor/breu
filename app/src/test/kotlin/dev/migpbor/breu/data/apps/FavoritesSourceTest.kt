@@ -323,7 +323,7 @@ class FavoritesSourceTest {
         withSource { source ->
             val removal = source.unpin(water)
             source.renameFolder("uni", "Universidade")
-            source.addToFolder("uni", water)
+            source.moveToFolder("uni", water)
             source.unpin(zoom)
             source.pin(mail)
             source.pin(water).join()
@@ -352,8 +352,65 @@ class FavoritesSourceTest {
 
     @Test
     fun addingToAFolderNeverTakesTheAppOut() {
-        change({ addFolder("uni") }, { addToFolder("uni", clock) }, { addToFolder("uni", clock) })
+        change({ addFolder("uni") }, { moveToFolder("uni", clock).job }, { moveToFolder("uni", clock).job })
         assertEquals(DataResult.Ok(listOf(folder("", clock))), savedEntries())
+    }
+
+    @Test
+    fun aFavoriteMovesToAFolderAndUndoTakesItBack() {
+        installApp(zoom)
+        change({ pin(zoom) }, { pin(clock) }, { addFolder("uni") }, { toggleInFolder("uni", water) })
+        withSource { source ->
+            val removal = source.moveToFolder("uni", zoom)
+            assertTrue(removal.wasSaved())
+            assertEquals(DataResult.Ok(pinned(clock) + folder("", water, zoom)), source.entries.first())
+            removal.undo().join()
+        }
+        assertEquals(DataResult.Ok(pinned(zoom, clock) + folder("", water)), savedEntries())
+    }
+
+    /** It keeps its own place too, since it goes nowhere. */
+    @Test
+    fun aFavoriteThatTheFolderAlreadyHasStaysWhereItIs() {
+        change({ pin(clock) }, { addFolder("uni") }, { toggleInFolder("uni", clock) })
+        withSource { source ->
+            val removal = source.moveToFolder("uni", clock)
+            assertFalse(removal.wasSaved())
+            removal.undo().join()
+            assertFalse("No folder", source.moveToFolder("gone", clock).wasSaved())
+        }
+        assertEquals(DataResult.Ok(pinned(clock) + folder("", clock)), savedEntries())
+    }
+
+    @Test
+    fun aNewFolderTakesThePlaceOfItsAppAndUndoTakesItAway() {
+        installApp(zoom)
+        pin(zoom, water, clock)
+        withSource { source ->
+            val removal = source.moveToNewFolder("uni", "Work", water)
+            assertTrue(removal.wasSaved())
+            assertEquals(DataResult.Ok(pinned(zoom) + folder("Work", water) + pinned(clock)), source.entries.first())
+            removal.undo().join()
+        }
+        assertEquals(DataResult.Ok(pinned(zoom, water, clock)), savedEntries())
+    }
+
+    @Test
+    fun undoKeepsANewFolderThatGotAnotherApp() {
+        pin(water, clock)
+        withSource { source ->
+            val removal = source.moveToNewFolder("uni", "Work", water)
+            source.moveToFolder("uni", clock)
+            removal.undo().join()
+        }
+        assertEquals(DataResult.Ok(pinned(water) + folder("Work", clock)), savedEntries())
+    }
+
+    @Test
+    fun aNewFolderWithAnAppThatIsNotAFavoriteGoesLastAndOffersNoUndo() {
+        pin(clock)
+        withSource { assertFalse(it.moveToNewFolder("uni", "", water).wasSaved()) }
+        assertEquals(DataResult.Ok(pinned(clock) + folder("", water)), savedEntries())
     }
 
     private fun entry(name: String) = App("com.zoom", "com.zoom.$name", "Zoom")

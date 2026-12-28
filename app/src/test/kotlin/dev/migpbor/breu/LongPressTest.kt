@@ -127,7 +127,7 @@ class LongPressTest {
     }
 
     private val ofApp =
-        listOf("Remove from favorites", "App info", "Uninstall", "Edit page", "Breu settings")
+        listOf("Remove from favorites", "Add to folder", "App info", "Uninstall", "Edit page", "Breu settings")
 
     /** In the favorites and in the list. */
     @Test
