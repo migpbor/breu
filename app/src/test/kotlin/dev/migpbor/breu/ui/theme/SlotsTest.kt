@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -47,6 +48,7 @@ import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.settings.Option
 import dev.migpbor.breu.ui.settings.Toggle
 import org.junit.Assert.assertEquals
@@ -355,6 +357,27 @@ class SlotsTest {
         compose.onNodeWithContentDescription("Page 1 of 2").assertExists()
     }
 
+    /** Every pixel of a screen with only [content]. */
+    private fun drawn(content: @Composable () -> Unit): List<Int> {
+        shapes.value = content
+        compose.waitForIdle()
+        val image = compose.screenImage()
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        image.recycle()
+        return pixels.toList()
+    }
+
+    private val shapes = mutableStateOf<@Composable () -> Unit>({})
+
+    @Test
+    fun oneOfSeveralLooksDifferentFromOnOrOff() {
+        show { shapes.value() }
+        val states = CheckboxKind.entries.flatMap { kind -> listOf(false, true).map { it to kind } }
+        val looks = states.map { (checked, kind) -> drawn { BreuCheckbox(checked, kind) } }
+        assertEquals(states.size, looks.distinct().size)
+    }
+
     /** @param name of the slot and its variant. */
     private fun capture(name: String, drawn: Theme = DefaultTheme, content: @Composable ColumnScope.() -> Unit) =
         { theme: String ->
@@ -381,7 +404,7 @@ class SlotsTest {
         }
     }
 
-    private val checkbox = capture("checkbox_outline") {
+    private val checkbox = capture("checkbox_square") {
         CheckboxKind.entries.forEach { kind ->
             listOf(false, true).forEach { checked -> Labeled("$kind, $checked") { BreuCheckbox(checked, kind) } }
         }
@@ -393,7 +416,14 @@ class SlotsTest {
         Text("Below", style = BreuTheme.typography.body)
     }
 
-    private val pageIndicator = capture("page_indicator_dots") {
+    private val pageIndicator = capture("page_indicator_lines") { PageIndicators() }
+
+    private val dots = DefaultTheme.copy(slots = DefaultTheme.slots.copy(pageIndicator = DotsPageIndicator.id))
+
+    private val dotsPageIndicator = capture("page_indicator_dots", dots) { PageIndicators() }
+
+    @Composable
+    private fun PageIndicators() {
         PageIndicatorSize.entries.forEach { size ->
             repeat(3) { current ->
                 Labeled("$size, ${current + 1} of 3") {
@@ -497,6 +527,10 @@ class SlotsTest {
     @Test fun pageIndicatorDark() = pageIndicator("dark")
 
     @Test fun pageIndicatorLight() = pageIndicator("light")
+
+    @Test fun dotsPageIndicatorDark() = dotsPageIndicator("dark")
+
+    @Test fun dotsPageIndicatorLight() = dotsPageIndicator("light")
 
     @Test fun moduleFrameDark() = moduleFrame("dark")
 

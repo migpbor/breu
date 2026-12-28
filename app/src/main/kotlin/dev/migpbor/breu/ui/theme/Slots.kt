@@ -128,9 +128,9 @@ data class SlotRegistry(
 val BuiltInSlots =
     SlotRegistry(
         progress = listOf(LineProgress),
-        checkbox = listOf(OutlineCheckbox),
+        checkbox = listOf(SquareCheckbox),
         divider = listOf(LineDivider),
-        pageIndicator = listOf(DotsPageIndicator),
+        pageIndicator = listOf(LinesPageIndicator, DotsPageIndicator),
         moduleFrame = listOf(NoModuleFrame),
         pageBackground = listOf(PlainPageBackground),
         pageArrangement = listOf(AllOpen, OneOpen)

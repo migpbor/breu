@@ -43,7 +43,7 @@ import kotlin.math.ceil
 /**
  * Shows which page is open. Screen readers also change the page and [search] here, since they take over the swipes.
  *
- * @param margin the same at both ends, so that the dots stay in the middle.
+ * @param margin the same at both ends, so that the marks stay in the middle.
  */
 @Composable
 internal fun PageDots(
@@ -152,7 +152,8 @@ internal fun barHeight(style: NavigationStyle): Dp {
     val touch = LocalMinimumInteractiveComponentSize.current
     if (style == NavigationStyle.Pages) return touch
     val label = with(LocalDensity.current) { BreuTheme.typography.label.lineHeight.toDp() }
-    return maxOf(touch, label + BreuTheme.spacing.extraSmall * 2 + BreuTheme.spacing.small * 2)
+    // The mark, at most as tall as the small space, the gap below it and the space around both.
+    return maxOf(touch, label + BreuTheme.spacing.extraSmall + BreuTheme.spacing.small * 3)
 }
 
 /** The later screens of a page that needs more than one also have their number. */

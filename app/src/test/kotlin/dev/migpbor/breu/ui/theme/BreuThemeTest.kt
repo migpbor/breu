@@ -58,7 +58,7 @@ class BreuThemeTest {
         DefaultTheme.copy(
             id = "other",
             paper = DefaultTheme.paper.copy(background = Color.White),
-            corners = Corners(buttons = Corner.Radius(0.dp), other = Corner.Radius(8.dp)),
+            corners = Corners(buttons = Corner.Full, other = Corner.Radius(8.dp)),
             spacing = DefaultTheme.spacing.copy(medium = 12.dp),
             type = DefaultTheme.type.copy(body = TypeToken(size = 18f, lineHeight = 26f, weight = 500))
         )
@@ -69,7 +69,7 @@ class BreuThemeTest {
             Read(
                 background = Color.White,
                 spacing = other.spacing,
-                shapes = BreuShapes(button = RoundedCornerShape(0.dp), other = RoundedCornerShape(8.dp)),
+                shapes = BreuShapes(button = CircleShape, other = RoundedCornerShape(8.dp)),
                 bodySize = 18.sp,
                 materialBodySize = 18.sp
             )
@@ -83,7 +83,7 @@ class BreuThemeTest {
             Read(
                 background = DefaultTheme.paper.background,
                 spacing = DefaultTheme.spacing,
-                shapes = BreuShapes(button = CircleShape, other = RoundedCornerShape(0.dp)),
+                shapes = BreuShapes(button = RoundedCornerShape(0.dp), other = RoundedCornerShape(0.dp)),
                 bodySize = 16.sp,
                 materialBodySize = 16.sp
             )
