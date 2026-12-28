@@ -3,7 +3,8 @@
 # Usage: scripts/autopilot.sh <issue> [<issue>...]
 # Claude writes each PR, CI and Gemini gate it, and only this script merges.
 # When CI keeps failing on main, one Claude session repairs it through a PR with the same gates.
-# It stops at the first issue that does not pass after three rounds of fixes, or when that repair fails.
+# A PR gets three rounds of fixes, then a last one with high effort. The other Claude runs use the default effort.
+# It stops at the first issue that does not pass after the last fix, or when that repair fails.
 set -euo pipefail
 
 [ $# -gt 0 ] || { echo "usage: scripts/autopilot.sh <issue> [<issue>...]" >&2; exit 1; }
@@ -147,12 +148,14 @@ write_code() {
   fi
 }
 
+# fix_code <work> <prompt> [<claude args>...]
 fix_code() {
-  local n="$1" session="$state/$1.session"
+  local n="$1" prompt="$2" session="$state/$1.session"
+  shift 2
   if [ -f "$session" ]; then
-    run_claude "$state/$n-fix.json" "$2" --resume "$(cat "$session")"
+    run_claude "$state/$n-fix.json" "$prompt" --resume "$(cat "$session")" "$@"
   else
-    run_claude "$state/$n-fix.json" "$2" --worktree "$(tree_name "$n")"
+    run_claude "$state/$n-fix.json" "$prompt" --worktree "$(tree_name "$n")" "$@"
   fi
 }
 
@@ -168,12 +171,13 @@ clean_up() {
   rm -f "${state:?}/${n:?}.session"
 }
 
-# pass_pr <work> <pr>: return once the PR has green CI and a clean review, after three rounds of fixes at most.
+# pass_pr <work> <pr>: return once the PR has green CI and a clean review.
+# It gets three fixes at most, then a last one with high effort, and CI and the review check each of them.
 # Leaves the commit that passed in $sha.
 pass_pr() {
-  local n="$1" pr="$2" name passed="" round ci reviewed review task
+  local n="$1" pr="$2" name passed="" round ci reviewed review task effort
   name="$(label "$n")"
-  for round in 1 2 3 4; do
+  for round in 1 2 3 4 5; do
     sha="$(gh pr view "$pr" --json headRefOid --jq .headRefOid)"
     say "$name: PR #$pr, round $round, waiting for CI and Gemini"
     get_review "$pr" > "$state/$n-review.md" &
@@ -199,12 +203,19 @@ If one is wrong, explain why in the PR body instead of changing code. The review
 $review"
       fi
     fi
-    [ "$round" -lt 4 ] || break
-    say "$name: Claude is fixing the problems"
+    [ "$round" -lt 5 ] || break
+    effort=()
+    if [ "$round" = 4 ]; then
+      effort=(--effort high)
+      say "$name: last try, Claude is fixing the problems with high effort"
+    else
+      say "$name: Claude is fixing the problems"
+    fi
     fix_code "$n" "$task
 
-Run ./gradlew check, then push to the same branch." || stop "$name: Claude ended with an error, see $state/$n-fix.json"
+Run ./gradlew check, then push to the same branch." "${effort[@]}" || stop "$name: Claude ended with an error, see $state/$n-fix.json"
   done
+  # ~/breu-relay.sh looks for these words, so they stay the same although there was one more fix.
   [ -n "$passed" ] || stop "$name: PR #$pr still has problems after three fixes"
 }
 

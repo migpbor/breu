@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# A fake gh for AutopilotTest: issue 7 has the open PR 8, which is green.
+# A fake gh for AutopilotTest: issue 7 has the open PR 8.
 # $FAKE/main holds one state of the main run per line, "<attempt> <status> <conclusion>" or "none".
 # Each request takes the next line, and the last one repeats. Changes are written to $FAKE/calls.
-# The fake claude opens PR 9 by writing its branch to $FAKE/repair. CI on PR 9 fails while $FAKE/red exists.
+# The fake claude opens PR 9 by writing its branch to $FAKE/repair.
+# CI on a PR passes, or fails until Claude was resumed as many times as $FAKE/red-<pr> says.
 # The main run is 99 at first, and the next number after each merged repair.
 set -euo pipefail
 
@@ -26,11 +27,12 @@ case "$1 $2 ${3:-}" in
   "pr view 9")
     answer "{\"headRefOid\":\"def\",\"title\":\"fix: main\",\"headRefName\":\"$(cat "$FAKE/repair")\"}" "$@"
     ;;
-  "pr checks 9")
-    [ ! -f "$FAKE/red" ] || { echo "check fail"; exit 1; }
+  "pr checks "*)
+    fixes="$(grep -c "^claude resumed" "$FAKE/calls" 2> /dev/null || true)"
+    needed="$(cat "$FAKE/red-$3" 2> /dev/null || echo 0)"
+    [ "${fixes:-0}" -ge "$needed" ] || { echo "check fail"; exit 1; }
     echo "check pass"
     ;;
-  "pr checks 8") echo "check pass" ;;
   "pr diff "*) echo "a diff" ;;
   "pr comment "*) cat > /dev/null ;;
   "pr merge "*)

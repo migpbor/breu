@@ -23,7 +23,7 @@ CI also runs on main after each merge. Before it merges a PR, and once at the en
 If the rerun fails too, the autopilot repairs main:
 
 1. It starts one Claude session in its own worktree, with the link to the failed run. The session may never weaken, retry, skip or delete a test, raise a tolerance, or change a reference image unless the new picture is really correct.
-2. The repair is a PR from a branch named `repair-<run id>-<slug>`. It closes no issue, so the reviewer gets the repair task instead. It needs green CI and a review that starts with "No blocking problems", with at most three rounds of fixes. It is the only PR that merges while main is red.
+2. The repair is a PR from a branch named `repair-<run id>-<slug>`. It closes no issue, so the reviewer gets the repair task instead. It needs green CI and a review that starts with "No blocking problems", with at most three rounds of fixes and a last one with high effort, as for any other PR. It is the only PR that merges while main is red.
 3. After the merge, the autopilot waits for CI on main again. If it passes, the run goes on with its issues. If the session, the PR or main fails, the autopilot stops and says why. It never repairs a failed repair; only a new failure, after main was green again, starts another one.
 
 ## Battery check

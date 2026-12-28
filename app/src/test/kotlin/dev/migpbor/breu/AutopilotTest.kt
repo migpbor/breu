@@ -9,7 +9,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Runs the autopilot on one open, green PR, with a fake `gh` that decides what CI on main says, and fake agents. */
+/** Runs the autopilot on one open PR, with a fake `gh` that decides what CI says, and fake agents. */
 class AutopilotTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -118,11 +118,60 @@ class AutopilotTest {
     }
 
     @Test
-    fun repairThatStaysRedStopsAfterThreeFixes() {
-        File(fake, "red").createNewFile()
+    fun repairThatStaysRedStopsAfterALastFixWithHighEffort() {
+        failUntilFixed(pr = 9, fixes = 5)
         assertEquals(1, autopilot("2 completed failure"))
-        assertEquals(listOf("claude repair-99") + List(3) { "claude resumed" }, calls())
+        assertEquals(listOf("claude repair-99") + allFixes, calls())
         assertStopped("repair of main: PR #9 still has problems after three fixes")
+    }
+
+    @Test
+    fun repairThatPassesOnTheLastTryIsMerged() {
+        failUntilFixed(pr = 9, fixes = 4)
+        assertEquals(0, autopilot("2 completed failure", "1 completed success"))
+        assertEquals(listOf("claude repair-99") + allFixes + listOf("merge repair", "merge"), calls())
+    }
+
+    @Test
+    fun lastTryNeedsACleanReviewToo() {
+        File(fake, "reviews").writeText("The cause is not fixed\n".repeat(5))
+        assertEquals(1, autopilot("2 completed failure"))
+        assertEquals(listOf("claude repair-99") + allFixes, calls())
+        assertStopped("repair of main: PR #9 still has problems after three fixes")
+    }
+
+    @Test
+    fun issueThatStaysRedStopsAfterALastFixWithHighEffort() {
+        startSession()
+        failUntilFixed(pr = 8, fixes = 5)
+        assertEquals(1, autopilot("1 completed success"))
+        assertEquals(allFixes, calls())
+        val sessions = Regex("--resume (\\S+)").findAll(File(fake, "claude-args").readText())
+        assertEquals(List(4) { "session-7" }, sessions.map { it.groupValues[1] }.toList())
+        val log = output.readLines().map { it.substringAfter("] ") }
+        val lastTry = log.indexOf("#7: last try, Claude is fixing the problems with high effort")
+        assertEquals("#7: PR #8, round 5, waiting for CI and Gemini", log[lastTry + 1])
+        assertEquals(3, log.take(lastTry).count { it == "#7: Claude is fixing the problems" })
+        // ~/breu-relay.sh looks for these words.
+        assertEquals("STOPPED: #7: PR #8 still has problems after three fixes", log.last())
+    }
+
+    @Test
+    fun issueThatPassesOnTheLastTryIsMerged() {
+        startSession()
+        failUntilFixed(pr = 8, fixes = 4)
+        assertEquals(0, autopilot("1 completed success"))
+        assertEquals(allFixes + "merge", calls())
+    }
+
+    @Test
+    fun issueThatPassesAfterThreeFixesNeverUsesHighEffort() {
+        startSession()
+        failUntilFixed(pr = 8, fixes = 3)
+        assertEquals(0, autopilot("1 completed success"))
+        assertEquals(List(3) { "claude resumed" } + "merge", calls())
+        val session = File(fake, "claude-args").readText()
+        assertTrue(session, !session.contains("--effort"))
     }
 
     @Test
@@ -176,6 +225,17 @@ class AutopilotTest {
         File(fake, "main").writeText(main.joinToString("\n", postfix = "\n"))
         return run("scripts/autopilot.sh", "7", limit = limit)
     }
+
+    /** Every fix that one PR can get, as the fake `claude` writes them. */
+    private val allFixes = List(3) { "claude resumed" } + "claude resumed high"
+
+    /** The autopilot wrote PR 8 in an earlier run, so it has a session to continue. */
+    private fun startSession() {
+        File(repo, ".git/autopilot").mkdirs()
+        File(repo, ".git/autopilot/7.session").writeText("session-7\n")
+    }
+
+    private fun failUntilFixed(pr: Int, fixes: Int) = File(fake, "red-$pr").writeText("$fixes\n")
 
     private fun calls(): List<String> = File(fake, "calls").takeIf { it.exists() }?.readLines().orEmpty()
 
