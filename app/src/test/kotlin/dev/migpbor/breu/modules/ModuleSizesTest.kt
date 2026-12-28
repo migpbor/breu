@@ -23,7 +23,10 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -259,28 +262,28 @@ class ModuleSizesTest {
     }
 
     @Test
-    fun clockDark() = captureSizes("clock", ModuleSize(5), "dark")
+    fun clockDark() = captureSizes("clock", ModuleSize(15), "dark")
 
     @Test
-    fun clockLight() = captureSizes("clock", ModuleSize(5), "light")
+    fun clockLight() = captureSizes("clock", ModuleSize(15), "light")
 
     @Test
-    fun currentBookDark() = captureSizes("current_book", ModuleSize(6), "dark")
+    fun currentBookDark() = captureSizes("current_book", ModuleSize(18), "dark")
 
     @Test
-    fun currentBookLight() = captureSizes("current_book", ModuleSize(6), "light")
+    fun currentBookLight() = captureSizes("current_book", ModuleSize(18), "light")
 
     @Test
-    fun recentBooksDark() = captureSizes("recent_books", ModuleSize(8), "dark")
+    fun recentBooksDark() = captureSizes("recent_books", ModuleSize(24), "dark")
 
     @Test
-    fun recentBooksLight() = captureSizes("recent_books", ModuleSize(8), "light")
+    fun recentBooksLight() = captureSizes("recent_books", ModuleSize(24), "light")
 
     @Test
-    fun favoritesDark() = captureSizes("favorites", ModuleSize(6), "dark")
+    fun favoritesDark() = captureSizes("favorites", ModuleSize(18), "dark")
 
     @Test
-    fun favoritesLight() = captureSizes("favorites", ModuleSize(6), "light")
+    fun favoritesLight() = captureSizes("favorites", ModuleSize(18), "light")
 
     @Test
     fun appListDark() = captureSizes("app_list", ModuleSize(PAGE_ROWS), "dark")
@@ -325,7 +328,6 @@ class ModuleSizesTest {
         show(theme)
         place("clock" to null, "current_book" to null, "recent_books" to null)
         listOf(TITLES[0], TITLES[1], TITLES[2], TITLES[3]).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
-        compose.onNodeWithText(TITLES[4]).assertIsNotDisplayed()
         assertNoTextIsCut()
         compose.captureScreen("page_reading_modules_$theme")
     }
@@ -386,6 +388,78 @@ class ModuleSizesTest {
     @Test
     fun defaultEverydayWithFavoritesLight() = captureDefault("favorites", registry, "everyday", "light")
 
+    /** The first page as the S25 shows it, below its status bar and above its gesture bar. */
+    private fun assertTheFirstPageHasEverything(name: String) {
+        val titles = listOf(
+            "O capitão que atravessou os sete mares e voltou só: fim",
+            "O capitão que atravessou os sete mares e nunca voltou x",
+            "Memórias póstumas de um certo defunto autor muito amado"
+        )
+        titles.forEachIndexed { index, title ->
+            assertEquals(title, 55, title.length)
+            write("Book $index", title, index)
+        }
+        showDefault(registry, "reading")
+        compose.captureScreen(name)
+        assertNoTextIsCut()
+        compose.onNodeWithContentDescription("Página 1 de 2").assertIsDisplayed()
+        val shown = texts().map { it.text }
+        val book = listOf("Continuar", "O capitão que atravessou os sete mares e voltou só", "fim", "Ramalho Ortigão")
+        val expected = listOf("21:41", "quarta-feira, 30 de setembro") + book + titles.drop(1) +
+            installedApps.take(8).map { it.label }
+        assertEquals(expected.toSet(), shown.toSet())
+        assertEquals(expected.size, shown.size)
+        assertNothingOverlaps()
+    }
+
+    private fun assertNothingOverlaps() {
+        val texts = texts()
+        texts.forEachIndexed { index, one ->
+            texts.drop(index + 1).forEach { other ->
+                // The font of the clock has empty space around its digits.
+                val digits = ':' in one.text && one.text.first().isDigit()
+                assertTrue("${one.text} over ${other.text}", digits || !one.bounds.deflate(1f).overlaps(other.bounds))
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun theFirstPageFitsTheS25() = assertTheFirstPageHasEverything("default_reading_long_titles_pt")
+
+    /** Taller bars, as on an emulator. */
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h716dp")
+    fun theFirstPageFitsBelowTallerBars() =
+        assertTheFirstPageHasEverything("default_reading_long_titles_taller_bars_pt")
+
+    /** The page goes on in one more screen, and what does not fit in a line is in the next one or shortened. */
+    private fun captureLargeFirstPage(theme: String) {
+        showDefault(registry, "reading", theme)
+        compose.captureScreen("default_reading_large_text_pt_$theme")
+        assertNothingOverlaps()
+        val book = compose.onNodeWithText(TITLES[0]).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        listOf(TITLES[1], TITLES[2]).forEach {
+            val row = compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue("$it is below the book", row.top >= book.bottom)
+            assertTrue("$it can be touched", row.height >= 40 * compose.density.density)
+        }
+        compose.onNodeWithContentDescription("Página 1 de 3").assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        installedApps.take(4).forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
+        assertNothingOverlaps()
+        compose.captureScreen("default_reading_more_large_text_pt_$theme")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun theFirstPageInLargeTextDark() = captureLargeFirstPage("dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun theFirstPageInLargeTextLight() = captureLargeFirstPage("light")
+
     private fun removeKoreader() = shadowOf(app.packageManager).removeActivity(KOREADER_ACTIVITY)
 
     @Test
@@ -437,7 +511,7 @@ class ModuleSizesTest {
     fun theInvitationFitsAtTheSmallestSize() {
         registry = newInstall
         show()
-        place("current_book" to ModuleSize(2))
+        place("current_book" to ModuleSize(6))
         compose.onNodeWithText("Escolher pastas").assertIsDisplayed()
         assertNoTextIsCut()
     }
@@ -495,7 +569,7 @@ class ModuleSizesTest {
     @Test
     fun theDigitsFollowTheModule() {
         show(hours = 24)
-        val sizes = listOf(ModuleSize(2, ModuleWidth.Half), ModuleSize(2), ModuleSize(3)).map {
+        val sizes = listOf(ModuleSize(6, ModuleWidth.Half), ModuleSize(6), ModuleSize(9)).map {
             place("clock" to it)
             assertNoTextIsCut()
             // As high on the page as a cover would be.
@@ -523,7 +597,7 @@ class ModuleSizesTest {
     /** The longest dates of both languages, in the smallest clock. */
     private fun assertTheHalfClockShowsItsWholeDate(date: String) {
         show()
-        place("clock" to ModuleSize(2, ModuleWidth.Half))
+        place("clock" to ModuleSize(6, ModuleWidth.Half))
         compose.onNodeWithText(date).assertIsDisplayed()
         assertNoTextIsCut()
     }
@@ -544,7 +618,7 @@ class ModuleSizesTest {
     @Test
     fun theTextOfTheCurrentBookIsBesideItsCover() {
         show()
-        for (rows in listOf(2, 3, 6)) {
+        for (rows in listOf(6, 9)) {
             place("current_book" to ModuleSize(rows))
             val texts = texts()
             assertEquals("At $rows rows", listOf(TITLES[0], "Ramalho Ortigão", "47% read"), texts.map { it.text })
@@ -557,15 +631,52 @@ class ModuleSizesTest {
         }
     }
 
+    /** With the height for it, the texts are below the cover and take the whole width. */
+    @Test
+    fun aTallCurrentBookHasItsTextsBelowItsCover() {
+        write("Book 0", "Dom Casmurro: memórias de Bentinho", 0)
+        show()
+        for (reticula in listOf(false, true)) {
+            inReticula = reticula
+            for (rows in listOf(11, 12, 18, 30)) {
+                place("current_book" to ModuleSize(rows))
+                val texts = texts()
+                val expected = listOf("Continue", "Dom Casmurro", "memórias de Bentinho", "Ramalho Ortigão")
+                assertEquals("At $rows rows", expected, texts.map { it.text })
+                compose.onNodeWithText("47% read").assertIsDisplayed()
+                val (button, title, subtitle, author) = texts.map { it.bounds }
+                assertTrue(button.left > title.left && button.bottom < title.top)
+                assertTrue(title.bottom <= subtitle.top && subtitle.bottom <= author.top)
+                assertTrue(texts[1].layout.layoutInput.style.fontSize > texts[2].layout.layoutInput.style.fontSize)
+                assertNoTextIsCut()
+            }
+        }
+    }
+
+    /** The same first page with the margins and the parts of another theme. */
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun theFirstPageInReticula() {
+        inReticula = true
+        show(hours = 24)
+        modules = DefaultLayout.pages.first().modules
+        compose.waitForIdle()
+        compose.captureScreen("default_reading_reticula_pt_dark")
+        val shown = listOf("Continuar") + TITLES.take(3) + installedApps.take(8).map { it.label }
+        shown.forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        assertNoTextIsCut()
+        assertNothingOverlaps()
+    }
+
     /** At the smallest size the percentage is beside the drawing, so that the title has room for two lines. */
     @Test
     fun aProgressDrawnInsideTheModuleHasItsTextBelowOrBesideIt() {
         drawsProgressInside = true
         show()
-        for (rows in listOf(2, 3, 6)) {
+        for (rows in listOf(6, 9)) {
             place("current_book" to ModuleSize(rows))
             val (title, _, progress) = texts().map { it.bounds }
-            if (rows == 2) assertTrue(progress.left > title.left) else assertEquals(title.left, progress.left)
+            if (rows == 6) assertTrue(progress.left > title.left) else assertEquals(title.left, progress.left)
             assertNoTextIsCut()
         }
     }
@@ -574,7 +685,7 @@ class ModuleSizesTest {
     private fun assertTheBookFitsInReticula() {
         inReticula = true
         show()
-        for (rows in listOf(2, 3, 6)) {
+        for (rows in listOf(6, 9)) {
             place("current_book" to ModuleSize(rows))
             assertEquals("At $rows rows", TITLES[0], texts().first().text)
             assertNoTextIsCut()
@@ -606,10 +717,10 @@ class ModuleSizesTest {
     fun aLongLineAboutTheProgressTakesThePlaceOfTheAuthorAtTheSmallestSize() {
         File(phone.root, "Books/Book 0.sdr/metadata.epub.lua").writeText("return")
         show()
-        place("current_book" to ModuleSize(2))
+        place("current_book" to ModuleSize(6))
         assertEquals(listOf(TITLES[0], PROGRESS_UNREADABLE), texts().map { it.text })
         assertNoTextIsCut()
-        place("current_book" to ModuleSize(3))
+        place("current_book" to ModuleSize(9))
         assertEquals(listOf(TITLES[0], "Ramalho Ortigão", PROGRESS_UNREADABLE), texts().map { it.text })
         assertNoTextIsCut()
     }
@@ -619,7 +730,7 @@ class ModuleSizesTest {
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)
     fun largeTextBreaksNoWordOfTheCurrentBook() {
         show()
-        for (rows in listOf(2, 3)) {
+        for (rows in listOf(6, 9)) {
             place("current_book" to ModuleSize(rows))
             val title = texts().first()
             val lines = (0 until title.layout.lineCount - 1).map { title.text[title.layout.getLineEnd(it) - 1] }
@@ -630,29 +741,35 @@ class ModuleSizesTest {
 
     /** Only icons where names would leave room for two apps. */
     @Test
-    fun theSmallestFavoritesShowSixAppsAsIcons() {
+    fun theSmallestFavoritesShowOnlyIcons() {
         show()
-        place("favorites" to ModuleSize(2, ModuleWidth.Half))
-        installedApps.take(6).forEach { compose.onNodeWithContentDescription(it.label).assertIsDisplayed() }
-        compose.onNodeWithContentDescription(installedApps[6].label).assertIsNotDisplayed()
-        compose.onNodeWithText("Agenda").assertDoesNotExist()
+        place("favorites" to ModuleSize(6, ModuleWidth.Half))
+        // Fresta gives more of the width to its line.
+        for ((reticula, count) in listOf(false to 4, true to 6)) {
+            inReticula = reticula
+            compose.waitForIdle()
+            installedApps.take(count).forEach { compose.onNodeWithContentDescription(it.label).assertIsDisplayed() }
+            compose.onNodeWithContentDescription(installedApps[count].label).assertIsNotDisplayed()
+            compose.onNodeWithText("Agenda").assertDoesNotExist()
+        }
         compose.onNodeWithContentDescription("Mapas").performClick()
         assertEquals("com.Mapas", shadowOf(app).nextStartedActivity.component?.packageName)
 
         val names = ModuleSettings().with(AppStyle.setting, AppStyle.TextOnly.id)
-        modules = listOf(ModuleInstance("text", "favorites", names, ModuleSize(2, ModuleWidth.Half)))
+        modules = listOf(ModuleInstance("text", "favorites", names, ModuleSize(6, ModuleWidth.Half)))
         compose.onNodeWithText("Agenda").assertIsDisplayed()
     }
 
     @Test
     fun favoritesAtFullWidthLineUpWithModulesOfHalfWidth() {
         show()
-        place("favorites" to null)
+        place("favorites" to ModuleSize(8))
         val lefts = installedApps.take(6).map { app -> texts().single { it.text == app.label }.bounds.left }
         assertEquals(listOf(lefts[0], lefts[1], lefts[0], lefts[1], lefts[0], lefts[1]), lefts)
         // Half of the page and half of the gap.
-        assertEquals((328 + 16) / 2f * compose.density.density, lefts[1] - lefts[0], 1f)
-        compose.onNodeWithText(installedApps[6].label).assertIsNotDisplayed()
+        assertEquals((276 + 16) / 2f * compose.density.density, lefts[1] - lefts[0], 1f)
+        installedApps.take(8).forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
+        compose.onNodeWithText(installedApps[8].label).assertIsNotDisplayed()
     }
 
     private companion object {

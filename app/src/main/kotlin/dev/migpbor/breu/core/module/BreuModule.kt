@@ -34,6 +34,9 @@ interface BreuModule {
     /** How small the module can be on its page, and how large it starts. */
     val sizes: ModuleSizes
 
+    /** The fewest rows that a page with too little room gives an instance with these [settings]. */
+    fun minimumRows(settings: ModuleSettings): Int = sizes.minimum.rows
+
     /** One line for the settings screen when the module can raise battery use whatever its [settings] are, or null. */
     @get:StringRes
     val batteryNote: Int?

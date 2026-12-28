@@ -114,7 +114,7 @@ class LayoutStore(
         }
     }
 
-    private fun ready(layout: Layout) = layout.repaired().fitted(modules())
+    private fun ready(layout: Layout) = layout.migrated().repaired().fitted(modules())
 
     /** The user has read that the layout was reset. */
     suspend fun dismissReset() = withContext(fileContext) {

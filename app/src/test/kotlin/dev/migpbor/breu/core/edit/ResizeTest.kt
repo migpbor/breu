@@ -27,6 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LINE_ROWS
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -62,7 +63,7 @@ class ResizeTest {
         private val smallest: DpSize = DpSize.Zero,
         override val permissions: Set<String> = emptySet()
     ) : BreuModule {
-        override val sizes = ModuleSizes(minimum, default = ModuleSize(3))
+        override val sizes = ModuleSizes(minimum, default = ModuleSize(9))
         override val settings = emptyList<Setting<*>>()
 
         override fun smallestContent(settings: ModuleSettings) = smallest
@@ -77,26 +78,26 @@ class ResizeTest {
 
     private val registry = ModuleRegistry(
         listOf(
-            FakeModule("clock", R.string.clock, R.string.clock_description, ModuleSize(2)),
+            FakeModule("clock", R.string.clock, R.string.clock_description, ModuleSize(6)),
             FakeModule(
                 "favorites",
                 R.string.favorites,
                 R.string.favorites_description,
-                ModuleSize(2, ModuleWidth.Half),
+                ModuleSize(6, ModuleWidth.Half),
                 permissions = setOf("a.permission")
             ),
-            // Needs 4 of the rows of about 60 dp.
+            // Needs 10 rows of about 24 dp.
             FakeModule(
                 "widget",
                 R.string.widget,
                 R.string.widget_description,
-                ModuleSize(2, ModuleWidth.Half),
+                ModuleSize(6, ModuleWidth.Half),
                 DpSize(200.dp, 220.dp)
             )
         )
     )
 
-    private fun module(id: String, rows: Int) = ModuleInstance(id, id, size = ModuleSize(rows))
+    private fun module(id: String, rows: Int) = ModuleInstance(id, id, size = ModuleSize(rows * LINE_ROWS))
 
     /** The first page has two free rows and the second one none. */
     private var layout by mutableStateOf(
@@ -153,7 +154,7 @@ class ResizeTest {
     private fun rowHeight(): Float {
         val clock = compose.onNodeWithContentDescription("Clock", substring = true).getUnclippedBoundsInRoot()
         val next = compose.onNodeWithContentDescription("Favorites", substring = true).getUnclippedBoundsInRoot()
-        return (next.top - clock.top).value * compose.density.density / 2
+        return (next.top - clock.top).value * compose.density.density / 6
     }
 
     private fun drag(distance: Float, drop: Boolean = true) = compose.onNodeWithTag("resize handle").performTouchInput {
@@ -169,42 +170,42 @@ class ResizeTest {
     fun draggingTheEdgeSnapsToRowsAndSavesOnlyAfterTheDrop() {
         openResize()
         val row = rowHeight()
-        drag(row * 1.7f, drop = false)
-        compose.onNodeWithText("4 of 10 rows, full width").assertIsDisplayed()
-        assertEquals(2, sizes()["clock"])
+        drag(row * 4.7f, drop = false)
+        compose.onNodeWithText("11 of 30 rows, full width").assertIsDisplayed()
+        assertEquals(6, sizes()["clock"])
         compose.onNodeWithTag("resize handle").performTouchInput { up() }
-        assertEquals(mapOf("clock" to 4, "favorites" to 3, "widget" to 3), sizes())
+        assertEquals(mapOf("clock" to 11, "favorites" to 9, "widget" to 9), sizes())
 
-        drag(-row * 5)
-        assertEquals("Not below the minimum", mapOf("clock" to 2, "favorites" to 3, "widget" to 3), sizes())
+        drag(-row * 15)
+        assertEquals("Not below the minimum", mapOf("clock" to 6, "favorites" to 9, "widget" to 9), sizes())
     }
 
     @Test
     fun neighborsMoveAndNothingOverlapsDuringADragThatGoesTooFar() {
         openResize()
-        drag(rowHeight() * 5, drop = false)
+        drag(rowHeight() * 15, drop = false)
         val places = listOf("Clock", "Favorites", "Widget").map {
             compose.onNodeWithContentDescription(it, substring = true).getUnclippedBoundsInRoot()
         }
         places.zipWithNext { above, below -> assertTrue("$above over $below", above.bottom <= below.top + 1.dp) }
-        compose.onNodeWithContentDescription("Clock, 4 of 10 rows, full width").assertIsSelected()
+        compose.onNodeWithContentDescription("Clock, 12 of 30 rows, full width").assertIsSelected()
     }
 
     @Test
     fun buttonsAndScreenReaderActionsDoTheSame() {
         openResize(select = "Favorites")
         click("Larger")
-        assertEquals(4, sizes()["favorites"])
+        assertEquals(12, sizes()["favorites"])
         click("Smaller")
         click("Smaller")
-        assertEquals(2, sizes()["favorites"])
+        assertEquals(6, sizes()["favorites"])
         compose.onNodeWithText("Smaller").assertIsNotEnabled()
 
         val actions = compose.onNodeWithContentDescription("Favorites", substring = true)
             .fetchSemanticsNode().config[SemanticsActions.CustomActions]
         assertEquals(listOf("Larger"), actions.map { it.label })
         compose.runOnIdle { actions.single().action() }
-        assertEquals(3, sizes()["favorites"])
+        assertEquals(9, sizes()["favorites"])
     }
 
     @Test
@@ -217,10 +218,10 @@ class ResizeTest {
 
         compose.onNodeWithContentDescription("Favorites", substring = true).performClick()
         click("Use half width")
-        compose.onNodeWithText("3 of 10 rows, half width").assertIsDisplayed()
+        compose.onNodeWithText("9 of 30 rows, half width").assertIsDisplayed()
         click("Use full width")
         compose.onNodeWithText("Use half width").assertIsEnabled()
-        compose.runOnIdle { assertEquals(ModuleSize(3), layout.pages[0].modules[1].size) }
+        compose.runOnIdle { assertEquals(ModuleSize(9), layout.pages[0].modules[1].size) }
     }
 
     @Test
@@ -230,16 +231,16 @@ class ResizeTest {
         compose.onNodeWithText("Smaller").assertIsNotEnabled()
         click("Larger")
         click("Larger")
-        drag(-rowHeight() * 5)
-        assertEquals(4, sizes()["widget"])
+        drag(-rowHeight() * 15)
+        assertEquals(10, sizes()["widget"])
     }
 
     @Test
     fun aSizeThatCouldNotBeSavedGoesBack() {
         canSave = false
         openResize()
-        drag(rowHeight() * 1.2f)
-        compose.onNodeWithText("2 of 10 rows, full width").assertIsDisplayed()
+        drag(rowHeight() * 3.6f)
+        compose.onNodeWithText("6 of 30 rows, full width").assertIsDisplayed()
     }
 
     @Test
@@ -247,7 +248,7 @@ class ResizeTest {
         show()
         click("Favorites")
         click("Change size")
-        compose.onNodeWithContentDescription("Favorites, 3 of 10 rows, full width").assertIsSelected()
+        compose.onNodeWithContentDescription("Favorites, 9 of 30 rows, full width").assertIsSelected()
         click("Done")
         compose.onNodeWithText("Change size").assertIsDisplayed()
     }
@@ -258,7 +259,7 @@ class ResizeTest {
         openResize("2")
         click("Larger")
         compose.onNodeWithText("No room on this page").assertIsDisplayed()
-        compose.onNodeWithText("Clock needs 1 more row.").assertIsDisplayed()
+        compose.onNodeWithText("Clock needs 3 more rows.").assertIsDisplayed()
         compose.onNodeWithText("Make another module smaller").assertIsDisplayed()
         compose.onNodeWithText("Put Clock on a new page").assertIsDisplayed()
         compose.runOnIdle { assertEquals(before, layout) }
@@ -266,17 +267,18 @@ class ResizeTest {
         compose.runOnIdle { assertEquals(before, layout) }
 
         click("Larger")
-        compose.onNodeWithText("From 5 to 4 rows").performClick()
-        assertEquals(mapOf("clock_2" to 6, "w2" to 4), sizes(page = 1))
-        compose.onNodeWithText("6 of 10 rows, full width").assertIsDisplayed()
+        compose.onNodeWithText("From 15 to 12 rows").performClick()
+        assertEquals(mapOf("clock_2" to 18, "w2" to 12), sizes(page = 1))
+        compose.onNodeWithText("18 of 30 rows, full width").assertIsDisplayed()
 
         // The widget cannot go below what it shows.
         click("Larger")
+        compose.onNodeWithText("From 12 to 10 rows").performClick()
         compose.onNodeWithText("The other modules are already as small as they can be.").assertIsDisplayed()
         click("Put Clock on a new page")
         compose.onNodeWithText("Edit: Two").assertIsDisplayed()
-        assertEquals(mapOf("w2" to 4), sizes(page = 1))
-        assertEquals(mapOf("clock_2" to 7), sizes(page = 2))
+        assertEquals(mapOf("w2" to 12), sizes(page = 1))
+        assertEquals(mapOf("clock_2" to 21), sizes(page = 2))
     }
 
     @Test
@@ -285,19 +287,19 @@ class ResizeTest {
         show("2")
         click("Add module")
         click("Favorites")
-        compose.onNodeWithText("Favorites needs 2 more rows.").assertIsDisplayed()
+        compose.onNodeWithText("Favorites needs 6 more rows.").assertIsDisplayed()
         click("Cancel")
         compose.runOnIdle { assertEquals(before to emptySet<String>(), layout to asked) }
 
         click("Add module")
         click("Favorites")
         // One module is not enough, so the question stays for the rest and nothing is saved yet.
-        compose.onNodeWithText("From 5 to 4 rows").performClick()
+        compose.onNodeWithText("From 15 to 10 rows").performClick()
         compose.onNodeWithText("Favorites needs 1 more row.").assertIsDisplayed()
         compose.runOnIdle { assertEquals(before, layout) }
-        compose.onNodeWithText("From 5 to 4 rows").performClick()
+        compose.onNodeWithText("From 15 to 14 rows").performClick()
         compose.runOnIdle { assertEquals(setOf("a.permission"), asked) }
-        assertEquals(mapOf("clock_2" to 4, "w2" to 4, "favorites_1" to 2), sizes(page = 1))
+        assertEquals(mapOf("clock_2" to 14, "w2" to 10, "favorites_1" to 6), sizes(page = 1))
         assertEquals(2, compose.runOnIdle { layout.pages.size })
     }
 
@@ -308,7 +310,7 @@ class ResizeTest {
         click("Clock")
         click("Move to another page")
         click("Two")
-        compose.onNodeWithText("Clock needs 2 more rows.").assertIsDisplayed()
+        compose.onNodeWithText("Clock needs 6 more rows.").assertIsDisplayed()
         compose.runOnIdle { assertEquals(before, layout) }
     }
 
@@ -318,7 +320,7 @@ class ResizeTest {
         tester.setContent { Screen("2", darkTheme = true) }
         click("Add module")
         click("Favorites")
-        compose.onNodeWithText("From 5 to 4 rows").performClick()
+        compose.onNodeWithText("From 15 to 10 rows").performClick()
         tester.emulateSavedInstanceStateRestore()
         compose.onNodeWithText("Favorites needs 1 more row.").assertIsDisplayed()
     }

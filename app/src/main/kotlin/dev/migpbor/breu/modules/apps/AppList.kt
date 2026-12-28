@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -63,6 +65,8 @@ import dev.migpbor.breu.ui.theme.AppDot
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.MattersNow
+import dev.migpbor.breu.ui.theme.mattersNow
 import dev.migpbor.breu.ui.theme.textScale
 import kotlinx.coroutines.Job
 
@@ -100,12 +104,34 @@ internal fun AppList(
     }
 }
 
+/** Where a row of [ListRow] is, which decides how it uses its space. */
+internal enum class RowPlace {
+    List,
+
+    /** As tall as its caller says, with the name in one line. */
+    Favorites,
+    AllApps,
+
+    /** The first app of the letter that the finger chose. */
+    FirstOfLetter;
+
+    val nameStyle: TextStyle
+        @Composable
+        get() = when (this) {
+            List -> BreuTheme.typography.body
+            Favorites -> BreuTheme.typography.favoriteName
+            AllApps -> BreuTheme.typography.appName
+            FirstOfLetter -> BreuTheme.typography.firstAppName
+        }
+}
+
 /**
  * The apps, one per line. A tap opens one, a long press pins or unpins it and opens the menu. A line above says when that could not be
  * saved.
  *
  * @param groups the same apps by letter, to show a heading above each group, or null for a plain list. A heading is an
  * item of the list, as an app is.
+ * @param chosen which of the [groups] the finger chose. Its heading and its first app are larger.
  * @param endSpace the empty space after the last app of a list that scrolls.
  */
 @Composable
@@ -119,6 +145,7 @@ internal fun AppColumn(
     modifier: Modifier = Modifier,
     scroll: LazyListState = rememberLazyListState(),
     groups: List<AppGroup>? = null,
+    chosen: Int = 0,
     endSpace: Dp = 0.dp
 ) {
     val change = rememberFavoritesChange(favorites)
@@ -126,13 +153,14 @@ internal fun AppColumn(
     Column(modifier) {
         if (change.failed) QuietLine(stringResource(R.string.save_failed))
         val key = { app: App -> "${app.packageName}/${app.activityName}" }
-        val row = @Composable { app: App ->
+        val row = @Composable { app: App, place: RowPlace ->
             val isPinned = app in pinned
             AppRow(
                 app = app,
                 icons = icons,
                 style = style,
                 named = true,
+                place = place,
                 marked = isPinned,
                 longClickLabel = stringResource(if (isPinned) R.string.unpin_app else R.string.pin_app),
                 onClick = { onOpen(app) },
@@ -140,14 +168,19 @@ internal fun AppColumn(
                     change.last = favorites.toggle(app)
                     menu.open()
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .mattersNow(if (place == RowPlace.FirstOfLetter) MattersNow.Chosen else null)
+                    .fillMaxWidth()
             )
         }
         LazyColumn(state = scroll, contentPadding = PaddingValues(bottom = endSpace)) {
-            if (groups == null) items(apps, key) { row(it) }
-            groups?.forEach { group ->
-                item(key = group.initial, contentType = AppGroup::class) { InitialHeading(group.initial) }
-                items(group.apps, key) { row(it) }
+            if (groups == null) items(apps, key) { row(it, RowPlace.List) }
+            groups?.forEachIndexed { index, group ->
+                val isChosen = index == chosen
+                item(key = group.initial, contentType = AppGroup::class) { InitialHeading(group.initial, isChosen) }
+                items(group.apps, key) {
+                    row(it, if (isChosen && it == group.apps.first()) RowPlace.FirstOfLetter else RowPlace.AllApps)
+                }
             }
         }
     }
@@ -177,7 +210,8 @@ internal fun rememberFavoritesChange(favorites: FavoritesSource): FavoritesChang
 
 /**
  * As many whole [favorites] as fit, from left to right and then down. At full width there are two columns, which line up with
- * two modules of half width. At the smallest size each one is only its icon, when it has one, so that more of them fit.
+ * two modules of half width. They get a little lower when one more line then fits. At the smallest size each one is only
+ * its icon, when it has one, so that more of them fit.
  */
 @Composable
 internal fun FavoriteColumns(
@@ -193,28 +227,39 @@ internal fun FavoriteColumns(
         twoColumns -> 2
         else -> 1
     }
-    WholeItems(favorites.chunked(columns), key = { it.first().key }) { line ->
+    val lines = favorites.chunked(columns)
+    val name = with(LocalDensity.current) { BreuTheme.typography.favoriteName.lineHeight.toDp() }
+    val lowest = maxOf(LowestRow, name + BreuTheme.spacing.small)
+    val shown = (maxHeight / lowest).toInt().coerceIn(1, lines.size.coerceAtLeast(1))
+    // In whole pixels, because rounding up would leave no room for the last line.
+    val share = with(LocalDensity.current) { (constraints.maxHeight / shown).toDp() }
+    val height = share.coerceIn(lowest, maxOf(lowest, LocalMinimumInteractiveComponentSize.current))
+    val ofHeight = if (named) Modifier.height(height) else Modifier
+    WholeItems(if (named) lines.take(shown) else lines, key = { it.first().key }) { line ->
         Row(horizontalArrangement = Arrangement.spacedBy(if (named) BreuTheme.spacing.medium else 0.dp)) {
-            line.forEach { row(it, named, Modifier.weight(1f)) }
+            line.forEach { row(it, named, Modifier.weight(1f).then(ofHeight)) }
             repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
 
 @Composable
-private fun InitialHeading(initial: String) {
+private fun InitialHeading(initial: String, chosen: Boolean) {
     val spoken = if (initial == OTHER_INITIALS) stringResource(R.string.other_initials) else initial
     Text(
         text = initial,
-        style = BreuTheme.typography.sectionTitle,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = if (chosen) BreuTheme.typography.initial else BreuTheme.typography.groupInitial,
+        color = if (chosen) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier =
             Modifier
                 .fillMaxWidth()
                 .semantics {
                     heading()
                     contentDescription = spoken
-                }.padding(top = BreuTheme.spacing.medium, bottom = BreuTheme.spacing.extraSmall)
+                }.padding(
+                    top = if (chosen) BreuTheme.spacing.small else BreuTheme.spacing.medium,
+                    bottom = if (chosen) BreuTheme.spacing.medium else BreuTheme.spacing.extraSmall
+                )
     )
 }
 
@@ -236,18 +281,20 @@ internal fun AppRow(
     longClickLabel: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    place: RowPlace = RowPlace.List
 ) = ListRow(
     name = app.label,
     named = named,
+    place = place,
     clickLabel = null,
     longClickLabel = longClickLabel,
     onClick = onClick,
     onLongClick = onLongClick,
     start = {
         when (style) {
-            AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy)
-            AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()))
+            AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy, iconSize(place, named))
+            AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()), iconSize(place, named))
             AppStyle.TextOnly -> Unit
             AppStyle.Dots -> ColorDot(app, icons, BreuTheme.colorPolicy)
             AppStyle.GrayDots -> ColorDot(app, icons, ColorPolicy(inColor = emptySet()))
@@ -268,7 +315,8 @@ internal fun ListRow(
     onLongClick: () -> Unit,
     start: @Composable () -> Unit,
     mark: (@Composable () -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    place: RowPlace = RowPlace.List
 ) = Row(
     modifier =
         modifier
@@ -280,18 +328,25 @@ internal fun ListRow(
                 onClick = onClick
             )
             .then(if (named) Modifier else Modifier.semantics { contentDescription = name })
-            .minimumInteractiveComponentSize()
-            .padding(vertical = BreuTheme.spacing.small),
-    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+            .then(
+                if (named && place == RowPlace.Favorites) {
+                    Modifier
+                } else {
+                    Modifier.minimumInteractiveComponentSize().padding(vertical = BreuTheme.spacing.small)
+                }
+            ),
+    horizontalArrangement = Arrangement.spacedBy(
+        if (place == RowPlace.Favorites) BreuTheme.spacing.small else BreuTheme.spacing.medium
+    ),
     verticalAlignment = Alignment.CenterVertically
 ) {
     start()
     if (named) {
         Text(
             text = name,
-            style = BreuTheme.typography.body,
+            style = place.nameStyle,
             // Large text needs the second line for names that fit in one otherwise.
-            maxLines = 2,
+            maxLines = if (place == RowPlace.Favorites) 1 else 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
@@ -309,13 +364,13 @@ internal fun Mark(@DrawableRes icon: Int, description: String) = Icon(
 
 /** Leaves its space empty until the icon is read, or if it cannot be. */
 @Composable
-private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
+private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy, size: Dp) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val icon by produceState(initialValue = icons.cachedIcon(app), app, icons, lifecycle) {
         lifecycle.untilOnScreen()
         value = (icons.icon(app) as? DataResult.Ok)?.value
     }
-    Box(Modifier.size(iconSize)) {
+    Box(Modifier.size(size)) {
         icon?.let {
             Image(
                 bitmap = remember(it) { it.asImageBitmap() },
@@ -348,10 +403,18 @@ internal val iconSize: Dp
     @Composable
     get() = BreuTheme.spacing.extraLarge + BreuTheme.spacing.small
 
+/** Smaller beside a name among the favorites, whose lines are lower. */
+@Composable
+internal fun iconSize(place: RowPlace, named: Boolean): Dp =
+    if (named && place == RowPlace.Favorites) BreuTheme.spacing.extraLarge else iconSize
+
 /** A line of the list with an icon. */
 private val rowHeight: Dp
     @Composable
     get() = iconSize + BreuTheme.spacing.small * 2
+
+/** Of the favorites with a name, in text of the usual size. */
+private val LowestRow = 40.dp
 
 /** An icon and a word beside it, in text of the usual size. */
 private val NameWidth = 100.dp

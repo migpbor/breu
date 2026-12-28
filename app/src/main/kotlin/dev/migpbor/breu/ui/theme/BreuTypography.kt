@@ -11,16 +11,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 
-/** Text styles by purpose. Literata is for the clock and for book and article titles, Inter for the rest. */
+/** Text styles by purpose. Literata is for the clock, books, article titles and large letters, Inter for the rest. */
 @Immutable
 data class BreuTypography(
     val clock: TextStyle,
     val bookTitle: TextStyle,
     val articleTitle: TextStyle,
+    /** A book in a list with one line for each. */
+    val listTitle: TextStyle,
+    /** The percentage beside the cover of the current book. */
+    val bookProgress: TextStyle,
+    /** The letter that the list of every app is at, above its apps. */
+    val initial: TextStyle,
+    /** The other letters in that list. */
+    val groupInitial: TextStyle,
     /** The letter beside the finger in the alphabet index, which must be readable at a glance. */
     val indexLetter: TextStyle,
     val pageTitle: TextStyle,
     val sectionTitle: TextStyle,
+    /** The first app of the letter that the finger chose. */
+    val firstAppName: TextStyle,
+    /** An app in the list of every app. */
+    val appName: TextStyle,
+    /** An app or a folder among the favorites, two of which share a line. */
+    val favoriteName: TextStyle,
     val body: TextStyle,
     val bodySmall: TextStyle,
     val label: TextStyle,
@@ -31,9 +45,16 @@ internal fun TypeScale.toTypography() = BreuTypography(
     clock = clock.style(R.font.literata).copy(fontFeatureSettings = "lnum, tnum"),
     bookTitle = bookTitle.style(R.font.literata),
     articleTitle = articleTitle.style(R.font.literata),
-    indexLetter = indexLetter.style(R.font.inter),
+    listTitle = listTitle.style(R.font.literata),
+    bookProgress = bookProgress.style(R.font.literata).copy(fontFeatureSettings = "lnum"),
+    initial = initial.style(R.font.literata),
+    groupInitial = groupInitial.style(R.font.literata),
+    indexLetter = indexLetter.style(R.font.literata),
     pageTitle = pageTitle.style(R.font.inter),
     sectionTitle = sectionTitle.style(R.font.inter),
+    firstAppName = firstAppName.style(R.font.inter),
+    appName = appName.style(R.font.inter),
+    favoriteName = favoriteName.style(R.font.inter),
     body = body.style(R.font.inter),
     bodySmall = bodySmall.style(R.font.inter),
     label = label.style(R.font.inter),

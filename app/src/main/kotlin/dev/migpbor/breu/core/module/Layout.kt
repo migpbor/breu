@@ -2,6 +2,7 @@ package dev.migpbor.breu.core.module
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 
 /** The ids of the modules that the rest of the app needs to know. */
 object ModuleIds {
@@ -67,6 +68,22 @@ data class Layout(
         return copy(pages = kept.ifEmpty { listOf(Page("page_1", modules = listOf(FirstAppList))) })
     }
 
+    /**
+     * This layout as the current version saves it. Before version 7 a page had 10 rows, each now [LINE_ROWS] of them, a
+     * module without a size had the default of then, and the recent books always had covers. So nothing on screen
+     * changes. The version of [previous] is not read, because it is saved in the format of the layout around it.
+     */
+    internal fun migrated(): Layout = if (version in 1 until 7) {
+        withFinerRows().copy(previous = previous?.withFinerRows())
+    } else {
+        this
+    }
+
+    private fun withFinerRows() = copy(
+        version = CURRENT_VERSION,
+        pages = pages.map { page -> page.copy(modules = page.modules.map { it.withFinerRows() }) }
+    )
+
     fun toJson(): String = LayoutJson.encodeToString(this)
 
     companion object {
@@ -74,7 +91,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 6
+        const val CURRENT_VERSION = 7
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)
@@ -106,6 +123,17 @@ data class ModuleInstance(
     /** Whether it is the visible module of its stack. When none is, the first one is visible. */
     val shown: Boolean = false
 )
+
+private fun ModuleInstance.withFinerRows(): ModuleInstance {
+    val rows = size?.rows ?: DefaultRowsBeforeVersion7[moduleId]
+    return copy(
+        size = rows?.let { ModuleSize(it * LINE_ROWS, size?.width ?: ModuleWidth.Full) },
+        settings = if (moduleId == "recent_books") settings.withDefault("style", JsonPrimitive("covers")) else settings
+    )
+}
+
+/** Of the modules that have another default now. */
+private val DefaultRowsBeforeVersion7 = mapOf("current_book" to 3, "recent_books" to 5)
 
 private val FirstAppList = ModuleInstance(id = "${ModuleIds.APP_LIST}_1", moduleId = ModuleIds.APP_LIST)
 

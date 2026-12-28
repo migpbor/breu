@@ -9,6 +9,16 @@
     <string name="preview_book_title_sample">Memórias Póstumas de Brás Cubas</string>
     <string name="preview_article_title">Título de notícia</string>
     <string name="preview_article_title_sample">Pequenas bibliotecas voltam a abrir à noite</string>
+    <string name="preview_list_title">Livro em uma lista</string>
+    <string name="preview_book_progress">Porcentagem do livro</string>
+    <string name="preview_initial">Letra da lista de apps</string>
+    <string name="preview_group_initial">Outras letras da lista de apps</string>
+    <string name="preview_first_app_name">Primeiro app de uma letra</string>
+    <string name="preview_first_app_name_sample">Mapas</string>
+    <string name="preview_app_name">App na lista</string>
+    <string name="preview_app_name_sample">Notas</string>
+    <string name="preview_favorite_name">App favorito</string>
+    <string name="preview_favorite_name_sample">Mensagens</string>
     <string name="preview_index_letter">Letra do índice alfabético</string>
     <string name="preview_page_title">Título de página</string>
     <string name="preview_page_title_sample">Leitura</string>

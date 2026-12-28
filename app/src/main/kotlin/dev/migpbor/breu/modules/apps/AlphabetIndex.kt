@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -23,10 +22,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
@@ -39,9 +39,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.LastKnown
@@ -59,15 +58,17 @@ import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.byInitial
-import dev.migpbor.breu.ui.theme.BreuScreen
+import dev.migpbor.breu.ui.theme.BreuPageBackground
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.IndexLetter
+import dev.migpbor.breu.ui.theme.pageContent
+import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 /**
- * A column of letters beside every page. Touching one opens the list of every app at that letter, and the list follows
- * the finger until it is lifted. It is not a module: like the search, it is there whatever the page has.
+ * The letters at the edge of every page. They are hidden until the finger touches them, which opens the list of every
+ * app at that letter, and the list follows the finger until it is lifted. It is not a module: like the search, it is
+ * there whatever the page has.
  */
 class AlphabetIndex(
     private val apps: AppsSource,
@@ -78,8 +79,8 @@ class AlphabetIndex(
     private val pinnedApps = LastKnown(favorites.favorites)
 
     /**
-     * Draws [page], or the list over it while it is [open], and the letters over both. They stay the same node, so
-     * that the finger that opens the list also moves it.
+     * Draws [page], or the list over it while it is [open], and the letters over both. What takes the touch stays the
+     * same node, so that the finger that opens the list also moves it.
      *
      * @param navigation the letters end above its dots or tabs.
      */
@@ -100,17 +101,20 @@ class AlphabetIndex(
         // The place of each heading in the list.
         val headings = remember(groups) { groups.runningFold(0) { place, group -> place + 1 + group.apps.size } }
         val scroll = rememberLazyListState()
+        // Of the last letter that the finger was on, also after it is lifted.
+        var chosen by rememberSaveable { mutableIntStateOf(0) }
         val strip = indexStrip(edge)
         val fade = rememberFade(open) { _, opens -> opens }
         Box(modifier = modifier.fillMaxSize()) {
             // The page stays whole below the list, so that it is there at once when the list closes.
             ScreenLayer(onScreen = !open, visible = { !open || fade.isRunning }) { page(strip) }
-            if (open) AppsByLetter(installed, groups, scroll, strip, style, Modifier.fadesIn(fade))
+            if (open) AppsByLetter(installed, groups, chosen, scroll, strip, style, Modifier.fadesIn(fade))
             if (groups.isNotEmpty()) {
                 Letters(
                     initials = groups.map { it.initial },
                     strip = strip,
                     onLetter = {
+                        chosen = it
                         scroll.requestScrollToItem(headings[it])
                         onOpen()
                     },
@@ -124,17 +128,26 @@ class AlphabetIndex(
     private fun AppsByLetter(
         installed: DataResult<List<App>>?,
         groups: List<AppGroup>,
+        chosen: Int,
         scroll: LazyListState,
         strip: IndexStrip,
         style: AppStyle,
         modifier: Modifier
-    ) = BreuScreen(modifier.fillMaxSize()) {
+    ) = BreuPageBackground(modifier.fillMaxSize()) {
         val pinned = pinnedApps.value()
+        val margins = BreuTheme.margins
+        // Where the letters show, a name would be under them.
+        val letters = BreuTheme.spacing.extraLarge * 2
+        val right = strip.edge == IndexEdge.Right
         BoxWithConstraints(
             Modifier
                 .safeArea()
-                .absolutePadding(left = strip.left, right = strip.right)
-                .padding(horizontal = BreuTheme.spacing.medium)
+                .absolutePadding(
+                    left = if (right) margins.left else maxOf(margins.left + strip.left, letters),
+                    right = if (right) maxOf(margins.right, letters) else margins.right
+                )
+                // On the left the letters would be over the line, so there is none.
+                .then(if (right) Modifier.pageContent(margins.left) else Modifier)
         ) {
             when (installed) {
                 null -> Unit
@@ -153,6 +166,7 @@ class AlphabetIndex(
                     modifier = Modifier.fillMaxSize(),
                     scroll = scroll,
                     groups = groups,
+                    chosen = chosen,
                     // Lets the last letter reach the top too: a heading and an app take at least this much.
                     endSpace = (maxHeight - LocalMinimumInteractiveComponentSize.current * 2).coerceAtLeast(
                         BreuTheme.spacing.large
@@ -164,8 +178,8 @@ class AlphabetIndex(
 }
 
 /**
- * The letters at the edge, and the current one large beside the finger. With little room some are not drawn, but each
- * keeps its place, so the finger still finds it.
+ * What takes the touch at the edge. While the finger is there it also draws the letters, larger near the finger, with the
+ * chosen one in a block. With little room some are not drawn, but each keeps its place, so the finger still finds it.
  *
  * @param onLetter the finger is on a new letter.
  */
@@ -179,7 +193,6 @@ private fun Letters(
     val currentInitials by rememberUpdatedState(initials)
     val currentOnLetter by rememberUpdatedState(onLetter)
     var touched by remember { mutableStateOf<String?>(null) }
-    var fingerY by remember { mutableFloatStateOf(0f) }
     val right = strip.edge == IndexEdge.Right
     // A few letters stay together instead of spreading over the whole edge.
     val spacing = minOf(maxHeight / initials.size, BreuTheme.spacing.large)
@@ -203,7 +216,6 @@ private fun Letters(
                     fun touch(y: Float) {
                         val all = currentInitials
                         val index = (y / size.height * all.size).toInt().coerceIn(all.indices)
-                        fingerY = y.coerceIn(0f, size.height.toFloat())
                         if (all[index] == touched) return
                         touched = all[index]
                         currentOnLetter(index)
@@ -223,50 +235,66 @@ private fun Letters(
                         }
                     }
                 }
-    ) {
-        LetterColumn(initials, spacing)
-    }
-    touched?.let { letter ->
-        val size =
-            with(LocalDensity.current) { BreuTheme.typography.indexLetter.lineHeight.toDp() } + BreuTheme.spacing.medium
-        val top = (maxHeight - height) / 2
-        val lowest = (maxHeight - size).coerceAtLeast(BreuTheme.spacing.line)
-        IndexLetter(
-            letter = letter,
-            modifier =
-                Modifier
-                    .align(if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft)
-                    .fromEdge(strip.fromEdge + strip.width + BreuTheme.spacing.large, right)
-                    .offset {
-                        val y = top.toPx() + fingerY - size.toPx() / 2
-                        IntOffset(0, y.coerceIn(0f, lowest.toPx()).roundToInt())
-                    }.size(size)
-                    .clearAndSetSemantics {
-                        contentDescription = letter
-                        testTag = "letter beside the finger"
-                    }
-        )
-    }
+    )
+    val chosen = initials.indexOf(touched)
+    if (chosen < 0) return@BoxWithConstraints
+    val top = (maxHeight - height) / 2
+    LetterColumn(initials, chosen, spacing, right, Modifier.absoluteOffset(y = top).fillMaxWidth())
+    val size =
+        with(LocalDensity.current) { BreuTheme.typography.indexLetter.lineHeight.toDp() } + BreuTheme.spacing.medium
+    val beside = BreuTheme.spacing.small
+    val lowest = (maxHeight - size).coerceAtLeast(0.dp)
+    IndexLetter(
+        letter = initials[chosen],
+        modifier =
+            Modifier
+                .align(if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft)
+                .fromEdge(maxOf(BlockFromEdge, strip.fromEdge + strip.width + beside), right)
+                .absoluteOffset(y = (top + spacing * (chosen + 0.5f) - size / 2).coerceIn(0.dp, lowest))
+                .size(size)
+                .clearAndSetSemantics {
+                    contentDescription = initials[chosen]
+                    testTag = "letter beside the finger"
+                }
+    )
 }
 
-/** The [initials] with [spacing] between their centers, or as many of them as can be read. */
+/**
+ * The [initials] with [spacing] between their centers, or as many of them as can be read, without the [chosen] one. The
+ * two on each side of it are larger and further from the edge.
+ */
 @Composable
-private fun LetterColumn(initials: List<String>, spacing: Dp) {
-    val style = BreuTheme.typography.caption
-    val line = with(LocalDensity.current) { style.lineHeight.toDp() }
-    val step = ceil(line / spacing).toInt().coerceAtLeast(1)
-    for (index in initials.indices step step) {
-        Text(
-            text = initials[index],
-            style = style,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.absoluteOffset(y = spacing * index + (spacing - line) / 2).fillMaxWidth()
-        )
+private fun LetterColumn(initials: List<String>, chosen: Int, spacing: Dp, right: Boolean, modifier: Modifier) =
+    Box(modifier) {
+        val style = BreuTheme.typography.caption
+        val colors = MaterialTheme.colorScheme
+        val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+        val step = ceil(line / spacing).toInt().coerceAtLeast(1)
+        for (index in initials.indices) {
+            val away = abs(index - chosen)
+            if (away == 0 || away % step != 0) continue
+            val near = NearLetters.getOrNull(away / step - 1)
+            Text(
+                text = initials[index],
+                // The capitals of the larger ones are still lower than a line of the others.
+                style = if (near == null) style else style.copy(fontSize = style.fontSize * near.scale),
+                color = if (near == null) colors.onSurfaceVariant else colors.onBackground,
+                maxLines = 1,
+                softWrap = false,
+                modifier =
+                    Modifier
+                        .align(if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft)
+                        .absoluteOffset(y = spacing * index + (spacing - line) / 2)
+                        .fromEdge(near?.fromEdge ?: BreuTheme.spacing.medium, right)
+            )
+        }
     }
-}
+
+/** How a letter beside the chosen one is drawn, the closest one first. */
+private class NearLetter(val scale: Float, val fromEdge: Dp)
+
+private val NearLetters = listOf(NearLetter(scale = 1.5f, fromEdge = 42.dp), NearLetter(scale = 1.3f, fromEdge = 28.dp))
+private val BlockFromEdge = 80.dp
 
 @Composable
 private fun Modifier.safeArea() = windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))

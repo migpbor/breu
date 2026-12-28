@@ -120,7 +120,7 @@ class ModuleSetupTest {
         choose("content://one")
         waitForText("Slot: content://one")
 
-        val expected = Layout.fromJson(fixture).repaired().fitted(app.modules).copy(version = Layout.CURRENT_VERSION)
+        val expected = Layout.fromJson(fixture).migrated().repaired().fitted(app.modules)
             .configuring("current_book_1") { answered("content://one") }
         assertEquals("Only the answer and the sizes are saved", expected, Layout.fromJson(file.readText()))
         compose.activityRule.scenario.recreate()

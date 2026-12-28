@@ -23,6 +23,7 @@ data class Theme(
     val paper: Grays,
     val corners: Corners,
     val spacing: Spacing,
+    val margins: PageMargins,
     val type: TypeScale,
     val slots: SlotIds
 )
@@ -67,6 +68,11 @@ sealed interface Corner {
 @Serializable
 data class Spacing(val line: Dp, val extraSmall: Dp, val small: Dp, val medium: Dp, val large: Dp, val extraLarge: Dp)
 
+/** The empty space beside the modules of a page. The [left] one is where a page background can draw. */
+@Immutable
+@Serializable
+data class PageMargins(val left: Dp, val right: Dp)
+
 /** The size and weight of each style of [BreuTypography]. */
 @Immutable
 @Serializable
@@ -74,9 +80,16 @@ data class TypeScale(
     val clock: TypeToken,
     val bookTitle: TypeToken,
     val articleTitle: TypeToken,
+    val listTitle: TypeToken,
+    val bookProgress: TypeToken,
+    val initial: TypeToken,
+    val groupInitial: TypeToken,
     val indexLetter: TypeToken,
     val pageTitle: TypeToken,
     val sectionTitle: TypeToken,
+    val firstAppName: TypeToken,
+    val appName: TypeToken,
+    val favoriteName: TypeToken,
     val body: TypeToken,
     val bodySmall: TypeToken,
     val label: TypeToken,

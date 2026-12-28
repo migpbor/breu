@@ -2,8 +2,11 @@ package dev.migpbor.breu.core.module
 
 import kotlinx.serialization.Serializable
 
+/** How many rows make a line that can be touched. The smallest size of a module is in whole lines. */
+const val LINE_ROWS = 3
+
 /** A page is exactly one screen, divided into this many rows of the same height. */
-const val PAGE_ROWS = 10
+const val PAGE_ROWS = 10 * LINE_ROWS
 
 @Serializable
 enum class ModuleWidth { Full, Half }
@@ -58,7 +61,7 @@ data class GridCell(val modules: List<PlacedModule>, val size: ModuleSize) {
         get() = modules.map { it.module.sizes }.together()
 
     internal val minimumRows: Int
-        get() = sizes.minimum.rows
+        get() = modules.maxOf { it.module.minimumRows(it.instance.settings) }
 
     /** Whether it takes the rows that the others leave free. Never a stack. */
     internal val isAutomatic: Boolean
@@ -101,7 +104,7 @@ internal fun List<GridCell>.fit(rows: Int): List<List<GridCell>> {
     val screens = mutableListOf<MutableList<List<GridCell>>>()
     var free = 0
     for (line in lines()) {
-        val needed = line.maxOf { it.minimumRows }.coerceAtMost(rows)
+        val needed = line.maxOf { minOf(it.minimumRows, it.size.rows) }.coerceAtMost(rows)
         if (screens.isEmpty() || needed > free) {
             screens += mutableListOf<List<GridCell>>()
             free = rows
@@ -114,12 +117,14 @@ internal fun List<GridCell>.fit(rows: Int): List<List<GridCell>> {
 
 private fun List<List<GridCell>>.shrunkTo(rows: Int): List<List<GridCell>> {
     val lines = toMutableList()
+    // Whole lines stay whole, so that modules as tall as each other do not end up a little different.
+    val step = if (rows % LINE_ROWS == 0 && all { it.rows % LINE_ROWS == 0 }) LINE_ROWS else 1
     while (lines.sumOf { it.rows } > rows) {
         val tallest = lines.indices
             // Alone on a screen with fewer rows than its minimum, a module takes the whole screen.
             .filter { i -> lines[i].rows > lines[i].maxOf { it.minimumRows } || lines.size == 1 }
             .maxByOrNull { lines[it].rows } ?: break
-        val height = lines[tallest].rows - 1
+        val height = lines[tallest].rows - step
         lines[tallest] = lines[tallest].map { it.withRows(minOf(it.size.rows, height)) }
     }
     return lines

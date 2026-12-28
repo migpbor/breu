@@ -117,7 +117,7 @@ class SlotsTest {
         override val name = R.string.clock
         override val description = R.string.clock
         override val settings = emptyList<Setting<*>>()
-        override val sizes = ModuleSizes(ModuleSize(2), default = ModuleSize(3))
+        override val sizes = ModuleSizes(ModuleSize(6), default = ModuleSize(9))
         override val permissions = emptySet<String>()
 
         @Composable

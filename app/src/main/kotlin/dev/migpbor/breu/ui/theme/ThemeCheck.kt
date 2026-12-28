@@ -26,6 +26,7 @@ internal fun Theme.isValid(registry: SlotRegistry = BuiltInSlots): Boolean = dar
     paper.areValid() &&
     corners.areValid() &&
     spacing.isValid() &&
+    margins.areValid() &&
     type.isValid() &&
     registry.find(slots)?.workTogether == true
 
@@ -59,11 +60,15 @@ private fun Spacing.isValid() = line.isIn(0.5.dp, 4.dp) &&
     large.isIn(16.dp, 40.dp) &&
     extraLarge.isIn(24.dp, 56.dp)
 
+private fun PageMargins.areValid() = left.isIn(8.dp, 80.dp) && right.isIn(8.dp, 40.dp)
+
 private fun Dp.isIn(smallest: Dp, largest: Dp) = value in smallest.value..largest.value
 
-private fun TypeScale.isValid() = listOf(clock, indexLetter).all { it.isValid(sizes = 32f..96f) } &&
-    listOf(bookTitle, articleTitle, pageTitle, sectionTitle).all { it.isValid(sizes = 14f..40f) } &&
-    listOf(body, bodySmall, label, caption).all { it.isValid(sizes = 10f..24f) }
+private fun TypeScale.isValid() =
+    listOf(clock, initial, indexLetter, bookProgress).all { it.isValid(sizes = 32f..96f) } &&
+        listOf(bookTitle, articleTitle, listTitle, groupInitial, pageTitle, sectionTitle, firstAppName, appName)
+            .all { it.isValid(sizes = 14f..40f) } &&
+        listOf(favoriteName, body, bodySmall, label, caption).all { it.isValid(sizes = 10f..24f) }
 
 private fun TypeToken.isValid(sizes: ClosedFloatingPointRange<Float>) =
     size in sizes && lineHeight / size in LineHeights && weight in Weights

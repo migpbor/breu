@@ -4,21 +4,35 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LastKnownByKey
@@ -36,6 +50,7 @@ import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.coverOutline
@@ -46,12 +61,16 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override val id = "recent_books"
     override val name = R.string.recent_books
     override val description = R.string.recent_books_description
-    override val settings = listOf(count, coverColor)
-    override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(5))
+    override val settings = listOf(style, count, coverColor)
+    override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(9))
 
     /** Android asks for the folders during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = FoldersSetup(folders)
+
+    /** A cover needs more height than a line. */
+    override fun minimumRows(settings: ModuleSettings): Int =
+        if (settings[style] == COVERS_ID) ROWS_WITH_COVERS else sizes.minimum.rows
 
     /** By how many books to read. */
     private val states = LastKnownByKey { count: Int -> readingStates(koreader, folders, books.recent(count)) }
@@ -69,7 +88,8 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
             unreadableText = R.string.recent_books_unreadable,
             modifier = modifier
         ) { recent, onOpen ->
-            Books(recent, coverPolicy(inColor = settings[coverColor]), onOpen, modifier)
+            val covers = coverPolicy(inColor = settings[coverColor]).takeIf { settings[style] == COVERS_ID }
+            Books(recent, covers, onOpen, modifier)
         }
     }
 
@@ -86,6 +106,21 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     }
 
     companion object {
+        private const val COMPACT_ID = "compact"
+        private const val COVERS_ID = "covers"
+        private const val ROWS_WITH_COVERS = 9
+
+        /** Has battery impact because covers in color cost more on an OLED screen. */
+        val style = Setting.Choice(
+            key = "style",
+            label = R.string.recent_books_style,
+            default = COMPACT_ID,
+            batteryImpact = true,
+            options = listOf(
+                Setting.Option(COMPACT_ID, R.string.recent_books_style_compact),
+                Setting.Option(COVERS_ID, R.string.recent_books_style_covers)
+            )
+        )
         val count = Setting.Choice(
             key = "count",
             label = R.string.recent_books_count,
@@ -104,10 +139,13 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     }
 }
 
+/**
+ * @param covers how to show the covers, or null for one line for each book. That is also all that fits in a low module.
+ */
 @Composable
 private fun Books(
     books: List<KoreaderBook>,
-    colorPolicy: ColorPolicy,
+    covers: ColorPolicy?,
     onOpen: (KoreaderBook) -> Unit,
     modifier: Modifier = Modifier
 ) = Column(modifier) {
@@ -118,22 +156,83 @@ private fun Books(
             Modifier.padding(vertical = BreuTheme.spacing.small)
         )
     }
-    WholeItems(books, key = { it.uri.toString() }) { book -> BookRow(book, colorPolicy, onOpen = { onOpen(book) }) }
+    BoxWithConstraints {
+        val key = { book: KoreaderBook -> book.uri.toString() }
+        if (covers != null && maxHeight >= CoverHeight + BreuTheme.spacing.small * 2) {
+            WholeItems(books, key) { book -> BookRow(book, covers, onOpen = { onOpen(book) }) }
+        } else {
+            val small = BreuTheme.typography.bodySmall.fontSize
+            val twoLines = with(LocalDensity.current) { small.toDp() * TWO_LINES }
+            val lowest = maxOf(LowestLine, twoLines)
+            val shown = (maxHeight / lowest).toInt().coerceIn(1, books.size.coerceAtLeast(1))
+            // In whole pixels, because rounding up would leave no room for the last book.
+            val share = with(LocalDensity.current) { (constraints.maxHeight / shown).toDp() }
+            val height = share.coerceIn(lowest, maxOf(lowest, LocalMinimumInteractiveComponentSize.current))
+            WholeItems(books.take(shown), key) { book ->
+                BookLine(book, onOpen = { onOpen(book) }, Modifier.height(height))
+            }
+        }
+    }
 }
+
+/** The title and the percentage. The title is only smaller, and then in two lines, when it is too long for one. */
+@Composable
+private fun BookLine(book: KoreaderBook, onOpen: () -> Unit, modifier: Modifier) = Row(
+    modifier = modifier.opens(onOpen).fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+    verticalAlignment = Alignment.CenterVertically
+) {
+    LineTitle(book.title, Modifier.weight(1f))
+    // Without the progress there is no room to say why. With covers there is.
+    (book.progress as? BookProgress.Known)?.let { progress ->
+        val spoken = progressText(progress).orEmpty()
+        shortProgressText(progress)?.let {
+            SmallText(it, Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) })
+        }
+    }
+}
+
+@Composable
+private fun LineTitle(title: String, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val typography = BreuTheme.typography
+    val style = remember(title, typography, density, constraints) {
+        measurer.fitLines(title, typography, constraints)
+    }
+    Text(text = title, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** The largest size when the whole title is in one line, or else the largest of the small ones that shows all of it. */
+private fun TextMeasurer.fitLines(title: String, styles: BreuTypography, constraints: Constraints): TextStyle {
+    val large = styles.listTitle
+    if (measure(title, large, softWrap = false).size.width <= constraints.maxWidth) return large
+    val small = generateSequence(styles.bodySmall.fontSize.value) { it - 1 }
+        .takeWhile { it >= styles.caption.fontSize.value }
+        // In proportion to the letters, and low, so that two lines fit in the height of one row.
+        .map { large.copy(fontSize = it.sp, lineHeight = LowLines) }
+    return small.firstOrNull {
+        val layout = measure(title, it, constraints = Constraints(maxWidth = constraints.maxWidth))
+        layout.lineCount <= 2 && layout.size.height <= constraints.maxHeight
+    } ?: small.first()
+}
+
+@Composable
+private fun Modifier.opens(onOpen: () -> Unit) = combinedClickable(
+    onClickLabel = stringResource(R.string.open_in_koreader),
+    role = Role.Button,
+    onLongClickLabel = stringResource(R.string.open_menu),
+    // The books fill much of the page, whose long press they must not take.
+    onLongClick = LocalPressMenu.current::open,
+    onClick = onOpen
+)
 
 @Composable
 private fun BookRow(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> Unit) = Row(
     modifier =
         Modifier
             .fillMaxWidth()
-            .combinedClickable(
-                onClickLabel = stringResource(R.string.open_in_koreader),
-                role = Role.Button,
-                onLongClickLabel = stringResource(R.string.open_menu),
-                // The books fill much of the page, whose long press they must not take.
-                onLongClick = LocalPressMenu.current::open,
-                onClick = onOpen
-            )
+            .opens(onOpen)
             .padding(vertical = BreuTheme.spacing.small),
     horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
     verticalAlignment = Alignment.CenterVertically
@@ -187,3 +286,11 @@ private fun Cover(cover: Bitmap?, colorPolicy: ColorPolicy) =
 
 private val CoverWidth = 56.dp
 private val CoverHeight = 84.dp
+
+/** Of a book in one line, in text of the usual size. */
+private val LowestLine = 36.dp
+
+private val LowLines = 1.2.em
+
+/** The height of two lines of a title, compared with the size of its font. */
+private const val TWO_LINES = 2.5f

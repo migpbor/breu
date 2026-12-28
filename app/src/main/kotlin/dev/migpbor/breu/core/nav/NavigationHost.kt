@@ -70,7 +70,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * @param onConfigure opens the settings of a module of the page on screen, from the menu of a long press on it.
  * @param onOpenSettings opens the settings of Breu, from any of those menus.
  * @param onMenuOpen a long press opened one of those menus.
- * @param strip the room to leave for the alphabet index beside the page.
+ * @param strip where the finger opens the alphabet index beside the page.
  * @param button the shortcut button at one end of the dots or the tabs. While it is on, their bar shows also for a
  * single screen.
  * @param onAction does what the user chose for the tap or the swipe up on that button.
@@ -130,7 +130,7 @@ fun NavigationHost(
                     BreuTheme.spacing
                 )
                 val halves = LocalDensity.current.halvesAreReadable(
-                    maxWidth - strip.left - strip.right,
+                    pageWidth(maxWidth, strip),
                     BreuTheme.spacing
                 )
                 val screens = remember(layout, registry, rows, halves) { layout.screens(registry, rows, halves) }
@@ -203,8 +203,7 @@ fun NavigationHost(
                                             .fillMaxSize()
                                             .opensMenu { pageMenu }
                                             .semantics { customActions = listOf(search) }
-                                            .absolutePadding(left = strip.left, right = strip.right),
-                                    leftMargin = strip.freeLeftMargin(BreuTheme.spacing.medium),
+                                            .absolutePadding(left = strip.left),
                                     opened = openModules.on(screen.id),
                                     onOpen = { openModules.open(screen.id, it) }
                                 )

@@ -23,23 +23,26 @@ class PlacementTest {
 
     private val registry = ModuleRegistry(
         listOf(
-            FakeModule("small", ModuleSizes(ModuleSize(2, ModuleWidth.Half), ModuleSize(3))),
-            FakeModule("list", ModuleSizes(ModuleSize(3), ModuleSize(3), fillsPage = true))
+            FakeModule("small", ModuleSizes(ModuleSize(6, ModuleWidth.Half), ModuleSize(9))),
+            FakeModule("list", ModuleSizes(ModuleSize(9), ModuleSize(9), fillsPage = true))
         )
     )
 
+    /** Every height here is in whole lines of rows. */
+    private fun ModuleSize.lines() = rows / LINE_ROWS
+
     private fun small(id: String, rows: Int, width: ModuleWidth = ModuleWidth.Full) =
-        ModuleInstance(id, "small", size = ModuleSize(rows, width))
+        ModuleInstance(id, "small", size = ModuleSize(rows * LINE_ROWS, width))
 
     private fun layout(vararg modules: ModuleInstance) =
         Layout(pages = listOf(Page("1", modules = modules.toList()), Page("2")))
 
     private fun resize(id: String, rows: Int, width: ModuleWidth = ModuleWidth.Full) =
-        Placement.Resize(id, ModuleSize(rows, width))
+        Placement.Resize(id, ModuleSize(rows * LINE_ROWS, width))
 
     /** What is saved, after the same repairs as in the store. */
     private fun Layout.sizes() = fitted(registry).pages.map { page ->
-        page.modules.associate { it.id to it.size?.rows }
+        page.modules.associate { it.id to it.size?.lines() }
     }
 
     private fun shrinks(layout: Layout, subject: String) =
@@ -86,7 +89,7 @@ class PlacementTest {
         }
         val full = layout(small("a", 9))
         assertTrue(full.lacksRoomFor(add, registry))
-        assertEquals(1, registry.rowsMissing(full.placing(add, registry).pages[0]))
+        assertEquals(LINE_ROWS, registry.rowsMissing(full.placing(add, registry).pages[0]))
     }
 
     @Test
@@ -101,8 +104,13 @@ class PlacementTest {
     fun eachOtherLineOffersTheRowsThatAreMissingOrAsManyAsItCan() {
         val placement = resize("a", 5)
         val after = layout(small("a", 2), small("b", 5), small("c", 3)).placing(placement, registry)
-        assertEquals(3, registry.rowsMissing(after.pages[0]))
-        assertEquals(listOf("b" to 2, "c" to 2), shrinks(after, "a").map { it.cells.single().id to it.rows })
+        assertEquals(3 * LINE_ROWS, registry.rowsMissing(after.pages[0]))
+        assertEquals(
+            listOf("b" to 2, "c" to 2),
+            shrinks(after, "a").map {
+                it.cells.single().id to it.rows / LINE_ROWS
+            }
+        )
 
         val room = after.shrinking(mapOf("b" to 2), registry)
         assertEquals(0, registry.rowsMissing(room.pages[0]))
@@ -117,9 +125,9 @@ class PlacementTest {
             small("c", 3, ModuleWidth.Half)
         )
         val shrink = shrinks(after, "a").single()
-        assertEquals(listOf("b", "c") to 4, shrink.cells.map { it.id } to shrink.rows)
+        assertEquals(listOf("b", "c") to 4, shrink.cells.map { it.id } to shrink.rows / LINE_ROWS)
         val sizes = after.shrinking(shrink.cells.associate { it.id to shrink.rows }, registry).pages[0].modules
-        assertEquals(listOf(6, 4, 3), sizes.map { it.size?.rows })
+        assertEquals(listOf(6, 4, 3), sizes.map { it.size?.lines() })
         assertEquals(ModuleWidth.Half, sizes[1].size?.width)
     }
 

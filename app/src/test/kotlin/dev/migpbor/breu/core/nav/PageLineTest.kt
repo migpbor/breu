@@ -68,7 +68,7 @@ class PageLineTest {
         override val name = 0
         override val description = 0
         override val settings = emptyList<Setting<*>>()
-        override val sizes = ModuleSizes(ModuleSize(2), default = ModuleSize(2))
+        override val sizes = ModuleSizes(ModuleSize(6), default = ModuleSize(6))
         override val permissions = emptySet<String>()
 
         @Composable
@@ -127,13 +127,16 @@ class PageLineTest {
         compose.waitForIdle()
     }
 
-    /** The rows of pixels from the top of the module [id], for this [share] of it. */
-    private fun beside(id: String, share: Double = 1.0): IntRange {
+    /** The rows of pixels beside the module [id]. */
+    private fun beside(id: String): IntRange {
         val place = compose.onNodeWithTag(id).getUnclippedBoundsInRoot()
         val top = (place.top.value * DENSITY).roundToInt()
         val height = (place.bottom - place.top).value * DENSITY
-        return top until top + (height * share).roundToInt()
+        return top until top + height.roundToInt()
     }
+
+    /** This [share] of the line, which is as tall as the page. It ends above the dots. */
+    private fun read(share: Double) = 0 until ((780 - 48) * DENSITY * share).roundToInt()
 
     /** Without a tap, which would show the handle of the cursor. */
     private fun type() {
@@ -145,19 +148,18 @@ class PageLineTest {
         assertEquals(expected.toList(), compose.screenImage().brightParts(DENSITY))
 
     @Test
-    fun theProgressIsBesideItsModule() {
+    fun theWholeLineIsTheProgress() {
         show("plain", "book", "field")
-        assertBright(beside("book", 0.5))
+        assertBright(read(0.5))
         fraction = 0.25
-        assertBright(beside("book", 0.25))
+        assertBright(read(0.25))
         fraction = 0.0
         assertBright()
         // Enough to be seen: 8 dp.
         fraction = 0.001
-        val top = beside("book").first
-        assertBright(top until top + 8 * DENSITY)
+        assertBright(0 until 8 * DENSITY)
         fraction = 1.0
-        assertBright(beside("book"))
+        assertBright(read(1.0))
     }
 
     @Test
@@ -170,18 +172,20 @@ class PageLineTest {
 
     @Test
     fun theProgressStaysWhileAnotherModuleMatters() {
+        fraction = 0.1
         show("book", "event")
         val event = beside("event").first
-        assertBright(beside("book", 0.5), event until event + 40 * DENSITY)
+        assertBright(read(0.1), event until event + 40 * DENSITY)
     }
 
     /** Nothing else moves a page, which never scrolls. */
     @Test
-    fun theBrightPartsFollowTheirModulesWhenTheKeyboardMovesThePage() {
+    fun onlyWhatMattersFollowsItsModuleWhenTheKeyboardMovesThePage() {
+        fraction = 0.1
         show("plain", "event", "book", "later", "field")
         type()
         val before = beside("book")
-        assertBright(beside("book", 0.5), beside("field"))
+        assertBright(read(0.1), beside("field"))
 
         compose.runOnUiThread {
             val insets = WindowInsetsCompat.Builder()
@@ -190,33 +194,15 @@ class PageLineTest {
             checkNotNull(insets.toWindowInsets()).let(view.rootView::dispatchApplyWindowInsets)
         }
         assertTrue(beside("book").first < before.first)
-        assertBright(beside("book", 0.5), beside("field"))
+        assertBright(read(0.1), beside("field"))
     }
 
-    /** The letters are on that side, so the line is between them and the modules. */
+    /** The letters are hidden there while the page shows, so the line stays in its place. */
     @Test
-    fun theLineIsClearOfAnAlphabetIndexOnTheLeft() {
-        var strip = IndexStrip.None
-        compose.setContent { BreuTheme { strip = indexStrip(IndexEdge.Left) } }
-        compose.waitForIdle()
-        val margin = 16.dp
-        val content = strip.left + margin
-        val free = strip.freeLeftMargin(margin)
-        assertEquals(strip.fromEdge + strip.width, content - free)
-        // The bright line has 2 dp.
-        assertTrue("$free", free >= 4.dp)
-    }
-
-    @Test
-    fun theLineWithAnAlphabetIndexOnTheLeft() {
+    fun theLineIsTheSameWithAnAlphabetIndexOnTheLeft() {
         show("plain", "book", index = IndexEdge.Left)
-        // The letters take 24 dp, and the modules start 4 dp after them.
-        val book = compose.onNodeWithTag("book").getUnclippedBoundsInRoot()
-        assertEquals(28f, book.left.value, 0f)
-        assertEquals(
-            listOf(beside("book", 0.5)),
-            compose.screenImage().brightParts(DENSITY, x = 26 * DENSITY)
-        )
+        assertEquals(60f, compose.onNodeWithTag("book").getUnclippedBoundsInRoot().left.value, 0f)
+        assertBright(read(0.5))
     }
 
     private fun captureTyping(theme: String) {

@@ -3,6 +3,7 @@ package dev.migpbor.breu.core.nav
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,7 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.IndexEdge
+import dev.migpbor.breu.core.module.LINE_ROWS
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalSetupAsked
 import dev.migpbor.breu.core.module.LocalStartSetup
@@ -67,7 +69,6 @@ import kotlin.math.roundToInt
  * @param spaceBelow how much of the window, without the system bars, is below this in pixels. The keyboard covers that
  * first.
  * @param menuOf the menu of a long press on a module.
- * @param leftMargin how much of the margin that this leaves on the left has nothing over it.
  * @param opened the id of the place that the user opened, or null while the page is as it starts.
  * @param onOpen the user opens the place with this id, which closes the other one when the theme shows only one.
  */
@@ -80,16 +81,16 @@ internal fun PageContent(
     onSetUp: (ModuleInstance) -> Unit,
     menuOf: (ModuleInstance) -> PressMenu,
     modifier: Modifier = Modifier,
-    leftMargin: Dp = BreuTheme.spacing.medium,
     opened: String? = null,
     onOpen: (placeId: String) -> Unit = {}
 ) {
     val gap = BreuTheme.spacing.medium
-    val page = modifier.padding(horizontal = gap).pageContent(leftMargin)
+    val margins = BreuTheme.margins
+    val page = modifier.absolutePadding(left = margins.left, right = margins.right).pageContent(margins.left)
     if (cells.isEmpty()) {
         val space = BreuTheme.spacing.large
         Box(
-            modifier = page.padding(horizontal = (space - gap).coerceAtLeast(0.dp), vertical = space),
+            modifier = page.padding(vertical = space),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -298,7 +299,7 @@ internal fun savedGrid(width: Dp, height: Dp, navigation: NavigationStyle?, inde
     val spacing = BreuTheme.spacing
     return with(LocalDensity.current) {
         Grid(
-            width = (width - strip.left - strip.right - spacing.medium * 2).roundToPx(),
+            width = pageWidth(width, strip).roundToPx(),
             height = (height - bar).roundToPx(),
             rows = PAGE_ROWS,
             gap = spacing.medium.roundToPx()
@@ -306,18 +307,27 @@ internal fun savedGrid(width: Dp, height: Dp, navigation: NavigationStyle?, inde
     }
 }
 
+/** What the margins of the page and the [strip] leave of the [width] of the screen for the modules. */
+@Composable
+internal fun pageWidth(width: Dp, strip: IndexStrip): Dp =
+    width - strip.left - BreuTheme.margins.left - BreuTheme.margins.right
+
 /**
  * How many rows a page can have in [height] and still show readable content in each: fewer than [PAGE_ROWS] with large
- * text or on a small screen.
+ * text or on a small screen. Always whole lines of [LINE_ROWS].
  */
 internal fun Density.readableRows(height: Dp, spacing: Spacing): Int =
-    ((height + spacing.medium) / (spacing.medium + ReadableRow * textScale())).toInt().coerceIn(1, PAGE_ROWS)
+    ((height + spacing.medium) / (spacing.medium + ReadableRow * textScale())).toInt()
+        .coerceIn(1, PAGE_ROWS / LINE_ROWS) * LINE_ROWS
 
-/** Whether two modules can share the [width] of the screen. With very large text, each one takes a line of its own. */
+/**
+ * Whether two modules can share the [width] of the page, without its margins. With very large text, each one takes a
+ * line of its own.
+ */
 internal fun Density.halvesAreReadable(width: Dp, spacing: Spacing): Boolean =
-    (width - spacing.medium * 3) / 2 >= ReadableHalf * textScale()
+    (width - spacing.medium) / 2 >= ReadableHalf * textScale()
 
-/** One line that can be touched. Every minimum size in the modules counts on rows of at least this height. */
+/** One line that can be touched, of [LINE_ROWS]. Every minimum size in the modules counts on at least this height. */
 private val ReadableRow = 50.dp
 
 /** An icon and a word beside it. */

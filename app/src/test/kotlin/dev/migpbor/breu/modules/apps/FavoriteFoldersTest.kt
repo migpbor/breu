@@ -101,7 +101,7 @@ class FavoriteFoldersTest {
     private fun show(
         style: AppStyle = AppStyle.GrayIcons,
         theme: ThemeStyle = ThemeStyle.Dark,
-        size: ModuleSize = ModuleSize(5)
+        size: ModuleSize = ModuleSize(15)
     ) {
         val settings = ModuleSettings().with(AppStyle.setting, style.id)
         val page = Page("1", modules = listOf(ModuleInstance("favorites_1", "favorites", settings, size)))
@@ -168,7 +168,7 @@ class FavoriteFoldersTest {
             show(style, theme)
             compose.captureScreen("folder_row_${style.id}".of(theme))
         }
-        show(AppStyle.GrayIcons, theme, ModuleSize(2, ModuleWidth.Half))
+        show(AppStyle.GrayIcons, theme, ModuleSize(6, ModuleWidth.Half))
         compose.captureScreen("folder_row_smallest".of(theme))
     }
 

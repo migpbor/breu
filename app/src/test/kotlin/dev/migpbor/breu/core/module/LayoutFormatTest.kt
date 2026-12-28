@@ -61,6 +61,21 @@ class LayoutFormatTest {
         val read = Layout.fromJson(fixture(version))
         assertEquals(expected, read)
         assertEquals(expected.withoutSearch(), read.repaired())
+        assertKeepsItsPlaces(read)
+    }
+
+    /** A row of before version 7 is [LINE_ROWS] now, so everything has the same place and the same settings. */
+    private fun assertKeepsItsPlaces(old: Layout) {
+        val new = old.repaired().migrated()
+        assertEquals(Layout.CURRENT_VERSION, new.version)
+        old.repaired().instances.zip(new.instances).forEach { (before, after) ->
+            val default = if (before.moduleId == "current_book") ModuleSize(3) else null
+            val size = before.size ?: default
+            assertEquals(before.id, size?.copy(rows = size.rows * 3), after.size)
+            assertEquals(before, after.copy(size = before.size))
+        }
+        assertEquals("Only once", new, new.migrated())
+        assertEquals("And nothing moves", new.instances.map { it.id }, new.fitted(registry).instances.map { it.id })
     }
 
     private fun Layout.withoutSearch() =
@@ -110,12 +125,36 @@ class LayoutFormatTest {
     @Test
     fun versionSixOpensUnchanged() {
         val kept = expected.copy(version = 5, theme = ThemeStyle.Light, index = IndexEdge.Left).withSizes(sizes)
-        val default = DefaultLayout.pages.map { page ->
-            page.copy(modules = page.modules.map { it.copy(id = it.id.replace("_1", "_2")) })
-        }
+        fun second(moduleId: String, rows: Int, settings: ModuleSettings = ModuleSettings()) =
+            ModuleInstance("${moduleId}_2", moduleId, settings, ModuleSize(rows))
+        // The default layout of then.
+        val default = listOf(
+            Page(
+                "reading",
+                modules = listOf(second("clock", 2), second("current_book", 3), second("recent_books", 5))
+            ),
+            Page("everyday", modules = listOf(second("favorites", 9), second("gesture_tips", 1)))
+        )
         val read = Layout.fromJson(fixture(6))
         assertEquals(Layout(version = 6, theme = ThemeStyle.Light, pages = default, previous = kept), read)
-        assertEquals(read, read.repaired().fitted(registry))
+        // The recent books keep the covers, which are no longer the default.
+        val migrated = listOf(
+            Page(
+                "reading",
+                modules = listOf(
+                    second("clock", 6),
+                    second("current_book", 9),
+                    second("recent_books", 15, style("covers"))
+                )
+            ),
+            Page("everyday", modules = listOf(second("favorites", 27), second("gesture_tips", 3)))
+        )
+        val now = read.migrated()
+        assertEquals(migrated, now.pages)
+        assertEquals(now, now.repaired().fitted(registry))
+        assertKeepsItsPlaces(kept)
+        assertEquals("What can be brought back too", kept.migrated().pages, now.previous?.pages)
+        assertEquals(kept.migrated().pages, now.undoingRestore().migrated().pages)
     }
 
     /** They had no index. They get it at the right edge and keep the app list that they have. */
@@ -128,14 +167,20 @@ class LayoutFormatTest {
 
     @Test
     fun anUnknownEdgeIsTheRightOne() =
-        assertEquals(IndexEdge.Right, Layout.fromJson("""{"version":7,"index":"Top"}""").index)
+        assertEquals(IndexEdge.Right, Layout.fromJson("""{"version":8,"index":"Top"}""").index)
 
     /** Every module and setting stays on its page, because these pages fit. */
     @Test
     fun olderVersionsOnlyGainTheDefaultSizes() = listOf(1, 2).forEach { version ->
-        val read = Layout.fromJson(fixture(version)).repaired()
+        val read = Layout.fromJson(fixture(version)).migrated().repaired()
         assertEquals(
-            read.withSizes(sizes + ("clock_1" to ModuleSize(2)) + ("current_book_1" to ModuleSize(3))),
+            read.withSizes(
+                mapOf(
+                    "clock_1" to ModuleSize(6),
+                    "current_book_1" to ModuleSize(9),
+                    "favorites_1" to ModuleSize(9)
+                )
+            ),
             read.fitted(registry)
         )
     }
@@ -157,7 +202,7 @@ class LayoutFormatTest {
             )
         ).fitted(registry).instances.single().size
         assertEquals(
-            listOf(2, 3, 5, 3, 3).map { ModuleSize(it) },
+            listOf(6, 9, 15, 9, 9).map { ModuleSize(it) },
             listOf("small", "medium", "large", "huge", null).map(::rowsOf)
         )
     }
@@ -180,7 +225,7 @@ class LayoutFormatTest {
         assertEquals(listOf("Dia", null, null, null), new.pages.map { it.name })
         assertEquals(widgets.take(5).map { it.id }, new.pages[0].modules.map { it.id })
         new.pages.dropLast(1).forEach { page ->
-            assertEquals(10, registry.cells(page).lines().sumOf { it.rows })
+            assertEquals(PAGE_ROWS, registry.cells(page).lines().sumOf { it.rows })
         }
         assertEquals("Opening it again changes nothing", new, Layout.fromJson(new.toJson()).fitted(registry))
     }
@@ -226,7 +271,11 @@ class LayoutFormatTest {
             "app_list" to style,
             "clock" to mapOf("show_date" to emptyList()),
             "current_book" to mapOf("cover_color" to emptyList()),
-            "recent_books" to mapOf("count" to listOf("3", "5", "10"), "cover_color" to emptyList()),
+            "recent_books" to mapOf(
+                "style" to listOf("compact", "covers"),
+                "count" to listOf("3", "5", "10"),
+                "cover_color" to emptyList()
+            ),
             "gesture_tips" to emptyMap(),
             "widget" to mapOf(
                 "color" to emptyList(),
@@ -259,7 +308,7 @@ class LayoutFormatTest {
         )
         assertEquals(
             listOf(
-                "reading" to listOf("clock", "current_book", "recent_books"),
+                "reading" to listOf("clock", "current_book", "recent_books", "favorites"),
                 "everyday" to listOf("favorites", "gesture_tips")
             ),
             DefaultLayout.ids()
@@ -269,6 +318,8 @@ class LayoutFormatTest {
     @Test
     fun everyPageOfTheDefaultLayoutFillsOneScreen() {
         assertEquals("Nothing moves or shrinks", DefaultLayout, DefaultLayout.fitted(registry))
-        DefaultLayout.pages.forEach { assertEquals(it.id, 10, registry.cells(it).lines().sumOf { line -> line.rows }) }
+        DefaultLayout.pages.forEach {
+            assertEquals(it.id, PAGE_ROWS, registry.cells(it).lines().sumOf { line -> line.rows })
+        }
     }
 }

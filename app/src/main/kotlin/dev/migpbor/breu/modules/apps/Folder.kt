@@ -68,7 +68,8 @@ internal fun FolderRow(
         }
     },
     mark = if (style.hasIcon) null else ({ Mark(R.drawable.ic_folder, stringResource(R.string.folder)) }),
-    modifier = modifier
+    modifier = modifier,
+    place = RowPlace.Favorites
 )
 
 /** Without the name beside it, its first letter tells two folders apart. */
@@ -78,7 +79,7 @@ private fun FolderIcon(name: String, named: Boolean) = Box(contentAlignment = Al
         painter = painterResource(R.drawable.ic_folder),
         contentDescription = stringResource(R.string.folder),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(iconSize)
+        modifier = Modifier.size(iconSize(RowPlace.Favorites, named))
     )
     if (!named) {
         val initial = name.trim().let { it.substring(0, it.offsetByCodePoints(0, 1)) }

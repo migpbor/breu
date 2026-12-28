@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Text
@@ -22,13 +25,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LastKnown
@@ -42,11 +51,13 @@ import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
+import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.ui.theme.BreuButtonLabel
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.coverOutline
@@ -60,7 +71,7 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override val name = R.string.current_book
     override val description = R.string.current_book_description
     override val settings = listOf(coverColor)
-    override val sizes = ModuleSizes(minimum = ModuleSize(2), default = ModuleSize(3))
+    override val sizes = ModuleSizes(minimum = ModuleSize(6), default = ModuleSize(12))
     override val asksToStartOpen = true
 
     /** Android asks for the folders during the setup, not with a runtime permission. */
@@ -116,7 +127,7 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
 @Composable
 private fun joined(first: String, second: String) = stringResource(R.string.current_book_summary, first, second)
 
-/** The cover is as tall as the module, up to a limit, and the text beside it is as tall as the cover. */
+/** The whole module opens the book. With the height for it, the book has its full form. */
 @Composable
 private fun Book(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> Unit, modifier: Modifier = Modifier) =
     BoxWithConstraints(
@@ -130,32 +141,198 @@ private fun Book(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> Uni
                 onClick = onOpen
             ).padding(vertical = BreuTheme.spacing.small)
     ) {
-        val coverSize = book.cover?.let { coverSize(it.width / it.height.toFloat()) }
-        // A long line about the progress needs the place of the author when there are only a few lines.
-        val compact = maxHeight < CompactHeight * LocalDensity.current.textScale()
-        val explained = book.progress == BookProgress.InCentralFolder || book.progress == BookProgress.Unreadable
-        Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
-            if (book.cover != null && coverSize != null) {
-                CoverImage(book.cover, colorPolicy, Modifier.width(coverSize.width))
-            }
-            Column(
-                modifier = Modifier.weight(1f).heightIn(min = coverSize?.height ?: 0.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
-                ) {
-                    // Takes the height that the rest leaves.
-                    Title(book.title, Modifier.weight(1f, fill = false))
-                    book.author?.takeUnless {
-                        compact && explained
-                    }?.let { SmallText(it, maxLines = if (compact) 1 else 2) }
+        if (hasRoomForFullForm()) FullBook(book, colorPolicy) else CompactBook(book, colorPolicy)
+    }
+
+@Composable
+private fun BoxWithConstraintsScope.hasRoomForFullForm() =
+    maxHeight >= FullHeight * LocalDensity.current.textScale() && maxWidth >= FullWidth
+
+/** The cover, with the progress and the button beside it, and the texts below them at the whole width. */
+@Composable
+private fun BoxWithConstraintsScope.FullBook(book: KoreaderBook, colorPolicy: ColorPolicy) {
+    val (title, subtitle) = remember(book.title) { book.title.splitTitle() }
+    val problem = when (book.progress) {
+        BookProgress.InCentralFolder -> stringResource(R.string.progress_in_central_folder)
+        BookProgress.Unreadable -> stringResource(R.string.progress_unreadable)
+        else -> null
+    }
+    FullForm(
+        title = title,
+        details = listOfNotNull(
+            subtitle?.let { Detail(it, SUBTITLE_LINES) },
+            // Why there is no progress says more than the author, for whom there may be no room.
+            problem?.let { Detail(it, PROBLEM_LINES) } ?: book.author?.let { Detail(it, lines = 1) }
+        ),
+        cover = { modifier ->
+            if (book.cover == null) {
+                Box(modifier.width(FullCoverWidth).coverOutline())
+            } else {
+                val ratio = book.cover.width / book.cover.height.toFloat()
+                Box(modifier.widthIn(max = FullCoverWidth), contentAlignment = Alignment.BottomStart) {
+                    CoverImage(book.cover, colorPolicy, Modifier.aspectRatio(ratio))
                 }
-                Progress(book.progress, compact)
             }
         }
+    ) {
+        (book.progress as? BookProgress.Known)?.let { LargeProgress(it) }
+        BreuButtonLabel(stringResource(R.string.continue_reading), large = true)
     }
+}
+
+/** A text below the title that has at most this many [lines]. */
+private data class Detail(val text: String, val lines: Int)
+
+/**
+ * The title gets smaller before it is cut, and then the [cover] gives it some of its height.
+ *
+ * @param beside what is at the right of the cover, down to its bottom.
+ */
+@Composable
+private fun BoxWithConstraintsScope.FullForm(
+    title: String,
+    details: List<Detail>,
+    cover: @Composable (Modifier) -> Unit,
+    beside: @Composable () -> Unit
+) {
+    val measurer = rememberTextMeasurer()
+    val styles = BreuTheme.typography
+    val spacing = BreuTheme.spacing
+    val density = LocalDensity.current
+    val lowestCover = if (fullProgressIsOutside) LowestCover else LowestCoverBesideDrawing
+    val fit = remember(title, details, constraints, density, styles, spacing, lowestCover) {
+        with(density) {
+            val below = details.sumOf {
+                val text = measurer.measure(
+                    text = it.text,
+                    style = styles.bodySmall,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = it.lines,
+                    constraints = Constraints(maxWidth = constraints.maxWidth)
+                )
+                text.size.height
+            }
+            val room = constraints.maxHeight - spacing.small.roundToPx() - below
+            measurer.fitTitle(
+                title,
+                styles,
+                constraints.maxWidth,
+                room,
+                FullCoverHeight.roundToPx(),
+                lowestCover.roundToPx()
+            )
+        }
+    }
+    Column {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(spacing.medium),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            cover(Modifier.height(with(density) { fit.coverHeight.toDp() }))
+            val gap = if (fullProgressIsOutside) spacing.medium else spacing.small
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) { beside() }
+        }
+        Text(
+            text = title,
+            style = fit.style,
+            overflow = TextOverflow.Ellipsis,
+            // The fonts have empty space around each text, which is most of what separates them.
+            modifier = Modifier.padding(top = spacing.small).weight(1f, fill = false)
+        )
+        details.forEach { SmallText(it.text, maxLines = it.lines) }
+    }
+}
+
+private class FullFit(val style: TextStyle, val coverHeight: Int)
+
+/**
+ * The largest title, down to that of an article, that leaves the cover [tallest]. When there is none, the cover gives
+ * height to the title of an article, and only a title that is still too long gets smaller than that.
+ */
+private fun TextMeasurer.fitTitle(
+    title: String,
+    styles: BreuTypography,
+    width: Int,
+    room: Int,
+    tallest: Int,
+    lowest: Int
+): FullFit {
+    val large = styles.bookTitle
+    val fits = generateSequence(large.fontSize.value) { it - 1 }
+        .takeWhile { it >= styles.listTitle.fontSize.value }
+        .map { size ->
+            val style = large.copy(fontSize = size.sp, lineHeight = large.lineHeight * (size / large.fontSize.value))
+            val layout = measure(title, style, constraints = Constraints(maxWidth = width))
+            FullFit(style, coverHeight = room - layout.size.height) to
+                (layout.multiParagraph.minIntrinsicWidth <= width)
+        }
+        .filter { (_, wholeWords) -> wholeWords }
+        .map { (fit, _) -> fit }
+        .toList()
+    val article = styles.articleTitle.fontSize.value
+    val best = fits.firstOrNull { it.style.fontSize.value >= article && it.coverHeight >= tallest }
+        ?: fits.firstOrNull { it.style.fontSize.value <= article && it.coverHeight >= lowest }
+        ?: fits.lastOrNull()
+        ?: FullFit(styles.listTitle, coverHeight = lowest)
+    return FullFit(best.style, best.coverHeight.coerceIn(lowest, tallest))
+}
+
+/** The part after the first colon is the subtitle. */
+internal fun String.splitTitle(): Pair<String, String?> {
+    val title = substringBefore(':').trim()
+    val subtitle = substringAfter(':', missingDelimiterValue = "").trim()
+    return if (title.isEmpty() || subtitle.isEmpty()) this to null else title to subtitle
+}
+
+/** The percentage as a large number, with the drawing above it unless the theme draws that outside the module. */
+@Composable
+private fun LargeProgress(progress: BookProgress.Known) {
+    val short = shortProgressText(progress) ?: return
+    val spoken = progressText(progress).orEmpty()
+    Column {
+        BookProgressDrawing(progress, ProgressSize.Full, Modifier.heightIn(max = HighestDrawing))
+        Text(
+            text = short,
+            style = BreuTheme.typography.bookProgress,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clearAndSetSemantics { this.text = AnnotatedString(spoken) }
+        )
+        val percentage = progress.fraction != null && progress.status == BookStatus.OnHold
+        // What is read aloud for the number already says it.
+        if (percentage) SmallText(stringResource(R.string.book_on_hold), Modifier.clearAndSetSemantics {})
+    }
+}
+
+/** The cover is as tall as the module, up to a limit, and the text beside it is as tall as the cover. */
+@Composable
+private fun BoxWithConstraintsScope.CompactBook(book: KoreaderBook, colorPolicy: ColorPolicy) {
+    val coverSize = book.cover?.let { coverSize(it.width / it.height.toFloat()) }
+    // A long line about the progress needs the place of the author when there are only a few lines.
+    val compact = maxHeight < CompactHeight * LocalDensity.current.textScale()
+    val explained = book.progress == BookProgress.InCentralFolder || book.progress == BookProgress.Unreadable
+    Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+        if (book.cover != null && coverSize != null) {
+            CoverImage(book.cover, colorPolicy, Modifier.width(coverSize.width))
+        }
+        Column(
+            modifier = Modifier.weight(1f).heightIn(min = coverSize?.height ?: 0.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
+            ) {
+                // Takes the height that the rest leaves.
+                Title(book.title, Modifier.weight(1f, fill = false))
+                book.author?.takeUnless {
+                    compact && explained
+                }?.let { SmallText(it, maxLines = if (compact) 1 else 2) }
+            }
+            Progress(book.progress, compact)
+        }
+    }
+}
 
 /** The place of the book before there can be one. While only the folders are missing, all of it chooses them. */
 @Composable
@@ -171,6 +348,20 @@ private fun NoBookYet(koreaderInstalled: Boolean, modifier: Modifier = Modifier)
         modifier
     }.padding(vertical = BreuTheme.spacing.small)
 ) {
+    if (hasRoomForFullForm()) {
+        FullForm(
+            title = stringResource(R.string.no_book_yet),
+            details = if (koreaderInstalled) {
+                emptyList()
+            } else {
+                listOf(Detail(stringResource(R.string.koreader_missing), PROBLEM_LINES))
+            },
+            cover = { Box(it.width(FullCoverWidth).coverOutline()) }
+        ) {
+            if (koreaderInstalled) BreuButtonLabel(stringResource(R.string.choose_reading_folders), large = true)
+        }
+        return@BoxWithConstraints
+    }
     val coverSize = coverSize(CoverWidth / CoverHeight)
     Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
         Box(Modifier.size(coverSize).coverOutline())
@@ -269,6 +460,21 @@ private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifi
         }
     }
 }
+
+/** The cover of the full form. */
+private val FullCoverWidth = 104.dp
+private val FullCoverHeight = 156.dp
+
+/** The least that a long title leaves of it, as tall as what is beside it. */
+private val LowestCover = 124.dp
+private val LowestCoverBesideDrawing = 138.dp
+private val HighestDrawing = 24.dp
+
+/** From this size on, the height in text of the usual size, the book has its full form. */
+private val FullHeight = 216.dp
+private val FullWidth = 260.dp
+private const val SUBTITLE_LINES = 2
+private const val PROBLEM_LINES = 3
 
 /** On a phone with three pixels per dp, exactly the largest size that the book cache keeps. */
 private val CoverWidth = 160.dp

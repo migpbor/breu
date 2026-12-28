@@ -43,7 +43,7 @@ class FavoritesModule(
     override val name = R.string.favorites
     override val description = R.string.favorites_description
     override val settings = listOf(AppStyle.setting)
-    override val sizes = ModuleSizes(minimum = ModuleSize(2, ModuleWidth.Half), default = ModuleSize(3))
+    override val sizes = ModuleSizes(minimum = ModuleSize(6, ModuleWidth.Half), default = ModuleSize(9))
     override val permissions = emptySet<String>()
     override val setup = FavoritesSetup(apps, favorites)
 
@@ -102,10 +102,11 @@ class FavoritesModule(
                             change.last = favorites.toggle(favorite.app)
                             menu.open()
                         },
-                        modifier = rowModifier
+                        modifier = rowModifier,
+                        place = RowPlace.Favorites
                     )
 
-                    is Favorite.Folder -> Box(rowModifier) {
+                    is Favorite.Folder -> Box(rowModifier, propagateMinConstraints = true) {
                         FolderRow(
                             name = favorite.label,
                             style = style,

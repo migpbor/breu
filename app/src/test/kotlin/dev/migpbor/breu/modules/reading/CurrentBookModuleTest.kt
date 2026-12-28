@@ -483,17 +483,17 @@ class CurrentBookModuleTest {
         open("Last page.epub")
         show()
         val full = setOf(RecordedProgress.Drawing(1f, finished = true, ProgressSize.Full))
-        compose.onNodeWithText("Last page").assertSaysOnlyRead("Last page", "Ann Example")
+        compose.onNodeWithText("Last page").assertSaysOnly("Read", "Continue", "Last page", "Ann Example")
         assertEquals(full, otherProgress.drawings)
         drawsOtherProgress = false
-        compose.onNodeWithText("Last page").assertSaysOnlyRead("Last page", "Ann Example")
+        compose.onNodeWithText("Last page").assertSaysOnly("Read", "Continue", "Last page", "Ann Example")
 
         // Compose draws again only what changed, and this progress does not, so it starts again from the line.
         leaveAndComeBack { readerSettings.edit("Last page.epub", "Finished.epub") }
-        compose.onNodeWithText("Finished").assertSaysOnlyRead("Finished", "Ann Example")
+        compose.onNodeWithText("Finished").assertSaysOnly("Read", "Continue", "Finished", "Ann Example")
         otherProgress.drawings.clear()
         drawsOtherProgress = true
-        compose.onNodeWithText("Finished").assertSaysOnlyRead("Finished", "Ann Example")
+        compose.onNodeWithText("Finished").assertSaysOnly("Read", "Continue", "Finished", "Ann Example")
         assertEquals(full, otherProgress.drawings)
     }
 
@@ -505,14 +505,14 @@ class CurrentBookModuleTest {
         inReticula = true
         open("Last page.epub")
         show()
-        compose.onNodeWithText("Last page").assertSaysOnlyRead("Last page", "Ann Example")
+        compose.onNodeWithText("Last page").assertSaysOnly("Read", "Continue", "Last page", "Ann Example")
         leaveAndComeBack {
             progressFile("Last page").edit("[\"percent_finished\"] = 1", "[\"percent_finished\"] = 0.47")
         }
-        compose.onNodeWithText("Last page").assertSaysOnlyRead("Last page", "Ann Example", "47% read")
+        compose.onNodeWithText("Last page").assertSaysOnly("47% read", "Continue", "Last page", "Ann Example")
     }
 
-    /** What the text beside the cover says at each progress, and how much of the line beside the module is bright. */
+    /** What the text beside the cover says at each progress, and how much of the line of the page is bright. */
     private fun captureProgress(theme: String) {
         installKoreader()
         chooseFolders()
@@ -546,11 +546,11 @@ class CurrentBookModuleTest {
     private fun assertProgress(theme: String, text: String?, share: Float?) {
         val book = compose.onNodeWithText("As Farpas").fetchSemanticsNode()
         val spoken = book.config[SemanticsProperties.Text].map { it.text }
-        assertEquals(listOfNotNull("As Farpas", "Ramalho Ortigão", text), spoken)
+        assertEquals(listOfNotNull(text, "Continue", "As Farpas", "Ramalho Ortigão"), spoken)
         if (theme != "dark") return
-        val top = book.positionInRoot.y.roundToInt()
-        val read = share?.let { (book.size.height * it).roundToInt() } ?: 16
-        val expected = listOf(top until top + read).filterNot { it.isEmpty() }
+        // The whole line of the page, which ends above the dots.
+        val read = share?.let { ((780 - 48) * 2 * it).roundToInt() } ?: 16
+        val expected = listOf(0 until read).filterNot { it.isEmpty() }
         assertEquals(text, expected, compose.screenImage().brightParts(density = 2))
     }
 

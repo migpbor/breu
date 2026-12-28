@@ -3,6 +3,7 @@ package dev.migpbor.breu.modules.apps
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.View
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -33,6 +35,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeWithVelocity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
@@ -60,6 +63,7 @@ import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.modules.clock.ClockModule
+import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -98,7 +102,7 @@ class AlphabetIndexTest {
         override val name = 0
         override val description = 0
         override val settings = emptyList<Setting<*>>()
-        override val sizes = ModuleSizes(ModuleSize(1), default = ModuleSize(1), fillsPage = true)
+        override val sizes = ModuleSizes(ModuleSize(3), default = ModuleSize(3), fillsPage = true)
         override val permissions = emptySet<String>()
 
         @Composable
@@ -207,6 +211,57 @@ class AlphabetIndexTest {
         assertEquals("The list is not a page", 0 to null, searches to pageId)
     }
 
+    /** Whether anything is drawn where the letters are, from top to bottom of the screen without the dots. */
+    private fun drawsAtTheEdge(): Boolean {
+        val image = compose.screenImage()
+        return (image.width - 40 until image.width).any { x ->
+            (0 until image.height - 100).any { y -> image.getPixel(x, y) != Color.BLACK }
+        }
+    }
+
+    @Test
+    fun theLettersAreHiddenUntilTheEdgeIsTouched() {
+        pageId = "block"
+        show()
+        assertFalse("At rest", drawsAtTheEdge())
+        touch("M")
+        assertTrue(open)
+        assertFingerIsOn("M")
+        assertTrue("With the finger there", drawsAtTheEdge())
+        slideTo("P")
+        assertFingerIsOn("P")
+        lift()
+        assertFalse("On the list that stays", drawsAtTheEdge())
+
+        // They work again from there.
+        touch("F")
+        assertFingerIsOn("F")
+        assertTrue(drawsAtTheEdge())
+        lift()
+        compose.runOnIdle { open = false }
+        compose.waitForIdle()
+        assertFalse("Back on the page", drawsAtTheEdge())
+    }
+
+    private fun textSize(node: SemanticsNodeInteraction): Float {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single().layoutInput.style.fontSize.value
+    }
+
+    @Test
+    fun theChosenLetterAndItsFirstAppAreLarger() {
+        show()
+        touch("A")
+        val large = textSize(heading("A")) to textSize(compose.onNodeWithText("Agenda"))
+        val others = textSize(heading("B")) to textSize(compose.onNodeWithText("Água"))
+        assertTrue("$large, $others", large.first > others.first && large.second > others.second)
+        slideTo("B")
+        assertEquals(large, textSize(heading("B")) to textSize(compose.onNodeWithText("Banco")))
+        lift()
+        assertEquals("Also after the finger is lifted", large.first, textSize(heading("B")))
+    }
+
     @Test
     fun namesWithAccentsAreUnderTheirLetter() {
         show()
@@ -284,11 +339,11 @@ class AlphabetIndexTest {
         // 60 pixels are 30 dp here.
         if (edge == IndexEdge.Right) {
             assertEquals(330f, index.right.value, 1f)
-            assertEquals(16f to index.left.value - 4, page.left.value to page.right.value)
         } else {
             assertEquals(30f, index.left.value, 1f)
-            assertEquals(index.right.value + 4 to 344f, page.left.value to page.right.value)
         }
+        // The letters are hidden, so the page keeps its own margins.
+        assertEquals(60f to 336f, page.left.value to page.right.value)
         touch("K")
         assertFingerIsOn("K")
         val large = fingerLetter.getUnclippedBoundsInRoot()
@@ -317,7 +372,7 @@ class AlphabetIndexTest {
         show(IndexEdge.Off)
         column.assertDoesNotExist()
         val page = compose.onNodeWithTag("block").getUnclippedBoundsInRoot()
-        assertEquals(16f to 344f, page.left.value to page.right.value)
+        assertEquals(60f to 336f, page.left.value to page.right.value)
         compose.onRoot().performTouchInput { swipeLeft(startX = right - 4, endX = left) }
         assertFalse(open)
     }

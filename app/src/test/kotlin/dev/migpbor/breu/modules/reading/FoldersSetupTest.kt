@@ -77,7 +77,7 @@ class FoldersSetupTest {
         override val name = R.string.reading_folders
         override val description = R.string.reading_folders
         override val settings = emptyList<Setting<*>>()
-        override val sizes = ModuleSizes(minimum = ModuleSize(1), default = ModuleSize(1))
+        override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(3))
         override val permissions = emptySet<String>()
         override val setup = FoldersSetup(folders)
 

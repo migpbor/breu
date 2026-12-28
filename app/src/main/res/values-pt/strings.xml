@@ -111,11 +111,17 @@
     <string name="progress_in_central_folder">Sem progresso: no KOReader, defina a localização dos metadados do livro como pasta do livro.</string>
     <string name="progress_unreadable">Não foi possível ler o progresso.</string>
     <string name="book_progress">%1$d%% lido</string>
+    <!-- Where there is no room for more than the number. -->
+    <string name="book_percentage">%1$d%%</string>
+    <string name="continue_reading">Continuar</string>
     <string name="book_progress_on_hold">%1$d%% lido, em pausa</string>
     <string name="book_on_hold">Em pausa</string>
     <string name="book_read">Lido</string>
     <string name="recent_books">Livros recentes</string>
     <string name="recent_books_description">Os últimos livros que você abriu no KOReader.</string>
+    <string name="recent_books_style">Estilo</string>
+    <string name="recent_books_style_compact">Títulos em uma linha</string>
+    <string name="recent_books_style_covers">Com capas</string>
     <string name="recent_books_count">Número de livros</string>
     <string name="recent_books_count_3">3 livros</string>
     <string name="recent_books_count_5">5 livros</string>
