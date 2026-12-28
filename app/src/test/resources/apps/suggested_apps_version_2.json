@@ -1,0 +1,1 @@
+{"enabled":true,"used":[{"app":{"packageName":"com.A","activityName":"com.A.Main"},"score":1.5,"lastOpened":1799999000000},{"app":{"packageName":"com.B","activityName":"com.B.Main"},"score":4.0,"lastOpened":1799990000000},{"app":{"packageName":"com.C","activityName":"com.C.Main"},"score":1.0,"lastOpened":1799000000000}]}

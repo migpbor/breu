@@ -73,7 +73,7 @@ class AppSearch(
     private val apps: AppsSource,
     private val icons: AppIconSource,
     private val favorites: FavoritesSource,
-    private val suggested: SuggestedAppsSource,
+    suggested: SuggestedAppsSource,
     private val web: WebSearchSource
 ) {
     private val input = TextFieldState()
@@ -110,10 +110,6 @@ class AppSearch(
         val offersSettings = startsOneOf(query, settingsNames)
         // Each search starts from the top.
         val scroll = key(query) { rememberLazyListState() }
-        val open: (App) -> Unit = {
-            apps.open(it)
-            suggested.onOpened(it)
-        }
         val searchWeb: (String) -> Unit = { webFailed = web.search(it.trim()) !is DataResult.Ok }
         BreuPageBackground(
             modifier.fillMaxSize().swipeDown(starts = { !scroll.canScrollBackward }, onSwipe = onClose)
@@ -131,7 +127,7 @@ class AppSearch(
                     val now = find(text, installed, beforeTyping)
                     val first = (now as? DataResult.Ok)?.value?.firstOrNull()
                     when {
-                        first != null -> open(first)
+                        first != null -> apps.open(first)
 
                         // The apps are still being read, so one may match.
                         now == null -> Unit
@@ -156,7 +152,7 @@ class AppSearch(
                             icons = icons,
                             style = style,
                             pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
-                            onOpen = open,
+                            onOpen = apps::open,
                             favorites = favorites,
                             // Leaves room for the rows below, which stay on screen under a long list.
                             modifier = Modifier.weight(1f, fill = false),

@@ -1,7 +1,7 @@
 package dev.migpbor.breu.data.apps
 
 import android.app.Application
-import android.content.pm.PackageInfo
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.data.DataResult
@@ -11,7 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -24,6 +26,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLog
 
 /** Native graphics for the same reason as in [AppsSourceTest]. */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -35,39 +38,43 @@ class SuggestedAppsSourceTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private lateinit var file: File
 
-    /** In alphabetical order. The number is when it was installed. */
-    private val apps = listOf("A" to 10L, "B" to 60L, "C" to 20L, "D" to 50L, "E" to 30L, "F" to 40L, "G" to 5L)
-        .associate { (name, time) -> name to app(name).also { install(it, time) } }
+    private var now = 1_800_000_000_000
+
+    private val apps = "ABCDEFGH".associateWith { app("$it").also(::installApp) }
 
     private fun app(name: String) = App("com.$name", "com.$name.Main", name)
-
-    private fun install(app: App, time: Long) {
-        installApp(app)
-        val info = PackageInfo().apply {
-            packageName = app.packageName
-            firstInstallTime = time
-        }
-        shadowOf(context.packageManager).installPackage(info)
-    }
 
     @Before
     fun setUp() {
         file = File(folder.root, "suggested.json")
     }
 
-    /** Opens the source as a new app process would, and closes it at the end. */
-    private fun <T> withSource(block: suspend (SuggestedAppsSource) -> T): T = runBlocking {
+    private class Sources(val apps: AppsSource, val favorites: FavoritesSource, val suggested: SuggestedAppsSource)
+
+    /** Opens the sources as a new app process would, and closes them at the end. */
+    private fun <T> withSources(block: suspend (Sources) -> T): T = runBlocking {
         val job: Job = SupervisorJob()
         val scope = CoroutineScope(Dispatchers.IO + job)
         try {
-            withTimeout(10_000) { block(SuggestedAppsSource(AppsSource(context, scope), file, scope)) }
+            val apps = AppsSource(context, scope)
+            val favorites = FavoritesSource(apps, File(folder.root, "favorites.json"), scope)
+            withTimeout(10_000) {
+                block(Sources(apps, favorites, SuggestedAppsSource(apps, favorites, file, scope) { now }))
+            }
         } finally {
             job.cancelAndJoin()
         }
     }
 
-    private fun open(names: String) =
-        withSource { source -> names.forEach { source.onOpened(apps.getValue("$it")).join() } }
+    private fun <T> withSource(block: suspend (SuggestedAppsSource) -> T): T = withSources { block(it.suggested) }
+
+    /** One after the other, a minute apart. */
+    private fun open(names: String) = withSource { source ->
+        names.forEach {
+            now += 60_000
+            source.onOpened(apps.getValue(it)).join()
+        }
+    }
 
     private fun suggested() = withSource { source ->
         when (val result = source.suggestions.first()) {
@@ -76,38 +83,150 @@ class SuggestedAppsSourceTest {
         }
     }
 
+    private fun days(count: Int) {
+        now += count * 24 * 60 * 60 * 1000L
+    }
+
+    private fun toggleFavorite(name: Char) = withSources { it.favorites.toggle(apps.getValue(name)).join() }
+
+    private fun fixture(name: String) = file.writeText(checkNotNull(javaClass.getResource("/apps/$name")).readText())
+
     private fun setEnabled(enabled: Boolean) = assertTrue(withSource { it.setEnabled(enabled) })
 
     @Test
-    fun startsWithTheLastInstalled() = assertEquals("BDFEC", suggested())
+    fun suggestsNothingUntilAnAppIsOpened() = assertEquals("Missing", suggested())
 
     @Test
-    fun theLastOpenedComeFirstAndEachAppShowsOnce() {
-        open("GB")
-        assertEquals("BGDFE", suggested())
-        open("G")
-        assertEquals("GBDFE", suggested())
+    fun theMostOpenedComesFirstAndThenTheLastOpened() {
+        open("AAABC")
+        assertEquals("ACB", suggested())
+        open("BB")
+        assertEquals("BAC", suggested())
     }
 
     @Test
-    fun onlyTheLastFiveOpenedAreKept() {
+    fun anAppThatWasOpenedALotLongAgoGoesBelowARecentOne() {
+        open("AAA")
+        days(7)
+        open("B")
+        assertEquals("AB", suggested())
+        days(14)
+        open("C")
+        assertEquals("CAB", suggested())
+    }
+
+    @Test
+    fun showsFiveButCountsTheOthersToo() {
         open("ABCDEFG")
         assertEquals("GFEDC", suggested())
-        assertFalse("com.A" in file.readText() || "com.B" in file.readText())
+        open("A")
+        assertEquals("AGFED", suggested())
     }
 
     @Test
-    fun anUninstalledAppLeavesItsPlaceToTheNext() {
-        open("AG")
-        uninstallApp(apps.getValue("A"))
-        assertEquals("GBDFE", suggested())
+    fun favoritesAreLeftOutAndComeBackWhenUnpinned() {
+        open("ABCDEFG")
+        toggleFavorite('G')
+        toggleFavorite('E')
+        assertEquals("FDCBA", suggested())
+        toggleFavorite('G')
+        assertEquals("GFDCB", suggested())
     }
 
     @Test
-    fun anAppWithTwoEntriesAndBreuItselfDoNotFillTheList() {
-        install(app("B").copy(activityName = "com.B.Second", label = "B2"), 60)
-        install(App(context.packageName, "Main", "Breu"), 99)
-        assertEquals("BDFEC", suggested())
+    fun whenEveryOpenedAppIsAFavoriteItSuggestsNothing() {
+        open("A")
+        toggleFavorite('A')
+        assertEquals("Missing", suggested())
+    }
+
+    @Test
+    fun aRemovedAppDisappearsAndLeavesItsPlaceToTheNext() {
+        open("ABCDEFG")
+        uninstallApp(apps.getValue('G'))
+        assertEquals("FEDCB", suggested())
+        "ABCDEF".forEach { uninstallApp(apps.getValue(it)) }
+        assertEquals("Missing", suggested())
+    }
+
+    @Test
+    fun aRemovedAppDisappearsWhileTheSuggestionsAreOnScreen() {
+        open("AB")
+        withSource { source ->
+            val results = Channel<DataResult<List<App>>>(Channel.UNLIMITED)
+            val collector = CoroutineScope(Dispatchers.IO).launch { source.suggestions.collect(results::send) }
+            assertEquals(DataResult.Ok(listOf(apps['B'], apps['A'])), results.receive())
+            uninstallApp(apps.getValue('B'))
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(DataResult.Ok(listOf(apps['A'])), results.receive())
+            collector.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun aClockThatWasAheadDoesNotKeepAnAppFirst() {
+        days(3000)
+        open("A")
+        days(-3000)
+        open("BB")
+        assertEquals("BA", suggested())
+    }
+
+    @Test
+    fun onlyTheMostUsedAreKeptAndANewAppCanStillGetIn() {
+        val many = (10..50).map { app("App$it") }
+        withSource { source -> many.forEach { app -> repeat(3) { source.onOpened(app).join() } } }
+        open("A")
+        assertEquals(30, Regex("lastOpened").findAll(file.readText()).count())
+        assertTrue("\"com.A\"" in file.readText())
+    }
+
+    /** Whatever opened it: the list, the favorites, the search, the letters or the button. */
+    @Test
+    fun countsWhatIsOpenedFromAnywhereInBreuExceptBreuItself() {
+        withSources { sources ->
+            sources.apps.open(App(context.packageName, "Main", "Breu"))
+            sources.apps.open(apps.getValue('C'))
+            sources.suggested.suggestions.first { it is DataResult.Ok }
+        }
+        assertEquals("C", suggested())
+        assertFalse(context.packageName in file.readText())
+    }
+
+    @Test
+    fun theLogNeverSaysWhichAppsAreUsed() {
+        fun open(name: Char) = withSources { it.apps.open(apps.getValue(name)) }
+        open('A')
+        shadowOf(context).checkActivities(true)
+        open('B')
+        withSources { it.suggested.onOpened(apps.getValue('C')).join() }
+        file.writeText(file.readText().dropLast(3))
+        assertEquals("Missing", suggested())
+
+        val logs = ShadowLog.getLogs().map { "${it.msg} ${it.throwable?.stackTraceToString()}" }
+        assertTrue(logs.any { "no longer there" in it } && logs.any { "are not valid" in it })
+        assertEquals(emptyList<String>(), logs.filter { log -> apps.values.any { it.packageName in log } })
+    }
+
+    /** The file from before the apps were counted. Its list also had no times, so it starts again. */
+    @Test
+    fun anEarlierFileKeepsTheChoiceOfTheUser() {
+        fixture("suggested_apps_version_1.json")
+        assertTrue(withSource { it.enabled.first() })
+        assertEquals("Missing", suggested())
+        open("B")
+        assertEquals("B", suggested())
+
+        fixture("suggested_apps_version_1_off.json")
+        assertFalse(withSource { it.enabled.first() })
+        open("B")
+        assertEquals("Missing", suggested())
+    }
+
+    @Test
+    fun readsTheSavedCounts() {
+        fixture("suggested_apps_version_2.json")
+        assertEquals("BAC", suggested())
     }
 
     @Test
@@ -121,7 +240,9 @@ class SuggestedAppsSourceTest {
         assertFalse("com." in file.readText())
 
         setEnabled(true)
-        assertEquals("BDFEC", suggested())
+        assertEquals("Missing", suggested())
+        open("G")
+        assertEquals("G", suggested())
     }
 
     @Test
@@ -129,7 +250,8 @@ class SuggestedAppsSourceTest {
         file.writeText("""{"enabled":tr""")
         assertEquals("Missing", suggested())
         setEnabled(true)
-        assertEquals("BDFEC", suggested())
+        open("B")
+        assertEquals("B", suggested())
     }
 
     @Test

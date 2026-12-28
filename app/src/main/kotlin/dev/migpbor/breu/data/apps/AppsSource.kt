@@ -2,7 +2,6 @@ package dev.migpbor.breu.data.apps
 
 import android.content.Context
 import android.content.pm.LauncherApps
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -11,9 +10,13 @@ import android.util.Log
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.platform.AppLauncher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
@@ -37,26 +40,17 @@ class AppsSource(private val context: Context, scope: CoroutineScope) {
             .shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
             .distinctUntilChanged()
 
-    /**
-     * One entry of each of [apps], from the last installed to the first. An update does not count, and Breu itself is
-     * left out.
-     */
-    internal fun newestFirst(apps: List<App>): List<App> = apps
-        .filter { it.packageName != context.packageName }
-        .distinctBy { it.packageName }
-        .map { it to installTime(it) }
-        .sortedByDescending { (_, time) -> time }
-        .map { (app, _) -> app }
+    private val mutableOpened =
+        MutableSharedFlow<App>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** Zero, so the last place, for an app that is already gone. */
-    private fun installTime(app: App): Long = try {
-        context.packageManager.getPackageInfo(app.packageName, 0).firstInstallTime
-    } catch (_: PackageManager.NameNotFoundException) {
-        0
-    }
+    /** Each app as [open] opens it, from anywhere in Breu, but not Breu itself. */
+    val opened: SharedFlow<App> = mutableOpened.asSharedFlow()
 
     /** Opens [app], or does nothing if it is already gone. */
-    fun open(app: App) = AppLauncher(context).open(app.packageName, app.activityName)
+    fun open(app: App) {
+        val isOpen = AppLauncher(context).open(app.packageName, app.activityName)
+        if (isOpen && app.packageName != context.packageName) mutableOpened.tryEmit(app)
+    }
 
     /** Emits once at the start, then on every change. Changes that come while the list is being read count as one. */
     private fun packageChanges(): Flow<Unit> = callbackFlow {
@@ -76,7 +70,7 @@ class AppsSource(private val context: Context, scope: CoroutineScope) {
                 apkPath = it.applicationInfo.sourceDir.orEmpty()
             )
         }
-        return if (apps.isEmpty()) DataResult.Missing else DataResult.Ok(apps.sortedByLabel())
+        return if (apps.isEmpty()) DataResult.Missing else DataResult.Ok(apps.sortedByLabel().tellingApartSameNames())
     }
 
     private fun launcherApps() = context.getSystemService(LauncherApps::class.java)

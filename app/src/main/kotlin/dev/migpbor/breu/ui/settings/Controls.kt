@@ -34,10 +34,15 @@ internal fun Option(label: String, selected: Boolean, onSelect: () -> Unit, note
     modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
 )
 
-/** On or off. */
+/**
+ * On or off.
+ *
+ * @param note a quiet line below the label.
+ */
 @Composable
-internal fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) = MarkedRow(
+internal fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit, note: String? = null) = MarkedRow(
     label = label,
+    note = note,
     marked = checked,
     kind = CheckboxKind.OnOff,
     modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)

@@ -62,7 +62,7 @@ open class BreuApplication : Application() {
 
     /** Lives here because a file can only have one store per process. */
     val suggestedAppsSource by lazy {
-        SuggestedAppsSource(appsSource, File(filesDir, "suggested_apps.json"), sourceScope)
+        SuggestedAppsSource(appsSource, favoritesSource, File(filesDir, "suggested_apps.json"), sourceScope)
     }
 
     /** Lives here because a file can only have one store per process. */
