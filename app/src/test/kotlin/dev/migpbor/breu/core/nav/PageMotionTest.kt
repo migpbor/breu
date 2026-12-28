@@ -237,6 +237,50 @@ class PageMotionTest {
         compose.onNodeWithText("Text of three").assertIsDisplayed()
     }
 
+    /** The finger is lifted further on than its last move, as in a fast swipe, so the page did not follow it yet. */
+    private fun liftAfter(x: Float) {
+        compose.onRoot().performTouchInput {
+            updatePointerBy(0, Offset(x, 0f))
+            up()
+        }
+    }
+
+    @Test
+    fun aSwipeThatTurnsSidewaysOnlyAsItIsLiftedSettlesOnTheNextPage() {
+        show()
+        val start = left("Text of one")
+        compose.onRoot().performTouchInput {
+            down(center)
+            moveBy(Offset(-40f, -50f))
+        }
+        compose.waitForIdle()
+        assertEquals("It went further up so far", start, left("Text of one"), 0f)
+
+        compose.mainClock.autoAdvance = false
+        liftAfter(-200f)
+        compose.mainClock.advanceTimeBy(64)
+        assertTrue("It is on its way", left("Text of two") in start + 1..start + 359)
+        compose.mainClock.advanceTimeBy(136)
+        assertEquals("two" to start, pageId to left("Text of two"))
+        compose.onNodeWithText("Text of one").assertDoesNotExist()
+    }
+
+    /** Towards the next module of the stack first, and then past where it began, where the stack has no module. */
+    @Test
+    fun aSwipeOnAStackThatTurnsAroundAsItIsLiftedSettlesOnThePage() {
+        val stacked = listOf("one", "two").map { ModuleInstance(it, it, size = ModuleSize(2), stack = "stack") }
+        show(Layout(pages = listOf(layout.pages.last(), Page("stack", modules = stacked))))
+        val start = left("Text of three")
+        pageId = "stack"
+        compose.waitForIdle()
+        drag(-40f, y = 0.1f)
+        assertEquals(start, left("Text of one"), 0f)
+        liftAfter(300f)
+        compose.waitForIdle()
+        assertEquals("three" to start, pageId to left("Text of three"))
+        compose.onNodeWithText("Text of one").assertDoesNotExist()
+    }
+
     /** The first of the modules of a stack is above one that is alone. The stack ends at 0.2 of the height. */
     @Test
     fun aSwipeOnAStackMovesThePageOnlyAfterTheLastModule() {

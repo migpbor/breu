@@ -78,8 +78,12 @@ internal class PageSlide(scope: CoroutineScope, first: Int) {
         place.moveTo((from + distance).coerceIn(minOf(lowest, from), maxOf(highest, from)))
     }
 
-    /** The finger was lifted far enough to go to [index]. */
+    /**
+     * The finger was lifted far enough to go to [index]. The last part of a fast swipe comes only as it is lifted, so the
+     * row may not have followed it yet, and [letGo] must still bring it there.
+     */
     fun turnTo(index: Int) {
+        if (grabbed == null) grabbed = place.value
         target = index
     }
 
