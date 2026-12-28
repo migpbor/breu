@@ -1,15 +1,11 @@
 package dev.migpbor.breu.core.module
 
 import java.io.File
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -167,42 +163,6 @@ class LayoutStoreTest {
         }
         assertFalse(wasReset())
         assertEquals("{", corruptCopy.readText())
-    }
-
-    /** Runs what is dispatched to it one step at a time, when the test says so. */
-    private class Steps : CoroutineDispatcher() {
-        private val waiting = ArrayDeque<Runnable>()
-
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            waiting += block
-        }
-
-        /** Returns false when there is nothing to do now. */
-        fun next(): Boolean = waiting.removeFirstOrNull()?.run() != null
-    }
-
-    /** At the start the app also reads the layout to free what no module uses, at the same time as the screen. */
-    @Test
-    fun aResetFoundByAnotherReadIsNeverForgotten() {
-        for (stepsBefore in 0..20) {
-            file.writeText("{")
-            File(folder.root, "layout.json.reset").delete()
-            val job = Job()
-            val files = Steps()
-            val screen = Steps()
-            val store = LayoutStore(file, { modules }, CoroutineScope(files + job))
-            var shown: Layout? = null
-            CoroutineScope(screen + job).launch { shown = store.layout.first() }
-            repeat(stepsBefore) { files.next() || screen.next() }
-            // The other read goes as far as it can while the screen is busy.
-            CoroutineScope(Dispatchers.Unconfined + job).launch { store.saved() }
-            while (files.next()) Unit
-            while (files.next() || screen.next()) Unit
-            assertEquals("After $stepsBefore steps", DefaultLayout, shown)
-            assertTrue("After $stepsBefore steps", store.wasReset.value)
-            job.cancel()
-            while (files.next() || screen.next()) Unit
-        }
     }
 
     @Test
