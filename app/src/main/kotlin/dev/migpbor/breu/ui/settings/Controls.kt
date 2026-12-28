@@ -31,7 +31,7 @@ internal fun Option(label: String, selected: Boolean, onSelect: () -> Unit, note
     note = note,
     marked = selected,
     kind = CheckboxKind.OneOfSeveral,
-    modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+    onClick = onSelect
 )
 
 /**
@@ -45,8 +45,14 @@ internal fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit
     note = note,
     marked = checked,
     kind = CheckboxKind.OnOff,
-    modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
+    onClick = { onChange(!checked) }
 )
+
+/** A tap chooses the row, and screen readers say which [kind] of choice it is and whether it is [chosen]. */
+internal fun Modifier.choice(chosen: Boolean, kind: CheckboxKind, onClick: () -> Unit): Modifier = when (kind) {
+    CheckboxKind.OneOfSeveral -> selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
+    CheckboxKind.OnOff -> toggleable(value = chosen, role = Role.Checkbox, onValueChange = { onClick() })
+}
 
 /** A quiet line that explains what is next to it. */
 @Composable
@@ -66,12 +72,12 @@ internal fun DismissibleNote(text: String, onDismiss: () -> Unit) = Box(
 }
 
 @Composable
-private fun MarkedRow(label: String, marked: Boolean, kind: CheckboxKind, modifier: Modifier, note: String? = null) {
+private fun MarkedRow(label: String, marked: Boolean, kind: CheckboxKind, onClick: () -> Unit, note: String? = null) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .then(modifier)
+                .choice(marked, kind, onClick)
                 .minimumInteractiveComponentSize()
                 .padding(vertical = BreuTheme.spacing.small),
         horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),

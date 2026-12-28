@@ -194,7 +194,7 @@ private fun find(query: String, installed: DataResult<List<App>>?, beforeTyping:
 
 /** Has the focus from the moment that [takesFocus], which opens the keyboard. */
 @Composable
-private fun SearchField(state: TextFieldState, takesFocus: Boolean, onEnter: () -> Unit) {
+internal fun SearchField(state: TextFieldState, takesFocus: Boolean, onEnter: () -> Unit) {
     val hint = stringResource(R.string.search_apps)
     val colors = MaterialTheme.colorScheme
     val focus = remember { FocusRequester() }

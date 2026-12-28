@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.migpbor.breu.core.edit.EditScreen
@@ -51,8 +50,11 @@ import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.data.tips.Gesture
+import dev.migpbor.breu.modules.apps.ActionPicker
+import dev.migpbor.breu.modules.apps.AppListLook
 import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
+import dev.migpbor.breu.modules.apps.LocalAppListLook
 import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.ButtonSettingsScreen
 import dev.migpbor.breu.ui.settings.SettingsScreen
@@ -71,6 +73,7 @@ open class MainActivity : ComponentActivity() {
     private val modules by lazy { (application as BreuApplication).modules }
     private val editor by lazy { LayoutEditor(layoutStore, modules) }
     private val search by lazy { (application as BreuApplication).appSearch }
+    private val appPicker by lazy { (application as BreuApplication).appPicker }
     private val index by lazy { (application as BreuApplication).alphabetIndex }
     private val suggestedApps by lazy { (application as BreuApplication).suggestedAppsSource }
     private val tips by lazy { (application as BreuApplication).gestureTipsSource }
@@ -150,7 +153,12 @@ open class MainActivity : ComponentActivity() {
                     theme = shownTheme,
                     appMarker = AppMarkerChoice.chosenIn(it)
                 ) {
-                    CompositionLocalProvider(LocalMotion provides motion) { Launcher(it) }
+                    CompositionLocalProvider(
+                        LocalMotion provides motion,
+                        LocalAppListLook provides AppListLook.of(it)
+                    ) {
+                        Launcher(it)
+                    }
                 }
             }
         }
@@ -179,17 +187,14 @@ open class MainActivity : ComponentActivity() {
 
                 LauncherScreen.ButtonSettings -> {
                     BackHandler(onBack = home::closeButtonSettings)
-                    // Null until they are read.
-                    val installed by apps.apps.collectAsStateWithLifecycle(initialValue = null)
                     ButtonSettingsScreen(
                         button = button ?: ShortcutButton(),
-                        apps = installed,
                         onSideChange = { side -> saveChoice { buttonSource.setSide(side) } },
                         onActionChange = { gesture, action ->
                             saveChoice { buttonSource.setAction(gesture, action) }
                         },
                         saveFailures = saveFailures
-                    )
+                    ) { gesture, action, onChoose -> ActionPicker(appPicker, gesture, action, onChoose) }
                 }
 
                 // Keeps its place while the settings of the button are over it.

@@ -67,7 +67,7 @@
     </plurals>
     <string name="favorites_unreadable">Não foi possível ler os favoritos.</string>
     <string name="organize_favorites">Organizar favoritos</string>
-    <string name="organize_favorites_hint">Toque em uma pasta para mudá-la. Para adicionar um app, toque nele e segure em qualquer lista.</string>
+    <string name="organize_favorites_hint">Toque em uma pasta para mudá-la. Escolha os apps aqui, ou toque em um e segure em qualquer lista.</string>
     <string name="folder">Pasta</string>
     <string name="folder_name">Nome da pasta</string>
     <string name="new_folder">Nova pasta</string>
@@ -80,7 +80,7 @@
         <item quantity="many">Pasta com %1$d apps</item>
         <item quantity="other">Pasta com %1$d apps</item>
     </plurals>
-    <string name="choose_folder_apps">Escolher apps</string>
+    <string name="choose_apps">Escolher apps</string>
     <string name="folder_apps_title">Apps em %1$s</string>
     <string name="remove_from_folder">Tirar %1$s da pasta</string>
     <string name="delete_folder">Excluir pasta</string>
@@ -287,7 +287,6 @@
     <string name="button_swipe_up">Deslizar para cima</string>
     <string name="choose_action">Escolher o que faz</string>
     <string name="action_nothing">Nada</string>
-    <string name="action_open_app">Abrir um app</string>
     <string name="action_app_missing">%1$s não está instalado ou está desativado, então nada abre.</string>
     <string name="app_not_installed">%1$s, não instalado</string>
     <string name="open_app">Abrir %1$s</string>

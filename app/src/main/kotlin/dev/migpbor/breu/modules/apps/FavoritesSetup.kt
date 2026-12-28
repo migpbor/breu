@@ -4,8 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -13,9 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -33,10 +28,8 @@ import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.SetupSession
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
-import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
-import dev.migpbor.breu.ui.settings.Toggle
 import dev.migpbor.breu.ui.theme.BreuButton
 import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -47,16 +40,18 @@ import kotlinx.coroutines.Job
  * The order of the favorites, and their folders. Every favorites module shows the same ones, so [favorites] keeps them
  * and saves each change at once.
  */
-class FavoritesSetup(private val apps: AppsSource, private val favorites: FavoritesSource) : ModuleSetup {
+class FavoritesSetup(private val picker: AppPicker, private val favorites: FavoritesSource) : ModuleSetup {
     override val name = R.string.organize_favorites
     override val savesAtOnce = true
     override val entries = listOf(
         SetupEntry(R.string.organize_favorites),
-        SetupEntry(R.string.new_folder, draft = ModuleSettings().with(firstStep, FolderStep.Edit.name))
+        SetupEntry(R.string.new_folder, draft = ModuleSettings().with(stepAnswer, SetupStep.NewFolder.name))
     )
 
     /** The module works without folders. */
     override suspend fun startsWhenAdded() = false
+
+    override fun fillsScreen(session: SetupSession) = session.step == SetupStep.ChooseApps
 
     @Composable
     override fun Content(session: SetupSession, modifier: Modifier) {
@@ -64,108 +59,103 @@ class FavoritesSetup(private val apps: AppsSource, private val favorites: Favori
         val result by favorites.entries.collectAsStateWithLifecycle(initialValue = null)
         val change = rememberFavoritesChange(favorites)
         val save = { job: Job -> change.last = job }
-        var folderId by rememberSaveable { mutableStateOf<String?>(null) }
-        var step by rememberSaveable { mutableStateOf(FolderStep.Edit) }
         val addFolder = {
             val id = UUID.randomUUID().toString()
             save(favorites.addFolder(id))
-            step = FolderStep.Edit
-            folderId = id
+            session.goTo(SetupStep.Edit, id)
         }
         LaunchedEffect(session) {
-            if (session.draft[firstStep] == FolderStep.Edit.name) {
-                // Only once, also if Android rebuilds the launcher.
-                session.draft = ModuleSettings()
-                addFolder()
-            }
+            // Only once, also if Android rebuilds the launcher, because it goes to another step.
+            if (session.step == SetupStep.NewFolder) addFolder()
         }
         val entries = (result ?: return).let { (it as? DataResult.Ok)?.value.orEmpty() }
+        val folderId = session.draft[folderAnswer]
         val folder = entries.filterIsInstance<Favorite.Folder>().find { it.id == folderId }
+        val saveFailed = if (change.failed) stringResource(R.string.save_failed) else null
+        if (session.step == SetupStep.ChooseApps && (folder != null || folderId == null)) {
+            val leave = { session.goTo(SetupStep.Edit, folder?.id) }
+            BackHandler(onBack = leave)
+            val pinned = entries.filterIsInstance<Favorite.Pinned>().map { it.app }
+            return picker.Several(
+                title = folder?.let { stringResource(R.string.folder_apps_title, it.label) }
+                    ?: stringResource(R.string.favorites),
+                chosen = folder?.apps ?: pinned,
+                onToggle = { app ->
+                    save(
+                        when {
+                            folder != null -> favorites.toggleInFolder(folder.id, app)
+                            app in pinned -> favorites.unpin(app).job
+                            else -> favorites.pin(app)
+                        }
+                    )
+                },
+                onDone = leave,
+                modifier = modifier,
+                note = saveFailed
+            )
+        }
         Column(modifier) {
-            if (change.failed) QuietLine(stringResource(R.string.save_failed))
+            saveFailed?.let { QuietLine(it) }
             when {
                 folder == null -> Step(id = "favorites") {
                     FavoriteList(
                         entries = entries,
                         damaged = result == DataResult.Invalid,
                         onMove = { favorite, by -> save(favorites.move(favorite, by)) },
-                        onEdit = {
-                            step = FolderStep.Edit
-                            folderId = it
-                        },
+                        onEdit = { session.goTo(SetupStep.Edit, it) },
+                        onChooseApps = { session.goTo(SetupStep.ChooseApps) },
                         onAdd = addFolder
                     )
                 }
 
-                step == FolderStep.ChooseApps -> {
-                    BackHandler { step = FolderStep.Edit }
-                    AppChoice(folder) { save(favorites.toggleInFolder(folder.id, it)) }
-                }
-
-                step == FolderStep.Delete -> {
-                    BackHandler { step = FolderStep.Edit }
+                session.step == SetupStep.Delete -> {
+                    BackHandler { session.goTo(SetupStep.Edit, folder.id) }
                     Step(id = "delete") {
                         DeleteFolderQuestion(
                             name = folder.label,
                             hasApps = folder.apps.isNotEmpty(),
                             onDelete = {
-                                folderId = null
+                                session.goTo(SetupStep.Edit)
                                 save(favorites.deleteFolder(folder.id))
                             },
-                            onCancel = { step = FolderStep.Edit }
+                            onCancel = { session.goTo(SetupStep.Edit, folder.id) }
                         )
                     }
                 }
 
                 else -> {
-                    BackHandler { folderId = null }
+                    BackHandler { session.goTo(SetupStep.Edit) }
                     Step(id = "folder") {
                         FolderForm(
                             folder = folder,
                             onRename = { save(favorites.renameFolder(folder.id, it)) },
                             onMove = { app, by -> save(favorites.moveInFolder(folder.id, app, by)) },
                             onRemove = { save(favorites.toggleInFolder(folder.id, it)) },
-                            onChooseApps = { step = FolderStep.ChooseApps },
-                            onDelete = { step = FolderStep.Delete },
-                            onDone = { folderId = null }
+                            onChooseApps = { session.goTo(SetupStep.ChooseApps, folder.id) },
+                            onDelete = { session.goTo(SetupStep.Delete, folder.id) },
+                            onDone = { session.goTo(SetupStep.Edit) }
                         )
                     }
                 }
             }
         }
     }
-
-    /** Every app, with the ones in the folder checked. */
-    @Composable
-    private fun AppChoice(folder: Favorite.Folder, onToggle: (App) -> Unit) {
-        // Null until the list is read.
-        val installed by apps.apps.collectAsStateWithLifecycle(initialValue = null)
-        Heading(stringResource(R.string.folder_apps_title, folder.label))
-        when (val current = installed) {
-            null -> Unit
-
-            DataResult.Missing -> QuietLine(stringResource(R.string.no_apps))
-
-            DataResult.Invalid -> QuietLine(stringResource(R.string.apps_unreadable))
-
-            is DataResult.Ok -> LazyColumn {
-                items(current.value, key = { "${it.packageName}/${it.activityName}" }) { app ->
-                    Toggle(
-                        label = app.label,
-                        checked = app in folder.apps,
-                        onChange = { onToggle(app) },
-                        note = app.detail
-                    )
-                }
-            }
-        }
-    }
 }
 
-/** Only in the draft: [FolderStep.Edit] when the setup starts by making a folder. */
-private val firstStep = SetupAnswer(key = "first_step")
+/** Only in the draft, as is [folderAnswer]: the name of a [SetupStep]. */
+private val stepAnswer = SetupAnswer(key = "step")
 
-private enum class FolderStep { Edit, ChooseApps, Delete }
+/** The id of the folder that the step is about. Null for the favorites themselves. */
+private val folderAnswer = SetupAnswer(key = "folder")
+
+private enum class SetupStep { Edit, NewFolder, ChooseApps, Delete }
+
+private val SetupSession.step
+    get() = SetupStep.entries.find { it.name == draft[stepAnswer] } ?: SetupStep.Edit
+
+private fun SetupSession.goTo(step: SetupStep, folderId: String? = null) {
+    draft = ModuleSettings().with(stepAnswer, step.name).with(folderAnswer, folderId)
+}
 
 /** Each step scrolls on its own. */
 @Composable
@@ -191,6 +181,7 @@ private fun FavoriteList(
     damaged: Boolean,
     onMove: (Favorite, step: Int) -> Unit,
     onEdit: (folderId: String) -> Unit,
+    onChooseApps: () -> Unit,
     onAdd: () -> Unit
 ) {
     Column {
@@ -225,7 +216,10 @@ private fun FavoriteList(
             }
         }
     }
-    BreuButton(onClick = onAdd) { Text(stringResource(R.string.new_folder)) }
+    Column {
+        BreuButton(onClick = onChooseApps) { Text(stringResource(R.string.choose_apps)) }
+        BreuTextButton(onClick = onAdd) { Text(stringResource(R.string.new_folder)) }
+    }
 }
 
 /** Naming a new folder comes first, so the keyboard opens for it. */
@@ -265,7 +259,7 @@ private fun FolderForm(
         }
     }
     Column {
-        BreuButton(onClick = onChooseApps) { Text(stringResource(R.string.choose_folder_apps)) }
+        BreuButton(onClick = onChooseApps) { Text(stringResource(R.string.choose_apps)) }
         BreuTextButton(onClick = onDelete) { Text(stringResource(R.string.delete_folder)) }
     }
 }

@@ -23,8 +23,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
-import dev.migpbor.breu.data.DataResult
-import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.ButtonGesture
 import dev.migpbor.breu.data.apps.ButtonSide
 import dev.migpbor.breu.data.apps.QuickAction
@@ -34,30 +32,29 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 /**
  * Where the shortcut button is and what it does.
  *
- * @param apps the ones to choose from, or null until they are read.
+ * @param picker chooses what a gesture does. It fills the screen, and gets the name of the gesture, what it does now and
+ * what to call with the choice.
  */
 @Composable
 fun ButtonSettingsScreen(
     button: ShortcutButton,
-    apps: DataResult<List<App>>?,
     onSideChange: (ButtonSide) -> Unit,
     onActionChange: (ButtonGesture, QuickAction) -> Unit,
     saveFailures: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    picker: @Composable (String, QuickAction, onChoose: (QuickAction) -> Unit) -> Unit
 ) {
     var choosing by rememberSaveable { mutableStateOf<ButtonGesture?>(null) }
     // Kept here, so that a choice returns to the row that asked.
     val scroll = rememberScrollState()
-    ScreenFrame(saveFailures, modifier) {
-        val gesture = choosing
-        if (gesture != null) {
-            BackHandler { choosing = null }
-            ActionPicker(stringResource(gesture.label), button.actionOf(gesture), apps) {
-                choosing = null
-                onActionChange(gesture, it)
-            }
-            return@ScreenFrame
+    choosing?.let { gesture ->
+        BackHandler { choosing = null }
+        return picker(stringResource(gesture.label), button.actionOf(gesture)) {
+            choosing = null
+            onActionChange(gesture, it)
         }
+    }
+    ScreenFrame(saveFailures, modifier) {
         ScreenColumn(scroll) {
             Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small)) {
                 Text(

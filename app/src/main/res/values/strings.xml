@@ -68,7 +68,7 @@
     </plurals>
     <string name="favorites_unreadable">The favorites could not be read.</string>
     <string name="organize_favorites">Organize favorites</string>
-    <string name="organize_favorites_hint">Tap a folder to change it. To add an app, touch and hold it in any list.</string>
+    <string name="organize_favorites_hint">Tap a folder to change it. Choose the apps here, or touch and hold one in any list.</string>
     <string name="folder">Folder</string>
     <string name="folder_name">Folder name</string>
     <string name="new_folder">New folder</string>
@@ -80,7 +80,7 @@
         <item quantity="one">Folder with %1$d app</item>
         <item quantity="other">Folder with %1$d apps</item>
     </plurals>
-    <string name="choose_folder_apps">Choose apps</string>
+    <string name="choose_apps">Choose apps</string>
     <string name="folder_apps_title">Apps in %1$s</string>
     <string name="remove_from_folder">Take %1$s out of the folder</string>
     <string name="delete_folder">Delete folder</string>
@@ -283,7 +283,6 @@
     <string name="button_swipe_up">Swipe up</string>
     <string name="choose_action">Choose what it does</string>
     <string name="action_nothing">Nothing</string>
-    <string name="action_open_app">Open an app</string>
     <string name="action_app_missing">%1$s is not installed or is turned off, so nothing opens.</string>
     <string name="app_not_installed">%1$s, not installed</string>
     <string name="open_app">Open %1$s</string>

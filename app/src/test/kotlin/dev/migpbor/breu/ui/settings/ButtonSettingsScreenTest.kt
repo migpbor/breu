@@ -1,23 +1,37 @@
 package dev.migpbor.breu.ui.settings
 
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertAll
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
-import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppIconSource
+import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.ButtonGesture
 import dev.migpbor.breu.data.apps.ButtonSide
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.QuickAction.OpenApp
 import dev.migpbor.breu.data.apps.ShortcutButton
+import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.modules.apps.ActionPicker
+import dev.migpbor.breu.modules.apps.AppPicker
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -44,21 +58,25 @@ class ButtonSettingsScreenTest {
     private fun show(
         button: ShortcutButton,
         darkTheme: Boolean = true,
-        apps: DataResult<List<App>>? = DataResult.Ok(this.apps)
+        context: Context = ApplicationProvider.getApplicationContext()
     ) {
         this.button = button
+        apps.forEach(::installApp)
+        val picker = AppPicker(
+            AppsSource(context, UiTestSources.scope()),
+            AppIconSource(context, UiTestSources.dispatcher)
+        )
         compose.setContent {
             BreuTheme(darkTheme = darkTheme) {
                 ButtonSettingsScreen(
                     button = this.button,
-                    apps = apps,
                     onSideChange = {
                         changes += it
                         this.button = this.button.copy(side = it)
                     },
                     onActionChange = { gesture, action -> changes += gesture to action },
                     saveFailures = 0
-                )
+                ) { gesture, action, onChoose -> ActionPicker(picker, gesture, action, onChoose) }
             }
         }
     }
@@ -77,11 +95,12 @@ class ButtonSettingsScreenTest {
     fun eachGestureGetsAnyAction() {
         show(chosen)
         compose.onNodeWithText("Tap").performClick()
-        compose.onNodeWithText("Agenda").assertIsSelected()
-        compose.onNodeWithText("Mapas").performClick()
+        // Above the others, and in its place among them.
+        compose.onAllNodesWithText("Agenda").assertCountEquals(2).assertAll(isSelected())
+        compose.onNodeWithText("Mapas").performScrollTo().performClick()
         // The choice goes back to the button.
         compose.onNodeWithText("Swipe up").performClick()
-        compose.onNodeWithText("Search apps").assertIsSelected()
+        compose.onNode(hasText("Search apps") and isSelectable()).assertIsSelected()
         compose.onNodeWithText("Breu settings").performClick()
         compose.onNodeWithText("Swipe up").performClick()
         compose.onNodeWithText("Nothing").performClick()
@@ -97,15 +116,20 @@ class ButtonSettingsScreenTest {
 
     @Test
     fun theAppsThatCannotBeReadAreExplained() {
-        show(chosen, apps = DataResult.Invalid)
+        val failing = object : ContextWrapper(ApplicationProvider.getApplicationContext()) {
+            override fun getSystemService(name: String): Any? {
+                if (name == Context.LAUNCHER_APPS_SERVICE) throw SecurityException("Not allowed")
+                return super.getSystemService(name)
+            }
+        }
+        show(chosen, context = failing)
         compose.onNodeWithText("Tap").performClick()
         compose.onNodeWithText("The apps could not be read.").assertIsDisplayed()
         compose.onNodeWithText("Nothing").assertIsDisplayed()
     }
 
-    private fun capture(name: String, button: ShortcutButton, theme: String, picker: String? = null) {
+    private fun capture(name: String, button: ShortcutButton, theme: String) {
         show(button, darkTheme = theme == "dark")
-        picker?.let { compose.onNodeWithText(it).performScrollTo().performClick() }
         compose.captureScreen("button_settings_${name}_$theme")
     }
 
@@ -126,12 +150,6 @@ class ButtonSettingsScreenTest {
 
     @Test
     fun missingAppLight() = capture("missing_app", missing, "light")
-
-    @Test
-    fun pickerDark() = capture("picker", chosen, "dark", picker = "Tap")
-
-    @Test
-    fun pickerLight() = capture("picker", chosen, "light", picker = "Tap")
 
     @Test
     @Config(qualifiers = "+pt", fontScale = 2f)
