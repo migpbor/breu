@@ -6,7 +6,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 private const val TEXT_CONTRAST = 4.5f
-private const val MARK_CONTRAST = 3f
+
+/** What a mark that says something needs on its background. */
+internal const val MARK_CONTRAST = 3f
 
 /** The weights that both fonts have. */
 private val Weights = 200..900

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -76,7 +77,8 @@ class SlotsTest {
         PageIndicatorVariant,
         ModuleFrameVariant,
         PageBackgroundVariant,
-        PageArrangementVariant {
+        PageArrangementVariant,
+        AppMarkerVariant {
         override val id = "written"
 
         @Composable
@@ -110,6 +112,9 @@ class SlotsTest {
         }
 
         override fun open(modules: List<ArrangedModule>, opened: String?) = emptySet<String>()
+
+        @Composable
+        override fun Marker(color: Color, modifier: Modifier) = Text("marker", modifier)
     }
 
     private object Sample : BreuModule {
@@ -135,13 +140,14 @@ class SlotsTest {
             pageIndicator = BuiltInSlots.pageIndicator + Written,
             moduleFrame = BuiltInSlots.moduleFrame + Written,
             pageBackground = BuiltInSlots.pageBackground + Written,
-            pageArrangement = BuiltInSlots.pageArrangement + Written
+            pageArrangement = BuiltInSlots.pageArrangement + Written,
+            appMarker = BuiltInSlots.appMarker + Written
         )
 
     private val written =
         DefaultTheme.copy(
             id = "written",
-            slots = SlotIds(Written.id, Written.id, Written.id, Written.id, Written.id, Written.id, Written.id)
+            slots = Written.id.let { SlotIds(it, it, it, it, it, it, it, it) }
         )
 
     /** Each slot of [this] with another id. */
@@ -152,7 +158,8 @@ class SlotsTest {
         copy(pageIndicator = id),
         copy(moduleFrame = id),
         copy(pageBackground = id),
-        copy(pageArrangement = id)
+        copy(pageArrangement = id),
+        copy(appMarker = id)
     )
 
     private fun show(
@@ -225,7 +232,8 @@ class SlotsTest {
             pageIndicator,
             moduleFrame,
             pageBackground,
-            pageArrangement
+            pageArrangement,
+            appMarker
         ).forEach { variants ->
             assertEquals(variants.map { it.id }.distinct(), variants.map { it.id })
         }
@@ -257,6 +265,7 @@ class SlotsTest {
         BreuDivider(Modifier.testTag("divider"))
         BreuPageIndicator(3, current = 1, "Page 2 of 3", PageIndicatorSize.Page)
         BreuTabMark(current = true, Modifier.testTag("tab"))
+        BreuAppMarker(Color.Red, Modifier.testTag("marker"))
         BreuModuleFrame { Text("module") }
     }
 
@@ -271,7 +280,7 @@ class SlotsTest {
         compose.onNodeWithTag("off").assertRole(Role.Checkbox).assertIsOff()
         compose.onNodeWithTag("one").assertRole(Role.RadioButton).assertIsSelected()
         compose.onNodeWithContentDescription("Page 2 of 3").assertExists()
-        listOf("divider", "tab").forEach { tag ->
+        listOf("divider", "tab", "marker").forEach { tag ->
             val spoken = compose.onNodeWithTag(tag).fetchSemanticsNode().config.map { it.key }
             assertEquals(tag, listOf(SemanticsProperties.TestTag), spoken)
         }
@@ -289,7 +298,7 @@ class SlotsTest {
         show(theme = written, content = everyPart)
         assertEveryPartDescribesItself()
         // Its own text never reaches a screen reader.
-        listOf("progress", "checkbox", "divider", "pages", "tab").forEach {
+        listOf("progress", "checkbox", "divider", "pages", "tab", "marker").forEach {
             compose.onAllNodesWithText(it, substring = true, useUnmergedTree = true).assertCountEquals(0)
         }
         // These two only surround what the module and the page say.

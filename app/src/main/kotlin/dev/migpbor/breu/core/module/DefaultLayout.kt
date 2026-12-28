@@ -47,9 +47,12 @@ val EarlierDefaultLayout = Layout(
 private fun first(moduleId: String, number: String = "1", rows: Int? = null) =
     ModuleInstance(id = "${moduleId}_$number", moduleId = moduleId, size = rows?.let(::ModuleSize))
 
-/** Whether the pages, the navigation and the index are the ones of [DefaultLayout], whatever ids its modules have. */
+/**
+ * Whether the pages, the navigation, the index and the shared settings are the ones of [DefaultLayout], whatever ids its
+ * modules have.
+ */
 fun Layout.isDefault(): Boolean = navigation == DefaultLayout.navigation && index == DefaultLayout.index &&
-    pages.withoutModuleIds() == DefaultLayout.pages.withoutModuleIds()
+    shared == DefaultLayout.shared && pages.withoutModuleIds() == DefaultLayout.pages.withoutModuleIds()
 
 private fun List<Page>.withoutModuleIds() = map { page -> page.copy(modules = page.modules.map { it.copy(id = "") }) }
 
@@ -64,6 +67,7 @@ fun Layout.restoringDefault(): Layout {
     return copy(
         navigation = DefaultLayout.navigation,
         index = DefaultLayout.index,
+        shared = DefaultLayout.shared,
         pages = DefaultLayout.pages.map { page ->
             page.copy(modules = page.modules.map { it.copy(id = freeId(it.moduleId, taken).also(taken::add)) })
         },

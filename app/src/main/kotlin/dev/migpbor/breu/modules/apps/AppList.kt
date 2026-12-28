@@ -61,7 +61,7 @@ import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.OTHER_INITIALS
-import dev.migpbor.breu.ui.theme.AppDot
+import dev.migpbor.breu.ui.theme.BreuAppMarker
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
@@ -296,8 +296,8 @@ internal fun AppRow(
             AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy, iconSize(place, named))
             AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()), iconSize(place, named))
             AppStyle.TextOnly -> Unit
-            AppStyle.Dots -> ColorDot(app, icons, BreuTheme.colorPolicy)
-            AppStyle.GrayDots -> ColorDot(app, icons, ColorPolicy(inColor = emptySet()))
+            AppStyle.Dots -> AppMarker(app, icons, BreuTheme.colorPolicy)
+            AppStyle.GrayDots -> AppMarker(app, icons, ColorPolicy(inColor = emptySet()))
         }
     },
     mark = if (marked) ({ Mark(R.drawable.ic_pinned, stringResource(R.string.pinned)) }) else null,
@@ -382,18 +382,20 @@ private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy, si
     }
 }
 
-/** Only the outline when the icon has no color. */
+/** Leaves its place empty until the color is read. An icon without a color, or that cannot be read, has a gray marker. */
 @Composable
-private fun ColorDot(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
+private fun AppMarker(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val color by produceState(initialValue = icons.cachedMainColor(app), app, icons, lifecycle) {
+    val read by produceState(initialValue = icons.cachedMainColor(app), app, icons, lifecycle) {
         lifecycle.untilOnScreen()
         value = icons.mainColor(app)
     }
-    val fill = (color as? DataResult.Ok)
-        ?.let { colorPolicy.flatColor(ColorContent.AppDot, Color(it.value)) }
-        ?: Color.Transparent
-    AppDot(fill)
+    val color = when (val result = read) {
+        null -> Color.Transparent
+        is DataResult.Ok -> Color(result.value)
+        DataResult.Missing, DataResult.Invalid -> null
+    }
+    BreuAppMarker(color, colorPolicy = colorPolicy)
 }
 
 /** A page that is ready beside the one on screen reads no icon. */

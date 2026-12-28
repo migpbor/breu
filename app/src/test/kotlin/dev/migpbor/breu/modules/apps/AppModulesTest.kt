@@ -9,9 +9,12 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -259,20 +263,65 @@ class AppModulesTest {
 
     @Test
     fun appListOffersBothDots() =
-        assertBothDotsOffered(ModuleIds.APP_LIST, "Text with a colored dot", "Text with a gray dot")
+        assertBothDotsOffered(ModuleIds.APP_LIST, "Text with a colored marker", "Text with a gray marker")
 
     @Test
-    fun favoritesOfferBothDots() = assertBothDotsOffered("favorites", "Text with a colored dot", "Text with a gray dot")
+    fun favoritesOfferBothDots() =
+        assertBothDotsOffered("favorites", "Text with a colored marker", "Text with a gray marker")
 
     @Test
     @Config(qualifiers = "+pt")
     fun appListOffersBothDotsInPortuguese() =
-        assertBothDotsOffered(ModuleIds.APP_LIST, "Texto com ponto colorido", "Texto com ponto cinza")
+        assertBothDotsOffered(ModuleIds.APP_LIST, "Texto com marca colorida", "Texto com marca cinza")
 
     @Test
     @Config(qualifiers = "+pt")
     fun favoritesOfferBothDotsInPortuguese() =
-        assertBothDotsOffered("favorites", "Texto com ponto colorido", "Texto com ponto cinza")
+        assertBothDotsOffered("favorites", "Texto com marca colorida", "Texto com marca cinza")
+
+    /** Both modules show and change the same value, which is not in the settings of either. */
+    private fun assertEveryMarkerOffered(moduleId: String, labels: List<String>) {
+        val module = checkNotNull(modules().modules.find { it.id == moduleId })
+        val instance = ModuleInstance(moduleId, moduleId)
+        var layout by mutableStateOf(Layout(pages = listOf(Page("1", modules = listOf(instance)))))
+        compose.setContent {
+            BreuTheme(appMarker = AppMarkerChoice.chosenIn(layout)) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    ModuleSettingsForm(
+                        PlacedModule(instance, module),
+                        onSetUp = {},
+                        onResize = null,
+                        onMove = null,
+                        shared = layout.shared,
+                        onSharedChange = { layout = layout.copy(shared = it(layout.shared)) },
+                        onChange = { throw AssertionError("The marker is not in the settings of one module") }
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText(labels.first()).assertIsSelected()
+        val chosen = (labels.drop(1) + labels.first()).map { label ->
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            compose.onNodeWithText(label).assertIsSelected()
+            compose.runOnIdle { AppMarkerChoice.chosenIn(layout) }
+        }
+        assertEquals(listOf("slit", "beam", "diamond", "square", "dot", null), chosen)
+    }
+
+    private val markers = listOf("The one of the theme", "Slit", "Beam", "Diamond", "Square", "Dot")
+
+    @Test
+    fun appListOffersEveryMarker() = assertEveryMarkerOffered(ModuleIds.APP_LIST, markers)
+
+    @Test
+    fun favoritesOfferEveryMarker() = assertEveryMarkerOffered(ModuleIds.FAVORITES, markers)
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun appListOffersEveryMarkerInPortuguese() = assertEveryMarkerOffered(
+        ModuleIds.APP_LIST,
+        listOf("A do tema", "Fresta", "Facho", "Losango", "Quadrado", "Ponto")
+    )
 
     private fun captureNoApps(theme: String) {
         show(darkTheme = theme == "dark")

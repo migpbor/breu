@@ -224,6 +224,8 @@ fun EditScreen(
                         } else {
                             null
                         },
+                        shared = layout.shared,
+                        onSharedChange = { change -> onChange({ it.copy(shared = change(it.shared)) }, {}) },
                         onChange = { change -> onChange({ it.configuring(configured.instance.id, change) }, {}) }
                     )
                 }

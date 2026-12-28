@@ -19,6 +19,13 @@ interface BreuModule {
 
     val settings: List<Setting<*>>
 
+    /**
+     * Settings with one value for the whole layout, which every module that names them shows and changes. They are in
+     * [Layout.shared] and not in the settings of an instance.
+     */
+    val sharedSettings: List<Setting<*>>
+        get() = emptyList()
+
     /** Whether the user can add it. False for one that only comes with the default layout. */
     val canBeAdded: Boolean
         get() = true
@@ -106,4 +113,4 @@ sealed interface ModuleSummary {
 
 /** Whether the user can change more than the size and the place of the module. */
 internal val BreuModule.hasSettings: Boolean
-    get() = settings.isNotEmpty() || setup != null
+    get() = settings.isNotEmpty() || sharedSettings.isNotEmpty() || setup != null

@@ -41,8 +41,8 @@ class ColorPolicyTest {
     @Test
     fun grayKeepsWhiteBlackAndTransparency() {
         val policy = ColorPolicy(inColor = emptySet())
-        assertEquals(Color.White, policy.flatColor(ColorContent.AppDot, Color.White))
-        assertEquals(Color.Black, policy.flatColor(ColorContent.AppDot, Color.Black))
-        assertEquals(0.5f, policy.flatColor(ColorContent.AppDot, orange.copy(alpha = 0.5f)).alpha, 0.01f)
+        assertEquals(Color.White, policy.flatColor(ColorContent.AppMarker, Color.White))
+        assertEquals(Color.Black, policy.flatColor(ColorContent.AppMarker, Color.Black))
+        assertEquals(0.5f, policy.flatColor(ColorContent.AppMarker, orange.copy(alpha = 0.5f)).alpha, 0.01f)
     }
 }

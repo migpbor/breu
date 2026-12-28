@@ -29,6 +29,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * @param onMove opens the choice of another page.
  * @param onStack opens the choice of a module to share the place of this one.
  * @param onTakeOut gives the module a place of its own again.
+ * @param shared the values that every module of the layout shares, which [onSharedChange] changes.
  */
 @Composable
 internal fun ModuleSettingsForm(
@@ -38,6 +39,8 @@ internal fun ModuleSettingsForm(
     onMove: (() -> Unit)?,
     onStack: (() -> Unit)? = null,
     onTakeOut: (() -> Unit)? = null,
+    shared: ModuleSettings = ModuleSettings(),
+    onSharedChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit = {},
     onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit
 ) {
     val (instance, module) = placed
@@ -48,29 +51,36 @@ internal fun ModuleSettingsForm(
     )
     module.batteryNote?.let { Note(stringResource(it)) }
     if (!module.hasSettings) Note(stringResource(R.string.no_module_settings))
-    module.settings.forEach { setting ->
-        Column {
-            when (setting) {
-                is Setting.Toggle -> Toggle(
-                    label = stringResource(setting.label),
-                    checked = instance.settings[setting],
-                    onChange = { value -> onChange { it.with(setting, value) } }
-                )
-
-                is Setting.Choice -> Choice(
-                    setting = setting,
-                    selected = instance.settings[setting],
-                    onSelect = { value -> onChange { it.with(setting, value) } }
-                )
-            }
-            if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
-        }
-    }
+    module.settings.forEach { SettingControl(it, instance.settings, onChange) }
+    module.sharedSettings.forEach { SettingControl(it, shared, onSharedChange) }
     module.setup?.let { BreuTextButton(onClick = onSetUp) { Text(stringResource(it.name)) } }
     if (onResize != null) BreuTextButton(onClick = onResize) { Text(stringResource(R.string.change_size)) }
     if (onMove != null) BreuTextButton(onClick = onMove) { Text(stringResource(R.string.move_to_page)) }
     if (onStack != null) BreuTextButton(onClick = onStack) { Text(stringResource(R.string.stack_here)) }
     if (onTakeOut != null) BreuTextButton(onClick = onTakeOut) { Text(stringResource(R.string.take_out_of_stack)) }
+}
+
+/** @param values where the value of the [setting] is. */
+@Composable
+private fun SettingControl(
+    setting: Setting<*>,
+    values: ModuleSettings,
+    onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit
+) = Column {
+    when (setting) {
+        is Setting.Toggle -> Toggle(
+            label = stringResource(setting.label),
+            checked = values[setting],
+            onChange = { value -> onChange { it.with(setting, value) } }
+        )
+
+        is Setting.Choice -> Choice(
+            setting = setting,
+            selected = values[setting],
+            onSelect = { value -> onChange { it.with(setting, value) } }
+        )
+    }
+    if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
 }
 
 @Composable
@@ -80,6 +90,7 @@ private fun Choice(setting: Setting.Choice, selected: String, onSelect: (String)
         style = BreuTheme.typography.sectionTitle,
         modifier = Modifier.semantics { heading() }
     )
+    setting.note?.let { Note(stringResource(it)) }
     Column(modifier = Modifier.selectableGroup()) {
         setting.options.forEach { option ->
             Option(

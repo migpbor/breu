@@ -12,6 +12,8 @@ enum class AppStyle(val id: String, @get:StringRes val label: Int) {
     ColorIcons("color_icons", R.string.app_style_color_icons),
     GrayIcons("gray_icons", R.string.app_style_gray_icons),
     TextOnly("text", R.string.app_style_text),
+
+    /** With the marker that [AppMarkerChoice] says. Its id is from when that was always a dot. */
     Dots("dots", R.string.app_style_dots),
     GrayDots("gray_dots", R.string.app_style_gray_dots);
 
