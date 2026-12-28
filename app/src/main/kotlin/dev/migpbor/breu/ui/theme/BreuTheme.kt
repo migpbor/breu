@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 
 private val LocalTypography = staticCompositionLocalOf { DefaultTheme.type.toTypography() }
+private val LocalMargins = staticCompositionLocalOf { DefaultTheme.margins }
 private val LocalSpacing = staticCompositionLocalOf { DefaultTheme.spacing }
 private val LocalShapes = staticCompositionLocalOf { DefaultTheme.corners.toShapes() }
 private val LocalSlots = staticCompositionLocalOf { BuiltInSlots.variantsOf(DefaultTheme) }
@@ -25,6 +26,10 @@ object BreuTheme {
     val spacing: Spacing
         @Composable @ReadOnlyComposable
         get() = LocalSpacing.current
+
+    val margins: PageMargins
+        @Composable @ReadOnlyComposable
+        get() = LocalMargins.current
 
     val shapes: BreuShapes
         @Composable @ReadOnlyComposable
@@ -68,6 +73,7 @@ fun BreuTheme(
         CompositionLocalProvider(
             LocalTypography provides typography,
             LocalSpacing provides shown.spacing,
+            LocalMargins provides shown.margins,
             LocalShapes provides shapes,
             LocalSlots provides slots,
             LocalColorPolicy provides colorPolicy,

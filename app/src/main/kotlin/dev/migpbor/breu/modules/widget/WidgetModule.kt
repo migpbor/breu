@@ -47,7 +47,7 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
     override val name = R.string.widget
     override val description = R.string.widget_description
     override val settings = listOf(color)
-    override val sizes = ModuleSizes(minimum = ModuleSize(2, ModuleWidth.Half), default = ModuleSize(3))
+    override val sizes = ModuleSizes(minimum = ModuleSize(6, ModuleWidth.Half), default = ModuleSize(9))
     override val batteryNote = R.string.live_widgets_note
 
     /** Android asks for each widget during the setup, not with a runtime permission. */
@@ -148,9 +148,9 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
 
 /** What a slot had before version 3 of the layout, instead of a size. */
 private enum class OldHeight(val id: String, val rows: Int) {
-    Small(id = "small", rows = 2),
-    Medium(id = "medium", rows = 3),
-    Large(id = "large", rows = 5)
+    Small(id = "small", rows = 6),
+    Medium(id = "medium", rows = 9),
+    Large(id = "large", rows = 15)
 }
 
 /** The other app draws the widget, so the filter goes over the whole view. */

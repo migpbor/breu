@@ -44,7 +44,7 @@ class SlotModule(private val picker: SystemScreen = screen(PICK)) : BreuModule {
     override val name = R.string.pinned
     override val description = R.string.favorites_description
     override val settings = emptyList<Setting<*>>()
-    override val sizes = ModuleSizes(minimum = ModuleSize(1), default = ModuleSize(1))
+    override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(3))
     override val permissions = emptySet<String>()
 
     override val setup = object : ModuleSetup {
@@ -117,7 +117,7 @@ class SharedModule : BreuModule {
     override val name = R.string.pages
     override val description = R.string.pages_hint
     override val settings = emptyList<Setting<*>>()
-    override val sizes = ModuleSizes(minimum = ModuleSize(1), default = ModuleSize(1))
+    override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(3))
     override val permissions = emptySet<String>()
 
     override val setup = object : ModuleSetup {

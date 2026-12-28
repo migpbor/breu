@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LINE_ROWS
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -56,7 +57,8 @@ class StackEditorTest {
         minimum: Int = 2,
         override val permissions: Set<String> = emptySet()
     ) : BreuModule {
-        override val sizes = ModuleSizes(ModuleSize(minimum), default = ModuleSize(maxOf(minimum, 3)))
+        override val sizes =
+            ModuleSizes(ModuleSize(minimum * LINE_ROWS), default = ModuleSize(maxOf(minimum, 3) * LINE_ROWS))
         override val settings = emptyList<Setting<*>>()
 
         @Composable
@@ -80,7 +82,7 @@ class StackEditorTest {
         )
     )
 
-    private fun module(id: String, rows: Int) = ModuleInstance(id, id, size = ModuleSize(rows))
+    private fun module(id: String, rows: Int) = ModuleInstance(id, id, size = ModuleSize(rows * LINE_ROWS))
 
     private val apart = Layout(
         pages = listOf(
@@ -97,7 +99,10 @@ class StackEditorTest {
     private fun Layout.saved() = repaired().fitted(registry)
 
     private fun places(page: Int = 0) = compose.runOnIdle {
-        registry.cells(layout.pages[page]).map { cell -> cell.modules.map { it.instance.id } to cell.size.rows }
+        registry.cells(layout.pages[page]).map { cell ->
+            cell.modules.map { it.instance.id } to
+                cell.size.rows / LINE_ROWS
+        }
     }
 
     private fun shown() = compose.runOnIdle { registry.cells(layout.pages[0]).first().shown.instance.id }
@@ -199,12 +204,12 @@ class StackEditorTest {
 
     @Test
     fun aModuleWithoutRoomOutsideTheStackAsks() {
-        val full = stacked.placing(Placement.Resize("widget", ModuleSize(6)), registry).saved()
+        val full = stacked.placing(Placement.Resize("widget", ModuleSize(18)), registry).saved()
         show(full)
         click(stackRow)
         click("Clock")
         click("Take out of the stack")
-        compose.onNodeWithText("Clock needs 2 more rows.").assertIsDisplayed()
+        compose.onNodeWithText("Clock needs 6 more rows.").assertIsDisplayed()
         click("Cancel")
         compose.runOnIdle { assertEquals(full, layout) }
         click("Clock")
@@ -219,7 +224,7 @@ class StackEditorTest {
         show(stacked)
         click(stackRow)
         click("Change size")
-        compose.onNodeWithContentDescription("$stackRow, 4 of 10 rows, full width").assertIsSelected()
+        compose.onNodeWithContentDescription("$stackRow, 12 of 30 rows, full width").assertIsSelected()
         compose.onNodeWithText("Smaller").assertIsNotEnabled()
         compose.onNodeWithText("Larger").performClick()
         assertEquals(listOf(listOf("clock", "favorites") to 5, listOf("widget") to 3), places())

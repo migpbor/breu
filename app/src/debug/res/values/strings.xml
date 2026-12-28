@@ -10,6 +10,20 @@
     <string name="preview_book_title_sample">The Posthumous Memoirs of Brás Cubas</string>
     <string name="preview_article_title">Article title</string>
     <string name="preview_article_title_sample">Small libraries open at night again</string>
+    <string name="preview_list_title">Book in a list</string>
+    <string name="preview_list_title_sample" translatable="false">Dom Casmurro</string>
+    <string name="preview_book_progress">Percentage of the book</string>
+    <string name="preview_book_progress_sample" translatable="false" formatted="false">47%</string>
+    <string name="preview_initial">Letter of the app list</string>
+    <string name="preview_initial_sample" translatable="false">M</string>
+    <string name="preview_group_initial">Other letters of the app list</string>
+    <string name="preview_group_initial_sample" translatable="false">N</string>
+    <string name="preview_first_app_name">First app of a letter</string>
+    <string name="preview_first_app_name_sample">Maps</string>
+    <string name="preview_app_name">App in the list</string>
+    <string name="preview_app_name_sample">Notes</string>
+    <string name="preview_favorite_name">Favorite app</string>
+    <string name="preview_favorite_name_sample">Messages</string>
     <string name="preview_index_letter">Letter of the alphabet index</string>
     <string name="preview_index_letter_sample" translatable="false">B</string>
     <string name="preview_page_title">Page title</string>

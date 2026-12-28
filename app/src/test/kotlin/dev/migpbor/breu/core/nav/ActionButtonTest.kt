@@ -63,7 +63,7 @@ class ActionButtonTest {
         override val name = 0
         override val description = 0
         override val settings = emptyList<Setting<*>>()
-        override val sizes = ModuleSizes(ModuleSize(2), default = ModuleSize(2))
+        override val sizes = ModuleSizes(ModuleSize(6), default = ModuleSize(6))
         override val permissions = emptySet<String>()
 
         @Composable
@@ -89,7 +89,7 @@ class ActionButtonTest {
         pages: Int = 3,
         darkTheme: Boolean = true
     ) {
-        val clock = ModuleInstance("clock_1", "clock", size = ModuleSize(2))
+        val clock = ModuleInstance("clock_1", "clock", size = ModuleSize(6))
         val ids = listOf("reading", "everyday", "day") + (4..pages).map { "page_$it" }
         val layout = Layout(navigation = style, pages = ids.take(pages).map { Page(it, modules = listOf(clock)) })
         compose.setContent {

@@ -436,9 +436,9 @@ class AppModulesTest {
         installApps()
         val half = ModuleWidth.Half
         val sizes = listOf(
-            "clock" to ModuleSize(2),
-            "favorites" to ModuleSize(5, half),
-            ModuleIds.APP_LIST to ModuleSize(5, half)
+            "clock" to ModuleSize(6),
+            "favorites" to ModuleSize(15, half),
+            ModuleIds.APP_LIST to ModuleSize(15, half)
         )
         val page = Page("1", modules = sizes.map { (id, size) -> ModuleInstance(id, id, size = size) })
         val registry = modules()

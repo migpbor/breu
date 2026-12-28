@@ -455,10 +455,10 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun everyEditIsInTheSavedLayout() {
         editFirstPage()
-        // With a book of 6 rows the page has room for one more module at its minimum, and not at its default size.
+        // With a book of 18 rows the page has room for one more module at its minimum, and not at its default size.
         compose.onNodeWithText("Resize modules").performClick()
         compose.onNodeWithContentDescription("Current book", substring = true).performClick()
-        for (rows in 4..6) {
+        for (rows in listOf(12, 15, 18)) {
             compose.onNodeWithText("Larger").performClick()
             waitForSaved("Size") { it.pages.first().modules.last().size?.rows == rows }
         }
@@ -498,10 +498,10 @@ class MainActivityTest {
         editFirstPage()
         compose.onNodeWithText("Resize modules").performClick()
         compose.onNodeWithText("Larger").performClick()
-        waitForSaved("Size") { it.pages.first().modules.map { module -> module.size?.rows } == listOf(3, 3) }
+        waitForSaved("Size") { it.pages.first().modules.map { module -> module.size?.rows } == listOf(9, 9) }
 
         compose.activityRule.scenario.recreate()
-        waitForText("3 of 10 rows, full width")
+        waitForText("9 of 30 rows, full width")
         pressBack()
         compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
     }

@@ -75,8 +75,24 @@ class LayoutStoreTest {
     fun aSavedLayoutIsNotWrittenAgainWhenItIsRead() {
         val old = layout.copy(version = 3).toJson().replace(",\"previous\":null", "")
         file.writeText(old)
-        assertEquals(layout.copy(version = 3), withStore { it.layout.first() })
+        assertEquals(layout.copy(version = 3).migrated(), withStore { it.layout.first() })
         assertEquals(old, file.readText())
+    }
+
+    /** A new default and finer rows change nothing that the user has. */
+    @Test
+    fun anExistingLayoutStaysAsItIsAfterTheUpdateAndAfterTheNextSave() {
+        val old = checkNotNull(javaClass.getResource("/layout/version_6.json")).readText()
+        file.writeText(old)
+        val shown = withStore { it.layout.first() }
+        assertEquals(Layout.fromJson(old).migrated().repaired(), shown)
+        assertEquals("Reading writes nothing", old, file.readText())
+        assertFalse(shown.isDefault())
+
+        repeat(2) { switchTo(NavigationStyle.Tabs) }
+        assertEquals(shown.copy(navigation = NavigationStyle.Tabs), Layout.fromJson(file.readText()))
+        withStore { store -> store.update(Layout::undoingRestore) }
+        assertEquals(shown.previous?.repaired()?.pages, withStore { it.layout.first() }.pages)
     }
 
     @Test
@@ -333,7 +349,7 @@ class LayoutStoreTest {
     fun versionOneFixtureKeepsEverythingAfterAnEdit() {
         val fixture = checkNotNull(javaClass.getResource("/layout/version_1.json")).readText()
         file.writeText(fixture)
-        val opened = Layout.fromJson(fixture).repaired()
+        val opened = Layout.fromJson(fixture).migrated().repaired()
         assertEquals(opened, withStore { it.layout.first() })
 
         switchTo(NavigationStyle.Pages)
@@ -349,7 +365,7 @@ class LayoutStoreTest {
         assertTrue(withStore { store -> store.update { it.copy(theme = ThemeStyle.Light) } })
         val expected = Layout.fromJson(
             fixture
-        ).repaired().copy(version = Layout.CURRENT_VERSION, theme = ThemeStyle.Light)
+        ).migrated().repaired().copy(theme = ThemeStyle.Light)
         assertEquals(expected, withStore { it.layout.first() })
         assertFalse(newerCopy.exists())
     }

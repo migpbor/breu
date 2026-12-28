@@ -29,3 +29,13 @@ fun bookProgressText(fraction: Double?, finished: Boolean, onHold: Boolean = fal
         else -> stringResource(R.string.book_progress, percentage)
     }
 }
+
+/**
+ * [bookProgressText] without the words that a list or a large number has no room for. A part that shows it says the
+ * whole text to screen readers.
+ */
+@Composable
+fun shortBookProgress(fraction: Double?, finished: Boolean, onHold: Boolean = false): String? = when {
+    fraction == null || isBookRead(fraction, finished) -> bookProgressText(fraction, finished, onHold)
+    else -> stringResource(R.string.book_percentage, percentageOf(fraction))
+}

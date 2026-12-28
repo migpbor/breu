@@ -89,7 +89,7 @@ class NavigationHostTest {
 
     private class FakeModule(
         override val id: String,
-        minimum: ModuleSize = ModuleSize(1),
+        minimum: ModuleSize = ModuleSize(3),
         fillsPage: Boolean = false,
         private val content: @Composable (Modifier) -> Unit
     ) : BreuModule {
@@ -108,19 +108,19 @@ class NavigationHostTest {
 
     private val registry = ModuleRegistry(
         listOf(
-            FakeModule("clock", ModuleSize(2)) { Text("09:41", it, style = BreuTheme.typography.clock) },
-            FakeModule("current_book", ModuleSize(3)) {
+            FakeModule("clock", ModuleSize(6)) { Text("09:41", it, style = BreuTheme.typography.clock) },
+            FakeModule("current_book", ModuleSize(9)) {
                 Column(it) {
                     Text("Dom Casmurro", style = BreuTheme.typography.bookTitle)
                     Text("Machado de Assis · 47%", style = BreuTheme.typography.bodySmall)
                 }
             },
-            FakeModule(ModuleIds.APP_LIST, ModuleSize(3), fillsPage = true) {
+            FakeModule(ModuleIds.APP_LIST, ModuleSize(9), fillsPage = true) {
                 LazyColumn(it.fillMaxHeight().testTag("list")) {
                     items(100) { index -> Text("App $index", style = BreuTheme.typography.body) }
                 }
             },
-            FakeModule("half", minimum = ModuleSize(1, ModuleWidth.Half)) {
+            FakeModule("half", minimum = ModuleSize(3, ModuleWidth.Half)) {
                 Spacer(it.fillMaxHeight().testTag("half"))
             },
             FakeModule("hidden") { },
@@ -469,7 +469,7 @@ class NavigationHostTest {
     fun listFillsTheRestOfThePageAndAHiddenModuleLeavesNoGap() {
         showModules("clock", "hidden", ModuleIds.APP_LIST)
         val list = compose.onNodeWithTag("list").getUnclippedBoundsInRoot()
-        // Ten rows with nine gaps of 16. The hidden module gives its row to nobody.
+        // Ten lines of rows with nine gaps of 16. The hidden module gives its row to nobody.
         val row = (780 + 16) / 10f
         assertEquals(2 * row, list.top.value, 1f)
         assertEquals(780 - row, list.bottom.value, 1f)
@@ -480,10 +480,10 @@ class NavigationHostTest {
             Page(
                 "1",
                 modules = listOf(
-                    ModuleInstance("a", "half", size = ModuleSize(2, ModuleWidth.Half)),
-                    ModuleInstance("b", "half", size = ModuleSize(3, ModuleWidth.Half)),
-                    ModuleInstance("c", "current_book", size = ModuleSize(3)),
-                    ModuleInstance("d", "last", size = ModuleSize(1))
+                    ModuleInstance("a", "half", size = ModuleSize(6, ModuleWidth.Half)),
+                    ModuleInstance("b", "half", size = ModuleSize(9, ModuleWidth.Half)),
+                    ModuleInstance("c", "current_book", size = ModuleSize(9)),
+                    ModuleInstance("d", "last", size = ModuleSize(3))
                 )
             )
         )
@@ -496,7 +496,7 @@ class NavigationHostTest {
             List(2) { nodes[it].getUnclippedBoundsInRoot() }.sortedBy { it.left }
         }
         assertEquals(left.top, right.top)
-        assertEquals((360 - 3 * 16) / 2f, (left.right - left.left).value, 1f)
+        assertEquals((360 - 60 - 24 - 16) / 2f, (left.right - left.left).value, 1f)
         assertEquals(16f, (right.left - left.right).value, 1f)
         val row = (780 + 16) / 10f
         assertEquals(2 * row - 16, (left.bottom - left.top).value, 1f)

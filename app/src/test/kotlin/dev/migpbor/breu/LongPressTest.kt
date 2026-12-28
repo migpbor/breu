@@ -58,8 +58,8 @@ class LongPressTest {
             File(app.filesDir, "favorites.json")
                 .writeText("""{"version":2,"entries":[{"type":"app","pin":$pin}]}""")
             val modules = listOf(
-                ModuleInstance("favorites_1", "favorites", size = ModuleSize(2)),
-                ModuleInstance("list", "app_list", size = ModuleSize(3))
+                ModuleInstance("favorites_1", "favorites", size = ModuleSize(6)),
+                ModuleInstance("list", "app_list", size = ModuleSize(9))
             )
             val layout = Layout(pages = listOf(Page("1", modules = modules), Page("2")))
             File(app.filesDir, "layout.json").writeText(layout.toJson())

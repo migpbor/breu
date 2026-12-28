@@ -29,14 +29,22 @@ private val Fresta =
         corners = Corners(buttons = Corner.Radius(0.dp), other = Corner.Radius(0.dp)),
         spacing =
             Spacing(line = 1.dp, extraSmall = 4.dp, small = 8.dp, medium = 16.dp, large = 24.dp, extraLarge = 32.dp),
+        margins = PageMargins(left = 60.dp, right = 24.dp),
         type =
             TypeScale(
-                clock = TypeToken(size = 72f, lineHeight = 80f, weight = 400),
-                bookTitle = TypeToken(size = 28f, lineHeight = 36f, weight = 500),
+                clock = TypeToken(size = 84f, lineHeight = 92f, weight = 300),
+                bookTitle = TypeToken(size = 28f, lineHeight = 32f, weight = 400),
                 articleTitle = TypeToken(size = 20f, lineHeight = 28f, weight = 500),
-                indexLetter = TypeToken(size = 48f, lineHeight = 56f, weight = 600),
+                listTitle = TypeToken(size = 17f, lineHeight = 22f, weight = 400),
+                bookProgress = TypeToken(size = 38f, lineHeight = 40f, weight = 300),
+                initial = TypeToken(size = 64f, lineHeight = 72f, weight = 300),
+                groupInitial = TypeToken(size = 22f, lineHeight = 28f, weight = 400),
+                indexLetter = TypeToken(size = 38f, lineHeight = 48f, weight = 400),
                 pageTitle = TypeToken(size = 24f, lineHeight = 32f, weight = 600),
                 sectionTitle = TypeToken(size = 18f, lineHeight = 24f, weight = 600),
+                firstAppName = TypeToken(size = 21f, lineHeight = 28f, weight = 400),
+                appName = TypeToken(size = 18f, lineHeight = 24f, weight = 400),
+                favoriteName = TypeToken(size = 15f, lineHeight = 20f, weight = 400),
                 body = TypeToken(size = 16f, lineHeight = 24f, weight = 400),
                 bodySmall = TypeToken(size = 14f, lineHeight = 20f, weight = 400),
                 label = TypeToken(size = 14f, lineHeight = 20f, weight = 500),
@@ -54,11 +62,12 @@ private val Fresta =
             )
     )
 
-/** Made of dots, with the grays, the spacing and the type of Fresta. */
+/** Made of dots, with the grays, the spacing and the type of Fresta. No line needs its left margin. */
 internal val Reticula =
     Fresta.copy(
         id = "reticula",
         corners = Corners(buttons = Corner.Full, other = Corner.Radius(12.dp)),
+        margins = PageMargins(left = 16.dp, right = 24.dp),
         slots =
             SlotIds(
                 progress = DotsProgress.id,

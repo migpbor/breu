@@ -215,7 +215,7 @@ class WidgetModuleTest {
         val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH)
         val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
         // The slot, less the margin that Android keeps around a widget.
-        assertTrue("$width x $height", width in 300..328 && height in dp(DEFAULT) - MARGIN..dp(DEFAULT))
+        assertTrue("$width x $height", width in 250..276 && height in dp(DEFAULT) - MARGIN..dp(DEFAULT))
     }
 
     private fun change(instance: String, change: (ModuleSettings) -> ModuleSettings) {
@@ -258,7 +258,7 @@ class WidgetModuleTest {
     fun eachSizeReachesTheWidgetAndOnlyThatSlot() {
         addBoth()
         val other = heightOf("Forecast")
-        val sizes = listOf(2, 3, 5).map { rows ->
+        val sizes = listOf(6, 9, 15).map { rows ->
             resize("a", rows)
             waitUntil("$rows rows are shown") { toldHeight("a") in dp(rows) - MARGIN..dp(rows) }
             assertEquals(other, heightOf("Forecast"))
@@ -280,7 +280,7 @@ class WidgetModuleTest {
         compose.waitForIdle()
     }
 
-    /** Three rows further, in a page that is drawn smaller than it is. */
+    /** Some rows further, in a page that is drawn smaller than it is. */
     @Test
     fun theWidgetIsToldItsNewSizeOnlyAfterTheDrag() {
         addBoth()
@@ -291,7 +291,7 @@ class WidgetModuleTest {
             down(center)
             repeat(20) { moveBy(Offset(0f, 10f * density)) }
         }
-        compose.onNodeWithText("$DEFAULT of 10 rows, full width").assertDoesNotExist()
+        compose.onNodeWithText("$DEFAULT of 30 rows, full width").assertDoesNotExist()
         assertEquals("Not during the drag", before, toldHeight("a"))
         compose.onNodeWithTag("resize handle").performTouchInput { up() }
         waitUntil("The size is saved") { checkNotNull(sizeOf("a")).rows > DEFAULT }
@@ -325,11 +325,11 @@ class WidgetModuleTest {
         }
         resize("a", LARGE)
         waitUntil("It stops at 200") { heightOf("Inbox") in px(200 - MARGIN)..px(200 + MARGIN) }
-        assertTrue("It has no limit in width", shown().first().width > px(300))
+        assertTrue("It has no limit in width", shown().first().width >= px(276 - MARGIN))
 
         // It cannot be resized at all, so it keeps the size it declares.
         declare("a") { resizeMode = AppWidgetProviderInfo.RESIZE_NONE }
-        resize("a", 4)
+        resize("a", 12)
         waitUntil("It stays at 100") { heightOf("Inbox") in px(100 - MARGIN)..px(100 + MARGIN) }
         assertTrue(shown().first().width in px(100 - MARGIN)..px(100 + MARGIN))
     }
@@ -342,10 +342,10 @@ class WidgetModuleTest {
             minWidth = px(300)
             minHeight = px(200)
             minResizeWidth = px(200)
-            minResizeHeight = px(150)
+            minResizeHeight = px(190)
         }
         openResize()
-        // Three rows are about 210 dp and two are 134.
+        // Nine rows are about 208 dp, eight are 183 and six are 134.
         compose.onNodeWithText("Smaller").assertIsNotEnabled()
         compose.onNodeWithText("Use half width").assertIsNotEnabled()
         declare("a") { minResizeHeight = px(100) }
@@ -368,8 +368,8 @@ class WidgetModuleTest {
     @Test
     fun resizeLight() = captureResize(ThemeStyle.Light)
 
-    /** The screen less the dots, in ten rows with a gap of 16 between them. */
-    private fun dp(rows: Int) = ((780 - 48 + 16) / 10f * rows - 16).roundToInt()
+    /** The screen less the dots, in thirty rows with a gap of 16 between them. */
+    private fun dp(rows: Int) = ((780 - 48 + 16) / 30f * rows - 16).roundToInt()
 
     @Test
     fun theSettingsSurviveARestartAndBelongToOneSlot() {
@@ -816,12 +816,16 @@ class WidgetModuleTest {
         remove("b")
         runBlocking { app.layoutStore.update { it.copy(theme = theme) } }
         val sizes = checkNotNull(app.modules.find("widget")).sizes
-        assertEquals(ModuleSize(2, ModuleWidth.Half), sizes.minimum)
-        for ((name, size) in listOf("minimum" to sizes.minimum, "default" to sizes.default, "large" to ModuleSize(6))) {
+        assertEquals(ModuleSize(6, ModuleWidth.Half), sizes.minimum)
+        for ((name, size) in listOf(
+            "minimum" to sizes.minimum,
+            "default" to sizes.default,
+            "large" to ModuleSize(18)
+        )) {
             resize("a", size)
             assertEquals(size, sizeOf("a"))
             val slot = shown().single { it.text.toString() == "Inbox" }.parent as View
-            val width = if (size.width == ModuleWidth.Half) (328 - 16) / 2 else 328
+            val width = if (size.width == ModuleWidth.Half) (276 - 16) / 2 else 276
             assertEquals("The width at the $name size", px(width), slot.width)
             assertEquals("The height at the $name size", px(dp(size.rows)).toFloat(), slot.height.toFloat(), 2f)
             compose.captureScreen("size_widget_${name}_${theme.name.lowercase()}")
@@ -871,8 +875,8 @@ class WidgetModuleTest {
         const val MARGIN = 20
 
         /** Rows of a slot. */
-        const val DEFAULT = 3
-        const val LARGE = 5
+        const val DEFAULT = 9
+        const val LARGE = 15
         const val GONE = "Widget unavailable. Tap to choose another."
         const val LINE = "Tap to choose a widget."
         const val CONFIGURE = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE

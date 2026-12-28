@@ -33,7 +33,7 @@ class LayoutRestoreTest {
         override val name = 0
         override val description = 0
         override val settings = emptyList<Setting<*>>()
-        override val sizes = ModuleSizes(ModuleSize(2, ModuleWidth.Half), default = ModuleSize(3))
+        override val sizes = ModuleSizes(ModuleSize(6, ModuleWidth.Half), default = ModuleSize(9))
         override val permissions = emptySet<String>()
 
         override suspend fun onRemoved(settings: ModuleSettings) {
@@ -71,10 +71,10 @@ class LayoutRestoreTest {
             Page(
                 "apps",
                 modules = listOf(
-                    slot("slot_1", "one").copy(size = ModuleSize(2, ModuleWidth.Half)),
-                    slot("slot_2", "two").copy(size = ModuleSize(4), stack = "stack_1"),
-                    slot("slot_3", "three").copy(size = ModuleSize(4), stack = "stack_1", shown = true),
-                    ModuleInstance("clock_1", "clock", ModuleSettings().with(held, "kept"), ModuleSize(2)),
+                    slot("slot_1", "one").copy(size = ModuleSize(6, ModuleWidth.Half)),
+                    slot("slot_2", "two").copy(size = ModuleSize(12), stack = "stack_1"),
+                    slot("slot_3", "three").copy(size = ModuleSize(12), stack = "stack_1", shown = true),
+                    ModuleInstance("clock_1", "clock", ModuleSettings().with(held, "kept"), ModuleSize(6)),
                     ModuleInstance("later_1", "from_the_future")
                 )
             )

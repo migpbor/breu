@@ -79,6 +79,9 @@ value class ModuleSettings(private val values: Map<String, JsonElement> = emptyM
     fun <T> with(saved: SavedValue<T>, value: T): ModuleSettings =
         ModuleSettings(values + (saved.key to saved.encode(value)))
 
+    /** For a migration: keeps the saved value when there is one. */
+    internal fun withDefault(key: String, value: JsonElement) = ModuleSettings(mapOf(key to value) + values)
+
     /** Replaces only the [answers] that [from] has. */
     internal fun withAnswers(answers: List<SetupAnswer>, from: ModuleSettings): ModuleSettings {
         val keys = answers.map { it.key }.toSet()

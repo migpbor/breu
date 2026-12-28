@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
 
 /**
- * The full size is the line that [LinePageBackground] draws beside the module. The compact one is a thin horizontal line
+ * The full size is the line that [LinePageBackground] draws in the margin. The compact one is a thin horizontal line
  * with the read part thick and bright.
  */
 internal object LineProgress : ProgressVariant {
@@ -147,8 +147,9 @@ internal object PlainPageBackground : PageBackgroundVariant {
 }
 
 /**
- * A thin vertical line in the left margin, as tall as the modules. It is bright and thicker beside what was read of a
- * book, from the top of its module, and beside the one place that matters now.
+ * A thin vertical line in the left margin, as tall as the page. On a page with a book the whole line is its progress:
+ * bright and thicker from the top down to the part that was read. It is also bright beside the one place that matters
+ * now.
  */
 internal object LinePageBackground : PageBackgroundVariant {
     override val id = "line"
@@ -160,7 +161,7 @@ internal object LinePageBackground : PageBackgroundVariant {
         val spacing = BreuTheme.spacing
         val lines = Modifier.drawBehind {
             val page = marks.content ?: return@drawBehind
-            val x = page.left - marks.leftMargin / 2
+            val x = page.left - marks.leftMargin * LINE_TO_MODULES
 
             // On whole pixels, so that every edge is sharp.
             fun line(color: Color, width: Dp, top: Float, bottom: Float) {
@@ -168,21 +169,27 @@ internal object LinePageBackground : PageBackgroundVariant {
                 val start = Offset((x - pixels / 2f).roundToInt().toFloat(), top.roundToInt().toFloat())
                 drawRect(color, start, Size(pixels.toFloat(), bottom.roundToInt() - start.y))
             }
-            line(plain, spacing.line, page.top, page.bottom)
+            line(plain, spacing.line * 2, page.top, page.bottom)
             // The keyboard can move a module beyond the top of the page.
             clipRect(top = page.top, bottom = page.bottom) {
-                marks.progress.filter { it.fraction > 0 }.forEach { (place, fraction) ->
+                marks.progress?.takeIf { it > 0 }?.let { fraction ->
                     // So that a book that was only started shows too.
-                    val read = maxOf(place.height * fraction, minOf(spacing.small.toPx(), place.height))
-                    line(bright, spacing.line * 2, place.top, place.top + read)
+                    val read = maxOf(page.height * fraction, spacing.small.toPx())
+                    line(bright, spacing.line * BRIGHT_LINE, page.top, page.top + read)
                 }
-                marks.mattersNow?.let { line(bright, spacing.line * 2, it.top, it.bottom) }
+                marks.mattersNow?.let { line(bright, spacing.line * BRIGHT_LINE, it.top, it.bottom) }
             }
         }
         // A page fills the background, so what is inside must be as large as it is.
         Box(lines, propagateMinConstraints = true) { content() }
     }
 }
+
+/** From the middle of the line to the modules, as a part of the margin: with 60 dp the line begins at 32 dp. */
+private const val LINE_TO_MODULES = 0.45f
+
+/** How many times the line of the theme the bright part is wide. */
+private const val BRIGHT_LINE = 6
 
 /** Shows the full content of every module, so it ignores the ones that ask to start open. */
 internal object AllOpen : PageArrangementVariant {

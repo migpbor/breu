@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -117,8 +118,13 @@ class AppSearch(
         BreuPageBackground(
             modifier.fillMaxSize().swipeDown(starts = { !scroll.canScrollBackward }, onSwipe = onClose)
         ) {
-            val margin = BreuTheme.spacing.medium
-            Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = margin).pageContent(margin)) {
+            val margins = BreuTheme.margins
+            Column(
+                Modifier
+                    .safeDrawingPadding()
+                    .absolutePadding(left = margins.left, right = margins.right)
+                    .pageContent(margins.left)
+            ) {
                 SearchField(input, typing) {
                     // Reads the text again, because Enter can come before the last letter is drawn.
                     val text = input.text.toString()

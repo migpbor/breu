@@ -18,12 +18,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 
-/** Why a part of a page matters now. The first of these wins over the next ones. */
-enum class MattersNow { Typing, Next }
-
-/** How much was read of the book of the module at [place]. The [fraction] is 1 for a finished book. */
-@Immutable
-data class PlacedProgress(val place: Rect, val fraction: Float)
+/**
+ * Why a part of a page matters now. [Chosen] is the first app of the letter that the finger is on. The first of these
+ * wins over the next ones.
+ */
+enum class MattersNow { Typing, Chosen, Next }
 
 /**
  * What the modules of a page tell its background, which decides how to draw it. Every place is in pixels from the top
@@ -44,9 +43,12 @@ class PageMarks internal constructor() {
     internal var content by mutableStateOf<Rect?>(null)
         private set
 
-    /** Of every book that has its progress on the page. */
-    internal val progress: List<PlacedProgress>
-        get() = books.mapNotNull { (place, fraction) -> place.onPage?.let { PlacedProgress(it, fraction) } }
+    /** How much was read of the book of the page, from 0 to 1, or null without one. Of several, the first from the top. */
+    internal val progress: Float?
+        get() = books
+            .mapNotNull { (place, fraction) -> place.onPage?.let { it.top to fraction } }
+            .minByOrNull { (top, _) -> top }
+            ?.second
 
     /** The one place that matters now, or null. Of several with the same reason, it is the first from the top. */
     internal val mattersNow: Rect?
@@ -122,11 +124,13 @@ fun Modifier.pageContent(leftMargin: Dp): Modifier {
  */
 @Composable
 fun Modifier.mattersNow(reason: MattersNow?): Modifier {
-    val marks = LocalPageMarks.current ?: return this
+    val marks = LocalPageMarks.current
+    // Without a reason nothing is measured, so a row can also be in a window over the page, such as an open folder.
+    if (marks == null || reason == null) return this
     val place = remember { Place() }
     DisposableEffect(marks, reason) {
-        val remove = reason?.let { marks.addMatter(it, place) }
-        onDispose { remove?.invoke() }
+        val remove = marks.addMatter(reason, place)
+        onDispose { remove() }
     }
     return keepsIn(place, marks)
 }

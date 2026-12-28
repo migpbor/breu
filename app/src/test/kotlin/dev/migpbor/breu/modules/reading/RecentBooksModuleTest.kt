@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -98,8 +99,10 @@ class RecentBooksModuleTest {
     private lateinit var phone: FakePhone
     private lateinit var folders: FoldersSource
     private lateinit var module: RecentBooksModule
-    private var settings by mutableStateOf(ModuleSettings())
-    private var size by mutableStateOf<ModuleSize?>(null)
+
+    /** With covers, unless a test is about the lines without them. */
+    private var settings by mutableStateOf(ModuleSettings().with(RecentBooksModule.style, "covers"))
+    private var size by mutableStateOf<ModuleSize?>(ModuleSize(15))
     private val otherProgress = RecordedProgress()
     private var drawsOtherProgress by mutableStateOf(false)
     private var closed by mutableStateOf(false)
@@ -274,6 +277,44 @@ class RecentBooksModuleTest {
     @Test
     fun countsLight() = captureCounts("light")
 
+    private fun captureCompact(theme: String) {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        settings = ModuleSettings()
+        size = null
+        CoverDecodes.reset()
+        show(theme)
+        TITLES.take(5).forEach(::assertLine)
+        assertFalse("No cover", showsColor())
+        val (title, number) = listOf(TITLES[0], "0% read").map {
+            compose.onAllNodesWithText(it, useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
+        }
+        assertTrue("In one line", number.top < title.bottom && number.left > title.right - 1)
+        assertNothingScrolls()
+        compose.captureScreen("recent_books_compact_$theme")
+
+        // What the default page gives them.
+        size = ModuleSize(4)
+        TITLES.take(2).forEach(::assertLine)
+        compose.onNodeWithText(TITLES[2]).assertIsNotDisplayed()
+        compose.captureScreen("recent_books_compact_two_$theme")
+
+        // A place too low for a cover shows the lines, whatever the setting says.
+        settings = settings.with(RecentBooksModule.style, "covers")
+        TITLES.take(2).forEach(::assertLine)
+        assertFalse(showsColor())
+        size = ModuleSize(9)
+        assertLine(TITLES[0])
+        assertTrue(showsColor())
+    }
+
+    @Test
+    fun compactDark() = captureCompact("dark")
+
+    @Test
+    fun compactLight() = captureCompact("light")
+
     /** The books of the fixtures: finished, left at the first and last page, without cover and without progress. */
     private fun captureFixtures(theme: String) {
         installKoreader()
@@ -376,13 +417,13 @@ class RecentBooksModuleTest {
         drawsOtherProgress = true
         show()
         val books = listOf("Finished", "Last page")
-        books.forEach { compose.onNodeWithText(it).assertSaysOnlyRead(it, "Ann Example") }
+        books.forEach { compose.onNodeWithText(it).assertSaysOnly(it, "Ann Example", "Read") }
         assertEquals(
             setOf(RecordedProgress.Drawing(1f, finished = true, ProgressSize.Compact)),
             otherProgress.drawings
         )
         drawsOtherProgress = false
-        books.forEach { compose.onNodeWithText(it).assertSaysOnlyRead(it, "Ann Example") }
+        books.forEach { compose.onNodeWithText(it).assertSaysOnly(it, "Ann Example", "Read") }
     }
 
     @Test
@@ -497,7 +538,7 @@ class RecentBooksModuleTest {
             size = ModuleSize(PAGE_ROWS)
             assertLine(TITLES[6])
             assertTrue(showsColor())
-            size = null
+            size = ModuleSize(15)
             assertLine(TITLES[0])
         }
         pageId = "2"
@@ -609,8 +650,10 @@ class RecentBooksModuleTest {
         }
         compose.onNodeWithText("5 books").assertIsSelected()
         listOf("3 books", "10 books").forEach { compose.onNodeWithText(it).assertIsNotSelected() }
+        compose.onNodeWithText("Titles in one line").assertIsSelected()
         compose.onNodeWithText("Show the covers in color").assertIsOn()
-        assertLine("Can use more battery.")
+        // Of the style with covers and of their color.
+        compose.onAllNodesWithText("Can use more battery.").assertCountEquals(2)
     }
 
     private companion object {

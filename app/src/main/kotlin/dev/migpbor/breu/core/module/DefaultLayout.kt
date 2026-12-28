@@ -18,11 +18,16 @@ val DefaultLayout = Layout(
     pages = listOf(
         Page(
             DefaultPages.READING,
-            modules = listOf(first("clock", rows = 2), first("current_book", rows = 3), first("recent_books", rows = 5))
+            modules = listOf(
+                first("clock", rows = 6),
+                first("current_book", rows = 12),
+                first("recent_books", rows = 4),
+                first(ModuleIds.FAVORITES, rows = 8)
+            )
         ),
         Page(
             DefaultPages.EVERYDAY,
-            modules = listOf(first(ModuleIds.FAVORITES, rows = 9), first("gesture_tips", rows = 1))
+            modules = listOf(first(ModuleIds.FAVORITES, "2", rows = 27), first("gesture_tips", rows = 3))
         )
     )
 )
@@ -33,14 +38,14 @@ val DefaultLayout = Layout(
  */
 val EarlierDefaultLayout = Layout(
     pages = listOf(
-        Page(DefaultPages.READING, modules = listOf(first("clock"), first("current_book"))),
+        Page(DefaultPages.READING, modules = listOf(first("clock"), first("current_book", rows = 9))),
         Page(DefaultPages.APPS, modules = listOf(first(ModuleIds.FAVORITES))),
         Page(DefaultPages.DAY, modules = listOf(first("calendar"), first("tasks")))
     )
 )
 
-private fun first(moduleId: String, rows: Int? = null) =
-    ModuleInstance(id = "${moduleId}_1", moduleId = moduleId, size = rows?.let(::ModuleSize))
+private fun first(moduleId: String, number: String = "1", rows: Int? = null) =
+    ModuleInstance(id = "${moduleId}_$number", moduleId = moduleId, size = rows?.let(::ModuleSize))
 
 /** Whether the pages, the navigation and the index are the ones of [DefaultLayout], whatever ids its modules have. */
 fun Layout.isDefault(): Boolean = navigation == DefaultLayout.navigation && index == DefaultLayout.index &&

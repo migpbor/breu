@@ -35,6 +35,7 @@ import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.bookProgressText
 import dev.migpbor.breu.ui.theme.coverOutline
+import dev.migpbor.breu.ui.theme.shortBookProgress
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -177,6 +178,14 @@ internal fun CoverImage(cover: Bitmap, colorPolicy: ColorPolicy, modifier: Modif
 /** Null when there is nothing to say yet. */
 @Composable
 internal fun progressText(progress: BookProgress.Known): String? = bookProgressText(
+    fraction = progress.fraction,
+    finished = progress.status == BookStatus.Finished,
+    onHold = progress.status == BookStatus.OnHold
+)
+
+/** Only the number, where [progressText] has no room. */
+@Composable
+internal fun shortProgressText(progress: BookProgress.Known): String? = shortBookProgress(
     fraction = progress.fraction,
     finished = progress.status == BookStatus.Finished,
     onHold = progress.status == BookStatus.OnHold

@@ -34,12 +34,12 @@ class StacksTest {
         override fun Content(settings: ModuleSettings, modifier: Modifier) = Unit
     }
 
-    /** "small" also works at half width, "tall" needs 5 rows and "list" takes what is left. */
+    /** "small" also works at half width, heights are in lines of rows, "tall" needs 5 and "list" takes what is left. */
     private val registry = ModuleRegistry(
         listOf(
-            FakeModule("small", ModuleSizes(ModuleSize(2, ModuleWidth.Half), ModuleSize(3))),
-            FakeModule("tall", ModuleSizes(ModuleSize(5), ModuleSize(6))),
-            FakeModule("list", ModuleSizes(ModuleSize(3), ModuleSize(3), fillsPage = true))
+            FakeModule("small", ModuleSizes(ModuleSize(6, ModuleWidth.Half), ModuleSize(9))),
+            FakeModule("tall", ModuleSizes(ModuleSize(15), ModuleSize(18))),
+            FakeModule("list", ModuleSizes(ModuleSize(9), ModuleSize(9), fillsPage = true))
         )
     )
 
@@ -48,7 +48,7 @@ class StacksTest {
             id,
             moduleId,
             settings = ModuleSettings(mapOf("of" to JsonPrimitive(id))),
-            size = rows?.let { ModuleSize(it, width) }
+            size = rows?.let { ModuleSize(it * LINE_ROWS, width) }
         )
 
     private fun small(id: String, rows: Int, width: ModuleWidth = ModuleWidth.Full) = module(id, "small", rows, width)
@@ -73,9 +73,9 @@ class StacksTest {
     @Test
     fun aModuleTakesThePlaceOfAnotherAndItsSize() {
         assertEquals(listOf(listOf("a", "c"), listOf("b")), stacked.places())
-        assertEquals(listOf(3, 2), stacked.cells().map { it.size.rows })
+        assertEquals(listOf(3, 2), stacked.cells().map { it.size.rows / LINE_ROWS })
         assertEquals("The one that came is visible", "c", stacked.cells()[0].shown.instance.id)
-        assertEquals(setOf(ModuleSize(3)), stacked.cells()[0].modules.map { it.instance.size }.toSet())
+        assertEquals(setOf(ModuleSize(9)), stacked.cells()[0].modules.map { it.instance.size }.toSet())
     }
 
     @Test
@@ -97,15 +97,15 @@ class StacksTest {
     fun theMinimumIsTheLargestOfItsModules() {
         val layout = layout(small("a", 2, ModuleWidth.Half), small("b", 3), module("t", "tall", 5))
         val cell = layout.after(Placement.Stack("t", onto = "a")).cells().first()
-        assertEquals(ModuleSize(5) to 5, cell.size to cell.minimumRows)
+        assertEquals(ModuleSize(15) to 15, cell.size to cell.minimumRows)
         assertEquals("Only full width works for both", ModuleWidth.Full, cell.sizes.minimum.width)
 
         val halves = layout.after(Placement.Stack("b", onto = "a")).cells().first()
-        assertEquals(ModuleSize(2, ModuleWidth.Half), halves.size)
-        assertEquals(ModuleSize(5), layout.after(Placement.Stack("t", "a"), resize("a", 1)).cells().first().size)
+        assertEquals(ModuleSize(6, ModuleWidth.Half), halves.size)
+        assertEquals(ModuleSize(15), layout.after(Placement.Stack("t", "a"), resize("a", 1)).cells().first().size)
     }
 
-    private fun resize(id: String, rows: Int) = Placement.Resize(id, ModuleSize(rows))
+    private fun resize(id: String, rows: Int) = Placement.Resize(id, ModuleSize(rows * LINE_ROWS))
 
     @Test
     fun aModuleThatMakesTheStackTallerNeedsRoom() {
@@ -114,13 +114,13 @@ class StacksTest {
         )
         val add = Placement.Add("tall", "1", onto = "a")
         assertTrue(full.lacksRoomFor(add, registry))
-        assertEquals(3, registry.rowsMissing(full.placing(add, registry).pages[0]))
+        assertEquals(3 * LINE_ROWS, registry.rowsMissing(full.placing(add, registry).pages[0]))
         val shrink = registry.shrinks(full.placing(add, registry).pages[0], "tall_1") { it.minimumRows }.single()
-        assertEquals("b" to 5, shrink.cells.single().id to shrink.rows)
+        assertEquals("b" to 5, shrink.cells.single().id to shrink.rows / LINE_ROWS)
 
         val apart = full.placingOnNewPage(add, registry).saved()
         assertEquals(listOf(listOf("a"), listOf("b")), apart.places())
-        assertEquals(listOf(listOf("tall_1")) to 6, apart.places(1) to apart.cells(1).single().size.rows)
+        assertEquals(listOf(listOf("tall_1")) to 6, apart.places(1) to apart.cells(1).single().size.rows / LINE_ROWS)
     }
 
     @Test
@@ -139,13 +139,13 @@ class StacksTest {
         fun leaving(others: Int) = layout(small("a", 4), small("c", 2), small("b", others))
             .after(Placement.Stack("c", onto = "a"))
         val lower = leaving(others = 3).after(Placement.Unstack("c"))
-        assertEquals(listOf(4, 3, 3), lower.cells().map { it.size.rows })
+        assertEquals(listOf(4, 3, 3), lower.cells().map { it.size.rows / LINE_ROWS })
 
         val full = leaving(others = 4).after(resize("b", 5))
         assertTrue(full.lacksRoomFor(Placement.Unstack("c"), registry))
         val apart = full.placingOnNewPage(Placement.Unstack("c"), registry).saved()
         assertEquals(listOf(listOf("a"), listOf("b")), apart.places())
-        assertEquals(listOf("c") to 4, apart.places(1).single() to apart.cells(1).single().size.rows)
+        assertEquals(listOf("c") to 4, apart.places(1).single() to apart.cells(1).single().size.rows / LINE_ROWS)
     }
 
     @Test
@@ -161,14 +161,14 @@ class StacksTest {
         assertEquals(listOf(listOf("b"), listOf("a", "c")), below.places())
         val moved = below.after(Placement.Move("a", "2"))
         assertEquals(listOf(listOf("b")) to listOf(listOf("a", "c")), moved.places(0) to moved.places(1))
-        assertEquals("c" to 3, moved.cells(1).single().let { it.shown.instance.id to it.size.rows })
+        assertEquals("c" to 3, moved.cells(1).single().let { it.shown.instance.id to it.size.rows / LINE_ROWS })
         assertEquals(moved.places(1), stacked.placingOnNewPage(resize("c", 10), registry).saved().places(1))
     }
 
     @Test
     fun aStackHasOneSizeAndKeepsItsVisibleModule() {
         val resized = stacked.after(resize("a", 6))
-        assertEquals(listOf(6, 6), resized.cells()[0].modules.map { it.instance.size?.rows })
+        assertEquals(listOf(6, 6), resized.cells()[0].modules.map { it.instance.size?.rows?.div(LINE_ROWS) })
         assertEquals("c", resized.cells()[0].shown.instance.id)
         assertEquals(resized, stacked.after(resize("c", 6)))
     }
@@ -189,8 +189,8 @@ class StacksTest {
     @Test
     fun aListGetsTheSizeOfItsPlaceInsideAStack() {
         val layout = layout(small("a", 3), module("l", "list", null))
-        assertEquals(listOf(7), layout.after(Placement.Stack("a", onto = "l")).cells().map { it.size.rows })
-        assertEquals(listOf(3), layout.after(Placement.Stack("l", onto = "a")).cells().map { it.size.rows })
+        assertEquals(listOf(7), layout.after(Placement.Stack("a", onto = "l")).cells().map { it.size.rows / LINE_ROWS })
+        assertEquals(listOf(3), layout.after(Placement.Stack("l", onto = "a")).cells().map { it.size.rows / LINE_ROWS })
     }
 
     @Test

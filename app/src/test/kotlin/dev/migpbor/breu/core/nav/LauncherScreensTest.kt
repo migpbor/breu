@@ -104,7 +104,7 @@ class LauncherScreensTest {
         override val name = R.string.widget
         override val description = R.string.widget
         override val settings = emptyList<Setting<*>>()
-        override val sizes = ModuleSizes(ModuleSize(2), default = ModuleSize(2))
+        override val sizes = ModuleSizes(ModuleSize(6), default = ModuleSize(6))
         override val permissions = emptySet<String>()
 
         @Composable

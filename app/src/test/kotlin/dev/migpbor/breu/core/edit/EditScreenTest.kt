@@ -74,7 +74,7 @@ class EditScreenTest {
         override val settings: List<Setting<*>> = emptyList(),
         override val permissions: Set<String> = emptySet()
     ) : BreuModule {
-        override val sizes = ModuleSizes(minimum = ModuleSize(1), default = ModuleSize(1))
+        override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(3))
 
         @Composable
         override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly

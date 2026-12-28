@@ -50,7 +50,7 @@ class ClockModule(clock: ClockSource) : BreuModule {
     override val name = R.string.clock
     override val description = R.string.clock_description
     override val settings = listOf(showDate)
-    override val sizes = ModuleSizes(minimum = ModuleSize(2, ModuleWidth.Half), default = ModuleSize(2))
+    override val sizes = ModuleSizes(minimum = ModuleSize(6, ModuleWidth.Half), default = ModuleSize(6))
     override val permissions = emptySet<String>()
 
     private val time = LastKnown(clock.time)
@@ -92,7 +92,7 @@ class ClockModule(clock: ClockSource) : BreuModule {
     }
 }
 
-/** The time is as large as the module allows, and the date takes the space it needs first. */
+/** The time is as large as the module allows, with some air around it. The date takes the space it needs first. */
 @Composable
 private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modifier) =
     BoxWithConstraints(modifier.padding(vertical = BreuTheme.spacing.small)) {
@@ -107,7 +107,13 @@ private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modif
         }
         val timeStyle = remember(text, date, constraints, density, styles, gap) {
             val dateHeight = with(density) { date?.let { it.size.height + gap.roundToPx() } ?: 0 }
-            measurer.fitTime(text, styles, density, constraints.maxWidth, constraints.maxHeight - dateHeight)
+            measurer.fitTime(
+                text,
+                styles,
+                density,
+                constraints.maxWidth,
+                height = minOf(constraints.maxHeight - dateHeight, (constraints.maxHeight * DIGITS_SHARE).toInt())
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             Text(
@@ -155,14 +161,14 @@ private fun TextMeasurer.fitTime(
 
 /** The date in one line, or in two when it is too long. With large text it gets smaller before a word is broken. */
 private fun TextMeasurer.fitDate(date: String, styles: BreuTypography, width: Int): TextLayoutResult {
-    val largest = styles.articleTitle.fontSize.value
+    val largest = styles.body.fontSize.value
     val layouts = generateSequence(largest) { it - 1 }
         .takeWhile { it >= styles.caption.fontSize.value }
-        .map { measure(date, styles.articleTitle.copy(fontSize = it.sp), constraints = Constraints(maxWidth = width)) }
+        .map { measure(date, styles.body.copy(fontSize = it.sp), constraints = Constraints(maxWidth = width)) }
     return layouts.firstOrNull { it.lineCount <= DATE_LINES && it.multiParagraph.minIntrinsicWidth <= width }
         ?: measure(
             date,
-            styles.articleTitle.copy(fontSize = styles.caption.fontSize),
+            styles.body.copy(fontSize = styles.caption.fontSize),
             overflow = TextOverflow.Ellipsis,
             maxLines = DATE_LINES,
             constraints = Constraints(maxWidth = width)
@@ -178,5 +184,8 @@ private fun Modifier.asTallAsDigits(style: TextStyle) = layout { measurable, con
 
 /** How tall the digits of Literata are, compared with the size of the font. */
 private const val DIGIT_HEIGHT = 0.76f
+
+/** The most of the height that the digits take, so that they do not touch the edges of the module. */
+private const val DIGITS_SHARE = 0.6f
 private const val TIME_DIGITS = 4
 private const val DATE_LINES = 2

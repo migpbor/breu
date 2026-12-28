@@ -73,7 +73,7 @@ class PageMotionTest {
         override val name = R.string.clock
         override val description = R.string.clock
         override val settings = emptyList<Setting<*>>()
-        override val sizes = ModuleSizes(ModuleSize(2), default = ModuleSize(2))
+        override val sizes = ModuleSizes(ModuleSize(6), default = ModuleSize(6))
         override val permissions = emptySet<String>()
         private val content = LastKnown<String>(
             flow {
@@ -268,7 +268,7 @@ class PageMotionTest {
     /** Towards the next module of the stack first, and then past where it began, where the stack has no module. */
     @Test
     fun aSwipeOnAStackThatTurnsAroundAsItIsLiftedSettlesOnThePage() {
-        val stacked = listOf("one", "two").map { ModuleInstance(it, it, size = ModuleSize(2), stack = "stack") }
+        val stacked = listOf("one", "two").map { ModuleInstance(it, it, size = ModuleSize(6), stack = "stack") }
         show(Layout(pages = listOf(layout.pages.last(), Page("stack", modules = stacked))))
         val start = left("Text of three")
         pageId = "stack"
@@ -284,8 +284,8 @@ class PageMotionTest {
     /** The first of the modules of a stack is above one that is alone. The stack ends at 0.2 of the height. */
     @Test
     fun aSwipeOnAStackMovesThePageOnlyAfterTheLastModule() {
-        val stacked = listOf("one", "two").map { ModuleInstance(it, it, size = ModuleSize(2), stack = "stack") }
-        val page = Page("stack", modules = stacked + ModuleInstance("below", "below", size = ModuleSize(2)))
+        val stacked = listOf("one", "two").map { ModuleInstance(it, it, size = ModuleSize(6), stack = "stack") }
+        val page = Page("stack", modules = stacked + ModuleInstance("below", "below", size = ModuleSize(6)))
         show(Layout(pages = listOf(page, layout.pages.last())))
         val start = left("Text of below")
         drag(-300f, y = 0.1f)
@@ -349,14 +349,14 @@ class PageMotionTest {
 
     @Test
     fun aModuleKeepsItsPlaceWhileItIsReadForTheFirstTime() {
-        val page = Page("page", modules = listOf("one", "below").map { ModuleInstance(it, it, size = ModuleSize(2)) })
+        val page = Page("page", modules = listOf("one", "below").map { ModuleInstance(it, it, size = ModuleSize(6)) })
         val slow = CompletableDeferred<Unit>()
         ownAnswers["one"] = slow
         show(Layout(pages = listOf(page)))
         fun top() = compose.onNodeWithText("Text of below").getUnclippedBoundsInRoot().top.value
         compose.onNodeWithText("Text of one").assertDoesNotExist()
         val whileLoading = top()
-        // Two rows of ten in 780 dp, with a gap of 16 dp after each.
+        // Two lines of ten in 780 dp, with a gap of 16 dp after each.
         assertEquals((780 + 16) / 10f * 2, whileLoading, 1f)
 
         compose.runOnIdle { slow.complete(Unit) }

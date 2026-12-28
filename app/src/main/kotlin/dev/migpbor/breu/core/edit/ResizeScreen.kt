@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
+import dev.migpbor.breu.core.module.LINE_ROWS
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSize
@@ -161,10 +162,10 @@ private fun SizeControls(
         Note(size.label())
     }
     FlowRow {
-        BreuTextButton(onClick = { onResize(size.taller(-1)) }, enabled = size.rows > minimumRows) {
+        BreuTextButton(onClick = { onResize(size.oneLineLower(minimumRows)) }, enabled = size.rows > minimumRows) {
             Text(stringResource(R.string.smaller))
         }
-        BreuTextButton(onClick = { onResize(size.taller(1)) }, enabled = size.rows < PAGE_ROWS) {
+        BreuTextButton(onClick = { onResize(size.oneLineTaller()) }, enabled = size.rows < PAGE_ROWS) {
             Text(stringResource(R.string.larger))
         }
         if (size.width == ModuleWidth.Half) {
@@ -185,11 +186,11 @@ private fun steps(size: ModuleSize, minimumRows: Int, onResize: (ModuleSize) -> 
     val smaller = stringResource(R.string.smaller)
     val larger = stringResource(R.string.larger)
     return listOfNotNull(
-        (larger to 1).takeIf { size.rows < PAGE_ROWS },
-        (smaller to -1).takeIf { size.rows > minimumRows }
-    ).map { (label, step) ->
+        (larger to size.oneLineTaller()).takeIf { size.rows < PAGE_ROWS },
+        (smaller to size.oneLineLower(minimumRows)).takeIf { size.rows > minimumRows }
+    ).map { (label, next) ->
         CustomAccessibilityAction(label) {
-            onResize(size.taller(step))
+            onResize(next)
             true
         }
     }
@@ -349,7 +350,11 @@ private fun Grid.places(cells: List<GridCell>, scale: Float): Map<String, IntRec
     }
 }
 
-private fun ModuleSize.taller(rows: Int) = copy(rows = (this.rows + rows).coerceIn(1, PAGE_ROWS))
+/** The next whole line. A button moves the edge by a line, and a finger by a row. */
+private fun ModuleSize.oneLineTaller() = copy(rows = ((rows / LINE_ROWS + 1) * LINE_ROWS).coerceAtMost(PAGE_ROWS))
+
+private fun ModuleSize.oneLineLower(minimumRows: Int) =
+    copy(rows = ((rows - 1) / LINE_ROWS * LINE_ROWS).coerceAtLeast(minimumRows))
 
 @Composable
 private fun ModuleSize.label() = pluralStringResource(
@@ -363,7 +368,7 @@ private fun ModuleSize.label() = pluralStringResource(
 internal fun Grid.minimumRows(cell: GridCell, density: Density): Int {
     val content = with(density) { cell.smallestContents().maxOf { it.height.toPx() } }
     val needed = ceil((content + gap) / row).toInt()
-    return maxOf(cell.minimumRows, minOf(needed, cell.size.rows))
+    return maxOf(cell.sizes.minimum.rows, minOf(maxOf(needed, cell.minimumRows), cell.size.rows))
 }
 
 private fun Grid.fitsHalf(cell: GridCell, density: Density): Boolean {

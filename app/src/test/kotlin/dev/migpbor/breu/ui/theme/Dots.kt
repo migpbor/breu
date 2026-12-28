@@ -30,8 +30,10 @@ internal fun Bitmap.dottedDividers(): Int {
     val row = IntArray(width)
     val dotted = (0 until height).map { y ->
         getPixels(row, 0, width, 0, y, width, 1)
-        // Nothing else on a page has this many parts side by side.
-        row.toList().zipWithNext().count { (one, next) -> one == BLACK && next != BLACK } >= 50
+        // Nothing else on a page has this many parts side by side. The letters of a line are not as regular.
+        val starts = (1 until width).filter { row[it - 1] == BLACK && row[it] != BLACK }
+        val distances = starts.zipWithNext { one, next -> next - one }
+        starts.size >= 50 && distances.max() - distances.min() <= 1
     }
     return dotted.zipWithNext().count { (above, here) -> here && !above }
 }

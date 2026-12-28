@@ -66,7 +66,7 @@ class StackTest {
     ) : BreuModule {
         override val description = 0
         override val settings = emptyList<Setting<*>>()
-        override val sizes = ModuleSizes(ModuleSize(2), default = ModuleSize(3))
+        override val sizes = ModuleSizes(ModuleSize(6), default = ModuleSize(9))
         override val permissions = emptySet<String>()
 
         @Composable
@@ -95,7 +95,7 @@ class StackTest {
         )
     )
 
-    private fun stacked(id: String) = ModuleInstance(id, id, size = ModuleSize(4), stack = "stack_1")
+    private fun stacked(id: String) = ModuleInstance(id, id, size = ModuleSize(12), stack = "stack_1")
 
     /** The second of three pages has a stack of three modules above one that is alone. */
     private var layout by mutableStateOf(
@@ -108,7 +108,7 @@ class StackTest {
                         stacked("clock"),
                         stacked("list"),
                         stacked("hidden"),
-                        ModuleInstance("book", "book", size = ModuleSize(3))
+                        ModuleInstance("book", "book", size = ModuleSize(9))
                     )
                 ),
                 Page("after")

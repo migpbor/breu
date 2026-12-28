@@ -3,6 +3,7 @@ package dev.migpbor.breu.modules.tips
 import androidx.annotation.StringRes
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -10,6 +11,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LastKnown
@@ -34,7 +37,7 @@ class GestureTipsModule(private val tips: GestureTipsSource) : BreuModule {
     override val name = R.string.gesture_tips
     override val description = R.string.gesture_tips_description
     override val settings = emptyList<Setting<*>>()
-    override val sizes = ModuleSizes(minimum = ModuleSize(1), default = ModuleSize(1))
+    override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(3))
     override val permissions = emptySet<String>()
 
     /** Someone who already knows the gestures would add a module that shows nothing. */
@@ -60,9 +63,16 @@ class GestureTipsModule(private val tips: GestureTipsSource) : BreuModule {
                     ).minimumInteractiveComponentSize(),
             contentAlignment = Alignment.CenterStart
         ) {
+            val style = BreuTheme.typography.bodySmall
             Text(
                 text = stringResource(gesture.tip),
-                style = BreuTheme.typography.bodySmall,
+                // In proportion to the letters, which get smaller when large text would not fit in the row.
+                style = style.copy(lineHeight = (style.lineHeight.value / style.fontSize.value).em),
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = BreuTheme.typography.caption.fontSize / 2,
+                    maxFontSize = style.fontSize,
+                    stepSize = 1.sp
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

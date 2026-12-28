@@ -240,7 +240,7 @@ class ClockModuleTest {
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNodeWithText("Saturday, December 26").fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-        assertEquals(20.sp, layouts.single().layoutInput.style.fontSize)
+        assertEquals(16.sp, layouts.single().layoutInput.style.fontSize)
         println(
             layouts.single().run {
                 listOf(size, multiParagraph.width, multiParagraph.height, layoutInput.constraints)
