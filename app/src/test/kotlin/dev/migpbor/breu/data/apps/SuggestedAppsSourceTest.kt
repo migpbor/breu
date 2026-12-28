@@ -6,6 +6,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.data.DataResult
 import java.io.File
+import kotlin.coroutines.CoroutineContext
+import kotlin.random.Random
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -160,6 +163,50 @@ class SuggestedAppsSourceTest {
             shadowOf(Looper.getMainLooper()).idle()
             assertEquals(DataResult.Ok(listOf(apps['A'])), results.receive())
             collector.cancelAndJoin()
+        }
+    }
+
+    /** Runs what waits in the thread of the test, in an order that is always the same for the same [seed]. */
+    private class AnyOrder(seed: Int) : CoroutineDispatcher() {
+        private val random = Random(seed)
+        private val waiting = mutableListOf<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            waiting += block
+        }
+
+        fun runAll() {
+            while (waiting.isNotEmpty()) waiting.removeAt(random.nextInt(waiting.size)).run()
+        }
+    }
+
+    /** The favorites also follow the list of apps, so the suggestions hear of each change twice, in any order. */
+    @Test
+    fun aRemovedAppGivesOneNewListWhateverArrivesFirst() {
+        open("AB")
+        for (seed in 0 until 50) {
+            val order = AnyOrder(seed)
+            val job = SupervisorJob()
+            val scope = CoroutineScope(order + job)
+            val source = AppsSource(context, scope).let { apps ->
+                val favorites = FavoritesSource(apps, File(folder.root, "favorites.json"), scope)
+                SuggestedAppsSource(apps, favorites, file, scope) { now }
+            }
+            val results = mutableListOf<DataResult<List<App>>>()
+            scope.launch { source.suggestions.collect(results::add) }
+            order.runAll()
+            assertEquals("Seed $seed", listOf(DataResult.Ok(listOf(apps['B'], apps['A']))), results)
+
+            results.clear()
+            uninstallApp(apps.getValue('B'))
+            shadowOf(Looper.getMainLooper()).idle()
+            order.runAll()
+            assertEquals("Seed $seed", listOf(DataResult.Ok(listOf(apps['A']))), results)
+
+            job.cancel()
+            order.runAll()
+            assertTrue("The sources are still open", job.isCompleted)
+            installApp(apps.getValue('B'))
         }
     }
 

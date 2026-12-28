@@ -14,14 +14,19 @@ import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import java.io.File
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -43,7 +48,29 @@ class LibrarySourceTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    /** Runs in the background, and knows when nothing runs or waits to run. */
+    private class Background : CoroutineDispatcher() {
+        private val tasks = MutableStateFlow(0)
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            tasks.update { it + 1 }
+            Dispatchers.IO.dispatch(context) {
+                try {
+                    block.run()
+                } finally {
+                    tasks.update { it - 1 }
+                }
+            }
+        }
+
+        /** What a task starts counts before the task ends, so at zero there is nothing more to come. */
+        suspend fun finish() {
+            tasks.first { it == 0 }
+        }
+    }
+
+    private val background = Background()
+    private val scope = CoroutineScope(background + SupervisorJob())
     private lateinit var phone: FakePhone
     private lateinit var folders: FoldersSource
     private lateinit var source: LibrarySource
@@ -73,9 +100,9 @@ class LibrarySourceTest {
     /** As after a restart: only what is in the files is left. */
     private fun newSource(): LibrarySource {
         val context = ApplicationProvider.getApplicationContext<Application>()
-        val epubs = EpubSource(context, File(temporary.root, "books"), Dispatchers.IO)
-        val koreader = KoreaderBooksSource(context, folders, epubs, Dispatchers.IO)
-        return LibrarySource(context, folders, koreader, epubs, cache, Dispatchers.IO)
+        val epubs = EpubSource(context, File(temporary.root, "books"), background)
+        val koreader = KoreaderBooksSource(context, folders, epubs, background)
+        return LibrarySource(context, folders, koreader, epubs, cache, background)
     }
 
     private val cache
@@ -92,14 +119,10 @@ class LibrarySourceTest {
     private fun visit(source: LibrarySource = this.source): List<DataResult<Library>> = runBlocking {
         val shown = mutableListOf<DataResult<Library>>()
         withTimeout(20_000) {
-            // The flow stays open for other folders, so the last list is the one that nothing follows.
-            val job = async { source.library.collect { shown += it } }
-            var before = -1
-            while (before != shown.size || shown.isEmpty()) {
-                before = shown.size
-                delay(400)
-            }
-            job.cancel()
+            // The flow stays open for other folders, so the last list is the one after which nothing runs any more.
+            val job = CoroutineScope(background).launch { source.library.collect { shown += it } }
+            background.finish()
+            job.cancelAndJoin()
         }
         shown
     }
@@ -225,7 +248,7 @@ class LibrarySourceTest {
             source.library.first { result ->
                 (result as DataResult.Ok).value.books.any { it.cover != LibraryCover.NotRead }
             }
-            delay(300)
+            withTimeout(20_000) { background.finish() }
         }
         val opened = phone.opened.count { it.endsWith(".epub") }
         assertTrue("$opened of ${books.size + many.size}", opened in 10 until books.size + many.size)

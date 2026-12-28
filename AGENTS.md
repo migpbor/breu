@@ -56,6 +56,8 @@ Run all gates before saying a task is done.
 - Every module ships with screenshot tests in Fresta, dark and paper, including its empty and error states and its closed line.
 - Every slot variant ships with screenshot tests of its states in dark and paper. Full pages are recorded in Fresta, plus one page in Persiana.
 - UI tests give real data sources `UiTestSources.scope()` or `UiTestSources.dispatcher`, so results arrive on the main thread. Sources take their scope or dispatcher as a parameter without a default.
+- A test that counts or orders what a flow gives needs a flow that never gives the same value twice (`distinctUntilChanged`). Wait for a condition or for the work to end, never for some time to pass.
+- A fake that sources call from the background can be called by several threads at once, so its lists must allow it.
 - Never delete or weaken a failing test to make CI pass. If a test is wrong, say so in the PR.
 
 ## Workflow

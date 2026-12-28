@@ -15,6 +15,7 @@ import android.provider.DocumentsContract.Document
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import java.io.FileNotFoundException
+import java.util.concurrent.CopyOnWriteArrayList
 import org.robolectric.Robolectric
 
 /** Where the internal storage is on a phone, and so in the paths that KOReader writes. */
@@ -22,19 +23,19 @@ const val STORAGE = "/storage/emulated/0"
 
 /**
  * Stands for Android's own files. The internal storage is [root]. Like Android, it refuses a folder that Breu has no
- * access to, and answers null or an error for what is not there.
+ * access to, and answers null or an error for what is not there. Several threads may ask at once.
  */
 class FakePhone : ContentProvider() {
     lateinit var root: File
 
     /** The paths of the files that were opened, in order. */
-    val opened = mutableListOf<String>()
+    val opened: MutableList<String> = CopyOnWriteArrayList()
 
     /** The paths of the folders whose content was read, in order. */
-    val listed = mutableListOf<String>()
+    val listed: MutableList<String> = CopyOnWriteArrayList()
 
     /** Every attempt to change something, which Breu must never make. */
-    val writes = mutableListOf<String>()
+    val writes: MutableList<String> = CopyOnWriteArrayList()
 
     /** The folders that the picker gave to this run of the app. */
     private val picked = mutableSetOf<Uri>()
