@@ -27,6 +27,10 @@ data class IndexStrip(val edge: IndexEdge, val fromEdge: Dp, val width: Dp, priv
     val right: Dp
         get() = if (edge == IndexEdge.Right) taken else 0.dp
 
+    /** How much of the left [margin] of the page stays empty beside the letters, which are over the rest of it. */
+    fun freeLeftMargin(margin: Dp): Dp =
+        if (edge == IndexEdge.Left) (left + margin - fromEdge - width).coerceAtLeast(0.dp) else margin
+
     companion object {
         val None = IndexStrip(IndexEdge.Off, fromEdge = 0.dp, width = 0.dp, taken = 0.dp)
     }

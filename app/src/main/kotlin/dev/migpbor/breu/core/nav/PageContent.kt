@@ -57,6 +57,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.closesModules
 import dev.migpbor.breu.ui.theme.openModules
+import dev.migpbor.breu.ui.theme.pageContent
 import dev.migpbor.breu.ui.theme.textScale
 import kotlin.math.roundToInt
 
@@ -66,6 +67,7 @@ import kotlin.math.roundToInt
  * @param spaceBelow how much of the window, without the system bars, is below this in pixels. The keyboard covers that
  * first.
  * @param menuOf the menu of a long press on a module.
+ * @param leftMargin how much of the margin that this leaves on the left has nothing over it.
  * @param opened the id of the place that the user opened, or null while the page is as it starts.
  * @param onOpen the user opens the place with this id, which closes the other one when the theme shows only one.
  */
@@ -78,11 +80,18 @@ internal fun PageContent(
     onSetUp: (ModuleInstance) -> Unit,
     menuOf: (ModuleInstance) -> PressMenu,
     modifier: Modifier = Modifier,
+    leftMargin: Dp = BreuTheme.spacing.medium,
     opened: String? = null,
     onOpen: (placeId: String) -> Unit = {}
 ) {
+    val gap = BreuTheme.spacing.medium
+    val page = modifier.padding(horizontal = gap).pageContent(leftMargin)
     if (cells.isEmpty()) {
-        Box(modifier = modifier.padding(BreuTheme.spacing.large), contentAlignment = Alignment.Center) {
+        val space = BreuTheme.spacing.large
+        Box(
+            modifier = page.padding(horizontal = (space - gap).coerceAtLeast(0.dp), vertical = space),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
                 text = stringResource(R.string.empty_page),
                 style = BreuTheme.typography.bodySmall,
@@ -92,7 +101,6 @@ internal fun PageContent(
         }
         return
     }
-    val gap = BreuTheme.spacing.medium
     var focused by remember { mutableStateOf<String?>(null) }
     val keyboard = WindowInsets.ime
     val systemBars = WindowInsets.systemBars
@@ -117,7 +125,7 @@ internal fun PageContent(
         )
     }
     Layout(
-        modifier = modifier.padding(horizontal = BreuTheme.spacing.medium).clipToBounds(),
+        modifier = page.clipToBounds(),
         content = {
             cells.forEach { cell ->
                 key(cell.id) {

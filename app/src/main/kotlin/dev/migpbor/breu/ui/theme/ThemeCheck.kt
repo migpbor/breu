@@ -27,7 +27,7 @@ internal fun Theme.isValid(registry: SlotRegistry = BuiltInSlots): Boolean = dar
     corners.areValid() &&
     spacing.isValid() &&
     type.isValid() &&
-    registry.find(slots) != null
+    registry.find(slots)?.workTogether == true
 
 private fun Grays.areValid(): Boolean {
     val all = listOf(background, text, mutedText, raised, raisedMore, outline, faintOutline)

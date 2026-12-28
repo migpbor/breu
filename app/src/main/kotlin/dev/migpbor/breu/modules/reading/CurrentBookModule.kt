@@ -49,6 +49,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.coverOutline
+import dev.migpbor.breu.ui.theme.fullProgressIsOutside
 import dev.migpbor.breu.ui.theme.textScale
 
 /** The book that KOReader opened last. A tap opens it there, where the reader left it. */
@@ -237,11 +238,19 @@ private fun Progress(progress: BookProgress, compact: Boolean) = when (progress)
 private fun Explanation(@StringRes text: Int) =
     SmallText(stringResource(text), Modifier.padding(top = BreuTheme.spacing.small))
 
-/** The drawing has the text below it, or beside it when [compact], which leaves the title one more line. */
+/**
+ * The drawing has the text below it, or beside it when [compact], which leaves the title one more line. Only the text
+ * takes room when the theme draws the progress outside the module.
+ */
 @Composable
 private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifier: Modifier) {
     val text = progressText(progress)
-    if (compact) {
+    if (fullProgressIsOutside) {
+        Box(if (text == null) Modifier else modifier) {
+            BookProgressDrawing(progress, ProgressSize.Full)
+            text?.let { SmallText(it) }
+        }
+    } else if (compact) {
         Row(
             modifier = modifier,
             horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small),

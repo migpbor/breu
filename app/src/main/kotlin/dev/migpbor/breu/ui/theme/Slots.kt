@@ -20,6 +20,13 @@ enum class ProgressSize { Full, Compact }
 
 interface ProgressVariant : SlotVariant {
     /**
+     * The id of the page background that draws the [ProgressSize.Full] size of this variant, or null when the variant
+     * draws it itself. A theme with this variant is valid only with that background.
+     */
+    val drawnByBackground: String?
+        get() = null
+
+    /**
      * @param fraction from 0 to 1, and always 1 for a finished book.
      * @param finished tells a finished book from one that is almost at its end.
      */
@@ -61,9 +68,13 @@ interface ModuleFrameVariant : SlotVariant {
 }
 
 interface PageBackgroundVariant : SlotVariant {
-    /** Draws on the background color, which is already there, and puts the page over it. */
+    /**
+     * Draws on the background color, which is already there, and puts the page over it.
+     *
+     * @param marks what the page says about its modules, for a variant that shows any of it.
+     */
     @Composable
-    fun Background(content: @Composable () -> Unit)
+    fun Background(marks: PageMarks, content: @Composable () -> Unit)
 }
 
 /** What a page arrangement knows about a module, or about the visible one of a stack. */
@@ -95,7 +106,11 @@ data class SlotVariants(
     val moduleFrame: ModuleFrameVariant,
     val pageBackground: PageBackgroundVariant,
     val pageArrangement: PageArrangementVariant
-)
+) {
+    /** Whether no variant needs another one that is not here. */
+    internal val workTogether: Boolean
+        get() = progress.drawnByBackground.let { it == null || it == pageBackground.id }
+}
 
 /** The variants that a theme can choose from. */
 @Stable
@@ -132,6 +147,6 @@ val BuiltInSlots =
         divider = listOf(LineDivider),
         pageIndicator = listOf(LinesPageIndicator, DotsPageIndicator),
         moduleFrame = listOf(NoModuleFrame),
-        pageBackground = listOf(PlainPageBackground),
+        pageBackground = listOf(PlainPageBackground, LinePageBackground),
         pageArrangement = listOf(AllOpen, OneOpen)
     )

@@ -67,6 +67,7 @@ import dev.migpbor.breu.modules.apps.FavoritesModule
 import dev.migpbor.breu.modules.clock.ClockModule
 import dev.migpbor.breu.modules.reading.CurrentBookModule
 import dev.migpbor.breu.modules.reading.RecentBooksModule
+import dev.migpbor.breu.modules.reading.RecordedProgress
 import dev.migpbor.breu.modules.tips.GestureTipsModule
 import dev.migpbor.breu.modules.widget.FakeWidgetHost
 import dev.migpbor.breu.modules.widget.WidgetModule
@@ -111,6 +112,8 @@ class ModuleSizesTest {
     private var time = LocalDateTime.of(2026, 9, 30, 21, 41)
     private var modules by mutableStateOf(emptyList<ModuleInstance>())
     private var closed by mutableStateOf(false)
+    private val inside = RecordedProgress()
+    private var drawsProgressInside by mutableStateOf(false)
 
     @Before
     fun setUp() {
@@ -222,8 +225,12 @@ class ModuleSizesTest {
             val pages = listOf(Page("1", modules = modules), Page("2"))
             BreuTheme(
                 darkTheme = theme == "dark",
-                theme = if (closed) AllClosed.theme else DefaultTheme,
-                registry = AllClosed.registry
+                theme = when {
+                    closed -> AllClosed.theme
+                    drawsProgressInside -> inside.theme
+                    else -> DefaultTheme
+                },
+                registry = if (drawsProgressInside) inside.registry else AllClosed.registry
             ) {
                 NavigationHost(Layout(pages = pages), registry, null, {}, {}, {}, {})
             }
@@ -536,11 +543,24 @@ class ModuleSizesTest {
             place("current_book" to ModuleSize(rows))
             val texts = texts()
             assertEquals("At $rows rows", listOf(TITLES[0], "Ramalho Ortigão", "47% read"), texts.map { it.text })
-            // At the smallest size the percentage is beside its line, so that the title has room for two.
+            // The line of the page draws the progress, so nothing is before the percentage.
             val (title, author, progress) = texts.map { it.bounds }
             assertEquals("One edge at $rows rows", title.left, author.left)
-            if (rows == 2) assertTrue(progress.left > title.left) else assertEquals(title.left, progress.left)
+            assertEquals("One edge at $rows rows", title.left, progress.left)
             assertTrue("At the right of the cover", texts.first().bounds.left > 80 * compose.density.density)
+            assertNoTextIsCut()
+        }
+    }
+
+    /** At the smallest size the percentage is beside the drawing, so that the title has room for two lines. */
+    @Test
+    fun aProgressDrawnInsideTheModuleHasItsTextBelowOrBesideIt() {
+        drawsProgressInside = true
+        show()
+        for (rows in listOf(2, 3, 6)) {
+            place("current_book" to ModuleSize(rows))
+            val (title, _, progress) = texts().map { it.bounds }
+            if (rows == 2) assertTrue(progress.left > title.left) else assertEquals(title.left, progress.left)
             assertNoTextIsCut()
         }
     }

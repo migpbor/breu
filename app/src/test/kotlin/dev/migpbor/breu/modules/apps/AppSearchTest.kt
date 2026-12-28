@@ -48,8 +48,11 @@ import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.search.installWebSearch
 import dev.migpbor.breu.data.search.uninstallWebSearch
+import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.brightParts
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -178,6 +181,31 @@ class AppSearchTest {
 
     @Test
     fun statesLight() = captureStates(darkTheme = false)
+
+    /** The page line is bright beside the field, and only while it has the focus. */
+    private fun captureTyping(darkTheme: Boolean) {
+        installApps()
+        show(darkTheme = darkTheme)
+        field.performTextInput("ag")
+        waitFor("Google Agenda")
+        field.assertIsFocused()
+        // The cursor is on just after typing, and does not blink while the time stands still.
+        compose.mainClock.autoAdvance = false
+        compose.captureScreen("search_typing_${if (darkTheme) "dark" else "light"}")
+        if (!darkTheme) return
+        val place = field.fetchSemanticsNode().boundsInRoot
+        val beside = place.top.roundToInt() until place.bottom.roundToInt()
+        assertEquals(listOf(beside), compose.screenImage().brightParts(density = 2))
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle { focus.clearFocus() }
+        assertEquals(emptyList<IntRange>(), compose.screenImage().brightParts(density = 2))
+    }
+
+    @Test
+    fun typingDark() = captureTyping(darkTheme = true)
+
+    @Test
+    fun typingLight() = captureTyping(darkTheme = false)
 
     private fun captureWithoutSuggestions(darkTheme: Boolean) {
         installApps()
