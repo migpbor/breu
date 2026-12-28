@@ -12,9 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LastKnown
+import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.ModuleIds
@@ -46,12 +47,13 @@ class FavoritesModule(
     override val permissions = emptySet<String>()
     override val setup = FavoritesSetup(apps, favorites)
 
+    private val entries = LastKnown(favorites.entries)
+
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
-        // Null until the favorites are read. Stops listening while the launcher is not on screen.
-        val result by favorites.entries.collectAsStateWithLifecycle(initialValue = null)
-        when (val current = result) {
-            null -> Unit
+        // Null until the favorites are read. Stops listening while the module is not on screen.
+        when (val current = entries.value()) {
+            null -> Loading(modifier)
             DataResult.Missing -> QuietLine(stringResource(R.string.no_favorites), modifier)
             DataResult.Invalid -> QuietLine(stringResource(R.string.favorites_unreadable), modifier)
             is DataResult.Ok -> FavoriteRows(current.value, AppStyle.of(settings[AppStyle.setting]), modifier)
@@ -59,19 +61,16 @@ class FavoritesModule(
     }
 
     @Composable
-    override fun summary(settings: ModuleSettings): ModuleSummary {
-        val result by favorites.entries.collectAsStateWithLifecycle(initialValue = null)
-        return when (val current = result) {
-            null -> ModuleSummary.NameOnly
+    override fun summary(settings: ModuleSettings): ModuleSummary = when (val current = entries.value()) {
+        null -> ModuleSummary.NameOnly
 
-            DataResult.Missing -> ModuleSummary.Line(stringResource(R.string.no_favorites))
+        DataResult.Missing -> ModuleSummary.Line(stringResource(R.string.no_favorites))
 
-            DataResult.Invalid -> ModuleSummary.Line(stringResource(R.string.favorites_unreadable))
+        DataResult.Invalid -> ModuleSummary.Line(stringResource(R.string.favorites_unreadable))
 
-            is DataResult.Ok -> {
-                val count = remember(current.value) { current.value.countApps() }
-                ModuleSummary.Line(pluralStringResource(R.plurals.favorite_apps, count, count))
-            }
+        is DataResult.Ok -> {
+            val count = remember(current.value) { current.value.countApps() }
+            ModuleSummary.Line(pluralStringResource(R.plurals.favorite_apps, count, count))
         }
     }
 

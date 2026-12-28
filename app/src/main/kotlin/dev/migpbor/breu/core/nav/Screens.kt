@@ -1,0 +1,80 @@
+package dev.migpbor.breu.core.nav
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import dev.migpbor.breu.core.module.PlacedModule
+
+/** One of the screens of the launcher, with what it needs to stay drawn while another one fades in over it. */
+sealed interface LauncherScreen {
+    /** @param indexOpen whether the list of every app is over the page. */
+    data class Pages(val indexOpen: Boolean) : LauncherScreen
+
+    data object Search : LauncherScreen
+
+    data object Settings : LauncherScreen
+
+    data object ButtonSettings : LauncherScreen
+
+    data object Edit : LauncherScreen
+
+    data class Setup(val placed: PlacedModule) : LauncherScreen
+
+    /** The same while only the details of a screen change. */
+    val kind: String
+        get() = this::class.java.name
+}
+
+/**
+ * Draws [current]. The pages stay ready below the search and the settings, so that they are back at once. Edit mode and
+ * a setup may show the same widgets, and a widget has only one view, so the pages leave as soon as those are drawn.
+ *
+ * With motion, every screen but the pages fades in over the one before, except a search that [pull] brings.
+ */
+@Composable
+fun LauncherScreens(
+    current: LauncherScreen,
+    pull: SearchPull,
+    modifier: Modifier = Modifier,
+    content: @Composable (LauncherScreen) -> Unit
+) {
+    val pulled = pull.isMoving && (current is LauncherScreen.Search || current is LauncherScreen.Pages)
+    val fade = rememberFade(ByKind(current)) { _, to ->
+        to.screen !is LauncherScreen.Pages && !(to.screen is LauncherScreen.Search && pulled)
+    }
+    val below = fade.from?.screen
+    val pages = current as? LauncherScreen.Pages
+        ?: below as? LauncherScreen.Pages
+        ?: LauncherScreen.Pages(indexOpen = false)
+    val keepsPages = below != null || (current !is LauncherScreen.Edit && current !is LauncherScreen.Setup)
+    val screens = listOfNotNull(
+        pages.takeIf { keepsPages },
+        below.takeUnless { it is LauncherScreen.Pages },
+        current.takeUnless { it is LauncherScreen.Pages },
+        LauncherScreen.Search.takeIf { pulled && current is LauncherScreen.Pages }
+    )
+    Box(with(pull) { modifier.fillMaxSize().measuresPull() }) {
+        screens.forEach { screen ->
+            key(screen.kind) {
+                val inFront = screen.kind == current.kind
+                val visible = inFront || screen == below || pulled
+                val moves = when {
+                    screen is LauncherScreen.Pages -> Modifier
+                    screen is LauncherScreen.Search && pulled -> with(pull) { Modifier.pulledUp() }
+                    inFront -> Modifier.fadesIn(fade)
+                    else -> Modifier
+                }
+                ScreenLayer(onScreen = inFront, visible = { visible }, modifier = moves) { content(screen) }
+            }
+        }
+    }
+}
+
+/** Equal for every change that stays on the same screen. */
+private class ByKind(val screen: LauncherScreen) {
+    override fun equals(other: Any?) = other is ByKind && other.screen.kind == screen.kind
+
+    override fun hashCode() = screen.kind.hashCode()
+}

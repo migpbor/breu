@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -22,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LastKnownByKey
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
@@ -41,11 +41,8 @@ import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.coverOutline
 
 /** The last books opened in KOReader, without the current one. A tap opens one there, where the reader left it. */
-class RecentBooksModule(
-    private val folders: FoldersSource,
-    private val books: KoreaderBooksSource,
-    private val koreader: KoreaderApp
-) : BreuModule {
+class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, private val koreader: KoreaderApp) :
+    BreuModule {
     override val id = "recent_books"
     override val name = R.string.recent_books
     override val description = R.string.recent_books_description
@@ -56,12 +53,17 @@ class RecentBooksModule(
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = FoldersSetup(folders)
 
+    /** By how many books to read. */
+    private val states = LastKnownByKey { count: Int -> readingStates(koreader, folders, books.recent(count)) }
+    private val summaries =
+        LastKnownByKey { count: Int -> readingStates(koreader, folders, books.recentSummary(count)) }
+
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
         // Always a number, because only the ids of the options are valid.
         val shown = settings[count].toInt()
         ReadingContent(
-            states = remember(shown) { readingStates(koreader, folders, books.recent(shown)) },
+            states = states[shown],
             koreader = koreader,
             nothingText = R.string.no_recent_books,
             unreadableText = R.string.recent_books_unreadable,
@@ -75,7 +77,7 @@ class RecentBooksModule(
     override fun summary(settings: ModuleSettings): ModuleSummary {
         val shown = settings[count].toInt()
         return readingSummary(
-            states = remember(shown) { readingStates(koreader, folders, books.recentSummary(shown)) },
+            states = summaries[shown],
             nothingText = R.string.no_recent_books,
             unreadableText = R.string.recent_books_unreadable
         ) { recent ->

@@ -165,8 +165,13 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
         } ?: View(context)
     }
 
+    /** While [view] is [paused], what the system sends for its widget waits, and only the last of it is then drawn. */
+    fun pauseView(view: View, paused: Boolean) {
+        (view as? HostView)?.isPaused = paused
+    }
+
     /**
-     * [view] is no longer on screen. The host keeps every view it made, and with it the screen it was on, until the last
+     * [view] is no longer needed. The host keeps every view it made, and with it the screen it was on, until the last
      * one is released, so until then this one ignores what the system sends for its widget.
      */
     fun releaseView(view: View) {
@@ -250,9 +255,20 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
      */
     private class HostView(context: Context) : AppWidgetHostView(context) {
         var isReleased = false
+        var isPaused = false
+            set(value) {
+                field = value
+                if (!value && hasWaiting) updateAppWidget(waiting)
+            }
+
+        /** What came while this was paused. Null can come too, when the app has nothing to show yet. */
+        private var waiting: RemoteViews? = null
+        private var hasWaiting = false
 
         override fun updateAppWidget(remoteViews: RemoteViews?) {
-            if (!isReleased) super.updateAppWidget(remoteViews)
+            hasWaiting = isPaused && !isReleased
+            waiting = remoteViews.takeIf { hasWaiting }
+            if (!isPaused && !isReleased) super.updateAppWidget(remoteViews)
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

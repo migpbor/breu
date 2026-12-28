@@ -7,13 +7,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LastKnown
+import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
@@ -40,10 +40,15 @@ class GestureTipsModule(private val tips: GestureTipsSource) : BreuModule {
     /** Someone who already knows the gestures would add a module that shows nothing. */
     override val canBeAdded = false
 
+    private val next = LastKnown(tips.next)
+
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
-        val next by tips.next.collectAsStateWithLifecycle(initialValue = null)
-        val gesture = (next as? DataResult.Ok)?.value ?: return
+        val gesture = when (val current = next.value()) {
+            null -> return Loading(modifier)
+            is DataResult.Ok -> current.value
+            else -> return
+        }
         Box(
             modifier =
                 modifier
@@ -65,8 +70,7 @@ class GestureTipsModule(private val tips: GestureTipsSource) : BreuModule {
 
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary {
-        val next by tips.next.collectAsStateWithLifecycle(initialValue = null)
-        val gesture = (next as? DataResult.Ok)?.value ?: return ModuleSummary.Hidden
+        val gesture = (next.value() as? DataResult.Ok)?.value ?: return ModuleSummary.Hidden
         return ModuleSummary.Line(stringResource(gesture.tip))
     }
 }

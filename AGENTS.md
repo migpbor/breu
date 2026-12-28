@@ -40,7 +40,10 @@ Run all gates before saying a task is done.
 - Interface colors are grayscale theme tokens only. Color may appear only in covers, app icons, app bullet dots, news images and widgets, always through the color policy, each with a grayscale option. News images and widgets start in grayscale.
 - Fonts, sizes, spacing and corners come from theme tokens only.
 - Parts come from the slots of the theme: progress, checkbox, divider, page indicator, calendar day, module frame, page background and page arrangement. Modules and screens never draw their own. See Themes in docs/ARCHITECTURE.md.
-- No animations by default. Transitions are static, like an e-ink device; an animation exists only behind a setting.
+- Motion is short and only an answer to a touch: a page and the search follow the finger and settle in at most 200 ms, and the app list of the letters, settings and module screens fade in within 120 ms. Nothing moves by itself, loops or runs while the screen is off. Everything else changes at once.
+- All motion goes through `LocalMotion` (`core.nav`). With the setting "Motion" at none, or with Android's animations off, every screen changes at once.
+- A module never draws an empty page after its first load: it keeps what it showed last with `LastKnown`, and shows `Loading` in its place until the first read. What is not on screen reads nothing.
+- The plans for phases 3 and 4 still say that nothing is animated. These rules win where they differ.
 
 ## Battery rules
 - No polling, no wake locks, no foreground services, no timers that tick while the screen is off.

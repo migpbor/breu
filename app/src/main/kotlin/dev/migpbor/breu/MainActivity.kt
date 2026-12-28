@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -36,12 +37,17 @@ import dev.migpbor.breu.core.module.isDefault
 import dev.migpbor.breu.core.module.restoringDefault
 import dev.migpbor.breu.core.module.showing
 import dev.migpbor.breu.core.module.undoingRestore
+import dev.migpbor.breu.core.nav.LauncherScreen
+import dev.migpbor.breu.core.nav.LauncherScreens
+import dev.migpbor.breu.core.nav.LocalMotion
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.core.nav.PressMenuHost
+import dev.migpbor.breu.core.nav.rememberSearchPull
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
+import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.platform.HomeRole
@@ -68,6 +74,7 @@ open class MainActivity : ComponentActivity() {
     private val webSearch by lazy { (application as BreuApplication).webSearchSource }
     private val apps by lazy { (application as BreuApplication).appsSource }
     private val buttonSource by lazy { (application as BreuApplication).shortcutButtonSource }
+    private val motionSource by lazy { (application as BreuApplication).motionSource }
     private val openModules by lazy { (application as BreuApplication).openModules }
     private val setup by lazy {
         SetupState(modules, saveScope, openScreen = { it.open(this, SETUP_REQUEST) }, change = ::save)
@@ -82,6 +89,13 @@ open class MainActivity : ComponentActivity() {
     private var suggestsApps by mutableStateOf(true)
     private var searchesWeb by mutableStateOf(false)
     private var canSearchWeb by mutableStateOf(true)
+
+    private var motionRemoved by mutableStateOf(false)
+
+    /** Null until it is read, and nothing moves before that. */
+    private var chosenMotion by mutableStateOf<Motion?>(null)
+    private val motion
+        get() = chosenMotion.takeUnless { motionRemoved } ?: Motion.None
 
     /** Null until it is read. */
     private var button by mutableStateOf<ShortcutButton?>(null)
@@ -111,6 +125,8 @@ open class MainActivity : ComponentActivity() {
                 launch { suggestedApps.enabled.collect { suggestsApps = it } }
                 launch { webSearch.enabled.collect { searchesWeb = it } }
                 launch { webSearch.available.collect { canSearchWeb = it } }
+                launch { motionSource.chosen.collect { chosenMotion = it } }
+                launch { motionSource.removedByAndroid.collect { motionRemoved = it } }
                 launch { buttonSource.button.collect { button = it } }
                 layoutStore.layout.collect {
                     if (it.theme != layout?.theme) showTheme(it.theme)
@@ -126,7 +142,9 @@ open class MainActivity : ComponentActivity() {
             // launcher and build it again.
             BackHandler(onBack = home::openFirstPage)
             layout?.let {
-                BreuTheme(darkTheme = it.theme == ThemeStyle.Dark, theme = shownTheme) { Launcher(it) }
+                BreuTheme(darkTheme = it.theme == ThemeStyle.Dark, theme = shownTheme) {
+                    CompositionLocalProvider(LocalMotion provides motion) { Launcher(it) }
+                }
             }
         }
     }
@@ -139,116 +157,132 @@ open class MainActivity : ComponentActivity() {
         if (!home.editing) SideEffect { states.removeState(EDIT_MODE_KEY) }
         if (!home.settingsOpen) SideEffect { states.removeState(SETTINGS_KEY) }
         val inSetup = setup.moduleIn(layout)
-        when {
-            inSetup != null -> SetupScreen(inSetup, setup, saveFailures)
+        val current = when {
+            inSetup != null -> LauncherScreen.Setup(inSetup)
+            home.buttonSettingsOpen -> LauncherScreen.ButtonSettings
+            home.settingsOpen -> LauncherScreen.Settings
+            home.editing -> LauncherScreen.Edit
+            home.searchOpen -> LauncherScreen.Search
+            else -> LauncherScreen.Pages(home.indexOpen)
+        }
+        val pull = rememberSearchPull(isOpen = home.searchOpen)
+        LauncherScreens(current, pull) { screen ->
+            when (screen) {
+                is LauncherScreen.Setup -> SetupScreen(screen.placed, setup, saveFailures)
 
-            home.buttonSettingsOpen -> {
-                BackHandler(onBack = home::closeButtonSettings)
-                // Null until they are read.
-                val installed by apps.apps.collectAsStateWithLifecycle(initialValue = null)
-                ButtonSettingsScreen(
-                    button = button ?: ShortcutButton(),
-                    apps = installed,
-                    onSideChange = { side -> saveChoice { buttonSource.setSide(side) } },
-                    onActionChange = { gesture, action ->
-                        saveChoice { buttonSource.setAction(gesture, action) }
-                    },
-                    saveFailures = saveFailures
-                )
-            }
-
-            // Keeps its place while the settings of the button are over it.
-            home.settingsOpen -> states.SaveableStateProvider(SETTINGS_KEY) {
-                BackHandler(onBack = home::close)
-                SettingsScreen(
-                    navigation = layout.navigation,
-                    onNavigationChange = { style -> change({ it.copy(navigation = style) }) },
-                    theme = layout.theme,
-                    onThemeChange = { style -> change({ it.copy(theme = style) }) },
-                    index = layout.index,
-                    onIndexChange = { edge -> change({ it.copy(index = edge) }) },
-                    saveFailures = saveFailures,
-                    layoutWasReset = layoutWasReset,
-                    onDismissReset = ::dismissReset,
-                    isHomeApp = isHomeApp,
-                    onSetAsHomeApp = ::requestHomeRole,
-                    suggestsApps = suggestsApps,
-                    onSuggestAppsChange = { on -> saveChoice { suggestedApps.setEnabled(on) } },
-                    searchesWeb = searchesWeb,
-                    canSearchWeb = canSearchWeb,
-                    onSearchWebChange = { on -> saveChoice { webSearch.setEnabled(on) } },
-                    onOpenSearch = home::openSearch,
-                    onOpenButtonSettings = ::openButtonSettings,
-                    isDefaultLayout = layout.isDefault(),
-                    onRestoreLayout = { change(Layout::restoringDefault) },
-                    canUndoRestore = layout.previous != null,
-                    onUndoRestore = { change(Layout::undoingRestore) }
-                )
-            }
-
-            home.editing -> states.SaveableStateProvider(EDIT_MODE_KEY) {
-                EditScreen(
-                    layout = layout,
-                    registry = modules,
-                    pageId = home.pageId,
-                    saveFailures = saveFailures,
-                    layoutWasReset = layoutWasReset,
-                    onDismissReset = ::dismissReset,
-                    onChange = ::change,
-                    onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
-                    onSetUp = ::startSetup,
-                    onOpenSettings = ::openSettings,
-                    onClose = home::close,
-                    openModuleId = home.editedModuleId
-                )
-            }
-
-            home.searchOpen -> {
-                SearchBackHandler()
-                PressMenuHost(onOpenSettings = ::openSettings) {
-                    search.Screen(
-                        style = AppStyle.chosenIn(layout),
-                        onClose = ::closeSearch,
-                        onOpenSettings = ::openSettings
+                LauncherScreen.ButtonSettings -> {
+                    BackHandler(onBack = home::closeButtonSettings)
+                    // Null until they are read.
+                    val installed by apps.apps.collectAsStateWithLifecycle(initialValue = null)
+                    ButtonSettingsScreen(
+                        button = button ?: ShortcutButton(),
+                        apps = installed,
+                        onSideChange = { side -> saveChoice { buttonSource.setSide(side) } },
+                        onActionChange = { gesture, action ->
+                            saveChoice { buttonSource.setAction(gesture, action) }
+                        },
+                        saveFailures = saveFailures
                     )
                 }
-            }
 
-            else -> {
-                if (home.indexOpen) BackHandler(onBack = home::close)
-                PressMenuHost(onOpenSettings = ::openSettings) {
-                    index.Around(
-                        edge = layout.index,
+                // Keeps its place while the settings of the button are over it.
+                LauncherScreen.Settings -> states.SaveableStateProvider(SETTINGS_KEY) {
+                    BackHandler(onBack = home::close)
+                    SettingsScreen(
                         navigation = layout.navigation,
-                        style = AppStyle.chosenIn(layout),
-                        open = home.indexOpen,
-                        onOpen = {
-                            home.openIndex()
-                            tips.done(Gesture.Index)
-                        }
-                    ) { strip ->
-                        states.SaveableStateProvider(PAGES_KEY) {
-                            NavigationHost(
-                                layout = layout,
-                                registry = modules,
-                                pageId = home.pageId,
-                                onPageChange = { home.pageId = it },
-                                onEdit = { edit(layout) },
-                                onSetUp = ::startSetup,
-                                onSearch = {
-                                    home.openSearch()
-                                    tips.done(Gesture.Search)
-                                },
-                                strip = strip,
-                                onShow = { id -> change({ it.showing(id) }) },
-                                onConfigure = { id -> edit(layout, moduleId = id) },
-                                onOpenSettings = ::openSettings,
-                                onMenuOpen = { tips.done(Gesture.LongPress) },
-                                button = button ?: ShortcutButton(),
-                                onAction = ::run,
-                                onButtonSettings = ::openButtonSettings,
-                                openModules = openModules
-                            )
+                        onNavigationChange = { style -> change({ it.copy(navigation = style) }) },
+                        theme = layout.theme,
+                        onThemeChange = { style -> change({ it.copy(theme = style) }) },
+                        motion = chosenMotion ?: Motion.Subtle,
+                        motionRemoved = motionRemoved,
+                        onMotionChange = { motion -> saveChoice { motionSource.choose(motion) } },
+                        index = layout.index,
+                        onIndexChange = { edge -> change({ it.copy(index = edge) }) },
+                        saveFailures = saveFailures,
+                        layoutWasReset = layoutWasReset,
+                        onDismissReset = ::dismissReset,
+                        isHomeApp = isHomeApp,
+                        onSetAsHomeApp = ::requestHomeRole,
+                        suggestsApps = suggestsApps,
+                        onSuggestAppsChange = { on -> saveChoice { suggestedApps.setEnabled(on) } },
+                        searchesWeb = searchesWeb,
+                        canSearchWeb = canSearchWeb,
+                        onSearchWebChange = { on -> saveChoice { webSearch.setEnabled(on) } },
+                        onOpenSearch = home::openSearch,
+                        onOpenButtonSettings = ::openButtonSettings,
+                        isDefaultLayout = layout.isDefault(),
+                        onRestoreLayout = { change(Layout::restoringDefault) },
+                        canUndoRestore = layout.previous != null,
+                        onUndoRestore = { change(Layout::undoingRestore) }
+                    )
+                }
+
+                LauncherScreen.Edit -> states.SaveableStateProvider(EDIT_MODE_KEY) {
+                    EditScreen(
+                        layout = layout,
+                        registry = modules,
+                        pageId = home.pageId,
+                        saveFailures = saveFailures,
+                        layoutWasReset = layoutWasReset,
+                        onDismissReset = ::dismissReset,
+                        onChange = ::change,
+                        onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
+                        onSetUp = ::startSetup,
+                        onOpenSettings = ::openSettings,
+                        onClose = home::close,
+                        openModuleId = home.editedModuleId
+                    )
+                }
+
+                LauncherScreen.Search -> {
+                    if (home.searchOpen) SearchBackHandler()
+                    PressMenuHost(onOpenSettings = ::openSettings) {
+                        search.Screen(
+                            style = AppStyle.chosenIn(layout),
+                            onClose = ::closeSearch,
+                            onOpenSettings = ::openSettings,
+                            typing = home.searchOpen
+                        )
+                    }
+                }
+
+                is LauncherScreen.Pages -> {
+                    if (screen.indexOpen) BackHandler(onBack = home::close)
+                    PressMenuHost(onOpenSettings = ::openSettings) {
+                        index.Around(
+                            edge = layout.index,
+                            navigation = layout.navigation,
+                            style = AppStyle.chosenIn(layout),
+                            open = screen.indexOpen,
+                            onOpen = {
+                                home.openIndex()
+                                tips.done(Gesture.Index)
+                            }
+                        ) { strip ->
+                            states.SaveableStateProvider(PAGES_KEY) {
+                                NavigationHost(
+                                    layout = layout,
+                                    registry = modules,
+                                    pageId = home.pageId,
+                                    onPageChange = { home.pageId = it },
+                                    onEdit = { edit(layout) },
+                                    onSetUp = ::startSetup,
+                                    onSearch = {
+                                        home.openSearch()
+                                        tips.done(Gesture.Search)
+                                    },
+                                    strip = strip,
+                                    onShow = { id -> change({ it.showing(id) }) },
+                                    onConfigure = { id -> edit(layout, moduleId = id) },
+                                    onOpenSettings = ::openSettings,
+                                    onMenuOpen = { tips.done(Gesture.LongPress) },
+                                    button = button ?: ShortcutButton(),
+                                    onAction = ::run,
+                                    onButtonSettings = ::openButtonSettings,
+                                    openModules = openModules,
+                                    searchPull = pull
+                                )
+                            }
                         }
                     }
                 }

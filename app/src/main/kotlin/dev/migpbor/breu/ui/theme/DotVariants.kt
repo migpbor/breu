@@ -168,8 +168,8 @@ internal object DotsModuleFrame : ModuleFrameVariant {
         val gap = BreuTheme.spacing.medium
         val divider = Modifier.drawBehind {
             // Both are where the page put them, and only change what is drawn.
-            val top = place?.inRoot?.top ?: return@drawBehind
-            val pageTop = page?.contentTopInRoot ?: return@drawBehind
+            val top = place?.onPage?.top ?: return@drawBehind
+            val pageTop = page?.content?.top ?: return@drawBehind
             if (size.height > 0 && top > pageTop) drawRow(dots, middle = -gap.toPx() / 2)
         }
         Box(divider, propagateMinConstraints = true) { content() }

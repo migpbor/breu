@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -66,8 +67,8 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = FoldersSetup(folders)
 
-    private val states = readingStates(koreader, folders, books.current)
-    private val summaries = readingStates(koreader, folders, books.currentSummary)
+    private val states = LastKnown(readingStates(koreader, folders, books.current))
+    private val summaries = LastKnown(readingStates(koreader, folders, books.currentSummary))
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) = ReadingContent(

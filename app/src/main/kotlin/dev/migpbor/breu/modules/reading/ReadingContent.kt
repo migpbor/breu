@@ -16,8 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.LastKnown
+import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.LocalSetupAsked
 import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.SetupLine
@@ -90,7 +91,7 @@ private fun <T> DataResult<T>.toState(): ReadingState<T> = when (this) {
  */
 @Composable
 internal fun <T> ReadingContent(
-    states: Flow<ReadingState<T>>,
+    states: LastKnown<ReadingState<T>>,
     koreader: KoreaderApp,
     @StringRes nothingText: Int,
     @StringRes unreadableText: Int,
@@ -104,12 +105,12 @@ internal fun <T> ReadingContent(
     },
     ready: @Composable (value: T, onOpen: (KoreaderBook) -> Unit) -> Unit
 ) {
-    // Null until the books are read. Reads again each time the launcher comes back on screen.
-    val state by states.collectAsStateWithLifecycle(initialValue = null)
+    // Null until the books are read. Reads again each time the module comes back on screen.
+    val state = states.value()
     // What went wrong with a tap, until the next read.
     var refused by remember(state) { mutableStateOf<ReadingState<T>?>(null) }
     when (val current = refused ?: state) {
-        null -> Unit
+        null -> Loading(modifier)
 
         ReadingState.NoKoreader -> if (refused != null || !LocalSetupAsked.current) notReady(false)
 
@@ -133,13 +134,13 @@ internal fun <T> ReadingContent(
 /** The closed line for the same [states] as in [ReadingContent], or what [ready] says about the books. */
 @Composable
 internal fun <T> readingSummary(
-    states: Flow<ReadingState<T>>,
+    states: LastKnown<ReadingState<T>>,
     @StringRes nothingText: Int,
     @StringRes unreadableText: Int,
     ready: @Composable (T) -> String
 ): ModuleSummary {
-    // Null until the books are read. Reads again each time the launcher comes back on screen.
-    val state by states.collectAsStateWithLifecycle(initialValue = null)
+    // Null until the books are read. Reads again each time the module comes back on screen.
+    val state = states.value()
     val asked = LocalSetupAsked.current
     return when (val current = state) {
         null -> ModuleSummary.NameOnly

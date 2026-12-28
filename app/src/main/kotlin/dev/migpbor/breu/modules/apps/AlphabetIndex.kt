@@ -42,13 +42,16 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.IndexEdge
+import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.nav.IndexStrip
+import dev.migpbor.breu.core.nav.ScreenLayer
 import dev.migpbor.breu.core.nav.barHeight
+import dev.migpbor.breu.core.nav.fadesIn
 import dev.migpbor.breu.core.nav.indexStrip
+import dev.migpbor.breu.core.nav.rememberFade
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppGroup
@@ -71,8 +74,11 @@ class AlphabetIndex(
     private val icons: AppIconSource,
     private val favorites: FavoritesSource
 ) {
+    private val installedApps = LastKnown(apps.apps)
+    private val pinnedApps = LastKnown(favorites.favorites)
+
     /**
-     * Draws [page], or the list in its place while it is [open], and the letters over both. They stay the same node, so
+     * Draws [page], or the list over it while it is [open], and the letters over both. They stay the same node, so
      * that the finger that opens the list also moves it.
      *
      * @param navigation the letters end above its dots or tabs.
@@ -88,15 +94,18 @@ class AlphabetIndex(
         page: @Composable (IndexStrip) -> Unit
     ) {
         if (edge == IndexEdge.Off) return page(IndexStrip.None)
-        // Null until the list is read. Stops listening to the system while the launcher is not on screen.
-        val installed by apps.apps.collectAsStateWithLifecycle(initialValue = null)
+        // Null until the list is read. Stops listening to the system while Breu is not on screen.
+        val installed = installedApps.value()
         val groups = remember(installed) { (installed as? DataResult.Ok)?.value.orEmpty().byInitial() }
         // The place of each heading in the list.
         val headings = remember(groups) { groups.runningFold(0) { place, group -> place + 1 + group.apps.size } }
         val scroll = rememberLazyListState()
         val strip = indexStrip(edge)
+        val fade = rememberFade(open) { _, opens -> opens }
         Box(modifier = modifier.fillMaxSize()) {
-            if (open) AppsByLetter(installed, groups, scroll, strip, style) else page(strip)
+            // The page stays whole below the list, so that it is there at once when the list closes.
+            ScreenLayer(onScreen = !open, visible = { !open || fade.isRunning }) { page(strip) }
+            if (open) AppsByLetter(installed, groups, scroll, strip, style, Modifier.fadesIn(fade))
             if (groups.isNotEmpty()) {
                 Letters(
                     initials = groups.map { it.initial },
@@ -117,9 +126,10 @@ class AlphabetIndex(
         groups: List<AppGroup>,
         scroll: LazyListState,
         strip: IndexStrip,
-        style: AppStyle
-    ) = BreuScreen(Modifier.fillMaxSize()) {
-        val pinned by favorites.favorites.collectAsStateWithLifecycle(initialValue = null)
+        style: AppStyle,
+        modifier: Modifier
+    ) = BreuScreen(modifier.fillMaxSize()) {
+        val pinned = pinnedApps.value()
         BoxWithConstraints(
             Modifier
                 .safeArea()

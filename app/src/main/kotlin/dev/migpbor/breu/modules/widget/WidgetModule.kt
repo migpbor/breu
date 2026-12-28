@@ -2,7 +2,6 @@ package dev.migpbor.breu.modules.widget
 
 import android.graphics.Paint
 import android.view.View
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -21,9 +20,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.LastKnownByKey
+import dev.migpbor.breu.core.module.Loading
+import dev.migpbor.breu.core.module.LocalOnScreen
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
@@ -52,6 +53,9 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
     /** Android asks for each widget during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = WidgetSetup(widgets)
+
+    private val states = LastKnownByKey(widgets::widget)
+    private val names = LastKnownByKey(widgets::name)
 
     override fun firstSize(settings: ModuleSettings): ModuleSize {
         val old = OldHeight.entries.find { it.id == settings[oldHeight] }
@@ -86,13 +90,14 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
 
     @Composable
     private fun Slot(widget: Int, settings: ModuleSettings, modifier: Modifier) {
-        // Null until the widget is found. Stops listening while the launcher is not on screen.
-        val result by remember { widgets.widget(widget) }.collectAsStateWithLifecycle(initialValue = null)
+        // Null until the widget is found. Stops listening while the module is not on screen.
+        val result = states[widget].value()
+        val onScreen = LocalOnScreen.current
         val policy = if (settings[color]) ColorPolicy(setOf(ColorContent.Widget)) else BreuTheme.colorPolicy
         val filter = policy.imageFilter(ColorContent.Widget)
         var frame by remember { mutableStateOf<WidgetFrame?>(null) }
         when (result) {
-            null -> Box(modifier.fillMaxHeight())
+            null -> Loading(modifier)
 
             is DataResult.Ok -> AndroidView(
                 factory = { context -> WidgetFrame(context, widgets.createView(context, widget)).also { frame = it } },
@@ -103,7 +108,11 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
                         .clipToBounds()
                         .widgetGestures(frame = { frame }, onLongPress = LocalPressMenu.current::open),
                 onRelease = { widgets.releaseView(it.widget) },
-                update = { it.drawWith(filter) }
+                update = {
+                    it.drawWith(filter)
+                    it.isOnScreen = onScreen
+                    widgets.pauseView(it.widget, paused = !onScreen)
+                }
             )
 
             // Its app was uninstalled or disabled.
@@ -117,9 +126,8 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
     override fun summary(settings: ModuleSettings): ModuleSummary {
         val widget = WidgetSetup.widgetIn(settings) ?: return ModuleSummary.Line(stringResource(R.string.no_widget))
         return key(widget) {
-            // Null until the name is read. Reads again each time the launcher comes back on screen.
-            val name by remember { widgets.name(widget) }.collectAsStateWithLifecycle(initialValue = null)
-            when (val current = name) {
+            // Null until the name is read. Reads again each time the module comes back on screen.
+            when (val current = names[widget].value()) {
                 null -> ModuleSummary.NameOnly
                 is DataResult.Ok -> ModuleSummary.Line(current.value)
                 DataResult.Missing -> ModuleSummary.Line(stringResource(R.string.widget_gone))

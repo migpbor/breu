@@ -8,6 +8,10 @@
     <string name="theme">Tema</string>
     <string name="theme_dark">Escuro</string>
     <string name="theme_light">Claro</string>
+    <string name="motion">Movimento</string>
+    <string name="motion_subtle">Sutil</string>
+    <string name="motion_none">Nenhum</string>
+    <string name="motion_removed">As animações estão desativadas no Android, então nada se move.</string>
     <string name="save_failed">Não foi possível salvar a alteração.</string>
     <string name="layout_reset">O layout foi redefinido. Toque para dispensar.</string>
     <string name="empty_page">Nada aqui ainda. Toque e segure para adicionar módulos.</string>
