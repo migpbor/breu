@@ -6,12 +6,18 @@
         <activity
             android:name=".preview.ThemePreviewActivity"
             android:exported="true" />
-        <!-- As MainActivity, in a task of its own so that neither closes the other. -->
+        <!-- These two are as MainActivity, each in a task of its own so that none closes another. -->
         <activity
             android:name=".preview.OneOpenActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:taskAffinity=".one_open"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".preview.ReticulaActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=".reticula"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".preview.BookOpenActivity"

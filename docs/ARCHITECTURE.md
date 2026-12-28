@@ -104,7 +104,7 @@ Issues #80 to #92 build this section, in the order of `plans/themes.md`. No them
 | Slot | Fresta | Reticula | Persiana |
 | --- | --- | --- | --- |
 | Progress | Full size: the vertical line of the page, beside the module. Compact: thin horizontal line, with the read part thick and bright | Full size: grid of 100 dots, one per 1%. Compact: one row of 10 dots, one per 10% | Stack of 10 horizontal lines, one per 10%, that get thick from top to bottom |
-| Checkbox | Small square outline that is filled when on; for one of several values, the square stands on a corner | Dot outline that is filled when on | Thin bar that becomes a solid bar |
+| Checkbox | Small square outline that is filled when on; for one of several values, the square stands on a corner | Dot outline that is filled when on; for one of several values, the outline is made of dots | Thin bar that becomes a solid bar |
 | Divider | Thin line | Dotted line | Thin line |
 | Page indicator | Row of short vertical lines, with the current one bright and taller | Row of dots | Row of bars |
 | Calendar day, month cell (phase 3) | Number with a bright thin line on its left on the selected day; a short mark below the number of a day with items | A ring around the number of the selected day; below the number, a dot sized by how busy the day is | A normal month grid inside the open slat: the number of the selected day in a solid block, and a short bar below a day with items |
@@ -118,6 +118,12 @@ Issues #80 to #92 build this section, in the order of `plans/themes.md`. No them
 **Shared rules.** Corners are square in Fresta and Persiana, buttons included. Reticula has rounded corners and fully rounded buttons. A checkbox for one of several values must look different from an on or off one. Progress has a full size, for the current book, and a compact size, for lists. It always comes with its percentage in text, for screen readers too. A finished book shows "read" in text instead of the percentage, in every theme, and its progress is drawn full. Finished means 100% read or marked as finished in KOReader, also below 100%. The page background is true black in dark and the current paper gray in paper, so the start of the app, which is not part of a theme, shows no flash.
 
 **Progress in dots.** In Reticula a dot is filled when its whole share was read. In both sizes, a started book has at least one dot and only a finished book has all of them, also when KOReader marks it as finished below 100%.
+
+- **Grid.** The full size has 4 rows of 25 dots, so a row is a quarter of the book and the grid is short enough for the smallest current book module. The gaps are as wide as the dots, and both get smaller when there is less room.
+- **One drawing.** All dots of a progress, checkbox or divider are drawn by one node (`DotVariants.kt`), so a list of books composes nothing per dot and a screen reader never finds them.
+- **Between modules.** The module frame draws the dotted divider in the middle of the gap above its module, but not above the first line of a page. `PageContent` cuts each module inside its frame, so a frame can draw in the gap.
+- **Checkbox.** On or off is a round outline that is filled when on. One of several values has an outline made of dots, with a larger dot inside when on.
+- **Preview.** Until the theme picker exists, only debug builds show it: `ThemePreviewActivity` has a button for `ReticulaActivity`, the whole launcher in this theme.
 
 **Open and closed.** A module gives its full content and a one-line text summary; the theme draws the line, so the summary is text only. A closed module does not run its full content: a closed widget does not listen, and closed books decode no cover. A module may say that it never closes; only the app list does. A module may also ask to start open; only the current book does for now. An arrangement that shows every module open ignores the request. A module that hides itself leaves no frame, line or gap, open or closed.
 

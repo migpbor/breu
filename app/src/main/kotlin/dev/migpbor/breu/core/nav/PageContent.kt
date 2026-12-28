@@ -132,7 +132,6 @@ internal fun PageContent(
                     Box(
                         Modifier
                             .then(CellId(cell.id))
-                            .clipToBounds()
                             .opensMenu { menuOf(stacks.shownIn(cell).instance) }
                             .onFocusChanged {
                                 if (it.hasFocus) {
@@ -165,17 +164,20 @@ internal fun PageContent(
                             }
                         }
                         BreuModuleFrame {
-                            if (cell.isStack) {
-                                Stack(
-                                    cell = cell,
-                                    stacks = stacks,
-                                    open = isOpen(cell),
-                                    state = if (tellsState) stateOf(isOpen(cell)) else null,
-                                    onStep = { openPlace?.let(onOpen) },
-                                    content = content
-                                )
-                            } else {
-                                content(cell.shown)
+                            // Inside the frame, which may draw in the gap between the modules.
+                            Box(Modifier.clipToBounds()) {
+                                if (cell.isStack) {
+                                    Stack(
+                                        cell = cell,
+                                        stacks = stacks,
+                                        open = isOpen(cell),
+                                        state = if (tellsState) stateOf(isOpen(cell)) else null,
+                                        onStep = { openPlace?.let(onOpen) },
+                                        content = content
+                                    )
+                                } else {
+                                    content(cell.shown)
+                                }
                             }
                         }
                     }

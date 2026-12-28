@@ -256,7 +256,9 @@ private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifi
             horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BookProgressDrawing(progress, ProgressSize.Full, Modifier.weight(1f))
+            // No taller than a line of text, so that the title keeps its room.
+            val line = with(LocalDensity.current) { BreuTheme.typography.bodySmall.lineHeight.toDp() }
+            BookProgressDrawing(progress, ProgressSize.Full, Modifier.weight(1f).heightIn(max = line))
             text?.let { SmallText(it) }
         }
     } else {

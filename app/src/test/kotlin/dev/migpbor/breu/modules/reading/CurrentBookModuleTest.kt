@@ -63,6 +63,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BuiltInSlots
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.Reticula
 import dev.migpbor.breu.ui.theme.brightParts
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -99,6 +100,7 @@ class CurrentBookModuleTest {
     private var settings by mutableStateOf(ModuleSettings())
     private val otherProgress = RecordedProgress()
     private var drawsOtherProgress by mutableStateOf(false)
+    private var inReticula by mutableStateOf(false)
     private var closed by mutableStateOf(false)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
@@ -144,6 +146,7 @@ class CurrentBookModuleTest {
                 theme = when {
                     closed -> AllClosed.theme
                     drawsOtherProgress -> otherProgress.theme
+                    inReticula -> Reticula
                     else -> DefaultTheme
                 },
                 registry = when {
@@ -492,6 +495,21 @@ class CurrentBookModuleTest {
         drawsOtherProgress = true
         compose.onNodeWithText("Finished").assertSaysOnlyRead("Finished", "Ann Example")
         assertEquals(full, otherProgress.drawings)
+    }
+
+    /** The text says it, and the dots nothing. */
+    @Test
+    fun reticulaReadsTheProgressOnce() {
+        installKoreader()
+        chooseFolders()
+        inReticula = true
+        open("Last page.epub")
+        show()
+        compose.onNodeWithText("Last page").assertSaysOnlyRead("Last page", "Ann Example")
+        leaveAndComeBack {
+            progressFile("Last page").edit("[\"percent_finished\"] = 1", "[\"percent_finished\"] = 0.47")
+        }
+        compose.onNodeWithText("Last page").assertSaysOnlyRead("Last page", "Ann Example", "47% read")
     }
 
     /** What the text beside the cover says at each progress, and how much of the line beside the module is bright. */

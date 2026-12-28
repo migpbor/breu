@@ -86,4 +86,20 @@ class OneOpenActivityTest {
             assertEquals(OneOpenActivity::class.java.name, started.component?.className)
         }
     }
+
+    @Test
+    fun theThemePreviewOpensReticula() {
+        ActivityScenario.launch(ThemePreviewActivity::class.java).use {
+            compose.onNodeWithText("Launcher in Reticula").performClick()
+            val started = shadowOf(app as Application).nextStartedActivity
+            assertEquals(ReticulaActivity::class.java.name, started.component?.className)
+        }
+        ActivityScenario.launch(ReticulaActivity::class.java).use {
+            // Every module is open.
+            compose.waitUntil("The page is shown", timeoutMillis = 5_000) {
+                compose.waitForIdle()
+                compose.onAllNodes(hasText("KOReader is not installed.")).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+    }
 }

@@ -62,7 +62,10 @@ interface PageIndicatorVariant : SlotVariant {
 }
 
 interface ModuleFrameVariant : SlotVariant {
-    /** Draws nothing around a [content] without height, which is a module that hides itself. */
+    /**
+     * Draws nothing around a [content] without height, which is a module that hides itself. The content is cut at its own
+     * edges, but the frame may also draw in the gap around it.
+     */
     @Composable
     fun Frame(content: @Composable () -> Unit)
 }
@@ -142,11 +145,11 @@ data class SlotRegistry(
 /** Every variant of the app. A new one only has to be added here. */
 val BuiltInSlots =
     SlotRegistry(
-        progress = listOf(LineProgress),
-        checkbox = listOf(SquareCheckbox),
-        divider = listOf(LineDivider),
+        progress = listOf(LineProgress, DotsProgress),
+        checkbox = listOf(SquareCheckbox, DotCheckbox),
+        divider = listOf(LineDivider, DotsDivider),
         pageIndicator = listOf(LinesPageIndicator, DotsPageIndicator),
-        moduleFrame = listOf(NoModuleFrame),
+        moduleFrame = listOf(NoModuleFrame, DotsModuleFrame),
         pageBackground = listOf(PlainPageBackground, LinePageBackground),
         pageArrangement = listOf(AllOpen, OneOpen)
     )

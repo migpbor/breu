@@ -71,9 +71,12 @@ import dev.migpbor.breu.modules.reading.RecordedProgress
 import dev.migpbor.breu.modules.tips.GestureTipsModule
 import dev.migpbor.breu.modules.widget.FakeWidgetHost
 import dev.migpbor.breu.modules.widget.WidgetModule
+import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Reticula
+import dev.migpbor.breu.ui.theme.dottedDividers
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDateTime
@@ -114,6 +117,7 @@ class ModuleSizesTest {
     private var closed by mutableStateOf(false)
     private val inside = RecordedProgress()
     private var drawsProgressInside by mutableStateOf(false)
+    private var inReticula by mutableStateOf(false)
 
     @Before
     fun setUp() {
@@ -228,6 +232,7 @@ class ModuleSizesTest {
                 theme = when {
                     closed -> AllClosed.theme
                     drawsProgressInside -> inside.theme
+                    inReticula -> Reticula
                     else -> DefaultTheme
                 },
                 registry = if (drawsProgressInside) inside.registry else AllClosed.registry
@@ -563,6 +568,38 @@ class ModuleSizesTest {
             if (rows == 2) assertTrue(progress.left > title.left) else assertEquals(title.left, progress.left)
             assertNoTextIsCut()
         }
+    }
+
+    /** Its dots take more room than any other progress. */
+    private fun assertTheBookFitsInReticula() {
+        inReticula = true
+        show()
+        for (rows in listOf(2, 3, 6)) {
+            place("current_book" to ModuleSize(rows))
+            assertEquals("At $rows rows", TITLES[0], texts().first().text)
+            assertNoTextIsCut()
+        }
+    }
+
+    @Test
+    fun theCurrentBookFitsInReticula() = assertTheBookFitsInReticula()
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h716dp")
+    fun theCurrentBookFitsInReticulaBelowTheBarsOfAndroid() = assertTheBookFitsInReticula()
+
+    /** The page is cut around its modules, but not in the gap that has the divider. */
+    @Test
+    fun aPageInReticulaHasADottedDividerBetweenItsModules() {
+        show()
+        place("clock" to null, "current_book" to null, "recent_books" to null)
+        assertEquals(0, compose.screenImage().dottedDividers())
+        inReticula = true
+        compose.waitForIdle()
+        assertEquals(2, compose.screenImage().dottedDividers())
+        assertNoTextIsCut()
+        place("clock" to null)
+        assertEquals(0, compose.screenImage().dottedDividers())
     }
 
     @Test
