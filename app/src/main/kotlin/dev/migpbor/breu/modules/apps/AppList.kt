@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -54,6 +55,10 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.WholeItems
+import dev.migpbor.breu.core.nav.ScrollFocus
+import dev.migpbor.breu.core.nav.followsScroll
+import dev.migpbor.breu.core.nav.largerInFocus
+import dev.migpbor.breu.core.nav.rememberScrollFocus
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppGroup
@@ -65,8 +70,6 @@ import dev.migpbor.breu.ui.theme.BreuAppMarker
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
-import dev.migpbor.breu.ui.theme.MattersNow
-import dev.migpbor.breu.ui.theme.mattersNow
 import dev.migpbor.breu.ui.theme.textScale
 import kotlinx.coroutines.Job
 
@@ -85,6 +88,7 @@ internal fun AppList(
     style: AppStyle,
     modifier: Modifier = Modifier
 ) {
+    val scroll = rememberLazyListState()
     when (installed) {
         null -> Loading(modifier)
 
@@ -99,7 +103,9 @@ internal fun AppList(
             pinned = pinned,
             onOpen = onOpen,
             favorites = favorites,
-            modifier = modifier
+            modifier = modifier,
+            scroll = scroll,
+            focus = rememberScrollFocus(scroll)
         )
     }
 }
@@ -110,10 +116,7 @@ internal enum class RowPlace {
 
     /** As tall as its caller says, with the name in one line. */
     Favorites,
-    AllApps,
-
-    /** The first app of the letter that the finger chose. */
-    FirstOfLetter;
+    AllApps;
 
     val nameStyle: TextStyle
         @Composable
@@ -121,7 +124,6 @@ internal enum class RowPlace {
             List -> BreuTheme.typography.body
             Favorites -> BreuTheme.typography.favoriteName
             AllApps -> BreuTheme.typography.appName
-            FirstOfLetter -> BreuTheme.typography.firstAppName
         }
 }
 
@@ -130,8 +132,8 @@ internal enum class RowPlace {
  * saved.
  *
  * @param groups the same apps by letter, to show a heading above each group, or null for a plain list. A heading is an
- * item of the list, as an app is.
- * @param chosen which of the [groups] the finger chose. Its heading and its first app are larger.
+ * item of the list, as an app is. The first group has none, because the letter in focus is above the list.
+ * @param focus of [scroll]. The app in focus has a larger name. Null for a list without a focus.
  * @param endSpace the empty space after the last app of a list that scrolls.
  */
 @Composable
@@ -145,7 +147,7 @@ internal fun AppColumn(
     modifier: Modifier = Modifier,
     scroll: LazyListState = rememberLazyListState(),
     groups: List<AppGroup>? = null,
-    chosen: Int = 0,
+    focus: ScrollFocus? = null,
     endSpace: Dp = 0.dp
 ) {
     val change = rememberFavoritesChange(favorites)
@@ -153,7 +155,7 @@ internal fun AppColumn(
     Column(modifier) {
         if (change.failed) QuietLine(stringResource(R.string.save_failed))
         val key = { app: App -> "${app.packageName}/${app.activityName}" }
-        val row = @Composable { app: App, place: RowPlace ->
+        val row = @Composable { index: Int, app: App, place: RowPlace ->
             val isPinned = app in pinned
             AppRow(
                 app = app,
@@ -168,19 +170,30 @@ internal fun AppColumn(
                     change.last = favorites.toggle(app)
                     menu.open()
                 },
-                modifier = Modifier
-                    .mattersNow(if (place == RowPlace.FirstOfLetter) MattersNow.Chosen else null)
-                    .fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                inFocus = focus?.closenessTo(index)
             )
         }
-        LazyColumn(state = scroll, contentPadding = PaddingValues(bottom = endSpace)) {
-            if (groups == null) items(apps, key) { row(it, RowPlace.List) }
-            groups?.forEachIndexed { index, group ->
-                val isChosen = index == chosen
-                item(key = group.initial, contentType = AppGroup::class) { InitialHeading(group.initial, isChosen) }
-                items(group.apps, key) {
-                    row(it, if (isChosen && it == group.apps.first()) RowPlace.FirstOfLetter else RowPlace.AllApps)
+        LazyColumn(
+            state = scroll,
+            contentPadding = PaddingValues(bottom = endSpace),
+            modifier = if (focus == null) Modifier else Modifier.followsScroll(focus)
+        ) {
+            if (groups == null) {
+                itemsIndexed(apps, { _, app -> key(app) }) { index, app -> row(index, app, RowPlace.List) }
+            }
+            var before = 0
+            groups?.forEach { group ->
+                val first = before
+                if (first > 0) {
+                    item(key = group.initial, contentType = AppGroup::class) {
+                        InitialHeading(group.initial, large = false)
+                    }
                 }
+                itemsIndexed(group.apps, { _, app -> key(app) }) { index, app ->
+                    row(first + index, app, RowPlace.AllApps)
+                }
+                before += group.apps.size
             }
         }
     }
@@ -248,13 +261,14 @@ internal fun FavoriteColumns(
     }
 }
 
+/** @param large for the letter of the app in focus, above the list. */
 @Composable
-private fun InitialHeading(initial: String, chosen: Boolean) {
+internal fun InitialHeading(initial: String, large: Boolean) {
     val spoken = if (initial == OTHER_INITIALS) stringResource(R.string.other_initials) else initial
     Text(
         text = initial,
-        style = if (chosen) BreuTheme.typography.initial else BreuTheme.typography.groupInitial,
-        color = if (chosen) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+        style = if (large) BreuTheme.typography.initial else BreuTheme.typography.groupInitial,
+        color = if (large) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -262,8 +276,8 @@ private fun InitialHeading(initial: String, chosen: Boolean) {
                     heading()
                     contentDescription = spoken
                 }.padding(
-                    top = if (chosen) BreuTheme.spacing.small else BreuTheme.spacing.medium,
-                    bottom = if (chosen) BreuTheme.spacing.medium else BreuTheme.spacing.extraSmall
+                    top = if (large) BreuTheme.spacing.small else BreuTheme.spacing.medium,
+                    bottom = if (large) BreuTheme.spacing.medium else BreuTheme.spacing.extraSmall
                 )
     )
 }
@@ -287,7 +301,8 @@ internal fun AppRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    place: RowPlace = RowPlace.List
+    place: RowPlace = RowPlace.List,
+    inFocus: (() -> Float)? = null
 ) = ListRow(
     name = app.label,
     detail = app.detail,
@@ -307,13 +322,15 @@ internal fun AppRow(
         }
     },
     mark = if (marked) ({ Mark(R.drawable.ic_pinned, stringResource(R.string.pinned)) }) else null,
-    modifier = modifier
+    modifier = modifier,
+    inFocus = inFocus
 )
 
 /**
  * One item of a list of apps. Without its name on screen, screen readers still read it.
  *
  * @param detail a quiet line below the name, which tells it apart from another one with the same name.
+ * @param inFocus how close the row is to the focus of its list, from 0 to 1, or null in a list without one.
  */
 @Composable
 internal fun ListRow(
@@ -327,7 +344,8 @@ internal fun ListRow(
     mark: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
     place: RowPlace = RowPlace.List,
-    detail: String? = null
+    detail: String? = null,
+    inFocus: (() -> Float)? = null
 ) = Row(
     modifier =
         modifier
@@ -362,13 +380,28 @@ internal fun ListRow(
 ) {
     start()
     if (named) {
+        // Known before the name is drawn, and read by nothing else.
+        val nameWidth = remember { floatArrayOf(0f) }
         Column(Modifier.weight(1f)) {
             Text(
                 text = name,
                 style = place.nameStyle,
                 // Large text needs the second line for names that fit in one otherwise.
                 maxLines = if (place == RowPlace.Favorites) 1 else 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { nameWidth[0] = it.longestLine() },
+                modifier = if (inFocus == null) {
+                    Modifier
+                } else {
+                    val type = BreuTheme.typography
+                    Modifier.largerInFocus(
+                        ratio = type.firstAppName.fontSize.value / type.appName.fontSize.value,
+                        lines = { nameWidth[0] },
+                        room = BreuTheme.spacing.small,
+                        upwards = detail != null,
+                        closeness = inFocus
+                    )
+                }
             )
             if (detail != null) {
                 Text(
@@ -384,6 +417,8 @@ internal fun ListRow(
         mark?.invoke()
     }
 }
+
+private fun TextLayoutResult.longestLine() = (0 until lineCount).maxOf { getLineRight(it) - getLineLeft(it) }
 
 /** A quiet mark after a name. */
 @Composable
@@ -445,6 +480,14 @@ internal fun iconSize(place: RowPlace, named: Boolean): Dp =
 private val rowHeight: Dp
     @Composable
     get() = iconSize + BreuTheme.spacing.small * 2
+
+/** A row of the list of all apps with its name in one line and nothing below it. */
+@Composable
+internal fun lowestRow(style: AppStyle): Dp {
+    val name = with(LocalDensity.current) { BreuTheme.typography.appName.lineHeight.toDp() }
+    val content = if (style.hasIcon) maxOf(name, iconSize) else name
+    return maxOf(content + BreuTheme.spacing.small * 2, LocalMinimumInteractiveComponentSize.current)
+}
 
 /** Of the favorites with a name, in text of the usual size. */
 private val LowestRow = 40.dp

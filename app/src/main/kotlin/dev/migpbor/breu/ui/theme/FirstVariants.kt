@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row as LayoutRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import kotlin.math.roundToInt
 
@@ -168,7 +170,7 @@ internal object PlainPageBackground : PageBackgroundVariant {
 /**
  * A thin vertical line in the left margin, as tall as the page. On a page with a book the whole line is its progress:
  * bright and thicker from the top down to the part that was read. It is also bright beside the one place that matters
- * now.
+ * now, such as the item in focus of a list.
  */
 internal object LinePageBackground : PageBackgroundVariant {
     override val id = "line"
@@ -178,7 +180,8 @@ internal object LinePageBackground : PageBackgroundVariant {
         val plain = MaterialTheme.colorScheme.outlineVariant
         val bright = MaterialTheme.colorScheme.onBackground
         val spacing = BreuTheme.spacing
-        val lines = Modifier.drawBehind {
+        // In a layer of its own, so that the page is not drawn again with it while the focus of a list moves.
+        val lines = Modifier.graphicsLayer().drawBehind {
             val page = marks.content ?: return@drawBehind
             val x = page.left - marks.leftMargin * LINE_TO_MODULES
 
@@ -196,11 +199,14 @@ internal object LinePageBackground : PageBackgroundVariant {
                     val read = maxOf(page.height * fraction, spacing.small.toPx())
                     line(bright, spacing.line * BRIGHT_LINE, page.top, page.top + read)
                 }
-                marks.mattersNow?.let { line(bright, spacing.line * BRIGHT_LINE, it.top, it.bottom) }
+                marks.mattersNow?.place?.let { line(bright, spacing.line * BRIGHT_LINE, it.top, it.bottom) }
             }
         }
         // A page fills the background, so what is inside must be as large as it is.
-        Box(lines, propagateMinConstraints = true) { content() }
+        Box(propagateMinConstraints = true) {
+            Spacer(Modifier.matchParentSize().then(lines))
+            content()
+        }
     }
 }
 

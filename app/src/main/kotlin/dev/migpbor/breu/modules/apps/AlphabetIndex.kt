@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.absolutePadding
@@ -17,16 +18,14 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
@@ -47,10 +46,12 @@ import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.nav.IndexStrip
 import dev.migpbor.breu.core.nav.ScreenLayer
+import dev.migpbor.breu.core.nav.ScrollFocus
 import dev.migpbor.breu.core.nav.barHeight
 import dev.migpbor.breu.core.nav.fadesIn
 import dev.migpbor.breu.core.nav.indexStrip
 import dev.migpbor.breu.core.nav.rememberFade
+import dev.migpbor.breu.core.nav.rememberScrollFocus
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppGroup
@@ -98,24 +99,25 @@ class AlphabetIndex(
         // Null until the list is read. Stops listening to the system while Breu is not on screen.
         val installed = installedApps.value()
         val groups = remember(installed) { (installed as? DataResult.Ok)?.value.orEmpty().byInitial() }
-        // The place of each heading in the list.
-        val headings = remember(groups) { groups.runningFold(0) { place, group -> place + 1 + group.apps.size } }
+        // How many apps come before each letter.
+        val firstApps = remember(groups) { groups.runningFold(0) { before, group -> before + group.apps.size } }
         val scroll = rememberLazyListState()
-        // Of the last letter that the finger was on, also after it is lifted.
-        var chosen by rememberSaveable { mutableIntStateOf(0) }
+        // Each letter but the first has a heading in the list, just before its first app.
+        val headings = remember(groups) { groups.indices.drop(1).map { firstApps[it] + it - 1 } }
+        val focus = rememberScrollFocus(scroll, headings)
         val strip = indexStrip(edge)
         val fade = rememberFade(open) { _, opens -> opens }
         Box(modifier = modifier.fillMaxSize()) {
             // The page stays whole below the list, so that it is there at once when the list closes.
             ScreenLayer(onScreen = !open, visible = { !open || fade.isRunning }) { page(strip) }
-            if (open) AppsByLetter(installed, groups, chosen, scroll, strip, style, Modifier.fadesIn(fade))
+            if (open) AppsByLetter(installed, groups, firstApps, scroll, focus, strip, style, Modifier.fadesIn(fade))
             if (groups.isNotEmpty()) {
                 Letters(
                     initials = groups.map { it.initial },
                     strip = strip,
                     onLetter = {
-                        chosen = it
-                        scroll.requestScrollToItem(headings[it])
+                        focus.choose(firstApps[it])
+                        scroll.requestScrollToItem(firstApps[it] + it)
                         onOpen()
                     },
                     modifier = Modifier.safeArea().padding(bottom = barHeight(navigation))
@@ -128,8 +130,9 @@ class AlphabetIndex(
     private fun AppsByLetter(
         installed: DataResult<List<App>>?,
         groups: List<AppGroup>,
-        chosen: Int,
+        firstApps: List<Int>,
         scroll: LazyListState,
+        focus: ScrollFocus,
         strip: IndexStrip,
         style: AppStyle,
         modifier: Modifier
@@ -139,7 +142,7 @@ class AlphabetIndex(
         // Where the letters show, a name would be under them.
         val letters = BreuTheme.spacing.extraLarge * 2
         val right = strip.edge == IndexEdge.Right
-        BoxWithConstraints(
+        Column(
             Modifier
                 .safeArea()
                 .absolutePadding(
@@ -156,25 +159,37 @@ class AlphabetIndex(
 
                 DataResult.Invalid -> QuietLine(stringResource(R.string.apps_unreadable))
 
-                is DataResult.Ok -> AppColumn(
-                    apps = installed.value,
-                    icons = icons,
-                    style = style,
-                    pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
-                    onOpen = apps::open,
-                    favorites = favorites,
-                    modifier = Modifier.fillMaxSize(),
-                    scroll = scroll,
-                    groups = groups,
-                    chosen = chosen,
-                    // Lets the last letter reach the top too: a heading and an app take at least this much.
-                    endSpace = (maxHeight - LocalMinimumInteractiveComponentSize.current * 2).coerceAtLeast(
-                        BreuTheme.spacing.large
-                    )
-                )
+                is DataResult.Ok -> {
+                    LetterInFocus(groups, firstApps, focus)
+                    BoxWithConstraints {
+                        AppColumn(
+                            apps = installed.value,
+                            icons = icons,
+                            style = style,
+                            pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
+                            onOpen = apps::open,
+                            favorites = favorites,
+                            modifier = Modifier.fillMaxSize(),
+                            scroll = scroll,
+                            groups = groups,
+                            focus = focus,
+                            // Lets the last app reach the top too.
+                            endSpace = (maxHeight - lowestRow(style)).coerceAtLeast(BreuTheme.spacing.large)
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+/** Stays above the list. Only this is composed again when the focus goes to another letter. */
+@Composable
+private fun LetterInFocus(groups: List<AppGroup>, firstApps: List<Int>, focus: ScrollFocus) {
+    val letter by remember(groups, firstApps, focus) {
+        derivedStateOf { groups.indices.lastOrNull { firstApps[it] <= focus.index }?.let { groups[it].initial } }
+    }
+    letter?.let { InitialHeading(it, large = true) }
 }
 
 /**

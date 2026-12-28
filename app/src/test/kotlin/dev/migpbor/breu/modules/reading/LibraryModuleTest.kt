@@ -59,10 +59,12 @@ import dev.migpbor.breu.data.library.opened
 import dev.migpbor.breu.data.library.progress
 import dev.migpbor.breu.data.library.write
 import dev.migpbor.breu.menuItems
+import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BuiltInSlots
 import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.brightParts
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -386,6 +388,37 @@ class LibraryModuleTest {
             assertLine("All")
         }
     }
+
+    /** Every second book is being read, so that the list has two headings. */
+    private fun captureFocus(theme: String) {
+        app.installKoreader()
+        val colors = books.mapNotNull { it.color }
+        addBooks(
+            List(40) {
+                val progress = if (it % 2 == 0) progress(0.1 + it / 50.0) else null
+                MadeUpBook("Livro ${it + 100}", "Autor", progress, colors[it % colors.size])
+            }
+        )
+        chooseFolders()
+        show(theme)
+        for (view in listOf("covers", "list")) {
+            settings = settings.with(LibraryModule.view, view)
+            compose.waitForIdle()
+            val list = compose.onNode(hasScrollToIndexAction())
+            val places = listOf("top" to 0, "middle" to 16, "end" to 40).map { (name, item) ->
+                list.performScrollToIndex(item)
+                compose.captureScreen("library_${view}_focus_${name}_$theme")
+                if (theme == "dark") compose.screenImage().brightParts(density = 2).single().first else 0
+            }
+            if (theme == "dark") assertEquals("$view: $places", places.distinct().sorted(), places)
+        }
+    }
+
+    @Test
+    fun focusDark() = captureFocus("dark")
+
+    @Test
+    fun focusLight() = captureFocus("light")
 
     @Test
     fun theDefaultLayoutHasItOnThePageBeforeTheStartPage() {
