@@ -6,8 +6,8 @@ import android.net.Uri
 import android.util.AtomicFile
 import android.util.Log
 import android.util.LruCache
-import dev.migpbor.breu.data.books.EpubBook
 import dev.migpbor.breu.data.books.FileVersion
+import dev.migpbor.breu.data.books.TaggedEpub
 import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.BookStatus
 import java.io.File
@@ -17,7 +17,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * What was read of each book and of each progress file, in [folder], until the file changes. One file has the texts of
+ * What was read of each book and of the files of KOReader beside it, in [folder], until the file changes. One file has the texts of
  * all books, so that the list is there at once, and each cover has its own. Everything that follows a file changes under
  * the lock of this object. Create only one per folder.
  */
@@ -41,15 +41,16 @@ internal class LibraryCache(private val folder: File) {
      * nothing would tell that the file changed, so it is then only given back, as when the phone has no space left.
      */
     @Synchronized
-    fun put(uri: Uri, version: FileVersion, book: EpubBook?): SavedBook {
+    fun put(uri: Uri, version: FileVersion, read: TaggedEpub?): SavedBook {
+        val book = read?.book
         val id = book?.cover?.let { idOf(uri, version) }
         val isKept = id == null || save(id, book.cover)
-        val read = SavedBook(version, book?.title, book?.author, id.takeIf { isKept })
+        val saved = SavedBook(version, book?.title, book?.author, id.takeIf { isKept }, read?.tags.orEmpty())
         if (version.isKnown && isKept) {
-            saved().books[uri.toString()] = read
+            saved().books[uri.toString()] = saved
             changed = true
         }
-        return read
+        return saved
     }
 
     @Synchronized
@@ -69,6 +70,22 @@ internal class LibraryCache(private val folder: File) {
         changed = true
     }
 
+    /** What the user wrote in KOReader, or null when it was not read from this [version] of the file. */
+    @Synchronized
+    fun edited(uri: Uri, version: FileVersion): SavedTags? =
+        saved().edited[uri.toString()]?.takeIf { it.version == version && version.isKnown }
+
+    /** What was last read, which may be older than the file. */
+    @Synchronized
+    fun lastEdited(uri: Uri): SavedTags? = saved().edited[uri.toString()]
+
+    @Synchronized
+    fun put(uri: Uri, tags: SavedTags) {
+        if (!tags.version.isKnown) return
+        saved().edited[uri.toString()] = tags
+        changed = true
+    }
+
     /** The cover if it is in memory, so that a list can draw it at once. */
     fun coverInMemory(id: String): Bitmap? = covers.get(id)
 
@@ -84,13 +101,19 @@ internal class LibraryCache(private val folder: File) {
         return null
     }
 
-    /** Forgets the books and the progress files that are not in these, which are all that there are. */
+    /** Forgets the books and the files of KOReader that are not in these, which are all that there are. */
     @Synchronized
-    fun keepOnly(books: Set<Uri>, progress: Set<Uri>) {
+    fun keepOnly(books: Set<Uri>, progress: Set<Uri>, edited: Set<Uri>) {
         val saved = saved()
         val bookIds = books.map(Uri::toString).toSet()
         val progressIds = progress.map(Uri::toString).toSet()
-        if (saved.books.keys.retainAll(bookIds) or saved.progress.keys.retainAll(progressIds)) changed = true
+        val editedIds = edited.map(Uri::toString).toSet()
+        if (saved.books.keys.retainAll(bookIds) or
+            saved.progress.keys.retainAll(progressIds) or
+            saved.edited.keys.retainAll(editedIds)
+        ) {
+            changed = true
+        }
         val used = saved.books.values.mapNotNull { it.cover }.toSet()
         folder.listFiles().orEmpty().filter { it.name.endsWith(COVER) && it.name !in used }.forEach { it.delete() }
     }
@@ -152,12 +175,24 @@ internal class LibraryCache(private val folder: File) {
 @Serializable
 private class SavedLibrary(
     val books: MutableMap<String, SavedBook> = mutableMapOf(),
-    val progress: MutableMap<String, SavedProgress> = mutableMapOf()
+    val progress: MutableMap<String, SavedProgress> = mutableMapOf(),
+    val edited: MutableMap<String, SavedTags> = mutableMapOf()
 )
 
 /** Without a title, an author and a cover when the book is damaged. */
 @Serializable
-internal class SavedBook(val version: FileVersion, val title: String?, val author: String?, val cover: String?)
+internal class SavedBook(
+    val version: FileVersion,
+    val title: String?,
+    val author: String?,
+    val cover: String?,
+    /** Null when an earlier version of Breu read the book, which then is read once more. */
+    val tags: List<String>? = null
+)
+
+/** The [tags] that the user gave a book in KOReader. Null when the file is only about something else, or damaged. */
+@Serializable
+internal class SavedTags(val version: FileVersion, val tags: List<String>?)
 
 @Serializable
 private class SavedProgress(

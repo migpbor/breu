@@ -40,32 +40,49 @@ import dev.migpbor.breu.ui.theme.ClosedSlatText
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.WideLine
 import dev.migpbor.breu.ui.theme.coverOutline
+import dev.migpbor.breu.ui.theme.insidePageEdges
+import dev.migpbor.breu.ui.theme.lineBelow
 import dev.migpbor.breu.ui.theme.textScale
 import dev.migpbor.breu.ui.theme.toPageEdges
 
 // The lists of books in a theme of slats, as in docs/design/persiana.
 
 /**
- * The library with one line for each book, and the one in focus open. The books are in the order of the list with
- * headings, but a heading would be a slat without a book.
+ * The library with one line for each book, and the one in focus open. The name of a tag is between two slats, in the
+ * colors of the page.
  *
- * @param stage the filter, each of which starts at the top.
+ * @param view each one starts at the top.
  */
 @Composable
-internal fun BookSlats(books: List<LibraryBook>, stage: ReadingStage?, covers: Covers, onOpen: (LibraryBook) -> Unit) {
-    val sorted = remember(books) { books.sortedBy { it.progress.stage } }
-    key(stage) {
+internal fun BookSlats(groups: List<BookGroup>, view: String, covers: Covers, onOpen: (LibraryBook) -> Unit) {
+    val lines = remember(groups) { groups.lines() }
+    val headings = remember(groups, lines) { lines.headingsOf(groups) }
+    key(view) {
         val scroll = rememberLazyListState()
-        val focus = rememberScrollFocus(scroll)
+        val focus = rememberScrollFocus(scroll, headings)
         LazyColumn(
             modifier = Modifier.followsScroll(focus).toPageEdges(),
             state = scroll,
             contentPadding = PaddingValues(bottom = BreuTheme.spacing.medium)
         ) {
-            itemsIndexed(sorted, key = { _, book -> book.uri.toString() }) { index, book ->
-                val open = focus.isOn(index)
-                BreuSlat(open, Modifier.opensBook { onOpen(book) }) {
-                    if (open) OpenBook(book, covers) else ClosedBook(book)
+            groups.forEachIndexed { place, group ->
+                val heading = group.heading as? BookHeading.Tag
+                if (heading != null) {
+                    item(key = group.id, contentType = BookHeading::class) {
+                        val space = BreuTheme.spacing
+                        TagHeading(
+                            heading,
+                            Modifier.lineBelow().insidePageEdges().padding(top = space.medium, bottom = space.small)
+                        )
+                    }
+                }
+                // Without the headings before it, which are never in focus.
+                val first = lines[place] - if (heading == null) 0 else place
+                itemsIndexed(group.books, key = { _, book -> group.keyOf(book) }) { index, book ->
+                    val open = focus.isOn(first + index)
+                    BreuSlat(open, Modifier.opensBook { onOpen(book) }) {
+                        if (open) OpenBook(book, covers) else ClosedBook(book)
+                    }
                 }
             }
         }

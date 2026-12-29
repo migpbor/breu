@@ -414,7 +414,11 @@ class LayoutFormatTest {
                 "count" to listOf("1", "2", "3", "5", "10"),
                 "cover_color" to emptyList()
             ),
-            "library" to mapOf("view" to listOf("covers", "list"), "cover_color" to emptyList()),
+            "library" to mapOf(
+                "view" to listOf("covers", "list"),
+                "by_tags" to emptyList(),
+                "cover_color" to emptyList()
+            ),
             "gesture_tips" to emptyMap(),
             "widget" to mapOf(
                 "color" to emptyList(),

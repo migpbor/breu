@@ -189,6 +189,11 @@
     <string name="library_reading">Lendo</string>
     <string name="library_not_read">Não lidos</string>
     <string name="library_read">Lidos</string>
+    <string name="library_by_tags">Separar por tags</string>
+    <!-- Above the books without a tag. -->
+    <string name="library_no_tag">Sem tag</string>
+    <!-- “Embed metadata” is a command of calibre, with the name that it has in this language. -->
+    <string name="library_no_tags">Nenhum livro tem tag. No calibre, grave-as nos livros com “Incorporar metadados”.</string>
     <string name="library_empty">Nenhum livro nas suas pastas. Toque para mudá-las.</string>
     <string name="library_none_here">Nenhum livro aqui.</string>
     <string name="library_unreadable">Livros ilegíveis. Toque para ver as pastas.</string>

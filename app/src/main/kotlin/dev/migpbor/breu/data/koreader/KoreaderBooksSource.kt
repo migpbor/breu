@@ -5,6 +5,7 @@ import android.net.Uri
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.books.EpubBook
 import dev.migpbor.breu.data.books.EpubSource
+import dev.migpbor.breu.data.books.tagsIn
 import dev.migpbor.breu.data.folders.FoldersSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -116,6 +117,14 @@ class KoreaderBooksSource(
             DataResult.Missing -> BookProgress.NotSaved
             DataResult.Invalid -> BookProgress.Unreadable
         }
+    }
+
+    /**
+     * The tags that the user gave a book in KOReader, from the [file] beside it. Null when there are none of them, and
+     * empty when the user took all away. The caller keeps them.
+     */
+    internal suspend fun editedTags(file: Uri): List<String>? = withContext(dispatcher) {
+        (LuaFileCache(resolver, ::editedTagsIn).read(file) as? DataResult.Ok)?.value
     }
 
     private suspend fun readSettings() = folders.findInKoreader(SETTINGS_FILE).then(settings::read)
@@ -278,6 +287,15 @@ private fun progressIn(file: LuaData.Table): DataResult<BookProgress> {
     )
 }
 
+/** Missing when the user changed something else of the book. KOReader puts each tag in a line of its own. */
+private fun editedTagsIn(file: LuaData.Table): DataResult<List<String>> {
+    val edited = (file.fields["custom_props"] as? LuaData.Table)?.fields?.get("keywords") as? LuaData.Text
+    return if (edited == null) DataResult.Missing else DataResult.Ok(tagsIn(edited.value.lines()))
+}
+
 /** Where KOReader keeps the progress next to the book: `Name.sdr/metadata.epub.lua` for `Name.epub`. */
 internal fun progressFileOf(book: String): String =
     "${book.substringBeforeLast('.')}.sdr/metadata.${book.substringAfterLast('.', missingDelimiterValue = "_")}.lua"
+
+/** Where KOReader keeps what the user changed about the book, next to the progress. */
+internal fun editedFileOf(book: String): String = "${progressFileOf(book).substringBeforeLast('/')}/custom_metadata.lua"

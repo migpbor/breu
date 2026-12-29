@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -72,6 +73,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BuiltInSlots
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.Persiana
+import dev.migpbor.breu.ui.theme.Reticula
 import dev.migpbor.breu.ui.theme.brightParts
 import dev.migpbor.breu.ui.theme.thatCanClose
 import java.io.File
@@ -108,6 +110,7 @@ class LibraryModuleTest {
     private var settings by mutableStateOf(ModuleSettings())
     private var closed by mutableStateOf(false)
     private var inPersiana by mutableStateOf(false)
+    private var inReticula by mutableStateOf(false)
     private var strip by mutableStateOf(IndexStrip.None)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
@@ -169,6 +172,7 @@ class LibraryModuleTest {
                 theme = when {
                     closed -> AllClosed.theme
                     inPersiana -> Persiana
+                    inReticula -> Reticula
                     else -> DefaultTheme
                 },
                 registry = if (closed) AllClosed.registry else BuiltInSlots
@@ -533,6 +537,167 @@ class LibraryModuleTest {
     @Test
     fun focusLight() = captureFocus("light")
 
+    /** Those of docs/design/use/library-tags, in English, and one that is in two sections. */
+    private val tagged = listOf(
+        MadeUpBook("Dom Casmurro", "Machado de Assis", progress(0.62), 0xFF1F5A52.toInt(), tags = listOf("Clássicos")),
+        MadeUpBook(
+            "Iracema",
+            "José de Alencar",
+            progress(0.7),
+            0xFF4B5A24.toInt(),
+            tags = listOf("Romance indianista, clássicos")
+        ),
+        MadeUpBook("O Cortiço", "Aluísio Azevedo", progress(0.18), 0xFF7A3A1E.toInt()),
+        MadeUpBook("Helena", color = null, tags = listOf("Clássicos")),
+        MadeUpBook("Quincas Borba", color = 0xFF4A3D7A.toInt(), tags = listOf("Clássicos")),
+        MadeUpBook("O Guarani", "José de Alencar", color = 0xFF7A2418.toInt(), tags = listOf("Romance indianista")),
+        MadeUpBook("Lucíola", "José de Alencar", color = 0xFF7A5A1E.toInt()),
+        MadeUpBook("Senhora", "José de Alencar", color = 0xFF24427A.toInt())
+    )
+
+    private fun showTagged(theme: String, books: List<MadeUpBook> = tagged) {
+        app.installKoreader()
+        books.forEach(phone::add)
+        phone.opened(*books.filter { it.progress != null }.toTypedArray())
+        chooseFolders()
+        show(theme)
+    }
+
+    private fun checkbox() = compose.onNodeWithText("Separate by tags")
+
+    /** In covers and in a list, on the top and at the end, with what each theme does with the item in focus. */
+    private fun captureTags(name: String, theme: String) {
+        showTagged(theme)
+        checkbox().assertIsOff().performClick()
+        assertTrue("It is saved", settings[LibraryModule.byTags])
+        checkbox().assertIsOn()
+        for (view in listOf("covers", "list")) {
+            settings = settings.with(LibraryModule.view, view)
+            compose.waitForIdle()
+            compose.onNodeWithText("Clássicos").assertIsDisplayed()
+            compose.onNodeWithText("4 books").assertIsDisplayed()
+            compose.captureScreen("${name}_tags_${view}_$theme")
+            // Eight books, one of them twice, below three names.
+            compose.onNode(hasScrollToIndexAction()).performScrollToIndex(11)
+            compose.waitForIdle()
+            compose.onNodeWithText("No tag").assertIsDisplayed()
+            compose.captureScreen("${name}_tags_${view}_end_$theme")
+        }
+    }
+
+    @Test
+    fun tagsDark() = captureTags("library", "dark")
+
+    @Test
+    fun tagsLight() = captureTags("library", "light")
+
+    @Test
+    fun tagsInReticulaDark() {
+        inReticula = true
+        captureTags("reticula_library", "dark")
+    }
+
+    @Test
+    fun tagsInReticulaLight() {
+        inReticula = true
+        captureTags("reticula_library", "light")
+    }
+
+    @Test
+    fun tagsInPersianaDark() {
+        inPersiana = true
+        captureTags("persiana_library", "dark")
+    }
+
+    @Test
+    fun tagsInPersianaLight() {
+        inPersiana = true
+        captureTags("persiana_library", "light")
+    }
+
+    /** The books stay below the line that says what to do. */
+    private fun captureNoTags(name: String, theme: String) {
+        showTagged(theme, tagged.map { MadeUpBook(it.title, it.author, it.progress, it.color) })
+        checkbox().performClick()
+        for (view in listOf("covers", "list")) {
+            settings = settings.with(LibraryModule.view, view)
+            compose.waitForIdle()
+            assertLine(NO_TAGS)
+            assertLine("Dom Casmurro")
+            compose.captureScreen("${name}_no_tags_${view}_$theme")
+        }
+        choose("Read")
+        compose.onNodeWithText(NO_TAGS).assertDoesNotExist()
+    }
+
+    @Test
+    fun noTagsDark() = captureNoTags("library", "dark")
+
+    @Test
+    fun noTagsLight() = captureNoTags("library", "light")
+
+    @Test
+    fun noTagsInReticula() {
+        inReticula = true
+        captureNoTags("reticula_library", "dark")
+    }
+
+    @Test
+    fun noTagsInPersiana() {
+        inPersiana = true
+        captureNoTags("persiana_library", "dark")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun tagsInLargeText() {
+        settings = settings.with(LibraryModule.byTags, true)
+        showTagged("dark")
+        for (view in listOf("covers", "list")) {
+            settings = settings.with(LibraryModule.view, view)
+            compose.waitForIdle()
+            compose.captureScreen("library_tags_${view}_large_text_pt_dark")
+        }
+    }
+
+    @Test
+    fun theOtherFiltersHaveNoTags() {
+        settings = settings.with(LibraryModule.byTags, true)
+        showTagged("dark")
+        assertEquals("In two sections", 2, compose.onAllNodesWithText("Iracema").fetchSemanticsNodes().size)
+        choose("Reading")
+        checkbox().assertDoesNotExist()
+        assertFalse(shown("Clássicos"))
+        assertEquals(1, compose.onAllNodesWithText("Iracema").fetchSemanticsNodes().size)
+        choose("All")
+        checkbox().assertIsOn()
+        assertTrue(shown("Clássicos"))
+    }
+
+    /** A tag with one more row, so that the names are at other places than whole rows of a plain grid. */
+    @Test
+    fun theFocusGoesDownTheTagsInOrder() {
+        settings = settings.with(LibraryModule.byTags, true)
+        showTagged("dark", List(40) { MadeUpBook("Livro ${it + 100}", color = null, tags = listOf("Tag ${it / 5}")) })
+        for (view in listOf("covers", "list")) {
+            settings = settings.with(LibraryModule.view, view)
+            compose.waitForIdle()
+            val list = compose.onNode(hasScrollToIndexAction())
+            val places = listOf(0, 20, 47).map { item ->
+                list.performScrollToIndex(item)
+                val marked = compose.screenImage().brightParts(density = 2).single().first
+                // Beside a book, and never beside the name of a tag.
+                val book = mapOf(0 to "Livro 100", 47 to "Livro 139")[item]
+                if (book != null) {
+                    val top = compose.onNodeWithText(book).fetchSemanticsNode().boundsInRoot.top
+                    assertEquals("$view: $book", top, marked.toFloat(), 4f)
+                }
+                marked
+            }
+            assertEquals("$view: $places", places.distinct().sorted(), places)
+        }
+    }
+
     @Test
     fun theDefaultLayoutHasItOnThePageBeforeTheStartPage() {
         val page = DefaultLayout.pages.first()
@@ -550,6 +715,8 @@ class LibraryModuleTest {
 
     private companion object {
         const val UNREADABLE = "Books not readable. Tap to check folders."
+        const val NO_TAGS =
+            "No book has a tag. In calibre, save them inside the books with “Embed metadata”."
         const val CENTRAL = """return { ["document_metadata_folder"] = "dir" }"""
     }
 }
