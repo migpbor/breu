@@ -60,7 +60,8 @@ class WindowThemeTest {
         compose.onRoot().performTouchInput { longClick() }
         compose.chooseInMenu("Edit page")
         compose.onNodeWithText("Breu settings").performClick()
-        compose.onNodeWithText("Choose theme").performClick()
+        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithText("Theme").performClick()
     }
 
     /** The option shows as selected only after the layout is saved. */
@@ -121,9 +122,9 @@ class WindowThemeTest {
             waitForText("Persiana")
             compose.onNodeWithText("Persiana").assertIsSelected()
 
-            // Back goes to the settings, which say what was chosen.
+            // Back goes to Appearance, which says what was chosen.
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            waitForText("Persiana · Dark")
+            waitForText("Persiana, dark")
         }
     }
 

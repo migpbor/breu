@@ -76,7 +76,9 @@ class ButtonSettingsScreenTest {
                         this.button = this.button.copy(side = it)
                     },
                     onActionChange = { gesture, action -> changes += gesture to action },
-                    saveFailures = 0
+                    saveFailures = 0,
+                    back = "Settings",
+                    onClose = {}
                 ) { gesture, action, onChoose -> ActionPicker(picker, gesture, action, onChoose) }
             }
         }

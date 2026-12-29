@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
+import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
@@ -27,10 +28,8 @@ import dev.migpbor.breu.core.module.Placement
 import dev.migpbor.breu.core.module.STACK_MODULES
 import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.Shrink
-import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.cells
 import dev.migpbor.breu.core.module.configuration
-import dev.migpbor.breu.core.module.deletingPage
 import dev.migpbor.breu.core.module.lacksRoomFor
 import dev.migpbor.breu.core.module.pageOf
 import dev.migpbor.breu.core.module.placeOf
@@ -38,21 +37,20 @@ import dev.migpbor.breu.core.module.places
 import dev.migpbor.breu.core.module.placing
 import dev.migpbor.breu.core.module.placingOnNewPage
 import dev.migpbor.breu.core.module.removing
-import dev.migpbor.breu.core.module.renaming
-import dev.migpbor.breu.core.module.reorderingPages
 import dev.migpbor.breu.core.module.reorderingStack
 import dev.migpbor.breu.core.module.rowsMissing
 import dev.migpbor.breu.core.module.showing
 import dev.migpbor.breu.core.module.shrinks
-import dev.migpbor.breu.core.module.startingAt
 import dev.migpbor.breu.core.module.subjectOf
 import dev.migpbor.breu.core.nav.drawnGrid
 import dev.migpbor.breu.core.nav.halvesAreReadable
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.core.nav.savedGrid
 import dev.migpbor.breu.core.nav.screens
+import dev.migpbor.breu.ui.settings.ChoiceColumn
 import dev.migpbor.breu.ui.settings.ScreenColumn
 import dev.migpbor.breu.ui.settings.ScreenFrame
+import dev.migpbor.breu.ui.settings.SettingOptions
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
@@ -99,15 +97,14 @@ fun EditScreen(
     }
     var choosingPage by rememberSaveable { mutableStateOf(false) }
     var pagesOpen by rememberSaveable { mutableStateOf(false) }
-    var renamedId by rememberSaveable { mutableStateOf<String?>(null) }
-    var deletedId by rememberSaveable { mutableStateOf<String?>(null) }
-    val renamed = layout.pages.withIndex().find { it.value.id == renamedId }
-    val deleted = layout.pages.withIndex().find { it.value.id == deletedId }
+    // The setting that every module shares, opened from the ones of a module.
+    var sharedKey by rememberSaveable { mutableStateOf<String?>(null) }
     // Kept by the id of the stack, because its modules can change places and leave.
     var stackId by rememberSaveable { mutableStateOf<String?>(null) }
     // The module whose place gets one more.
     var stackingOnto by rememberSaveable { mutableStateOf<String?>(null) }
     val configured = cells.flatMap { it.modules }.find { it.instance.id == configuredId }
+    val shared = configured?.module?.sharedSettings?.find { it.key == sharedKey }
     val stack = cells.find { it.isStack && it.stackId == stackId }
     // Once one module is left, there is no stack, and a later one can get the same id.
     if (stack == null) SideEffect { stackId = null }
@@ -220,6 +217,18 @@ fun EditScreen(
                 }
             }
 
+            shared != null -> {
+                ChoiceColumn(
+                    title = stringResource(shared.label),
+                    back = stringResource(configured?.module?.name ?: R.string.edit_page),
+                    onBack = { sharedKey = null }
+                ) {
+                    SettingOptions(shared, layout.shared[shared]) { value ->
+                        onChange({ it.copy(shared = it.shared.with(shared, value)) }, {})
+                    }
+                }
+            }
+
             configured != null -> {
                 BackHandler { if (cameFromPage) onClose() else configuredId = null }
                 val id = configured.instance.id
@@ -241,7 +250,7 @@ fun EditScreen(
                             null
                         },
                         shared = layout.shared,
-                        onSharedChange = { change -> onChange({ it.copy(shared = change(it.shared)) }, {}) },
+                        onOpenShared = { sharedKey = it.key },
                         place = place,
                         onChange = { change ->
                             val placement = layout.configuration(id, rowsFor, change)
@@ -277,58 +286,13 @@ fun EditScreen(
                 }
             }
 
-            renamed != null -> {
-                BackHandler { renamedId = null }
-                EditColumn(screenId = "rename") {
-                    PageNameForm(
-                        page = renamed.value,
-                        index = renamed.index,
-                        onRename = { name -> onChange({ it.renaming(renamed.value.id, name) }, {}) },
-                        onStart = if (renamed.index == layout.startIndex) {
-                            null
-                        } else {
-                            { onChange({ it.startingAt(renamed.value.id) }, {}) }
-                        },
-                        onDone = { renamedId = null }
-                    )
-                }
-            }
-
-            deleted != null -> {
-                BackHandler { deletedId = null }
-                EditColumn(screenId = "delete") {
-                    DeletePageQuestion(
-                        page = deleted.value,
-                        index = deleted.index,
-                        unknownModules = deleted.value.modules.count { registry.find(it.moduleId) == null },
-                        onDelete = {
-                            deletedId = null
-                            onChange({ it.deletingPage(deleted.value.id) }, {})
-                        },
-                        onCancel = { deletedId = null }
-                    )
-                }
-            }
-
-            pagesOpen -> {
-                BackHandler { pagesOpen = false }
-                EditColumn(screenId = "pages") {
-                    PageList(
-                        layout = layout,
-                        onReorder = { ids, onFailed -> onChange({ it.reorderingPages(ids) }, onFailed) },
-                        onRename = { renamedId = it },
-                        onDelete = { page ->
-                            if (page.modules.isEmpty()) {
-                                onChange({ it.deletingPage(page.id) }, {})
-                            } else {
-                                deletedId = page.id
-                            }
-                        },
-                        onAdd = { onChange({ it.addingPage() }, {}) },
-                        onDone = { pagesOpen = false }
-                    )
-                }
-            }
+            pagesOpen -> PageSteps(
+                layout = layout,
+                registry = registry,
+                back = stringResource(R.string.edit_page),
+                onChange = onChange,
+                onBack = { pagesOpen = false }
+            )
 
             else -> {
                 BackHandler(onBack = onClose)

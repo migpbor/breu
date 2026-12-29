@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.ui.settings.LARGE_TEXT
 import dev.migpbor.breu.ui.settings.Note
@@ -82,13 +85,13 @@ internal fun EditRow(
                                 Modifier.clickable(onClickLabel = clickLabel, role = role, onClick = onClick)
                             }
                         ).semantics(mergeDescendants = true) { customActions = moves }
-                        .heightIn(min = LocalMinimumInteractiveComponentSize.current)
+                        .heightIn(min = if (note == null) LocalMinimumInteractiveComponentSize.current else NotedHeight)
                         .padding(vertical = BreuTheme.spacing.small),
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = name,
-                    style = BreuTheme.typography.body,
+                    style = BreuTheme.typography.entry,
                     maxLines = nameMaxLines,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -102,5 +105,11 @@ internal fun EditRow(
 
 /** Stays in its place, disabled, when the item cannot go further. */
 @Composable
-private fun MoveButton(@DrawableRes icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) =
-    IconButton(onClick = onClick, enabled = enabled) { Icon(painterResource(icon), description) }
+private fun MoveButton(@DrawableRes icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) = IconButton(
+    onClick = onClick,
+    enabled = enabled,
+    colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+) { Icon(painterResource(icon), description) }
+
+/** Of an item with a line below its name, as in docs/design/settings. */
+private val NotedHeight = 64.dp

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.ContentColor
 import dev.migpbor.breu.core.module.LastKnownByKey
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -135,6 +136,8 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
             }
         }
     }
+
+    override fun colorOf(settings: ModuleSettings) = ContentColor(R.string.recent_books_covers, coverColor, settings)
 
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(

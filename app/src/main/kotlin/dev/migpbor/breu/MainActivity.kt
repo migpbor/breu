@@ -22,13 +22,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import dev.migpbor.breu.core.edit.EditScreen
+import dev.migpbor.breu.core.edit.PagesScreen
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.LayoutEditor
+import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.PlacedModule
@@ -44,6 +48,7 @@ import dev.migpbor.breu.core.nav.LauncherScreens
 import dev.migpbor.breu.core.nav.LocalMotion
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.core.nav.PressMenuHost
+import dev.migpbor.breu.core.nav.SettingsPage
 import dev.migpbor.breu.core.nav.rememberSearchPull
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
@@ -56,9 +61,14 @@ import dev.migpbor.breu.modules.apps.ActionPicker
 import dev.migpbor.breu.modules.apps.AppListLook
 import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
+import dev.migpbor.breu.modules.apps.AppsScreen
 import dev.migpbor.breu.modules.apps.LocalAppListLook
+import dev.migpbor.breu.modules.apps.SearchChoices
 import dev.migpbor.breu.platform.HomeRole
+import dev.migpbor.breu.ui.settings.AppearanceScreen
 import dev.migpbor.breu.ui.settings.ButtonSettingsScreen
+import dev.migpbor.breu.ui.settings.HelpScreen
+import dev.migpbor.breu.ui.settings.RestoreScreen
 import dev.migpbor.breu.ui.settings.SettingsScreen
 import dev.migpbor.breu.ui.settings.ThemeScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -83,6 +93,8 @@ open class MainActivity : ComponentActivity() {
     private val webSearch by lazy { (application as BreuApplication).webSearchSource }
     private val apps by lazy { (application as BreuApplication).appsSource }
     private val buttonSource by lazy { (application as BreuApplication).shortcutButtonSource }
+    private val favorites by lazy { (application as BreuApplication).favoritesSource }
+    private val foldersSource by lazy { (application as BreuApplication).foldersSource }
     private val motionSource by lazy { (application as BreuApplication).motionSource }
     private val openModules by lazy { (application as BreuApplication).openModules }
     private val setup by lazy {
@@ -173,15 +185,18 @@ open class MainActivity : ComponentActivity() {
         // settings, but edit mode always starts on the page.
         val states = rememberSaveableStateHolder()
         if (!home.editing) SideEffect { states.removeState(EDIT_MODE_KEY) }
-        if (!home.settingsOpen) SideEffect { states.removeState(SETTINGS_KEY) }
+        SideEffect { (SettingsPage.entries - home.settings).forEach { states.removeState(it) } }
         val inSetup = setup.moduleIn(layout)
         val current = when {
             inSetup != null -> LauncherScreen.Setup(inSetup)
-            home.buttonSettingsOpen -> LauncherScreen.ButtonSettings
-            home.themesOpen -> LauncherScreen.Themes
-            home.settingsOpen -> LauncherScreen.Settings
-            home.editing -> LauncherScreen.Edit
+
+            // Over the settings when it was opened from them.
             home.searchOpen -> LauncherScreen.Search
+
+            home.settingsOpen -> LauncherScreen.Settings(home.settings.last())
+
+            home.editing -> LauncherScreen.Edit
+
             else -> LauncherScreen.Pages(home.indexOpen)
         }
         val pull = rememberSearchPull(isOpen = home.searchOpen)
@@ -189,60 +204,9 @@ open class MainActivity : ComponentActivity() {
             when (screen) {
                 is LauncherScreen.Setup -> SetupScreen(screen.placed, setup, saveFailures)
 
-                LauncherScreen.ButtonSettings -> {
-                    BackHandler(onBack = home::closeButtonSettings)
-                    ButtonSettingsScreen(
-                        button = button ?: ShortcutButton(),
-                        onSideChange = { side -> saveChoice { buttonSource.setSide(side) } },
-                        onActionChange = { gesture, action ->
-                            saveChoice { buttonSource.setAction(gesture, action) }
-                        },
-                        saveFailures = saveFailures
-                    ) { gesture, action, onChoose -> ActionPicker(appPicker, gesture, action, onChoose) }
-                }
-
-                LauncherScreen.Themes -> {
-                    BackHandler(onBack = home::closeThemes)
-                    ThemeScreen(
-                        themeId = layout.themeId,
-                        onThemeChange = { id -> change({ it.copy(themeId = id) }) },
-                        style = layout.theme,
-                        onStyleChange = { style -> change({ it.copy(theme = style) }) },
-                        saveFailures = saveFailures
-                    )
-                }
-
-                // Keeps its place while the settings of the button or the themes are over it.
-                LauncherScreen.Settings -> states.SaveableStateProvider(SETTINGS_KEY) {
-                    BackHandler(onBack = home::close)
-                    SettingsScreen(
-                        navigation = layout.navigation,
-                        onNavigationChange = { style -> change({ it.copy(navigation = style) }) },
-                        themeId = layout.themeId,
-                        style = layout.theme,
-                        onOpenThemes = ::openThemes,
-                        motion = chosenMotion ?: Motion.Subtle,
-                        motionRemoved = motionRemoved,
-                        onMotionChange = { motion -> saveChoice { motionSource.choose(motion) } },
-                        index = layout.index,
-                        onIndexChange = { edge -> change({ it.copy(index = edge) }) },
-                        saveFailures = saveFailures,
-                        layoutWasReset = layoutWasReset,
-                        onDismissReset = ::dismissReset,
-                        isHomeApp = isHomeApp,
-                        onSetAsHomeApp = ::requestHomeRole,
-                        suggestsApps = suggestsApps,
-                        onSuggestAppsChange = { on -> saveChoice { suggestedApps.setEnabled(on) } },
-                        searchesWeb = searchesWeb,
-                        canSearchWeb = canSearchWeb,
-                        onSearchWebChange = { on -> saveChoice { webSearch.setEnabled(on) } },
-                        onOpenSearch = home::openSearch,
-                        onOpenButtonSettings = ::openButtonSettings,
-                        isDefaultLayout = layout.isDefault(),
-                        onRestoreLayout = { change(Layout::restoringDefault) },
-                        canUndoRestore = layout.previous != null,
-                        onUndoRestore = { change(Layout::undoingRestore) }
-                    )
+                // Keeps its place while another one that was opened from it is over it.
+                is LauncherScreen.Settings -> states.SaveableStateProvider(screen.page) {
+                    SettingsOf(screen.page, layout)
                 }
 
                 LauncherScreen.Edit -> states.SaveableStateProvider(EDIT_MODE_KEY) {
@@ -257,7 +221,7 @@ open class MainActivity : ComponentActivity() {
                         onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
                         onSetUp = { startSetup(it) },
                         onSetupEntry = { instance, entry -> startSetup(instance, entry.draft) },
-                        onOpenSettings = ::openSettings,
+                        onOpenSettings = { openSettings() },
                         onClose = home::close,
                         openModuleId = home.editedModuleId,
                         hasButton = (button ?: ShortcutButton()).side != ButtonSide.Off
@@ -266,11 +230,11 @@ open class MainActivity : ComponentActivity() {
 
                 LauncherScreen.Search -> {
                     if (home.searchOpen) SearchBackHandler()
-                    PressMenuHost(onEditPage = { edit(layout) }, onOpenSettings = ::openSettings) {
+                    PressMenuHost(onEditPage = { edit(layout) }, onOpenSettings = { openSettings() }) {
                         search.Screen(
                             style = AppStyle.chosenIn(layout),
-                            onClose = ::closeSearch,
-                            onOpenSettings = ::openSettings,
+                            onClose = ::leaveSearch,
+                            onOpenSettings = { openSettings() },
                             typing = home.searchOpen
                         )
                     }
@@ -278,7 +242,7 @@ open class MainActivity : ComponentActivity() {
 
                 is LauncherScreen.Pages -> {
                     if (screen.indexOpen) BackHandler(onBack = home::close)
-                    PressMenuHost(onEditPage = { edit(layout) }, onOpenSettings = ::openSettings) {
+                    PressMenuHost(onEditPage = { edit(layout) }, onOpenSettings = { openSettings() }) {
                         index.Around(
                             edge = layout.index,
                             navigation = layout.navigation,
@@ -306,11 +270,11 @@ open class MainActivity : ComponentActivity() {
                                     onSettingsChange = { id, new -> change({ it.configuring(id, new) }) },
                                     onConfigure = { id -> edit(layout, moduleId = id) },
                                     onSetupEntry = { instance, entry -> startSetup(instance, entry.draft) },
-                                    onOpenSettings = ::openSettings,
+                                    onOpenSettings = { openSettings() },
                                     onMenuOpen = { tips.done(Gesture.LongPress) },
                                     button = button ?: ShortcutButton(),
                                     onAction = ::run,
-                                    onButtonSettings = ::openButtonSettings,
+                                    onButtonSettings = { openSettings(SettingsPage.Button) },
                                     openModules = openModules,
                                     searchPull = pull
                                 )
@@ -322,13 +286,95 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The screens of the settings of Breu. Each one has its own way back. */
+    @Composable
+    private fun SettingsOf(page: SettingsPage, layout: Layout) {
+        val leave = home::leaveSettingsPage
+        when (page) {
+            SettingsPage.Home -> {
+                val folders by foldersSource.chosen.collectAsStateWithLifecycle(initialValue = null)
+                SettingsScreen(
+                    layout = layout,
+                    registry = modules,
+                    button = button,
+                    folders = folders,
+                    saveFailures = saveFailures,
+                    layoutWasReset = layoutWasReset,
+                    onDismissReset = ::dismissReset,
+                    isHomeApp = isHomeApp,
+                    onSetAsHomeApp = ::requestHomeRole,
+                    onOpen = ::openInSettings,
+                    onOpenFolders = { startSharedSetup(ModuleIds.CURRENT_BOOK) },
+                    onClose = leave
+                )
+            }
+
+            SettingsPage.Pages -> PagesScreen(layout, modules, saveFailures, ::change, onClose = leave)
+
+            SettingsPage.Appearance -> AppearanceScreen(
+                layout = layout,
+                registry = modules,
+                motion = chosenMotion ?: Motion.Subtle,
+                motionRemoved = motionRemoved,
+                onMotionChange = { motion -> saveChoice { motionSource.choose(motion) } },
+                onOpenThemes = { openInSettings(SettingsPage.Themes) },
+                onChange = ::change,
+                saveFailures = saveFailures,
+                onClose = leave
+            )
+
+            SettingsPage.Themes -> ThemeScreen(
+                themeId = layout.themeId,
+                onThemeChange = { id -> change({ it.copy(themeId = id) }) },
+                style = layout.theme,
+                onStyleChange = { style -> change({ it.copy(theme = style) }) },
+                saveFailures = saveFailures,
+                onClose = leave
+            )
+
+            SettingsPage.Apps -> AppsScreen(
+                layout = layout,
+                favorites = favorites,
+                search = SearchChoices(suggestsApps, searchesWeb, canSearchWeb),
+                onChange = { change(it) },
+                onOpenFavorites = { startSharedSetup(ModuleIds.FAVORITES) },
+                onSuggestAppsChange = { on -> saveChoice { suggestedApps.setEnabled(on) } },
+                onSearchWebChange = { on -> saveChoice { webSearch.setEnabled(on) } },
+                onOpenSearch = home::openSearch,
+                saveFailures = saveFailures,
+                onClose = leave
+            )
+
+            SettingsPage.Button -> ButtonSettingsScreen(
+                button = button ?: ShortcutButton(),
+                onSideChange = { side -> saveChoice { buttonSource.setSide(side) } },
+                onActionChange = { gesture, action -> saveChoice { buttonSource.setAction(gesture, action) } },
+                saveFailures = saveFailures,
+                // A long press on the button opens them from the page.
+                back = stringResource(if (SettingsPage.Home in home.settings) R.string.settings else R.string.back),
+                onClose = leave
+            ) { gesture, action, onChoose -> ActionPicker(appPicker, gesture, action, onChoose) }
+
+            SettingsPage.Restore -> RestoreScreen(
+                isDefaultLayout = layout.isDefault(),
+                onRestoreLayout = { change(Layout::restoringDefault) },
+                canUndoRestore = layout.previous != null,
+                onUndoRestore = { change(Layout::undoingRestore) },
+                saveFailures = saveFailures,
+                onClose = leave
+            )
+
+            SettingsPage.Help -> HelpScreen(layout.navigation, layout.index, onClose = leave)
+        }
+    }
+
     /** One Back closes the search. Before Android 13, the first one only hides the keyboard while it is open. */
     @Composable
     private fun SearchBackHandler() {
-        BackHandler(onBack = ::closeSearch)
+        BackHandler(onBack = ::leaveSearch)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             DisposableEffect(Unit) {
-                val callback = OnBackInvokedCallback(::closeSearch)
+                val callback = OnBackInvokedCallback(::leaveSearch)
                 // Comes before the one of the keyboard.
                 onBackInvokedDispatcher.registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_OVERLAY,
@@ -400,7 +446,9 @@ open class MainActivity : ComponentActivity() {
 
     /** Does nothing if the user has already left edit mode. */
     private suspend fun startSetupOfNew(placed: PlacedModule) {
-        if (placed.module.setup?.startsWhenAdded() == true && home.editing) startSetup(placed.instance)
+        if (placed.module.setup?.startsWhenAdded() == true && home.editing && !home.settingsOpen) {
+            startSetup(placed.instance)
+        }
     }
 
     private fun edit(layout: Layout, moduleId: String? = null) {
@@ -409,20 +457,22 @@ open class MainActivity : ComponentActivity() {
         home.edit(layout.pages.getOrNull(layout.indexOfPage(home.pageId))?.id, moduleId)
     }
 
-    private fun openSettings() {
+    /** From the page or from edit mode, which leaving them returns to. */
+    private fun openSettings(page: SettingsPage = SettingsPage.Home) {
         saveFailures = 0
-        closeSearch()
-        home.openSettings()
+        if (home.searchOpen) closeSearch()
+        home.openSettings(page)
     }
 
-    private fun openButtonSettings() {
+    private fun openInSettings(page: SettingsPage) {
         saveFailures = 0
-        home.openButtonSettings()
+        home.openInSettings(page)
     }
 
-    private fun openThemes() {
+    /** For a choice that is of no module alone, so there may be none of them on the pages. */
+    private fun startSharedSetup(moduleId: String) {
         saveFailures = 0
-        home.openThemes()
+        setup.startShared(moduleId)
     }
 
     /** Does what the user chose for a gesture. */
@@ -435,6 +485,13 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Back to where the search was opened from. */
+    private fun leaveSearch() {
+        home.leaveSearch()
+        search.clear()
+    }
+
+    /** Also closes what is below it. */
     private fun closeSearch() {
         if (home.searchOpen) home.close()
         search.clear()
@@ -461,7 +518,6 @@ open class MainActivity : ComponentActivity() {
         const val SETUP_KEY = "setup"
         const val EDIT_MODE_KEY = "editing"
         const val PAGES_KEY = "pages"
-        const val SETTINGS_KEY = "settings"
 
         /** Below the codes that the registered requests above use. */
         const val SETUP_REQUEST = 1

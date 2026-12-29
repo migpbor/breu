@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonTransformingSerializer
 object ModuleIds {
     const val APP_LIST = "app_list"
     const val FAVORITES = "favorites"
+    const val CURRENT_BOOK = "current_book"
 }
 
 /**

@@ -25,8 +25,21 @@ interface BreuModule {
      * Settings with one value for the whole layout, which every module that names them shows and changes. They are in
      * [Layout.shared] and not in the settings of an instance.
      */
-    val sharedSettings: List<Setting<*>>
+    val sharedSettings: List<Setting.Choice>
         get() = emptyList()
+
+    /**
+     * What an instance with these [settings] shows that can have color, or null when nothing in it can. The settings of
+     * Breu show it with every other one, and change the same settings.
+     */
+    fun colorOf(settings: ModuleSettings): ContentColor? = null
+
+    /**
+     * What tells an instance with these [settings] apart from the others of its type, such as the name of its widget, or
+     * null when only its place does. Null also until it is read.
+     */
+    @Composable
+    fun nameOf(settings: ModuleSettings): String? = null
 
     /** Whether the user can add it. False for one that only comes with the default layout. */
     val canBeAdded: Boolean

@@ -25,6 +25,8 @@
     <string name="preview_page_title_sample">Leitura</string>
     <string name="preview_section_title">Título de seção</string>
     <string name="preview_section_title_sample">Livros recentes</string>
+    <string name="preview_entry">Opção nas configurações</string>
+    <string name="preview_strong_entry">Ação principal nas configurações</string>
     <string name="preview_body">Texto</string>
     <string name="preview_body_small">Texto pequeno</string>
     <string name="preview_text_sample" formatted="false">Capítulo 12, 47% lido. A seguir: ligação com João às 9:30.</string>

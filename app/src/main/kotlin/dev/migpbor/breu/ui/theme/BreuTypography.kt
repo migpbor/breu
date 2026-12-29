@@ -41,6 +41,10 @@ data class BreuTypography(
     /** What a list can be limited to. */
     val filter: TextStyle,
     val chosenFilter: TextStyle,
+    /** The name of an option, or of something to open, in the settings and in edit mode. */
+    val entry: TextStyle,
+    /** The main thing to do on a screen of the settings. */
+    val strongEntry: TextStyle,
     val body: TextStyle,
     val bodySmall: TextStyle,
     val label: TextStyle,
@@ -66,6 +70,8 @@ internal fun TypeScale.toTypography() = BreuTypography(
     favoriteName = favoriteName.style(R.font.inter),
     filter = filter.style(R.font.inter),
     chosenFilter = chosenFilter.style(R.font.inter),
+    entry = appName.style(R.font.inter),
+    strongEntry = appName.copy(weight = 600).style(R.font.inter),
     body = body.style(R.font.inter),
     bodySmall = bodySmall.style(R.font.inter),
     label = label.style(R.font.inter),

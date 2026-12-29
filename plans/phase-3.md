@@ -81,7 +81,7 @@ Acceptance criteria:
 - [ ] A newly added module asks for each permission only once
 
 ### Issue: Ask for the reminder permissions
-Description: Reminders need two answers from the user: permission to notify, on Android 13 and later, and permission for exact alarms, which Android 14 and later refuse by default and which is granted on a system screen. Add a setup to the tasks module with one short step for each, in plain words. It starts when the module is added and from one quiet line below the tasks, which appears only when a task has a time and something is missing. The line says what happens: reminders cannot be shown, or they may arrive late. Everything else in the module works without any permission. The settings of the module show the same state and can start the setup again.
+Description: Reminders need two answers from the user: permission to notify, on Android 13 and later, and permission for exact alarms, which Android 14 and later refuse by default and which is granted on a system screen. Add a setup to the tasks module with one short step for each, in plain words. It starts when the module is added and from one quiet line below the tasks, which appears only when a task has a time and something is missing. The line says what happens: reminders cannot be shown, or they may arrive late. Everything else in the module works without any permission. The settings of the module show the same state and can start the setup again, and so does a "Tasks" entry in the launcher settings, which is there only while a page has the module.
 Specs: docs/PRD.md (F12), docs/ARCHITECTURE.md (Constraints, Module contract), AGENTS.md (Module rules)
 Depends on: Remind at the right time, Ask for permissions from a setup
 Acceptance criteria:
@@ -203,7 +203,7 @@ Acceptance criteria:
 ## Group C: export and import
 
 ### Issue: Export to one file
-Description: Add "Export" to the launcher settings. It writes one readable file, where the user chooses, with the layout and chosen theme, the favorites, and the tasks, lists and notes. The file has a version and one separate section for each kind of data, so that later data, such as the news sources, can be added and a missing section is not an error. Leave out what is valid only on this phone: the answers of a setup, such as the id of a widget, the KOReader folders and the permissions. The screen says that the file is not encrypted and can be read by whoever has it. If some data cannot be read, say which and write nothing. The colors of the lists are part of them.
+Description: Add "Export" to the "Restore" screen of the launcher settings, below the ways to restore the layout. It writes one readable file, where the user chooses, with the layout and chosen theme, the favorites, and the tasks, lists and notes. The file has a version and one separate section for each kind of data, so that later data, such as the news sources, can be added and a missing section is not an error. Leave out what is valid only on this phone: the answers of a setup, such as the id of a widget, the KOReader folders and the permissions. The screen says that the file is not encrypted and can be read by whoever has it. If some data cannot be read, say which and write nothing. The colors of the lists are part of them.
 Specs: docs/PRD.md (F14), docs/ARCHITECTURE.md (Module contract), AGENTS.md (Module rules, Architecture rules)
 Depends on: Store tasks and notes
 Owner decisions:
@@ -215,7 +215,7 @@ Acceptance criteria:
 - [ ] Screenshots in dark and paper, in Portuguese and English, show the export screen and its result
 
 ### Issue: Import from a file
-Description: Add "Import" next to it. Read and check the whole file first, then show what it holds and ask before replacing anything. Everything the file holds replaces what is on the phone; a section that is missing leaves that data as it is. Before that, keep a copy of the current data, and offer to bring it back from the same screen. If one part cannot be saved, put everything back as it was. After an import, set the next reminder again, free the widgets that were replaced, and show the setup line of modules that need the user. A damaged file, or one from a newer version, changes nothing.
+Description: Add "Import" next to it, on the same "Restore" screen. Read and check the whole file first, then show what it holds and ask before replacing anything. Everything the file holds replaces what is on the phone; a section that is missing leaves that data as it is. Before that, keep a copy of the current data, and offer to bring it back from the same screen. If one part cannot be saved, put everything back as it was. After an import, set the next reminder again, free the widgets that were replaced, and show the setup line of modules that need the user. A damaged file, or one from a newer version, changes nothing.
 Specs: docs/PRD.md (F14, Non-functional requirements), docs/ARCHITECTURE.md (Module contract, Constraints), AGENTS.md (Module rules)
 Depends on: Remind at the right time, Export to one file
 Owner decisions:
@@ -248,7 +248,7 @@ Acceptance criteria:
 - [ ] No test uses the real internet
 
 ### Issue: Choose the news sources
-Description: Register the module `news`, off by default, with a setup where the user adds an address, sees the name of the feed that was found, and removes sources. Many people paste the address of a site and not of its feed, so look for the feed that the page announces. The sources are one shared answer, kept by their data source. Add them to export and import as a section of their own, with a fixture and a new version of the file. News items are not exported. A file without news, such as the version 1 fixture, still imports and leaves the sources on the phone as they are. Until the next issue the module shows one quiet line: no sources yet, which starts the setup, or how many there are.
+Description: Register the module `news`, off by default, with a setup where the user adds an address, sees the name of the feed that was found, and removes sources. A "News" entry in the launcher settings, there only while a page has the module, leads to the same screen. Many people paste the address of a site and not of its feed, so look for the feed that the page announces. The sources are one shared answer, kept by their data source. Add them to export and import as a section of their own, with a fixture and a new version of the file. News items are not exported. A file without news, such as the version 1 fixture, still imports and leaves the sources on the phone as they are. Until the next issue the module shows one quiet line: no sources yet, which starts the setup, or how many there are.
 Specs: docs/PRD.md (F13, F14), docs/ARCHITECTURE.md (Module contract), AGENTS.md (Module rules)
 Depends on: Fetch and keep the feeds, Import from a file
 Acceptance criteria:
@@ -270,7 +270,7 @@ Acceptance criteria:
 - [ ] The optimized build shows and refreshes the news on the emulator
 
 ### Issue: Images in the news
-Description: Show the image of each card, in grayscale by default, through the color policy, with one setting for color, which carries the battery note, and one to hide images, which also stops downloading them. Load each image once, at the size of the card, and keep a limited cache. An image that fails leaves no gap. Coil is in the stack; its network part may be used only in `data.rss`.
+Description: Show the image of each card, in grayscale by default, through the color policy, with one setting for color, which carries the battery note and is also under "Show in color" in Appearance (`colorOf`), and one to hide images, which also stops downloading them. Load each image once, at the size of the card, and keep a limited cache. An image that fails leaves no gap. Coil is in the stack; its network part may be used only in `data.rss`.
 Specs: docs/PRD.md (F13, Non-functional requirements), docs/ARCHITECTURE.md (Stack, Constraints), AGENTS.md (UI rules, Battery rules)
 Depends on: News cards
 Acceptance criteria:

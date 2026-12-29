@@ -37,12 +37,25 @@ class SetupState(
     /** The module being set up, or null when there is none in [layout]. */
     fun moduleIn(layout: Layout): PlacedModule? {
         val open = current ?: return null
+        if (open.instanceId == null) {
+            return registry.find(open.moduleId)?.let { PlacedModule(ModuleInstance(id = "", open.moduleId), it) }
+        }
         return layout.instances.find { open.isFor(it) }?.let(registry::place)
     }
 
     fun start(instance: ModuleInstance, draft: ModuleSettings = ModuleSettings()) {
         cancel()
         if (registry.find(instance.moduleId)?.setup != null) current = OpenSetup(instance.id, instance.moduleId, draft)
+    }
+
+    /**
+     * Starts the setup of a module type that may be on no page, from the settings of Breu. Only for an answer that a data
+     * source keeps, because there is no instance to save it in.
+     */
+    fun startShared(moduleId: String) {
+        cancel()
+        val setup = registry.find(moduleId)?.setup ?: return
+        if (setup.answers.isEmpty()) current = OpenSetup(instanceId = null, moduleId)
     }
 
     fun cancel() {
@@ -98,7 +111,7 @@ class SetupState(
         change(
             { layout ->
                 found = layout.instances.any(open::isFor)
-                layout.configuring(open.instanceId) { it.withAnswers(answers, from = open.draft) }
+                layout.configuring(open.instanceId.orEmpty()) { it.withAnswers(answers, from = open.draft) }
             },
             { saved ->
                 when {
@@ -126,7 +139,8 @@ class SetupState(
 /** Saved with the screen, because Android may close Breu while a system screen is open. */
 @Serializable
 internal data class OpenSetup(
-    val instanceId: String,
+    /** Null for one that was opened from the settings of Breu, which is of no instance. */
+    val instanceId: String?,
     val moduleId: String,
     val draft: ModuleSettings = ModuleSettings(),
     /** How many system screens were opened. Tells two equal results apart. */

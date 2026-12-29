@@ -217,18 +217,14 @@ class ModuleSetupTest {
         waitForText(SlotModule.LINE)
         edit("Leitura")
         tap("Add module")
-        compose.onNodeWithText(
-            "Tap a page to rename it or to make it the start page, which Home opens."
-        ).performScrollTo().performClick()
+        compose.onNodeWithText("Leave it empty to use the automatic name.").performScrollTo().performClick()
         tap("Pick folder")
         answer(SlotModule.PICK, "content://books")
         waitForText("Edit: Leitura")
         assertEquals("content://books", app.shared.folder)
 
         tap("Add module")
-        compose.onNodeWithText(
-            "Tap a page to rename it or to make it the start page, which Home opens."
-        ).performScrollTo().performClick()
+        compose.onNodeWithText("Leave it empty to use the automatic name.").performScrollTo().performClick()
         waitUntil("The second one is added") { savedLayout().instances.count { it.moduleId == "shared" } == 2 }
         waitForText("Edit: Leitura")
         compose.onNodeWithText("Pick folder").assertDoesNotExist()
@@ -283,7 +279,9 @@ class ModuleSetupTest {
         assertEquals(emptyList<String?>(), app.slot.removed)
 
         tap("Pages")
-        compose.onNodeWithContentDescription("Delete Day").performClick()
+        tap("Day")
+        tap("Delete page")
+        // The question, whose button has the same words.
         tap("Delete page")
         waitUntil("The page is gone") { savedLayout().pages.none { it.id == "day" } }
         waitUntil("The cleanup ran") { app.slot.removed.size >= 2 }

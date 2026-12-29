@@ -61,7 +61,7 @@ class DamagedLayoutTest {
         waitForText(RESET, count = 0)
 
         compose.activityRule.scenario.recreate()
-        waitForText("Navigation")
+        waitForText("Appearance")
         compose.onNodeWithText(RESET).assertDoesNotExist()
     }
 

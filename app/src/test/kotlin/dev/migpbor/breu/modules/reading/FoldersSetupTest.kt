@@ -89,7 +89,7 @@ class FoldersSetupTest {
     }
 
     private val instances = listOf("current", "recent").map { ModuleInstance(id = it, moduleId = it) }
-    private val layout = Layout(
+    private var layout = Layout(
         pages = listOf(Page("page", modules = instances + ModuleInstance("apps", ModuleIds.APP_LIST)))
     )
 
@@ -108,8 +108,8 @@ class FoldersSetupTest {
     /** The picker opens, and [pick] answers it. */
     private fun newSetup() = SetupState(registry, UiTestSources.scope(), openScreen = { true }, change = { _, _ -> })
 
-    private fun show(theme: String = "dark") {
-        setup.start(instances.first())
+    private fun show(theme: String = "dark", start: () -> Unit = { setup.start(instances.first()) }) {
+        start()
         var shown by mutableStateOf(setup)
         restart = {
             val saved = checkNotNull(setup.save())
@@ -148,6 +148,18 @@ class FoldersSetupTest {
         assertFalse(isOpen())
         assertEquals(DataResult.Ok(chosen), saved())
         return chosen
+    }
+
+    /** From the settings of Breu, when no page has a module that reads the folders. */
+    @Test
+    fun theFoldersAreTheSameWithoutAModuleOnAPage() {
+        layout = Layout(pages = listOf(Page("page")))
+        show(start = { setup.startShared("current") })
+        val chosen = chooseBoth()
+        compose.runOnIdle { setup.startShared("recent") }
+        assertTrue(isOpen())
+        compose.onNodeWithText("koreader").assertExists()
+        assertEquals(DataResult.Ok(chosen), saved())
     }
 
     private fun capture(theme: String) {

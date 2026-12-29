@@ -1,6 +1,8 @@
 package dev.migpbor.breu.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,10 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -26,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -97,6 +103,62 @@ internal fun ScreenTitle(text: String, maxLines: Int = Int.MAX_VALUE, action: (@
             action()
         }
     }
+}
+
+/**
+ * The top of a screen of the settings of Breu: the way back, and the title below it.
+ *
+ * @param back the name of the screen that [onBack] goes to.
+ */
+@Composable
+internal fun ScreenHeader(title: String, back: String, onBack: () -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
+        Box(
+            modifier =
+                Modifier
+                    .clickable(onClickLabel = stringResource(R.string.go_back), role = Role.Button, onClick = onBack)
+                    .sizeIn(
+                        minWidth = LocalMinimumInteractiveComponentSize.current,
+                        minHeight = LocalMinimumInteractiveComponentSize.current
+                    ),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = back,
+                style = BreuTheme.typography.filter,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        ScreenTitle(title)
+    }
+
+/**
+ * The quiet name of a group inside a screen of the settings of Breu, whose entries have their value below them. A
+ * [SectionTitle] is for a longer form, such as the settings of a module.
+ */
+@Composable
+internal fun GroupTitle(text: String, modifier: Modifier = Modifier) = Text(
+    text = text,
+    style = BreuTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    modifier = modifier.padding(bottom = BreuTheme.spacing.extraSmall).semantics { heading() }
+)
+
+/**
+ * A screen of the settings with one choice, inside a [ScreenFrame].
+ *
+ * @param options what is below the header, such as [SettingOptions].
+ */
+@Composable
+internal fun ChoiceColumn(
+    title: String,
+    back: String,
+    onBack: () -> Unit,
+    options: @Composable ColumnScope.() -> Unit
+) = ScreenColumn {
+    BackHandler(onBack = onBack)
+    ScreenHeader(title, back, onBack)
+    Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small), content = options)
 }
 
 /** The name of a group of settings or of entries. */

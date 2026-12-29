@@ -48,7 +48,8 @@ class ThemeScreenTest {
                     onThemeChange = { this.themeId = it },
                     style = this.style,
                     onStyleChange = { this.style = it },
-                    saveFailures = 0
+                    saveFailures = 0,
+                    onClose = {}
                 )
             }
         }

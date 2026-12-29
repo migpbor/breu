@@ -306,9 +306,9 @@ class EditScreenTest {
         compose.runOnIdle { assertTrue(closed) }
     }
 
-    private fun capture(name: String, theme: String) {
+    private fun capture(name: String, theme: String, marksOne: Boolean = false) {
         compose.captureScreen("edit_${name}_$theme")
-        compose.assertHasTheFrame(darkTheme = theme == "dark")
+        compose.assertHasTheFrame(darkTheme = theme == "dark", marksOne)
     }
 
     /** One module is being dragged. */
@@ -453,7 +453,7 @@ class EditScreenTest {
         compose.onNodeWithContentDescription("Page name").performImeAction()
         compose.onNodeWithText("New page").assertIsDisplayed()
         assertTrue(top("Day") < top("Travel"))
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Edit page").performClick()
         compose.onNodeWithText("Edit: Apps").assertIsDisplayed()
     }
 
@@ -511,12 +511,18 @@ class EditScreenTest {
         assertTrue(top("Reading") < top("Apps"))
     }
 
+    /** From the list of pages. */
+    private fun deletePage(name: String) {
+        compose.onNodeWithText(name).performClick()
+        compose.onNodeWithText("Delete page").performClick()
+    }
+
     @Test
     fun emptyPageIsDeletedAtOnce() {
         layout = layout.addingPage()
         show()
         openPages()
-        compose.onNodeWithContentDescription("Delete Page 4").performClick()
+        deletePage("Page 4")
         compose.runOnIdle { assertEquals(threeModules, layout) }
         compose.onNodeWithText("New page").assertIsDisplayed()
     }
@@ -525,17 +531,19 @@ class EditScreenTest {
     fun pageWithModulesIsDeletedOnlyAfterTheQuestion() {
         show()
         openPages()
-        compose.onNodeWithContentDescription("Delete Reading").performClick()
+        deletePage("Reading")
         compose.onNodeWithText("Delete Reading?").assertIsDisplayed()
         compose.onNodeWithText("2 modules go with it. This cannot be undone.").assertIsDisplayed()
         // The modules of this test have neither the clock nor the current book.
         compose.onNodeWithText("Modules coming in a later version: 2").assertIsDisplayed()
 
+        // Back to the page, from where the question came.
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("New page").assertIsDisplayed()
+        compose.onNodeWithText("Rename page").assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
         compose.runOnIdle { assertEquals(threeModules, layout) }
 
-        compose.onNodeWithContentDescription("Delete Reading").performClick()
+        deletePage("Reading")
         compose.onNodeWithText("Delete page").performClick()
         compose.onNodeWithText("New page").assertIsDisplayed()
         assertEquals(listOf("apps", "day"), pageIds)
@@ -546,7 +554,7 @@ class EditScreenTest {
         layout = layout.addingPage().adding("page_1", "favorites")
         show()
         openPages()
-        compose.onNodeWithContentDescription("Delete Page 4").performClick()
+        deletePage("Page 4")
         compose.onNodeWithText("1 module goes with it. This cannot be undone.").assertIsDisplayed()
         compose.onNodeWithText("later version", substring = true).assertDoesNotExist()
     }
@@ -555,43 +563,49 @@ class EditScreenTest {
     fun pageThatHasToStayHasNoDeleteButtonAndSaysWhy() {
         show()
         openPages()
-        compose.onNodeWithText("Cannot be deleted: only page").assertDoesNotExist()
         for (page in listOf("Reading", "Day")) {
-            compose.onNodeWithContentDescription("Delete $page").performClick()
+            deletePage(page)
+            // The question comes after the button, which has the same words.
             compose.onNodeWithText("Delete page").performClick()
         }
         assertEquals(listOf("apps"), pageIds)
+        compose.onNodeWithText("Apps").performClick()
         compose.onNodeWithText("Cannot be deleted: only page").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Delete Apps").assertDoesNotExist()
+        compose.onNodeWithText("Delete page").assertDoesNotExist()
     }
 
     /** The page has one module this version has and two it does not. */
-    private fun captureDelete(theme: String, name: String, pages: String, delete: String) {
+    private fun captureDelete(theme: String, name: String, pages: String, page: String, delete: String) {
         layout = layout.adding("reading", "favorites")
         show(darkTheme = theme == "dark")
         compose.onNodeWithText(pages).performScrollTo().performClick()
-        compose.onNodeWithContentDescription(delete).performScrollTo().performClick()
+        compose.onNodeWithText(page).performScrollTo().performClick()
+        compose.onNodeWithText(delete).performScrollTo().performClick()
         capture(name, theme)
     }
 
     @Test
-    fun deleteDark() = captureDelete("dark", "delete_page", "Pages", "Delete Reading")
+    fun deleteDark() = captureDelete("dark", "delete_page", "Pages", "Reading", "Delete page")
 
     @Test
-    fun deleteLight() = captureDelete("light", "delete_page", "Pages", "Delete Reading")
-
-    @Test
-    @Config(qualifiers = "+pt", fontScale = 2f)
-    fun largeTextDeleteDark() = captureDelete("dark", "delete_page_large_text_pt", "Páginas", "Excluir Leitura")
+    fun deleteLight() = captureDelete("light", "delete_page", "Pages", "Reading", "Delete page")
 
     @Test
     @Config(qualifiers = "+pt", fontScale = 2f)
-    fun largeTextDeleteLight() = captureDelete("light", "delete_page_large_text_pt", "Páginas", "Excluir Leitura")
+    fun largeTextDeleteDark() =
+        captureDelete("dark", "delete_page_large_text_pt", "Páginas", "Leitura", "Excluir página")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextDeleteLight() =
+        captureDelete("light", "delete_page_large_text_pt", "Páginas", "Leitura", "Excluir página")
 
     private fun captureLastPage(theme: String) {
         layout = layout.deletingPage("reading").deletingPage("day")
         show(darkTheme = theme == "dark")
         openPages()
+        compose.onNodeWithText("Apps").performClick()
+        compose.runOnIdle { focus.clearFocus() }
         capture("last_page", theme)
     }
 
@@ -673,7 +687,7 @@ class EditScreenTest {
         layout = eightPages
         show(darkTheme = theme == "dark")
         compose.onNodeWithText(button).performScrollTo().performClick()
-        capture(name, theme)
+        capture(name, theme, marksOne = true)
     }
 
     @Test

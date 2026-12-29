@@ -115,7 +115,7 @@ class SharedModule : BreuModule {
 
     override val id = "shared"
     override val name = R.string.pages
-    override val description = R.string.pages_hint
+    override val description = R.string.page_name_hint
     override val settings = emptyList<Setting<*>>()
     override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(3))
     override val permissions = emptySet<String>()

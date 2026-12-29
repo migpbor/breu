@@ -96,9 +96,9 @@ class LongPressTest {
 
     private fun openSettingsAndGoBack() {
         compose.chooseInMenu("Breu settings")
-        compose.onNodeWithText("Navigation").assertIsDisplayed()
+        compose.onNodeWithText("Appearance").assertIsDisplayed()
         pressBack()
-        compose.onNodeWithText("Navigation").assertDoesNotExist()
+        compose.onNodeWithText("Appearance").assertDoesNotExist()
         compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
     }
 
@@ -229,7 +229,7 @@ class LongPressTest {
         compose.onNodeWithContentDescription("Search apps").performTextInput("breu")
         waitForText("Breu settings")
         compose.onNodeWithText("Breu settings").performClick()
-        compose.onNodeWithText("Navigation").assertIsDisplayed()
+        compose.onNodeWithText("Appearance").assertIsDisplayed()
         pressBack()
         assertFalse(searchIsOpen())
     }
@@ -285,7 +285,7 @@ class LongPressTest {
         }
         scenario.moveToState(Lifecycle.State.RESUMED)
         assertFalse(compose.isMenuOpen())
-        compose.onNode(hasText("Navigation")).assertDoesNotExist()
+        compose.onNode(hasText("Appearance")).assertDoesNotExist()
         compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
     }
 }

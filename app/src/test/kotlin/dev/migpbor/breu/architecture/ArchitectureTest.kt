@@ -70,11 +70,23 @@ class ArchitectureTest {
     @Test
     fun everyScreenOfSettingsHasTheFrame() {
         val packages = listOf("ui.settings", "core.edit", "core.setup").map { "dev.migpbor.breu.$it" }
-        val screens = app.files.filter { it.packagee?.name in packages }
+        // A module has the one about apps, because it knows how apps look.
+        val screens = app.files.filter { it.packagee?.name in packages || it.name == "AppsScreen" }
             .flatMap { it.functions() }
             .filter { it.name.endsWith("Screen") && it.hasPublicOrDefaultModifier }
         assertEquals(
-            listOf("ButtonSettingsScreen", "EditScreen", "SettingsScreen", "SetupScreen", "ThemeScreen"),
+            listOf(
+                "AppearanceScreen",
+                "AppsScreen",
+                "ButtonSettingsScreen",
+                "EditScreen",
+                "HelpScreen",
+                "PagesScreen",
+                "RestoreScreen",
+                "SettingsScreen",
+                "SetupScreen",
+                "ThemeScreen"
+            ),
             screens.map { it.name }.sorted()
         )
         assertEquals(emptyList<String>(), screens.filterNot { "ScreenFrame(" in it.text }.map { it.name })
