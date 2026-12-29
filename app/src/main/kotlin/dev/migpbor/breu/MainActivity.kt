@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -39,9 +40,13 @@ import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.module.configuring
+import dev.migpbor.breu.core.module.endingRemoval
 import dev.migpbor.breu.core.module.isDefault
+import dev.migpbor.breu.core.module.removingModule
+import dev.migpbor.breu.core.module.removingPage
 import dev.migpbor.breu.core.module.restoringDefault
 import dev.migpbor.breu.core.module.showing
+import dev.migpbor.breu.core.module.undoingRemoval
 import dev.migpbor.breu.core.module.undoingRestore
 import dev.migpbor.breu.core.nav.LauncherScreen
 import dev.migpbor.breu.core.nav.LauncherScreens
@@ -49,6 +54,7 @@ import dev.migpbor.breu.core.nav.LocalMotion
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.core.nav.PressMenuHost
 import dev.migpbor.breu.core.nav.SettingsPage
+import dev.migpbor.breu.core.nav.UndoHost
 import dev.migpbor.breu.core.nav.rememberSearchPull
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
@@ -74,6 +80,9 @@ import dev.migpbor.breu.ui.settings.ThemeScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.themeWithId
+import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 open class MainActivity : ComponentActivity() {
@@ -96,6 +105,7 @@ open class MainActivity : ComponentActivity() {
     private val favorites by lazy { (application as BreuApplication).favoritesSource }
     private val foldersSource by lazy { (application as BreuApplication).foldersSource }
     private val motionSource by lazy { (application as BreuApplication).motionSource }
+    private val undoOffers by lazy { (application as BreuApplication).undoOffers }
     private val openModules by lazy { (application as BreuApplication).openModules }
     private val setup by lazy {
         SetupState(modules, saveScope, openScreen = { it.open(this, SETUP_REQUEST) }, change = ::save)
@@ -136,7 +146,13 @@ open class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) openModules.reset()
         savedInstanceState?.getString(SETUP_KEY)?.let(setup::restore)
         // With a saved state, a setup may be open or its answer may be on its way to the file.
-        if (savedInstanceState == null) saveScope.launch { editor.freeLeftovers() }
+        val oldRemovalEnds = (application as BreuApplication).oldRemovalEnds
+        if (savedInstanceState == null) {
+            saveScope.launch {
+                oldRemovalEnds.join()
+                editor.freeLeftovers()
+            }
+        }
         // The theme is in the layout, so nothing is drawn until it is read. The button must not come after the page.
         window.holdFirstFrameUntil { layout != null && button != null }
         lifecycleScope.launch {
@@ -172,7 +188,7 @@ open class MainActivity : ComponentActivity() {
                         LocalMotion provides motion,
                         LocalAppListLook provides AppListLook.of(it)
                     ) {
-                        Launcher(it)
+                        UndoHost(undoOffers) { Launcher(it) }
                     }
                 }
             }
@@ -218,6 +234,8 @@ open class MainActivity : ComponentActivity() {
                         layoutWasReset = layoutWasReset,
                         onDismissReset = ::dismissReset,
                         onChange = ::change,
+                        onRemoveModule = ::removeModule,
+                        onDeletePage = ::deletePage,
                         onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
                         onSetUp = { startSetup(it) },
                         onSetupEntry = { instance, entry -> startSetup(instance, entry.draft) },
@@ -309,7 +327,14 @@ open class MainActivity : ComponentActivity() {
                 )
             }
 
-            SettingsPage.Pages -> PagesScreen(layout, modules, saveFailures, ::change, onClose = leave)
+            SettingsPage.Pages -> PagesScreen(
+                layout = layout,
+                registry = modules,
+                saveFailures = saveFailures,
+                onChange = ::change,
+                onDeletePage = ::deletePage,
+                onClose = leave
+            )
 
             SettingsPage.Appearance -> AppearanceScreen(
                 layout = layout,
@@ -357,9 +382,9 @@ open class MainActivity : ComponentActivity() {
 
             SettingsPage.Restore -> RestoreScreen(
                 isDefaultLayout = layout.isDefault(),
-                onRestoreLayout = { change(Layout::restoringDefault) },
+                onRestoreLayout = { replacePages(Layout::restoringDefault) },
                 canUndoRestore = layout.previous != null,
-                onUndoRestore = { change(Layout::undoingRestore) },
+                onUndoRestore = { replacePages(Layout::undoingRestore) },
                 saveFailures = saveFailures,
                 onClose = leave
             )
@@ -437,6 +462,38 @@ open class MainActivity : ComponentActivity() {
             onEnd(added != null)
             added?.forEach { startSetupOfNew(it) }
         }
+    }
+
+    private fun removeModule(instanceId: String, name: String) =
+        remove(R.string.module_removed, name) { layout, key -> layout.removingModule(instanceId, key) }
+
+    private fun deletePage(pageId: String) =
+        remove(R.string.page_deleted) { layout, key -> layout.removingPage(pageId, key) }
+
+    /** Saves [change] with a new key, and offers to undo it. The cleanup waits until the time to undo has passed. */
+    private fun remove(@StringRes text: Int, name: String? = null, change: (Layout, key: String) -> Layout) {
+        val key = UUID.randomUUID().toString()
+        val removed = CompletableDeferred<Boolean>()
+        var found = false
+        save({ layout -> change(layout, key).also { found = it.removed?.key == key } }) { saved ->
+            removed.complete(saved && found)
+            if (saved && found) endRemovalLater(key)
+        }
+        undoOffers.offer(text, removed::await, name) { change({ it.undoingRemoval(key, modules) }) }
+    }
+
+    /** Also when Breu was left. If Android stops the app before that, the next start does it. */
+    private fun endRemovalLater(key: String) {
+        saveScope.launch {
+            delay(undoOffers.millis)
+            editor.update { it.endingRemoval(key) }
+        }
+    }
+
+    /** What was removed has no page to come back to any more. */
+    private fun replacePages(change: (Layout) -> Layout) {
+        undoOffers.end()
+        change(change, onFailed = {})
     }
 
     private fun startSetup(instance: ModuleInstance, draft: ModuleSettings = ModuleSettings()) {

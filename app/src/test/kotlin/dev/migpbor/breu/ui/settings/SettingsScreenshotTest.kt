@@ -184,7 +184,9 @@ class SettingsScreenshotTest {
     fun homeInLargeTextLight() = captureHome("settings_large_text_pt", "light", problems = true)
 
     private fun capturePages(name: String, theme: String) {
-        show(theme) { PagesScreen(layout, registry, saveFailures = 0, onChange = { _, _ -> }, onClose = {}) }
+        show(theme) {
+            PagesScreen(layout, registry, saveFailures = 0, onChange = { _, _ -> }, onDeletePage = {}, onClose = {})
+        }
         capture(name, theme, marksOne = true)
     }
 

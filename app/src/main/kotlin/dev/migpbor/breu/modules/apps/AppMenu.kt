@@ -5,9 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.LocalPressMenu
+import dev.migpbor.breu.core.module.LocalUndoOffers
 import dev.migpbor.breu.core.module.MenuItem
 import dev.migpbor.breu.core.module.NameQuestion
 import dev.migpbor.breu.core.module.PressMenu
+import dev.migpbor.breu.core.module.UndoOffers
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppsSource
@@ -22,7 +24,8 @@ internal class AppMenu(
     private val apps: AppsSource,
     private val favorites: FavoritesSource,
     private val change: FavoritesChange,
-    private val menu: PressMenu
+    private val menu: PressMenu,
+    private val undo: UndoOffers
 ) {
     fun open(app: App) = menu.openFor { itemsFor(app) }
 
@@ -51,11 +54,7 @@ internal class AppMenu(
 
     private fun unpin(app: App) = offerUndo(R.string.unpinned, favorites.unpin(app))
 
-    /** An app that was not a favorite leaves no place, so there is nothing to undo. */
-    private fun offerUndo(@StringRes text: Int, removal: Removal) {
-        change.last = removal.job
-        menu.offerUndo(text, isDone = removal::wasSaved) { change.last = removal.undo() }
-    }
+    private fun offerUndo(@StringRes text: Int, removal: Removal) = undo.offer(text, removal, change)
 
     private fun Favorite.Folder.itemFor(app: App): MenuItem {
         val add = { offerUndo(R.string.moved_to_folder, favorites.moveToFolder(id, app)) }
@@ -71,6 +70,15 @@ internal class AppMenu(
     )
 }
 
+/**
+ * Offers to undo [removal] once it is saved, and tells [change] about both. An app that was not a favorite leaves no
+ * place, so there is nothing to undo.
+ */
+internal fun UndoOffers.offer(@StringRes text: Int, removal: Removal, change: FavoritesChange) {
+    change.last = removal.job
+    offer(text, isDone = removal::wasSaved) { change.last = removal.undo() }
+}
+
 /** An update of the app changes the rest of it. */
 private fun App.isSameAs(other: App) = packageName == other.packageName && activityName == other.activityName
 
@@ -78,5 +86,6 @@ private fun App.isSameAs(other: App) = packageName == other.packageName && activ
 @Composable
 internal fun rememberAppMenu(apps: AppsSource, favorites: FavoritesSource, change: FavoritesChange): AppMenu {
     val menu = LocalPressMenu.current
-    return remember(apps, favorites, change, menu) { AppMenu(apps, favorites, change, menu) }
+    val undo = LocalUndoOffers.current
+    return remember(apps, favorites, change, menu, undo) { AppMenu(apps, favorites, change, menu, undo) }
 }

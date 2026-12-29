@@ -100,6 +100,7 @@
     <string name="pin_app">Add to favorites</string>
     <string name="unpin_app">Remove from favorites</string>
     <string name="unpinned">Removed from favorites</string>
+    <string name="taken_out_of_folder">Taken out of the folder</string>
     <string name="undo">Undo</string>
     <string name="add_to_folder">Add to folder</string>
     <string name="moved_to_folder">Moved to folder</string>
@@ -231,14 +232,16 @@
     <string name="delete_page">Delete page</string>
     <string name="delete_page_question">Delete %1$s?</string>
     <plurals name="delete_page_modules">
-        <item quantity="one">%1$d module goes with it. This cannot be undone.</item>
-        <item quantity="other">%1$d modules go with it. This cannot be undone.</item>
+        <item quantity="one">%1$d module goes with it.</item>
+        <item quantity="other">%1$d modules go with it.</item>
     </plurals>
     <string name="modules_of_later_version">Modules coming in a later version: %1$d</string>
     <string name="cancel">Cancel</string>
     <string name="last_page">Cannot be deleted: only page</string>
     <string name="open_module_settings">Open module settings</string>
+    <string name="page_deleted">Page deleted</string>
     <string name="remove_module">Remove %1$s</string>
+    <string name="module_removed">Removed: %1$s</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
     <string name="move_item_up">Move %1$s up</string>

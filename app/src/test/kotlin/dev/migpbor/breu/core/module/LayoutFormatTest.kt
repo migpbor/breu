@@ -238,6 +238,16 @@ class LayoutFormatTest {
     }
 
     @Test
+    fun versionElevenOpensUnchangedWithNothingToUndo() {
+        val read = Layout.fromJson(fixture(11))
+        assertEquals(null, read.removed)
+        assertEquals(read, read.migrated().repaired().fitted(registry))
+        val twelve = Layout.fromJson(fixture(12))
+        assertEquals(listOf("widget_1"), twelve.removed?.instances?.map { it.id })
+        assertEquals(read, twelve.copy(version = 11, removed = null, previous = twelve.previous?.copy(version = 11)))
+    }
+
+    @Test
     fun everyOlderVersionOpensInFrestaAndKeepsDarkOrPaper() = (1..10).forEach { version ->
         val read = Layout.fromJson(fixture(version)).migrated().repaired().fitted(registry)
         assertEquals("Version $version", "fresta", read.themeId)

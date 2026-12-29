@@ -39,6 +39,7 @@ import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.EarlierDefaultLayout
+import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -51,6 +52,7 @@ import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.deletingPage
+import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
@@ -129,6 +131,16 @@ class EditScreenTest {
     private val ids
         get() = compose.runOnIdle { layout.pages.first { it.id == "apps" }.modules.map { it.id } }
 
+    private fun change(change: (Layout) -> Layout, onFailed: () -> Unit = {}) {
+        if (canSave) {
+            saveFailures = 0
+            layout = change(layout)
+        } else {
+            saveFailures++
+            onFailed()
+        }
+    }
+
     private fun show(pageId: String = "apps", darkTheme: Boolean = true) = compose.setContent {
         BreuTheme(darkTheme = darkTheme) {
             focus = LocalFocusManager.current
@@ -139,15 +151,9 @@ class EditScreenTest {
                 saveFailures = saveFailures,
                 layoutWasReset = layoutWasReset,
                 onDismissReset = { layoutWasReset = false },
-                onChange = { change, onFailed ->
-                    if (canSave) {
-                        saveFailures = 0
-                        layout = change(layout)
-                    } else {
-                        saveFailures++
-                        onFailed()
-                    }
-                },
+                onChange = ::change,
+                onRemoveModule = { id, _ -> change({ it.removing(id) }) },
+                onDeletePage = { id -> change({ it.deletingPage(id) }) },
                 onRequestPermissions = { asked = it },
                 onSetUp = {},
                 onOpenSettings = {},
@@ -174,6 +180,17 @@ class EditScreenTest {
 
         drag("Recent books", rows = -1.2f)
         assertEquals(listOf("favorites_1", "recent_books_1", "app_list_1"), ids)
+    }
+
+    /** So that a tap meant for the arrow does not remove the module. */
+    @Test
+    fun theArrowsKeepTheirDistanceFromTheRemoveButton() {
+        show()
+        fun boundsOf(button: String) = compose.onNodeWithContentDescription(button).getUnclippedBoundsInRoot()
+        val up = boundsOf("Move Favorites up")
+        val down = boundsOf("Move Favorites down")
+        val remove = boundsOf("Remove Favorites")
+        assertEquals(8f, ((remove.left - down.right) - (down.left - up.right)).value, 0.5f)
     }
 
     @Test
@@ -533,7 +550,7 @@ class EditScreenTest {
         openPages()
         deletePage("Reading")
         compose.onNodeWithText("Delete Reading?").assertIsDisplayed()
-        compose.onNodeWithText("2 modules go with it. This cannot be undone.").assertIsDisplayed()
+        compose.onNodeWithText("2 modules go with it.").assertIsDisplayed()
         // The modules of this test have neither the clock nor the current book.
         compose.onNodeWithText("Modules coming in a later version: 2").assertIsDisplayed()
 
@@ -555,7 +572,7 @@ class EditScreenTest {
         show()
         openPages()
         deletePage("Page 4")
-        compose.onNodeWithText("1 module goes with it. This cannot be undone.").assertIsDisplayed()
+        compose.onNodeWithText("1 module goes with it.").assertIsDisplayed()
         compose.onNodeWithText("later version", substring = true).assertDoesNotExist()
     }
 

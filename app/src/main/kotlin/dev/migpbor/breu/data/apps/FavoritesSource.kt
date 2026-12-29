@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.keepCorruptCopy
+import dev.migpbor.breu.data.puttingBack
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -46,12 +47,12 @@ sealed interface Favorite {
     }
 }
 
-/** An app that is leaving its own place among the favorites, for good or for a folder. */
+/** An app that is leaving its place among the favorites, for good or for a folder, or its place in a folder. */
 interface Removal {
     /** Saves the change, as every other one of [FavoritesSource] does. */
     val job: Job
 
-    /** Waits for the end, and returns false when no favorite left its place. */
+    /** Waits for the end, and returns false when no app left its place. */
     suspend fun wasSaved(): Boolean
 
     /** Puts the app back in its place, and out of the folder it went to, also when the others changed meanwhile. */
@@ -123,13 +124,13 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
     }
 
     /** Unpins [app]. The folders it is in do not change. */
-    fun unpin(app: App): Removal = Leaving(app, change = { entries, pins, _ -> entries - pins })
+    fun unpin(app: App): Removal = leaving(app, change = { entries, pins, _ -> entries - pins })
 
     /**
      * Puts [app] at the end of the folder. If it was pinned, it leaves its own place. Changes nothing when the app is
      * already there or the folder is gone.
      */
-    fun moveToFolder(id: String, app: App): Removal = Leaving(
+    fun moveToFolder(id: String, app: App): Removal = leaving(
         app,
         change = { entries, pins, installed ->
             val folder = entries.filterIsInstance<Entry.Folder>().find { it.id == id }
@@ -152,7 +153,7 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
      */
     fun moveToNewFolder(id: String, name: String, app: App): Removal {
         val folder = Entry.Folder(id, name, listOf(app.pin))
-        return Leaving(
+        return leaving(
             app,
             change = { entries, pins, _ ->
                 val place = entries.indexOfFirst { it in pins }
@@ -170,37 +171,72 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
         )
     }
 
+    /** Takes [app] out of the folder. It stays among the favorites if it was pinned. */
+    fun removeFromFolder(id: String, app: App): Removal = Undoable(
+        change = { entries, installed ->
+            entries.changingFolder(id) { folder ->
+                folder.copy(apps = folder.apps.filterNot { installed.standsFor(it, app) })
+            }
+        },
+        undoing = { entries, before, after ->
+            val order = before.appsOf(id)
+            val removed = order - after.appsOf(id).toSet()
+            entries.changingFolder(id) { folder ->
+                folder.copy(apps = removed.fold(folder.apps) { apps, pin -> apps.puttingBack(pin, order) { it } })
+            }
+        }
+    )
+
     /**
      * @param change gets the entries and which of them are pins of [app]. Every one that shows as this app goes, so
      * that none of them brings it back.
      * @param undoing takes back the rest of [change], before the pins return to their places.
      */
-    private inner class Leaving(
+    private fun leaving(
         app: App,
         change: (List<Entry>, pins: Set<Entry>, InstalledEntries) -> List<Entry>,
-        private val undoing: (List<Entry>) -> List<Entry> = { it }
+        undoing: (List<Entry>) -> List<Entry> = { it }
+    ): Removal = Undoable(
+        change = { entries, installed ->
+            change(entries, entries.filter { it.isPinOf(app, installed) }.toSet(), installed)
+        },
+        // An app that was not a favorite left no place.
+        canUndo = { before, after -> before.pinsNotIn(after).isNotEmpty() },
+        undoing = { entries, before, after ->
+            val order = before.map { it.place }
+            before.pinsNotIn(after).fold(undoing(entries)) { restored, pin ->
+                restored.puttingBack(pin, order) { it.place }
+            }
+        }
+    )
+
+    /** @param undoing gets the entries of now, and the ones from right before and right after [change]. */
+    private inner class Undoable(
+        change: (List<Entry>, InstalledEntries) -> List<Entry>,
+        private val canUndo: (
+            before: List<Entry>,
+            after: List<Entry>
+        ) -> Boolean = { before, after -> before != after },
+        private val undoing: (now: List<Entry>, before: List<Entry>, after: List<Entry>) -> List<Entry>
     ) : Removal {
         /** Null until the change is saved. Set and read only in a change, or after this one ended. */
-        private var before: List<Entry>? = null
+        private var saved: Pair<List<Entry>, List<Entry>>? = null
 
-        private lateinit var removed: Set<Entry>
+        private lateinit var after: List<Entry>
 
-        override val job = change(::onSaved) { entries, installed ->
-            val pins = entries.filter { it.isPinOf(app, installed) }.toSet()
-            change(entries, pins, installed).also { removed = pins - it.toSet() }
-        }
+        override val job = change(::onSaved) { entries, installed -> change(entries, installed).also { after = it } }
 
-        private fun onSaved(old: List<Entry>) {
-            if (removed.isNotEmpty()) before = old
+        private fun onSaved(before: List<Entry>) {
+            if (canUndo(before, after)) saved = before to after
         }
 
         override suspend fun wasSaved(): Boolean {
             job.join()
-            return before != null
+            return saved != null
         }
 
         override fun undo(): Job = change { entries, _ ->
-            before?.let { undoing(entries).puttingBack(removed, it) } ?: entries
+            saved?.let { (before, after) -> undoing(entries, before, after) } ?: entries
         }
     }
 
@@ -242,9 +278,7 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
     }
 
     private fun changeFolder(id: String, change: (Entry.Folder, InstalledEntries) -> Entry.Folder): Job =
-        change { entries, installed ->
-            entries.map { if (it is Entry.Folder && it.id == id) change(it, installed) else it }
-        }
+        change { entries, installed -> entries.changingFolder(id) { change(it, installed) } }
 
     /**
      * Starts at once in the thread of the caller, so that the changes line up in the order of the calls.
@@ -276,25 +310,17 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
 
 private fun Entry.isPinOf(app: App, installed: InstalledEntries) = this is Entry.Pinned && installed.standsFor(pin, app)
 
-/**
- * This list with the [removed] entries where they were in the list [before]: each one right after the closest entry
- * above it that is still here.
- */
-private fun List<Entry>.puttingBack(removed: Set<Entry>, before: List<Entry>): List<Entry> {
-    val restored = (this - removed).toMutableList()
-    before.forEachIndexed { index, entry ->
-        if (entry !in removed) return@forEachIndexed
-        val above = before.take(index).asReversed().firstNotNullOfOrNull { earlier ->
-            restored.indexOfFirst { it.isSamePlaceAs(earlier) }.takeIf { it >= 0 }
-        }
-        restored.add(if (above == null) 0 else above + 1, entry)
-    }
-    return restored
-}
+private fun List<Entry>.changingFolder(id: String, change: (Entry.Folder) -> Entry.Folder) =
+    map { if (it is Entry.Folder && it.id == id) change(it) else it }
 
-/** A folder is the same one after its name or its apps change. */
-private fun Entry.isSamePlaceAs(other: Entry) =
-    if (this is Entry.Folder && other is Entry.Folder) id == other.id else this == other
+private fun List<Entry>.appsOf(folderId: String) =
+    filterIsInstance<Entry.Folder>().find { it.id == folderId }?.apps.orEmpty()
+
+private fun List<Entry>.pinsNotIn(others: List<Entry>) = filterIsInstance<Entry.Pinned>().distinct() - others.toSet()
+
+/** Equal for the same entry. A folder is the same one after its name or its apps change. */
+private val Entry.place: Any
+    get() = if (this is Entry.Folder) id else this
 
 private fun InstalledEntries.standsFor(pin: Pin, app: App) = pin == app.pin || entryOf(pin)?.pin == app.pin
 

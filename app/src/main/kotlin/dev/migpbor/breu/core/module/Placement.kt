@@ -190,7 +190,7 @@ fun Layout.placingOnNewPage(placement: Placement, registry: ModuleRegistry): Lay
             it.alone().copy(size = before?.size, heightChosen = before?.heightChosen == true)
         }
     }
-    val page = Page(id = freeId("page", taken = pages.map { it.id }), modules = moved)
+    val page = Page(id = freeId("page", taken = keptPageIds), modules = moved)
     val others = removing(moved).pages
     return copy(pages = others.take(index + 1) + page + others.drop(index + 1))
 }

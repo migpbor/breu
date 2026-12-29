@@ -19,7 +19,7 @@ internal fun Layout.stacking(instanceId: String, onto: String, size: ModuleSize?
     val instance = instances.find { it.id == instanceId } ?: return this
     val place = pageOf(onto)?.modules?.placeOf(onto).orEmpty()
     if (instance in place || place.size !in 1 until STACK_MODULES) return this
-    val stack = place.first().stack ?: freeId("stack", taken = instances.mapNotNull { it.stack })
+    val stack = place.first().stack ?: freeId("stack", taken = keptInstances.mapNotNull { it.stack })
     val heightChosen = place.first().heightChosen
     val stacked = (place + instance).map {
         it.copy(stack = stack, size = size, shown = it.id == instanceId, heightChosen = heightChosen)

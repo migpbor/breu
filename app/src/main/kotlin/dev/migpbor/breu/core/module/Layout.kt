@@ -66,15 +66,21 @@ data class Layout(
      * What the user had before going back to the default layout, to undo it, or null. It has no [previous] of its own.
      * Not saved before version 6.
      */
-    val previous: Layout? = null
+    val previous: Layout? = null,
+    /** What the user removed last, while it can still be undone, or null. Not saved before version 12. */
+    val removed: Removed? = null
 ) {
     /** The modules of every page. */
     internal val instances: List<ModuleInstance>
         get() = pages.flatMap { it.modules }
 
-    /** Also the ones that [previous] keeps, which can come back and so must not be cleaned up. */
+    /** Also the ones that [previous] and [removed] keep, which can come back and so must not be cleaned up. */
     internal val keptInstances: List<ModuleInstance>
-        get() = instances + previous?.instances.orEmpty()
+        get() = instances + previous?.instances.orEmpty() + removed?.instances.orEmpty()
+
+    /** Also the one of a page in [removed]. A new page must not get any of these. */
+    internal val keptPageIds: List<String>
+        get() = pages.map { it.id } + listOfNotNull(removed?.page?.id)
 
     /** Where the page that Home opens is among [pages]. */
     val startIndex: Int
@@ -121,7 +127,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 11
+        const val CURRENT_VERSION = 12
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)

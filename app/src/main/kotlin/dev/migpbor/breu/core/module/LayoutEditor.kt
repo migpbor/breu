@@ -4,7 +4,7 @@ package dev.migpbor.breu.core.module
 class LayoutEditor(private val store: LayoutStore, private val registry: ModuleRegistry) {
     /**
      * Returns the modules that [change] added, or null when it could not be saved. A module that only moved to another
-     * page was neither added nor removed, and neither was one that went to the layout kept for the undo or came back.
+     * page was neither added nor removed, and neither was one that is kept for an undo or that came back.
      */
     suspend fun update(change: (Layout) -> Layout): List<PlacedModule>? {
         var added = emptyList<ModuleInstance>()
@@ -23,6 +23,12 @@ class LayoutEditor(private val store: LayoutStore, private val registry: ModuleR
         removed.forEach { registry.find(it.moduleId)?.onRemoved(it.settings) }
         reconfigured.forEach { (old, new) -> registry.find(new.moduleId)?.onReconfigured(old.settings, new.settings) }
         return added.mapNotNull(registry::place)
+    }
+
+    /** Ends the removal that an earlier run of Breu left, which nobody can undo any more. */
+    suspend fun endOldRemoval() {
+        val key = store.saved()?.removed?.key ?: return
+        update { it.endingRemoval(key) }
     }
 
     /** Frees what modules still hold because Android stopped the app before a cleanup or in the middle of a setup. */

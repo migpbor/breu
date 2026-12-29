@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -38,6 +41,7 @@ import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.MenuItem
 import dev.migpbor.breu.core.module.PressMenu
+import dev.migpbor.breu.core.module.UndoOffers
 import dev.migpbor.breu.isMenuOpen
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.menuPlaces
@@ -118,11 +122,16 @@ class PressMenuTest {
     }
 
     private lateinit var shownMenu: PressMenu
+    private lateinit var shownOffers: UndoOffers
 
     @Composable
     private fun HostOnScreen(content: @Composable (PressMenus) -> Unit) =
         CompositionLocalProvider(LocalLifecycleOwner provides screen) {
-            PressMenuHost(onEditPage = { edits++ }, onOpenSettings = { settings++ }, content = content)
+            val offers = rememberCoroutineScope().let { scope -> remember { UndoOffers(scope) } }
+            shownOffers = offers
+            UndoHost(offers) {
+                PressMenuHost(onEditPage = { edits++ }, onOpenSettings = { settings++ }, content = content)
+            }
         }
 
     /** Breu on the screen, until a test leaves it. */
@@ -223,7 +232,7 @@ class PressMenuTest {
     private fun offerUndo(isDone: Boolean = true) = offerUndo { isDone }
 
     private fun offerUndo(isDone: suspend () -> Boolean) = compose.runOnIdle {
-        shownMenu.offerUndo(R.string.unpinned, isDone) { undone++ }
+        shownOffers.offer(R.string.unpinned, isDone) { undone++ }
     }
 
     private fun captureUndo(name: String, darkTheme: Boolean) {
@@ -281,6 +290,18 @@ class PressMenuTest {
         compose.onNodeWithText("Undo").assertDoesNotExist()
         offerUndo()
         compose.onNodeWithText("Undo").assertIsDisplayed()
+    }
+
+    /** Home pauses Breu before it brings it back, and only then. Anything else that covers Breu also stops it. */
+    @Test
+    fun aLineThatIsThereStaysAfterHomeAndEndsWhenBreuIsLeft() {
+        show()
+        offerUndo()
+        for ((state, lines) in listOf(Lifecycle.State.STARTED to 1, Lifecycle.State.CREATED to 0)) {
+            compose.runOnIdle { screen.registry.currentState = state }
+            compose.runOnIdle { screen.registry.currentState = Lifecycle.State.RESUMED }
+            assertEquals("$state", lines, compose.onAllNodesWithText("Undo").fetchSemanticsNodes().size)
+        }
     }
 
     @Test

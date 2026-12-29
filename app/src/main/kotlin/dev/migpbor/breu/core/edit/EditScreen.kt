@@ -36,7 +36,6 @@ import dev.migpbor.breu.core.module.placeOf
 import dev.migpbor.breu.core.module.places
 import dev.migpbor.breu.core.module.placing
 import dev.migpbor.breu.core.module.placingOnNewPage
-import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.module.reorderingStack
 import dev.migpbor.breu.core.module.rowsMissing
 import dev.migpbor.breu.core.module.showing
@@ -60,6 +59,8 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * @param saveFailures how many changes in a row could not be saved. One line says so while there are any.
  * @param layoutWasReset shows one line about it until the user taps it.
  * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
+ * @param onRemoveModule removes the module, of which it also gets the name, and offers to undo it.
+ * @param onDeletePage does the same with a page.
  * @param onRequestPermissions asks for what a module needs, right after the user adds it.
  * @param onSetUp starts a module's setup again, from its settings.
  * @param onSetupEntry starts it at an entry that the row of the module has.
@@ -75,6 +76,8 @@ fun EditScreen(
     layoutWasReset: Boolean,
     onDismissReset: () -> Unit,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
+    onRemoveModule: (instanceId: String, name: String) -> Unit,
+    onDeletePage: (pageId: String) -> Unit,
     onRequestPermissions: (Set<String>) -> Unit,
     onSetUp: (ModuleInstance) -> Unit,
     onOpenSettings: () -> Unit,
@@ -275,7 +278,7 @@ fun EditScreen(
                     StackEditor(
                         cell = stack,
                         onReorder = { ids, onFailed -> onChange({ it.reorderingStack(ids) }, onFailed) },
-                        onRemove = { id -> onChange({ it.removing(id) }, {}) },
+                        onRemove = onRemoveModule,
                         onConfigure = configure,
                         onSetupEntry = onSetupEntry,
                         onShow = { id -> onChange({ it.showing(id) }, {}) },
@@ -291,6 +294,7 @@ fun EditScreen(
                 registry = registry,
                 back = stringResource(R.string.edit_page),
                 onChange = onChange,
+                onDelete = onDeletePage,
                 onBack = { pagesOpen = false }
             )
 
@@ -303,7 +307,7 @@ fun EditScreen(
                         cells = cells,
                         layoutWasReset = layoutWasReset,
                         onDismissReset = onDismissReset,
-                        onChange = onChange,
+                        onRemove = onRemoveModule,
                         onPlace = place,
                         onResize = {
                             resizedId = null

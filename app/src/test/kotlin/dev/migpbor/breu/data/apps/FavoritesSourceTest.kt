@@ -313,6 +313,43 @@ class FavoritesSourceTest {
         }
     }
 
+    @Test
+    fun undoingPutsAnAppBackInEachPlaceOfItsFolder() {
+        installApp(zoom)
+        change({ addFolder("uni") }, { pin(water) })
+        val apps = listOf(zoom, water, clock)
+        apps.forEach { change({ toggleInFolder("uni", it) }) }
+        val whole = savedEntries()
+        for (app in apps) {
+            withSource { source ->
+                val removal = source.removeFromFolder("uni", app)
+                assertTrue(removal.wasSaved())
+                val left = Favorite.Folder("uni", "", apps - app)
+                assertEquals(DataResult.Ok(listOf(left) + pinned(water)), source.entries.first())
+                removal.undo().join()
+            }
+            assertEquals(whole, savedEntries())
+        }
+    }
+
+    @Test
+    fun undoingInAFolderKeepsWhatChangedMeanwhile() {
+        installApp(zoom)
+        change({ addFolder("uni") })
+        listOf(zoom, water, clock).forEach { change({ toggleInFolder("uni", it) }) }
+        withSource { source ->
+            val removal = source.removeFromFolder("uni", water)
+            source.renameFolder("uni", "Universidade")
+            source.moveInFolder("uni", clock, -1).join()
+            removal.undo().join()
+            assertFalse("It is not there", source.removeFromFolder("gone", water).wasSaved())
+        }
+        assertEquals(
+            DataResult.Ok(listOf(Favorite.Folder("uni", "Universidade", listOf(clock, zoom, water)))),
+            savedEntries()
+        )
+    }
+
     /** What changed meanwhile stays, and the app is back after the one that was above it. */
     @Test
     fun undoingAfterOtherChangesKeepsThem() {

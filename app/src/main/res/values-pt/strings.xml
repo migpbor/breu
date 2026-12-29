@@ -93,6 +93,7 @@
     <string name="pin_app">Adicionar aos favoritos</string>
     <string name="unpin_app">Remover dos favoritos</string>
     <string name="unpinned">Removido dos favoritos</string>
+    <string name="taken_out_of_folder">Tirado da pasta</string>
     <string name="undo">Desfazer</string>
     <string name="add_to_folder">Adicionar à pasta</string>
     <string name="moved_to_folder">Movido para a pasta</string>
@@ -227,15 +228,18 @@
     <string name="delete_page">Excluir página</string>
     <string name="delete_page_question">Excluir %1$s?</string>
     <plurals name="delete_page_modules">
-        <item quantity="one">%1$d módulo vai junto. Não dá para desfazer.</item>
-        <item quantity="many">%1$d módulos vão junto. Não dá para desfazer.</item>
-        <item quantity="other">%1$d módulos vão junto. Não dá para desfazer.</item>
+        <item quantity="one">%1$d módulo vai junto.</item>
+        <item quantity="many">%1$d módulos vão junto.</item>
+        <item quantity="other">%1$d módulos vão junto.</item>
     </plurals>
     <string name="modules_of_later_version">Módulos de uma versão futura: %1$d</string>
     <string name="cancel">Cancelar</string>
     <string name="last_page">Não pode ser excluída: única página</string>
     <string name="open_module_settings">Abrir configurações do módulo</string>
+    <string name="page_deleted">Página excluída</string>
     <string name="remove_module">Remover %1$s</string>
+    <!-- Works for a name of any gender and number. -->
+    <string name="module_removed">Removido: %1$s</string>
     <string name="move_up">Mover para cima</string>
     <string name="move_down">Mover para baixo</string>
     <string name="move_item_up">Mover %1$s para cima</string>

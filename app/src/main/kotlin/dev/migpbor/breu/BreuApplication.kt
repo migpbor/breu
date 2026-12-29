@@ -4,8 +4,10 @@ import android.app.Application
 import android.os.Environment
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.EarlierDefaultLayout
+import dev.migpbor.breu.core.module.LayoutEditor
 import dev.migpbor.breu.core.module.LayoutStore
 import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.UndoOffers
 import dev.migpbor.breu.core.module.appModules
 import dev.migpbor.breu.core.nav.OpenModules
 import dev.migpbor.breu.data.apps.AppIconSource
@@ -31,8 +33,10 @@ import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 open class BreuApplication : Application() {
     /** Where the sources of the modules read. Only the UI tests change it. */
@@ -51,6 +55,12 @@ open class BreuApplication : Application() {
             first = { if (wasUsedBeforeUpdate()) EarlierDefaultLayout else DefaultLayout }
         )
     }
+
+    /** Lives here so that turning the phone, or leaving the screen where something was removed, keeps the offer. */
+    val undoOffers by lazy { UndoOffers(saveScope) }
+
+    /** Runs once, before anything new can be removed. */
+    val oldRemovalEnds: Job by lazy { saveScope.launch { LayoutEditor(layoutStore, modules).endOldRemoval() } }
 
     /** Lives here so that every module shares the same list. */
     val appsSource by lazy { AppsSource(this, sourceScope) }
