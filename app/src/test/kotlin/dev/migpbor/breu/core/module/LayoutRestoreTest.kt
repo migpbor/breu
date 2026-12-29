@@ -65,6 +65,7 @@ class LayoutRestoreTest {
     private val mine = Layout(
         navigation = NavigationStyle.Tabs,
         theme = ThemeStyle.Light,
+        themeId = "persiana",
         index = IndexEdge.Left,
         pages = listOf(
             Page("page_1", name = "Viagem"),
@@ -110,6 +111,7 @@ class LayoutRestoreTest {
         assertEquals(mine, restored.previous)
         assertEquals("The shared settings go back too", ModuleSettings(), restored.shared)
         assertEquals("The theme is not part of the layout", ThemeStyle.Light, restored.theme)
+        assertEquals("persiana", restored.themeId)
         val ids = restored.keptInstances.map { it.id }
         assertEquals("Every module has an id of its own", ids.distinct(), ids)
 
@@ -121,14 +123,14 @@ class LayoutRestoreTest {
     @Test
     fun undoingLosesOnlyWhatWasChangedSinceTheRestore() {
         change(Layout::restoringDefault)
-        change { it.adding("everyday", "slot").copy(theme = ThemeStyle.Dark) }
+        change { it.adding("everyday", "slot").copy(theme = ThemeStyle.Dark, themeId = "reticula") }
         val added = saved().instances.single { it.moduleId == "slot" }
         assertFalse(added.id in mine.instances.map { it.id })
         change { it.configuring(added.id) { settings -> settings.with(held, "new") } }
         slot.freed.clear()
 
         change(Layout::undoingRestore)
-        assertEquals(mine.copy(theme = ThemeStyle.Dark), saved())
+        assertEquals(mine.copy(theme = ThemeStyle.Dark, themeId = "reticula"), saved())
         assertEquals(listOf("new"), slot.freed)
     }
 

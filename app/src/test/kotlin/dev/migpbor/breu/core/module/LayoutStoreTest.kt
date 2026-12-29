@@ -1,5 +1,8 @@
 package dev.migpbor.breu.core.module
 
+import dev.migpbor.breu.ui.theme.BuiltInThemes
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.themeWithId
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -10,6 +13,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -368,6 +374,48 @@ class LayoutStoreTest {
         ).migrated().repaired().copy(theme = ThemeStyle.Light)
         assertEquals(expected, withStore { it.layout.first() })
         assertFalse(newerCopy.exists())
+    }
+
+    private fun currentFixture() =
+        checkNotNull(javaClass.getResource("/layout/version_${Layout.CURRENT_VERSION}.json")).readText()
+
+    /** Compares the files themselves, so that no field can be missed. */
+    @Test
+    fun changingTheThemeChangesNothingElseInTheFile() {
+        file.writeText(currentFixture())
+        // Saved once first, so that only the theme differs between the files.
+        switchTo(NavigationStyle.Tabs)
+        val before = Json.parseToJsonElement(file.readText()).jsonObject
+        for (id in BuiltInThemes.map { it.id } + "from_the_future") {
+            assertTrue(withStore { store -> store.update { it.copy(themeId = id) } })
+            val after = Json.parseToJsonElement(file.readText()).jsonObject
+            assertEquals(before + ("themeId" to JsonPrimitive(id)), after.toMap())
+            assertEquals(id, withStore { it.layout.first() }.themeId)
+        }
+    }
+
+    @Test
+    fun anUnknownThemeShowsFrestaAndStaysSaved() {
+        file.writeText(currentFixture().replaceFirst("persiana", "from_the_future"))
+        val whole = Layout.fromJson(currentFixture())
+        val shown = withStore { it.layout.first() }
+        assertEquals(whole.pages, shown.pages)
+        assertEquals(DefaultTheme, themeWithId(shown.themeId))
+
+        switchTo(NavigationStyle.Tabs)
+        assertEquals("from_the_future", Layout.fromJson(file.readText()).themeId)
+        assertFalse(wasReset())
+    }
+
+    @Test
+    fun aDamagedThemeIsNotADamagedLayout() {
+        for (damaged in listOf("{}", "[]", "5", "null", "\"\"")) {
+            file.writeText(currentFixture().replaceFirst("\"persiana\"", damaged).replaceFirst("\"Light\"", damaged))
+            val expected = Layout.fromJson(currentFixture()).copy(themeId = "fresta", theme = ThemeStyle.Dark)
+            assertEquals(damaged, expected, withStore { it.layout.first() })
+            assertFalse(damaged, wasReset())
+            assertFalse(damaged, corruptCopy.exists())
+        }
     }
 
     @Test

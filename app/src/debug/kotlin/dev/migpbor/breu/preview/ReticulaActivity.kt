@@ -8,5 +8,5 @@ import dev.migpbor.breu.ui.theme.Reticula
  * has a button for it, or open it with `adb shell am start -n dev.migpbor.breu/.preview.ReticulaActivity`.
  */
 class ReticulaActivity : MainActivity() {
-    override val shownTheme = Reticula
+    override val previewTheme = Reticula
 }

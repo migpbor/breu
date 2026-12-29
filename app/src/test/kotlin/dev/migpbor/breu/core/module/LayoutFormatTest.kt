@@ -8,9 +8,12 @@ import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.FavoritesModule
 import dev.migpbor.breu.modules.reading.RecentBooksModule
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.themeWithId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -220,6 +223,57 @@ class LayoutFormatTest {
             pages = pages.map { page -> page.copy(modules = page.modules.map { it.copy(heightChosen = false) }) }
         )
         assertEquals(read, ten.withoutChoice().copy(previous = ten.previous?.withoutChoice()))
+    }
+
+    /** Every theme before it was the default one, dark or paper. */
+    @Test
+    fun versionTenOpensUnchangedInFresta() {
+        val read = Layout.fromJson(fixture(10))
+        assertEquals(read, read.migrated().repaired().fitted(registry))
+        val eleven = Layout.fromJson(fixture(11))
+        assertEquals("persiana", eleven.themeId)
+        assertEquals("reticula", eleven.previous?.themeId)
+        fun Layout.inFresta() = copy(version = 10, themeId = "fresta")
+        assertEquals(read, eleven.inFresta().copy(previous = eleven.previous?.inFresta()))
+    }
+
+    @Test
+    fun everyOlderVersionOpensInFrestaAndKeepsDarkOrPaper() = (1..10).forEach { version ->
+        val read = Layout.fromJson(fixture(version)).migrated().repaired().fitted(registry)
+        assertEquals("Version $version", "fresta", read.themeId)
+        assertEquals("Version $version", DefaultTheme, themeWithId(read.themeId))
+        assertEquals("Version $version", if (version == 1) ThemeStyle.Dark else ThemeStyle.Light, read.theme)
+    }
+
+    /** The current fixture with [value], which is JSON, as the [key] of the layout and of the one kept for the undo. */
+    private fun withThemeValue(key: String, value: String): String {
+        val saved = fixture(Layout.CURRENT_VERSION)
+        val changed = saved.replace(Regex(""""$key": "\w+""""), Regex.escapeReplacement(""""$key": $value"""))
+        assertNotEquals(saved, changed)
+        return changed
+    }
+
+    private val damagedValues =
+        listOf("null", "5", "true", "\"\"", "\" \"", "{}", "{\"id\":\"persiana\"}", "[\"persiana\"]")
+
+    @Test
+    fun aDamagedOrEmptyThemeIdOnlyGivesFresta() = damagedValues.forEach { value ->
+        val whole = Layout.fromJson(fixture(Layout.CURRENT_VERSION))
+        assertEquals(
+            value,
+            whole.copy(themeId = "fresta", previous = whole.previous?.copy(themeId = "fresta")),
+            Layout.fromJson(withThemeValue("themeId", value))
+        )
+    }
+
+    @Test
+    fun aDamagedChoiceOfDarkOrPaperOnlyGivesDark() = (damagedValues + "\"Sepia\"").forEach { value ->
+        val whole = Layout.fromJson(fixture(Layout.CURRENT_VERSION))
+        assertEquals(
+            value,
+            whole.copy(theme = ThemeStyle.Dark, previous = whole.previous?.copy(theme = ThemeStyle.Dark)),
+            Layout.fromJson(withThemeValue("theme", value))
+        )
     }
 
     private fun List<ModuleInstance>.chosen() = filter { it.heightChosen }.map { it.id }

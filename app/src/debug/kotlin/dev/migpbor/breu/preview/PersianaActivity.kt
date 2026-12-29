@@ -8,5 +8,5 @@ import dev.migpbor.breu.ui.theme.Persiana
  * has a button for it, or open it with `adb shell am start -n dev.migpbor.breu/.preview.PersianaActivity`.
  */
 class PersianaActivity : MainActivity() {
-    override val shownTheme = Persiana
+    override val previewTheme = Persiana
 }
