@@ -19,6 +19,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
@@ -60,13 +61,13 @@ import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.ButtonSettingsScreen
 import dev.migpbor.breu.ui.settings.SettingsScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.Theme
+import dev.migpbor.breu.ui.theme.themeWithId
 import kotlinx.coroutines.launch
 
-/** Only the debug builds have another one, to try a theme that nobody can choose yet. */
 open class MainActivity : ComponentActivity() {
-    protected open val shownTheme: Theme = DefaultTheme
+    /** Shown instead of the chosen theme. Only the previews of the debug builds have one. */
+    protected open val previewTheme: Theme? = null
 
     private val homeRole by lazy { HomeRole(this) }
     private val layoutStore by lazy { (application as BreuApplication).layoutStore }
@@ -151,7 +152,7 @@ open class MainActivity : ComponentActivity() {
             layout?.let {
                 BreuTheme(
                     darkTheme = it.theme == ThemeStyle.Dark,
-                    theme = shownTheme,
+                    theme = remember(it.themeId) { previewTheme ?: themeWithId(it.themeId) },
                     appMarker = AppMarkerChoice.chosenIn(it)
                 ) {
                     CompositionLocalProvider(

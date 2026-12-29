@@ -10,7 +10,7 @@ import dev.migpbor.breu.ui.theme.OneOpen
  * `-c android.intent.category.HOME` to do what the Home button does.
  */
 class OneOpenActivity : MainActivity() {
-    override val shownTheme = OneOpenTheme
+    override val previewTheme = OneOpenTheme
 }
 
 internal val OneOpenTheme =

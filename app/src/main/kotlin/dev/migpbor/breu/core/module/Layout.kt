@@ -1,8 +1,15 @@
 package dev.migpbor.breu.core.module
 
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonTransformingSerializer
 
 /** The ids of the modules that the rest of the app needs to know. */
 object ModuleIds {
@@ -35,8 +42,15 @@ data class Layout(
     /** The version that saved it, which can be older or newer than [CURRENT_VERSION]. */
     val version: Int = CURRENT_VERSION,
     val navigation: NavigationStyle = NavigationStyle.Pages,
-    /** Not saved before version 2, when every layout was dark. */
+    /** The dark or the paper version of the theme. Not saved before version 2, when every layout was dark. */
+    @Serializable(with = ThemeStyleSerializer::class)
     val theme: ThemeStyle = ThemeStyle.Dark,
+    /**
+     * The id of the chosen theme. One that this version does not know stays saved. Not saved before version 11, when
+     * every layout had the default theme.
+     */
+    @Serializable(with = ThemeIdSerializer::class)
+    val themeId: String = DefaultTheme.id,
     /** Not saved before version 4. An older layout gets the index too. */
     val index: IndexEdge = IndexEdge.Right,
     val pages: List<Page> = emptyList(),
@@ -106,7 +120,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 10
+        const val CURRENT_VERSION = 11
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)
@@ -160,6 +174,31 @@ private val FirstAppList = ModuleInstance(id = "${ModuleIds.APP_LIST}_1", module
 /** Always the same for the same layout, so repairing it again on the next read changes nothing. */
 internal fun freeId(prefix: String, taken: List<String>): String =
     generateSequence(1) { it + 1 }.map { "${prefix}_$it" }.first { it !in taken }
+
+/** Reads [default] in place of a value that is not text or not [valid], so that the rest of the layout can be read. */
+private abstract class TextOrDefault<T : Any>(
+    serializer: KSerializer<T>,
+    private val default: String,
+    private val valid: (String) -> Boolean
+) : JsonTransformingSerializer<T>(serializer) {
+    // As text, also for an enum: Json looks at the value of an enum by itself first, and then it cannot be read here.
+    override val descriptor = PrimitiveSerialDescriptor("TextOrDefault.$default", PrimitiveKind.STRING)
+
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        if (element is JsonPrimitive && element.isString && valid(element.content)) element else JsonPrimitive(default)
+}
+
+private object ThemeStyleSerializer : TextOrDefault<ThemeStyle>(
+    ThemeStyle.serializer(),
+    default = ThemeStyle.Dark.name,
+    valid = { name -> ThemeStyle.entries.any { it.name == name } }
+)
+
+private object ThemeIdSerializer : TextOrDefault<String>(
+    String.serializer(),
+    default = DefaultTheme.id,
+    valid = String::isNotBlank
+)
 
 private val LayoutJson =
     Json {
