@@ -36,15 +36,13 @@ import dev.migpbor.breu.ui.theme.BreuDivider
 import dev.migpbor.breu.ui.theme.BreuPanelGroup
 import dev.migpbor.breu.ui.theme.BreuTheme
 
-// The measures of docs/design/use/app-menu.html. Large text makes the lines higher and the menu wider.
+// The sizes of docs/design/use/app-menu.html. The distances are the ones of the theme. Large text makes the
+// lines higher and the menu wider.
 
 private val MenuWidth = 252.dp
-private val SideMargin = 18.dp
 private val NameHeight = 52.dp
 private val LineHeight = 44.dp
 private val LastRowHeight = 48.dp
-private val AboveTitle = 12.dp
-private val BelowTitle = 2.dp
 
 /**
  * What a thing offers, what Breu offers for it and, in one quiet row, what is about the page and Breu. Each group has a
@@ -74,7 +72,11 @@ internal fun GroupedMenu(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier =
                     Modifier
-                        .padding(start = SideMargin, top = AboveTitle, end = SideMargin, bottom = BelowTitle)
+                        .padding(horizontal = BreuTheme.spacing.medium)
+                        .padding(
+                            top = BreuTheme.spacing.small + BreuTheme.spacing.extraSmall,
+                            bottom = BreuTheme.spacing.extraSmall
+                        )
                         .semantics { heading() }
             )
             menu.own.items.forEach { GroupLine(it, onChoose) }
@@ -86,7 +88,7 @@ internal fun GroupedMenu(
 
 @Composable
 private fun NameLine(own: OwnMenu) = Row(
-    modifier = Modifier.heightIn(min = NameHeight).padding(horizontal = SideMargin),
+    modifier = Modifier.heightIn(min = NameHeight).padding(horizontal = BreuTheme.spacing.medium),
     horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small),
     verticalAlignment = Alignment.CenterVertically
 ) {
@@ -110,7 +112,7 @@ private fun GroupLine(item: MenuItem, onChoose: (MenuItem) -> Unit) = Choice(
         Modifier
             .fillMaxWidth()
             .heightIn(min = LineHeight)
-            .padding(horizontal = SideMargin, vertical = BreuTheme.spacing.extraSmall)
+            .padding(horizontal = BreuTheme.spacing.medium, vertical = BreuTheme.spacing.extraSmall)
 )
 
 /** The last group has no title on the screen, so its line says it to screen readers. */
@@ -132,7 +134,7 @@ private fun LastGroupLine() {
 private fun LastRow(items: List<MenuItem>, onChoose: (MenuItem) -> Unit) {
     val between = BreuTheme.spacing.small
     FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = SideMargin),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = BreuTheme.spacing.medium),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         items.forEachIndexed { index, item ->
