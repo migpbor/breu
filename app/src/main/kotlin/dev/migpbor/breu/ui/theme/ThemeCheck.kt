@@ -60,7 +60,8 @@ private fun Spacing.isValid() = line.isIn(0.5.dp, 4.dp) &&
     small.isIn(4.dp, 16.dp) &&
     medium.isIn(8.dp, 24.dp) &&
     large.isIn(16.dp, 40.dp) &&
-    extraLarge.isIn(24.dp, 56.dp)
+    extraLarge.isIn(24.dp, 56.dp) &&
+    favorite.isIn(40.dp, 96.dp)
 
 private fun PageMargins.areValid() = left.isIn(8.dp, 80.dp) && right.isIn(8.dp, 40.dp)
 

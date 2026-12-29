@@ -33,13 +33,13 @@ import dev.migpbor.breu.core.nav.rememberScrollFocus
 import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.data.library.LibraryBook
+import dev.migpbor.breu.ui.theme.BreuCover
 import dev.migpbor.breu.ui.theme.BreuDivider
 import dev.migpbor.breu.ui.theme.BreuSlat
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ClosedSlatText
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.WideLine
-import dev.migpbor.breu.ui.theme.coverOutline
 import dev.migpbor.breu.ui.theme.insidePageEdges
 import dev.migpbor.breu.ui.theme.lineBelow
 import dev.migpbor.breu.ui.theme.textScale
@@ -191,9 +191,9 @@ private fun RecentBook(book: KoreaderBook, covers: ColorPolicy?, modifier: Modif
     if (covers != null) {
         Box(Modifier.size(SmallCoverHeight * COVER_RATIO, SmallCoverHeight), contentAlignment = Alignment.Center) {
             if (book.cover == null) {
-                Box(Modifier.matchParentSize().coverOutline())
+                BreuCover(null, Modifier.matchParentSize())
             } else {
-                CoverImage(book.cover, covers)
+                BreuCover(book.cover, colorPolicy = covers)
             }
         }
     }

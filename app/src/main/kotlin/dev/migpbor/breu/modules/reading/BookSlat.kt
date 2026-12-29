@@ -33,11 +33,13 @@ import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.ui.theme.BreuButtonLabel
+import dev.migpbor.breu.ui.theme.BreuCover
+import dev.migpbor.breu.ui.theme.BreuNumber
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
-import dev.migpbor.breu.ui.theme.coverOutline
 import dev.migpbor.breu.ui.theme.modulesAreSlats
+import dev.migpbor.breu.ui.theme.numbersAreDrawn
 import dev.migpbor.breu.ui.theme.textScale
 import kotlin.math.roundToInt
 
@@ -66,9 +68,9 @@ internal fun BoxWithConstraintsScope.BookSlat(book: KoreaderBook, colorPolicy: C
         onHold = known?.status == BookStatus.OnHold && known.fraction != null,
         cover = { modifier ->
             if (book.cover == null) {
-                Box(modifier.width(SlatCoverWidth).coverOutline())
+                BreuCover(null, modifier.width(SlatCoverWidth))
             } else {
-                Box(modifier.widthIn(max = SlatCoverWidth)) { CoverImage(book.cover, colorPolicy) }
+                Box(modifier.widthIn(max = SlatCoverWidth)) { BreuCover(book.cover, colorPolicy = colorPolicy) }
             }
         },
         drawing = known?.takeIf { it.fraction != null || it.status == BookStatus.Finished }
@@ -83,7 +85,7 @@ internal fun BoxWithConstraintsScope.NoBookSlat(koreaderInstalled: Boolean) = Sl
     title = stringResource(R.string.no_book_yet),
     detail = if (koreaderInstalled) null else stringResource(R.string.koreader_missing),
     detailLines = PROBLEM_LINES,
-    cover = { Box(it.width(SlatCoverWidth).coverOutline()) },
+    cover = { BreuCover(null, it.width(SlatCoverWidth)) },
     button = if (koreaderInstalled) stringResource(R.string.choose_reading_folders) else null
 )
 
@@ -137,15 +139,12 @@ private fun BoxWithConstraintsScope.SlatForm(
                 }
                 if (progress != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
-                        Text(
-                            text = progress,
-                            style = BreuTheme.typography.bookProgress,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .alignByBaseline()
-                                .compactLines(BreuTheme.typography.bookProgress)
-                                .clearAndSetSemantics { text = AnnotatedString(spokenProgress.orEmpty()) }
-                        )
+                        val compact = if (numbersAreDrawn) {
+                            Modifier
+                        } else {
+                            Modifier.alignByBaseline().compactLines(BreuTheme.typography.bookProgress)
+                        }
+                        BreuNumber(progress, spokenProgress.orEmpty(), compact)
                         if (onHold) {
                             // What is read aloud for the number already says it.
                             val quiet = Modifier.alignByBaseline().clearAndSetSemantics {}

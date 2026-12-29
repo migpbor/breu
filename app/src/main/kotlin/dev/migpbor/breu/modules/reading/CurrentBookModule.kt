@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,15 +61,18 @@ import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.ui.theme.BreuButtonLabel
+import dev.migpbor.breu.ui.theme.BreuCover
+import dev.migpbor.breu.ui.theme.BreuNumber
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.WideLine
-import dev.migpbor.breu.ui.theme.coverOutline
 import dev.migpbor.breu.ui.theme.fullProgressIsOutside
 import dev.migpbor.breu.ui.theme.modulesAreSlats
+import dev.migpbor.breu.ui.theme.progressIsWide
 import dev.migpbor.breu.ui.theme.textScale
+import kotlin.math.ceil
 
 /** The book that KOReader opened last. A tap opens it there, where the reader left it. */
 class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, private val koreader: KoreaderApp) :
@@ -85,7 +89,16 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override fun fullForm(): DpSize? {
         // An open slat already takes the height that it needs.
         if (modulesAreSlats) return null
+        if (progressIsWide) return leastWideBook()
         return DpSize(FullWidth, FullHeight * LocalDensity.current.textScale() + BreuTheme.spacing.small * 2)
+    }
+
+    @Composable
+    override fun usefulHeight(settings: ModuleSettings): ((width: Int) -> Int)? {
+        if (modulesAreSlats || !progressIsWide) return null
+        val density = LocalDensity.current
+        val spacing = BreuTheme.spacing
+        return { width -> with(density) { ceil(tallestWideBook(width.toDp(), textScale(), spacing).toPx()).toInt() } }
     }
 
     /** Android asks for the folders during the setup, not with a runtime permission. */
@@ -163,14 +176,24 @@ private fun Book(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> Uni
                 // The book fills much of the page, whose long press it must not take.
                 onLongClick = LocalPressMenu.current::open,
                 onClick = onOpen
-            ).padding(vertical = BreuTheme.spacing.small)
+            ).then(if (wideForm) Modifier else Modifier.aroundBook())
     ) {
         when {
             hasRoomForSlat() -> BookSlat(book, colorPolicy)
+            hasRoomForWideBook() -> WideBook(book, colorPolicy)
+            wideForm -> BoxWithConstraints(Modifier.aroundBook()) { CompactBook(book, colorPolicy) }
             !modulesAreSlats && hasRoomForFullForm() -> FullBook(book, colorPolicy)
             else -> CompactBook(book, colorPolicy)
         }
     }
+
+/** Whether the theme has the wide form, which goes to the edges of its place. The others have space around them. */
+private val wideForm: Boolean
+    @Composable @ReadOnlyComposable
+    get() = progressIsWide && !modulesAreSlats
+
+@Composable
+private fun Modifier.aroundBook() = padding(vertical = BreuTheme.spacing.small)
 
 @Composable
 private fun BoxWithConstraintsScope.hasRoomForFullForm() =
@@ -190,11 +213,10 @@ private fun BoxWithConstraintsScope.FullBook(book: KoreaderBook, colorPolicy: Co
         ),
         cover = { modifier ->
             if (book.cover == null) {
-                Box(modifier.width(FullCoverWidth).coverOutline())
+                BreuCover(null, modifier.width(FullCoverWidth))
             } else {
-                val ratio = book.cover.width / book.cover.height.toFloat()
                 Box(modifier.widthIn(max = FullCoverWidth), contentAlignment = Alignment.BottomStart) {
-                    CoverImage(book.cover, colorPolicy, Modifier.aspectRatio(ratio))
+                    BreuCover(book.cover, colorPolicy = colorPolicy)
                 }
             }
         }
@@ -318,13 +340,7 @@ private fun LargeProgress(progress: BookProgress.Known) {
     val spoken = progressText(progress).orEmpty()
     Column {
         BookProgressDrawing(progress, ProgressSize.Full, Modifier.heightIn(max = HighestDrawing))
-        Text(
-            text = short,
-            style = BreuTheme.typography.bookProgress,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clearAndSetSemantics { this.text = AnnotatedString(spoken) }
-        )
+        BreuNumber(short, spoken)
         val percentage = progress.fraction != null && progress.status == BookStatus.OnHold
         // What is read aloud for the number already says it.
         if (percentage) SmallText(stringResource(R.string.book_on_hold), Modifier.clearAndSetSemantics {})
@@ -347,7 +363,7 @@ private fun BoxWithConstraintsScope.CompactBook(book: KoreaderBook, colorPolicy:
     }
     Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
         if (book.cover != null && coverSize != null) {
-            CoverImage(book.cover, colorPolicy, Modifier.width(coverSize.width))
+            BreuCover(book.cover, Modifier.width(coverSize.width), colorPolicy)
         }
         Column(
             modifier = Modifier.weight(1f).heightIn(min = coverSize?.height ?: 0.dp),
@@ -431,10 +447,18 @@ private fun NoBookYet(koreaderInstalled: Boolean, modifier: Modifier = Modifier)
         )
     } else {
         modifier
-    }.padding(vertical = BreuTheme.spacing.small)
+    }.then(if (wideForm) Modifier else Modifier.aroundBook())
 ) {
     if (hasRoomForSlat()) {
         NoBookSlat(koreaderInstalled)
+        return@BoxWithConstraints
+    }
+    if (hasRoomForWideBook()) {
+        NoWideBook(koreaderInstalled)
+        return@BoxWithConstraints
+    }
+    if (wideForm) {
+        BoxWithConstraints(Modifier.aroundBook()) { LowNoBook(koreaderInstalled) }
         return@BoxWithConstraints
     }
     if (!modulesAreSlats && hasRoomForFullForm()) {
@@ -445,15 +469,20 @@ private fun NoBookYet(koreaderInstalled: Boolean, modifier: Modifier = Modifier)
             } else {
                 listOf(Detail(stringResource(R.string.koreader_missing), PROBLEM_LINES))
             },
-            cover = { Box(it.width(FullCoverWidth).coverOutline()) }
+            cover = { BreuCover(null, it.width(FullCoverWidth)) }
         ) {
             if (koreaderInstalled) BreuButtonLabel(stringResource(R.string.choose_reading_folders), large = true)
         }
         return@BoxWithConstraints
     }
+    LowNoBook(koreaderInstalled)
+}
+
+@Composable
+private fun BoxWithConstraintsScope.LowNoBook(koreaderInstalled: Boolean) {
     val coverSize = coverSize(CoverWidth / CoverHeight)
     Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
-        Box(Modifier.size(coverSize).coverOutline())
+        BreuCover(null, Modifier.size(coverSize))
         Column(
             modifier = Modifier.weight(1f).heightIn(min = coverSize.height),
             verticalArrangement = Arrangement.SpaceBetween

@@ -183,7 +183,8 @@ open class MainActivity : ComponentActivity() {
                 BreuTheme(
                     darkTheme = it.theme == ThemeStyle.Dark,
                     theme = remember(it.themeId) { previewTheme ?: themeWithId(it.themeId) },
-                    appMarker = AppMarkerChoice.chosenIn(it)
+                    appMarker = AppMarkerChoice.chosenIn(it),
+                    coversInDots = it.coversInDots
                 ) {
                     CompositionLocalProvider(
                         LocalMotion provides motion,
@@ -390,6 +391,8 @@ open class MainActivity : ComponentActivity() {
             SettingsPage.Themes -> ThemeScreen(
                 themeId = layout.themeId,
                 onThemeChange = { id -> change({ it.copy(themeId = id) }) },
+                coversInDots = layout.coversInDots,
+                onCoversInDotsChange = { inDots -> change({ it.copy(coversInDots = inDots) }) },
                 style = layout.theme,
                 onStyleChange = { style -> change({ it.copy(theme = style) }) },
                 saveFailures = saveFailures,

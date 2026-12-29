@@ -123,14 +123,16 @@ class LayoutRestoreTest {
     @Test
     fun undoingLosesOnlyWhatWasChangedSinceTheRestore() {
         change(Layout::restoringDefault)
-        change { it.adding("everyday", "slot").copy(theme = ThemeStyle.Dark, themeId = "reticula") }
+        change {
+            it.adding("everyday", "slot").copy(theme = ThemeStyle.Dark, themeId = "reticula", coversInDots = false)
+        }
         val added = saved().instances.single { it.moduleId == "slot" }
         assertFalse(added.id in mine.instances.map { it.id })
         change { it.configuring(added.id) { settings -> settings.with(held, "new") } }
         slot.freed.clear()
 
         change(Layout::undoingRestore)
-        assertEquals(mine.copy(theme = ThemeStyle.Dark, themeId = "reticula"), saved())
+        assertEquals(mine.copy(theme = ThemeStyle.Dark, themeId = "reticula", coversInDots = false), saved())
         assertEquals(listOf("new"), slot.freed)
     }
 

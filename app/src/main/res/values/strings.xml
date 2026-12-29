@@ -11,6 +11,7 @@
     <string name="theme_light">Paper</string>
     <string name="theme_fresta" translatable="false">Fresta</string>
     <string name="theme_reticula">Reticula</string>
+    <string name="covers_in_dots">Covers in dots</string>
     <string name="theme_persiana" translatable="false">Persiana</string>
     <!-- What the small pages in the choice of a theme show. -->
     <string name="sample_time" translatable="false">21:47</string>

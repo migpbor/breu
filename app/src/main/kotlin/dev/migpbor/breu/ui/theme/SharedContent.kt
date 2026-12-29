@@ -1,10 +1,13 @@
 package dev.migpbor.breu.ui.theme
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
@@ -16,14 +19,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 // What modules show that is drawn in the same way in every theme, with its tokens. It has no slot.
@@ -31,6 +37,18 @@ import androidx.compose.ui.unit.dp
 /** Separates a cover as dark or as light as the page, and marks the place of one that is missing. */
 @Composable
 fun Modifier.coverOutline(): Modifier = border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outlineVariant)
+
+/** The picture of a cover as it is, also in a theme that draws covers in its own way. */
+@Composable
+fun BreuCoverPicture(cover: Bitmap, colorPolicy: ColorPolicy, modifier: Modifier = Modifier) = Image(
+    bitmap = remember(cover) { cover.asImageBitmap() },
+    contentDescription = null,
+    colorFilter = colorPolicy.imageFilter(ColorContent.BookCover),
+    modifier =
+        modifier
+            .aspectRatio(cover.width / cover.height.toFloat())
+            .coverOutline()
+)
 
 /** The gray cover of a book that has none, with its [title], or empty while its own cover is being read. */
 @Composable
@@ -133,27 +151,32 @@ fun BreuNoticeButton(text: String, onClick: () -> Unit, modifier: Modifier = Mod
  * Looks like a button inside something that takes the tap as a whole.
  *
  * @param large as tall as a button that takes the tap itself. Its text is in one line and gets smaller to fit.
+ * @param height of a [large] one.
  */
 @Composable
-fun BreuButtonLabel(text: String, modifier: Modifier = Modifier, large: Boolean = false) =
-    Surface(modifier = modifier, color = MaterialTheme.colorScheme.primary, shape = BreuTheme.shapes.button) {
-        val space = BreuTheme.spacing
-        Box(
-            modifier =
-                Modifier
-                    .heightIn(min = if (large) LocalMinimumInteractiveComponentSize.current else 0.dp)
-                    .padding(horizontal = if (large) space.large else space.medium, vertical = space.small),
-            contentAlignment = Alignment.Center
-        ) {
-            val style = BreuTheme.typography.label
-            if (large) {
-                val sizes = TextAutoSize.StepBased(minFontSize = style.fontSize / 2, maxFontSize = style.fontSize)
-                Text(text = text, style = style, autoSize = sizes, maxLines = 1, softWrap = false)
-            } else {
-                Text(text = text, style = style)
-            }
+fun BreuButtonLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    height: Dp = LocalMinimumInteractiveComponentSize.current
+) = Surface(modifier = modifier, color = MaterialTheme.colorScheme.primary, shape = BreuTheme.shapes.button) {
+    val space = BreuTheme.spacing
+    Box(
+        modifier =
+            Modifier
+                .heightIn(min = if (large) height else 0.dp)
+                .padding(horizontal = if (large) space.large else space.medium, vertical = space.small),
+        contentAlignment = Alignment.Center
+    ) {
+        val style = BreuTheme.typography.label
+        if (large) {
+            val sizes = TextAutoSize.StepBased(minFontSize = style.fontSize / 2, maxFontSize = style.fontSize)
+            Text(text = text, style = style, autoSize = sizes, maxLines = 1, softWrap = false)
+        } else {
+            Text(text = text, style = style)
         }
     }
+}
 
 /** The large [letter] of the alphabet index, in inverted colors. The [modifier] gives its size. */
 @Composable

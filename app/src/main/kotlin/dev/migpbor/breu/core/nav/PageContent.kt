@@ -170,6 +170,9 @@ internal fun PageContent(
                 FullForm(size, rows = module.sizes.default.rows)
             }
         }
+        val useful = alone?.shown?.let { (instance, module) ->
+            key(alone.id) { module.usefulHeight(instance.settings) }
+        }
         GridLine(
             rowsOf = line.map { it.id to it.size.rows },
             rows = line.rows,
@@ -177,7 +180,8 @@ internal fun PageContent(
             closed = line.none(isOpen),
             // A theme that closes modules leaves the room at the bottom, and a stack is of all its modules.
             spreads = !tellsState && line.none { it.isStack },
-            full = full
+            full = full,
+            useful = useful
         )
     }
     // How tall the content is of each place that says it. The room that it leaves is spread over the page.
@@ -363,6 +367,7 @@ private fun WithOpenState(name: String, content: @Composable () -> Unit) = Layou
  * @param closed whether no place here is open. The line is then only as tall as what it shows.
  * @param spreads whether the page can use what its modules leave empty at the bottom.
  * @param full the form that the page gives its only module when there is room, or null.
+ * @param useful the tallest that its only module can use, by its width, or null when it does not say it.
  */
 private data class GridLine(
     val rowsOf: List<Pair<String, Int>>,
@@ -370,7 +375,8 @@ private data class GridLine(
     val width: ModuleWidth,
     val closed: Boolean,
     val spreads: Boolean,
-    val full: FullForm?
+    val full: FullForm?,
+    val useful: ((width: Int) -> Int)?
 )
 
 /**
@@ -421,7 +427,8 @@ internal data class Grid(val width: Int, val height: Int, val rows: Int, val gap
 private class MeasuredLine(val placeables: List<Placeable?>, val used: Int)
 
 /**
- * Each line begins where the one above ends. A module with a [FullForm] gets it from the room that the others leave. On a
+ * Each line begins where the one above ends. A module with a [FullForm] gets it from the room that the others leave, and
+ * what is left after that goes to the ones that say how tall they can get, from the first one on. On a
  * page with a module that says how tall its content is ([contents], by the id of the place), the rest of the room does
  * not stay in one block at the bottom: the top, the bottom and the gaps of the page share it equally.
  */
@@ -454,15 +461,35 @@ private fun Grid.measure(
     // A module that hides itself leaves no gap behind.
     fun MeasuredLine.withGap() = if (used == 0) 0 else used + gap
 
-    val measured = lines.filter { it.full == null }.associateWithTo(mutableMapOf()) { measure(it, heightOf(it.rows)) }
-    val growing = lines.filter { it.full != null }
-    var left = height + gap - measured.values.sumOf { it.withGap() } - growing.sumOf { heightOf(it.rows) + gap }
-    growing.forEach { line ->
-        val own = heightOf(line.rows)
+    fun usefulTo(line: GridLine) = line.useful?.invoke(widthOf(line.width))
+
+    // What a module cannot use goes to the others.
+    fun ownHeight(line: GridLine) = minOf(heightOf(line.rows), usefulTo(line) ?: Int.MAX_VALUE)
+
+    val growing = lines.filter { it.full != null || it.useful != null }
+    val measured = (lines - growing.toSet()).associateWithTo(mutableMapOf()) { measure(it, heightOf(it.rows)) }
+    var left = height + gap - measured.values.sumOf { it.withGap() } - growing.sumOf { ownHeight(it) + gap }
+    val heights = growing.associateWithTo(mutableMapOf(), ::ownHeight)
+    // Each module is measured only once, so one whose height can still change waits for the room of the others.
+    growing.filter { it.full != null }.forEach { line ->
+        val own = ownHeight(line)
         val tallest = own + left.coerceAtLeast(0)
         val full = line.full?.takeIf { it.size.width <= width && it.size.height in own + 1..tallest }
         val tall = if (full == null) own else maxOf(full.size.height, heightOf(full.rows)).coerceAtMost(tallest)
-        val result = measure(line, tall)
+        if (line.useful == null) {
+            val result = measure(line, tall)
+            measured[line] = result
+            left += own + gap - result.withGap()
+        } else {
+            val capped = minOf(tall, maxOf(usefulTo(line) ?: tall, full?.size?.height ?: 0))
+            heights[line] = capped
+            left += own - capped
+        }
+    }
+    growing.filter { it.useful != null }.forEach { line ->
+        val own = heights.getValue(line)
+        val more = ((usefulTo(line) ?: own) - own).coerceIn(0, left.coerceAtLeast(0))
+        val result = measure(line, own + more)
         measured[line] = result
         left += own + gap - result.withGap()
     }

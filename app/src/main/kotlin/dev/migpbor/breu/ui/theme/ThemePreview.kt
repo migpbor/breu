@@ -1,5 +1,8 @@
 package dev.migpbor.breu.ui.theme
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,7 +28,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import dev.migpbor.breu.R
 import kotlin.math.roundToInt
 
@@ -33,7 +39,12 @@ import kotlin.math.roundToInt
  * the same size with large text, as a picture has, and says nothing to screen readers.
  */
 @Composable
-internal fun BreuThemePreview(theme: Theme, darkTheme: Boolean, modifier: Modifier = Modifier) = Box(
+internal fun BreuThemePreview(
+    theme: Theme,
+    darkTheme: Boolean,
+    modifier: Modifier = Modifier,
+    coversInDots: Boolean = true
+) = Box(
     modifier
         .width(PreviewWidth)
         .aspectRatio(PageWidth / PageHeight)
@@ -43,7 +54,7 @@ internal fun BreuThemePreview(theme: Theme, darkTheme: Boolean, modifier: Modifi
 ) {
     val small = Density(LocalDensity.current.density * (PreviewWidth / PageWidth), fontScale = 1f)
     CompositionLocalProvider(LocalDensity provides small) {
-        BreuTheme(darkTheme = darkTheme, theme = theme) {
+        BreuTheme(darkTheme = darkTheme, theme = theme, coversInDots = coversInDots) {
             BreuPageBackground(Modifier.fillMaxSize()) { SamplePage() }
         }
     }
@@ -116,7 +127,8 @@ private fun ClosedSample(module: SampleModule) {
 @Composable
 private fun OpenSample(module: SampleModule) = when (module) {
     SampleModule.Clock -> Column {
-        Text(stringResource(R.string.sample_time), style = BreuTheme.typography.clock)
+        val time = Modifier.then(if (numbersAreDrawn) Modifier.heightIn(max = DrawnTime) else Modifier)
+        BreuTime(stringResource(R.string.sample_time), time)
         Quiet(stringResource(R.string.sample_date))
     }
 
@@ -142,13 +154,18 @@ private fun OpenSample(module: SampleModule) = when (module) {
 private fun SampleBook() = Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
     val title = stringResource(R.string.sample_book)
     Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
-        BreuPlainCover(title, Modifier.size(CoverWidth, CoverHeight))
-        Column(Modifier.height(CoverHeight), verticalArrangement = Arrangement.SpaceBetween) {
+        val cover = if (progressIsWide) LowCover else SampleCover
+        if (coversAreRedrawn) {
+            BreuCover(sampleCover, Modifier.size(cover))
+        } else {
+            BreuPlainCover(title, Modifier.size(cover))
+        }
+        Column(Modifier.height(cover.height), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(title, style = BreuTheme.typography.articleTitle, maxLines = 1)
                 Quiet(stringResource(R.string.sample_author))
             }
-            Text(shortBookProgress(READ, finished = false).orEmpty(), style = BreuTheme.typography.bookProgress)
+            BreuNumber(shortBookProgress(READ, finished = false).orEmpty(), spoken = "")
             BreuButtonLabel(stringResource(R.string.continue_reading))
         }
     }
@@ -179,8 +196,25 @@ private val PreviewWidth = 132.dp
 private val PageWidth = 360.dp
 private val PageHeight = 500.dp
 
-private val CoverWidth = 96.dp
-private val CoverHeight = 144.dp
+private val SampleCover = DpSize(96.dp, 144.dp)
+
+/** With a wide progress below it. */
+private val LowCover = DpSize(84.dp, 126.dp)
+private val DrawnTime = 96.dp
+
+/** A made up picture in grays: a light circle over a landscape. */
+private val sampleCover: Bitmap by lazy {
+    val image = createBitmap(80, 120)
+    val canvas = Canvas(image)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun gray(value: Int) = paint.apply { color = android.graphics.Color.rgb(value, value, value) }
+    canvas.drawRect(0f, 0f, 80f, 120f, gray(50))
+    canvas.drawCircle(50f, 38f, 20f, gray(235))
+    canvas.drawRect(0f, 78f, 80f, 98f, gray(120))
+    canvas.drawRect(0f, 98f, 80f, 120f, gray(180))
+    image
+}
 private val RowProgress = 80.dp
 
 /** How much of the sample book was read. */

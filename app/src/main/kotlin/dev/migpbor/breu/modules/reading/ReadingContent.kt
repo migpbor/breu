@@ -1,9 +1,6 @@
 package dev.migpbor.breu.modules.reading
 
-import android.graphics.Bitmap
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -13,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
@@ -30,11 +26,9 @@ import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.ui.theme.BreuProgress
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.bookProgressText
-import dev.migpbor.breu.ui.theme.coverOutline
 import dev.migpbor.breu.ui.theme.shortBookProgress
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -215,17 +209,6 @@ internal fun <T> readingSummary(
 @Composable
 internal fun coverPolicy(inColor: Boolean): ColorPolicy =
     if (inColor) BreuTheme.colorPolicy else ColorPolicy(inColor = emptySet())
-
-@Composable
-internal fun CoverImage(cover: Bitmap, colorPolicy: ColorPolicy, modifier: Modifier = Modifier) = Image(
-    bitmap = remember(cover) { cover.asImageBitmap() },
-    contentDescription = null,
-    colorFilter = colorPolicy.imageFilter(ColorContent.BookCover),
-    modifier =
-        modifier
-            .aspectRatio(cover.width / cover.height.toFloat())
-            .coverOutline()
-)
 
 /** Null when there is nothing to say yet. */
 @Composable

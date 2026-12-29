@@ -60,6 +60,7 @@ object BreuTheme {
  * @param darkTheme the dark version, whatever the system uses; the light paper version is the user's choice.
  * @param appMarker the id of the app marker that the user chose, or null for the one of the theme. An unknown one is the
  * same as null.
+ * @param coversInDots false shows normal covers in a theme that makes another picture of them.
  * @param registry the variants that [theme] can name. It must have the ones of the default theme.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,14 +71,18 @@ fun BreuTheme(
     colorPolicy: ColorPolicy = ColorPolicy(),
     registry: SlotRegistry = BuiltInSlots,
     appMarker: String? = null,
+    coversInDots: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val shown = remember(theme, registry) { theme.orDefault(registry) }
     val versions = remember(shown, darkTheme) { shown.versions(darkTheme) }
     val typography = remember(shown) { shown.type.toTypography() }
-    val slots = remember(shown, registry, appMarker) {
+    val slots = remember(shown, registry, appMarker, coversInDots) {
         val ofTheme = registry.variantsOf(shown)
-        ofTheme.copy(appMarker = registry.appMarker.find { it.id == appMarker } ?: ofTheme.appMarker)
+        ofTheme.copy(
+            appMarker = registry.appMarker.find { it.id == appMarker } ?: ofTheme.appMarker,
+            cover = if (ofTheme.cover.redraws && !coversInDots) PlainCover else ofTheme.cover
+        )
     }
     val shapes = remember(shown) { shown.corners.toShapes() }
     MaterialTheme(
@@ -137,6 +142,10 @@ internal fun InvertedColors(inverted: Boolean, content: @Composable () -> Unit) 
         )
     }
 }
+
+/** Whether the user can choose normal covers in this theme. */
+internal val Theme.redrawsCovers: Boolean
+    get() = BuiltInSlots.find(slots)?.cover?.redraws == true
 
 /** For a [theme] that is already checked. */
 private fun SlotRegistry.variantsOf(theme: Theme): SlotVariants =

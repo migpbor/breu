@@ -90,6 +90,15 @@ interface BreuModule {
     @Composable
     fun fullForm(): DpSize? = null
 
+    /**
+     * For a module that knows how tall it can get: the most pixels that an instance with these [settings] can use, by its
+     * width in pixels. A page with room to spare gives a lower instance some of it, up to that height, and takes back
+     * what a taller one cannot use, unless the user set its height by hand. The saved size does not change. Null when
+     * the module only gets its own place.
+     */
+    @Composable
+    fun usefulHeight(settings: ModuleSettings): ((width: Int) -> Int)? = null
+
     /** The fewest rows that a page with too little room gives an instance with these [settings]. */
     fun minimumRows(settings: ModuleSettings): Int = sizes.minimum.rows
 

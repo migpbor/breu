@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,17 +53,19 @@ import dev.migpbor.breu.core.module.SettingNote
 import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
+import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.ui.settings.labelOf
+import dev.migpbor.breu.ui.theme.BreuCover
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.WideLine
-import dev.migpbor.breu.ui.theme.coverOutline
 import dev.migpbor.breu.ui.theme.modulesAreSlats
+import dev.migpbor.breu.ui.theme.progressIsWide
 import kotlin.math.ceil
 
 /** The last books opened in KOReader, without the current one. A tap opens one there, where the reader left it. */
@@ -322,10 +325,21 @@ private fun BookLine(book: KoreaderBook, onOpen: () -> Unit, modifier: Modifier)
     LineTitle(book.title, Modifier.weight(1f))
     // Without the progress there is no room to say why. With covers there is.
     (book.progress as? BookProgress.Known)?.let { progress ->
+        val hasDrawing = progress.fraction != null || progress.status == BookStatus.Finished
+        if (progressIsWide && hasDrawing) return@let SpokenDrawing(progress)
         val spoken = progressText(progress).orEmpty()
         shortProgressText(progress)?.let {
             SmallText(it, Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) })
         }
+    }
+}
+
+/** The drawing in the place of the percentage, which screen readers still say. */
+@Composable
+private fun SpokenDrawing(progress: BookProgress.Known) {
+    val spoken = progressText(progress).orEmpty()
+    Box(Modifier.clearAndSetSemantics { text = AnnotatedString(spoken) }) {
+        BookProgressDrawing(progress, ProgressSize.Compact, Modifier.width(LineDrawing))
     }
 }
 
@@ -449,9 +463,9 @@ private fun TitleAndRest(room: BookRoom, gap: Dp, modifier: Modifier, content: @
 private fun Cover(cover: Bitmap?, colorPolicy: ColorPolicy) =
     Box(modifier = Modifier.size(width = CoverWidth, height = CoverHeight), contentAlignment = Alignment.Center) {
         if (cover == null) {
-            Box(Modifier.matchParentSize().coverOutline())
+            BreuCover(null, Modifier.matchParentSize())
         } else {
-            CoverImage(cover, colorPolicy)
+            BreuCover(cover, colorPolicy = colorPolicy)
         }
     }
 
@@ -460,6 +474,9 @@ private val CoverHeight = 84.dp
 
 /** Of a book in one line, in text of the usual size. */
 private val LowestLine = 36.dp
+
+/** Ten dots that are 10 dp from each other, as in docs/design/reticula/home. */
+private val LineDrawing = 100.dp
 
 private val LowLines = 1.2.em
 

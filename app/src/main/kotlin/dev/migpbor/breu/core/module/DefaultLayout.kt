@@ -100,7 +100,8 @@ fun Layout.restoringDefault(): Layout {
 }
 
 /**
- * Brings back the layout that [restoringDefault] kept, with the theme of now, dark or paper included. What changed since
+ * Brings back the layout that [restoringDefault] kept, with the look of now: the theme, dark or paper, and its covers. What changed since
  * then is lost.
  */
-fun Layout.undoingRestore(): Layout = previous?.copy(theme = theme, themeId = themeId) ?: this
+fun Layout.undoingRestore(): Layout =
+    previous?.copy(theme = theme, themeId = themeId, coversInDots = coversInDots) ?: this

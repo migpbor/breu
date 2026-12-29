@@ -7,10 +7,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -18,9 +21,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.themeWithId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,16 +41,23 @@ class ThemeScreenTest {
 
     private var themeId by mutableStateOf("fresta")
     private var style by mutableStateOf(ThemeStyle.Dark)
+    private var coversInDots by mutableStateOf(true)
 
     /** As the launcher does, the screen itself is in the chosen theme. */
     private fun show(themeId: String = "fresta", style: ThemeStyle = ThemeStyle.Dark) {
         this.themeId = themeId
         this.style = style
         compose.setContent {
-            BreuTheme(darkTheme = this.style == ThemeStyle.Dark, theme = themeWithId(this.themeId)) {
+            BreuTheme(
+                darkTheme = this.style == ThemeStyle.Dark,
+                theme = themeWithId(this.themeId),
+                coversInDots = coversInDots
+            ) {
                 ThemeScreen(
                     themeId = this.themeId,
                     onThemeChange = { this.themeId = it },
+                    coversInDots = coversInDots,
+                    onCoversInDotsChange = { coversInDots = it },
                     style = this.style,
                     onStyleChange = { this.style = it },
                     saveFailures = 0,
@@ -91,6 +103,26 @@ class ThemeScreenTest {
                 compose.onAllNodes(isSelected()).assertCountEquals(2)
             }
         }
+    }
+
+    @Test
+    fun onlyAThemeThatDrawsCoversInDotsHasTheirSettingAndItsPreviewFollowsIt() {
+        show()
+        for ((name, settings) in listOf("Fresta" to 0, "Persiana" to 0, "Reticula" to 1)) {
+            compose.onNodeWithText(name).performScrollTo().performClick()
+            compose.onAllNodesWithText("Covers in dots").assertCountEquals(settings)
+        }
+        val setting = compose.onNodeWithText("Covers in dots").performScrollTo().assertIsOn()
+        val inDots = compose.screenImage()
+        setting.performClick().assertIsOff()
+        assertEquals(false, coversInDots)
+        // More than the mark of the setting itself, which is over the last theme.
+        val asTheyAre = compose.screenImage()
+        val preview = compose.onNodeWithText("Reticula").fetchSemanticsNode().boundsInRoot
+        val changed = (preview.top.toInt() until preview.bottom.toInt()).any { y ->
+            (0 until inDots.width).any { x -> inDots.getPixel(x, y) != asTheyAre.getPixel(x, y) }
+        }
+        assertTrue(changed)
     }
 
     @Test
