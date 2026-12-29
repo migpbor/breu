@@ -182,7 +182,7 @@ class AppMenuTest {
 
     private fun openLetters() {
         waitForCount("Mail", 2)
-        compose.onNodeWithContentDescription("Alphabet index").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Letters on the edge").performTouchInput { longClick() }
         // The page has it twice.
         waitForCount("Phone", 1)
     }
@@ -388,7 +388,7 @@ class AppMenuTest {
         waitForOrder("Agenda", "Work", "Notes", "Phone")
         compose.onNodeWithText("Undo").performClick()
         waitForOrder("Agenda", "Work", "Notes", "Mail", "Phone")
-        compose.onNode(hasText("Mail") and hasContentDescription("Pinned")).assertIsDisplayed()
+        compose.onNode(hasText("Mail") and hasContentDescription("Favorite")).assertIsDisplayed()
     }
 
     private fun capture(theme: ThemeStyle) {

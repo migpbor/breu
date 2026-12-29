@@ -17,6 +17,9 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 /** Starts the setup of the module instance being drawn. The page provides it. */
 internal val LocalStartSetup = staticCompositionLocalOf<() -> Unit> { {} }
 
+/** Starts it at an entry, which can be one that [ModuleSetup.entries] does not have. The page provides it. */
+internal val LocalStartSetupEntry = staticCompositionLocalOf<(SetupEntry) -> Unit> { {} }
+
 /** Whether a module before this one on the same screen has a setup with the same [ModuleSetup.sharedId]. */
 internal val LocalSetupAsked = staticCompositionLocalOf { false }
 

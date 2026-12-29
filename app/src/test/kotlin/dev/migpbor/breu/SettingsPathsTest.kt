@@ -127,6 +127,8 @@ class SettingsPathsTest {
         fun style() = AppStyle.of(saved().instances.last().settings)
         fromTheMenu("Breu settings")
         click("Apps")
+        // No style has a marker.
+        compose.onNodeWithText("Marker").assertDoesNotExist()
         // The list decides how the search looks, and the screen says so.
         click("Style of the list and the search")
         compose.onNodeWithText("The search and the list that the letters open have this style too.").assertIsDisplayed()
@@ -161,12 +163,18 @@ class SettingsPathsTest {
         pressBack()
         click("Text only")
         waitForSaved("Style from the module") { style() == AppStyle.TextOnly }
+        compose.onNodeWithText("Marker").assertDoesNotExist()
         pressBack(times = 2)
 
         compose.onRoot().performTouchInput { longClick(Offset(centerX, height * 0.85f)) }
         compose.chooseInMenu("Breu settings")
         click("Apps")
         waitForText("Text only, also in the letters")
+        compose.onNodeWithText("Marker").assertDoesNotExist()
+        // A style that has one brings back the choice of before.
+        click("Style of the list and the search")
+        click("Text with a gray marker")
+        pressBack()
         waitForText("Slit")
     }
 
@@ -274,7 +282,7 @@ class SettingsPathsTest {
             "Appearance" to "Make everything gray",
             "Apps" to "Letters on the edge",
             "Shortcut button" to "Left side",
-            "Restore" to "Restore default layout",
+            "Restore" to "Restore default pages",
             "Help" to "Swipe up on a page"
         )
         fun assertEachOneReturns() {

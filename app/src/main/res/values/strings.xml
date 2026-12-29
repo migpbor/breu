@@ -24,8 +24,8 @@
     <string name="motion_subtle">Subtle</string>
     <string name="motion_none">None</string>
     <string name="motion_removed">Android has animations turned off, so nothing moves.</string>
-    <string name="save_failed">The change could not be saved.</string>
-    <string name="layout_reset">The layout was reset. Tap to dismiss.</string>
+    <string name="save_failed">The change could not be saved. Try again.</string>
+    <string name="layout_reset">The pages were reset. Tap to dismiss.</string>
     <string name="empty_page">Nothing here yet. Touch and hold, then tap “%1$s”.</string>
     <string name="page_reading">Reading</string>
     <string name="page_everyday">Everyday</string>
@@ -37,7 +37,6 @@
     <string name="page_position">Page %1$d of %2$d</string>
     <string name="next_page">Next page</string>
     <string name="previous_page">Previous page</string>
-    <string name="alphabet_index">Alphabet index</string>
     <string name="alphabet_index_note">Slide over the letters to reach any app.</string>
     <string name="index_right">Right edge</string>
     <string name="index_left">Left edge</string>
@@ -78,6 +77,8 @@
         <item quantity="other">%1$d apps</item>
     </plurals>
     <string name="favorites_unreadable">The favorites could not be read.</string>
+    <string name="favorites_unreadable_tap">The favorites could not be read. Tap to choose them again.</string>
+    <string name="favorites_unreadable_choose">The favorites could not be read. Choose the apps again.</string>
     <string name="organize_favorites">Organize favorites</string>
     <string name="organize_favorites_hint">Tap a folder to change it. Choose the apps here, or touch and hold one in any list.</string>
     <string name="folder">Folder</string>
@@ -93,22 +94,23 @@
     </plurals>
     <string name="choose_apps">Choose apps</string>
     <string name="folder_apps_title">Apps in %1$s</string>
-    <string name="remove_from_folder">Take %1$s out of the folder</string>
+    <string name="remove_from_folder">Remove %1$s from the folder</string>
     <string name="delete_folder">Delete folder</string>
     <string name="delete_folder_question">Delete %1$s?</string>
     <string name="delete_folder_note">Its apps stay in your favorites.</string>
     <string name="pin_app">Add to favorites</string>
     <string name="unpin_app">Remove from favorites</string>
+    <string name="remove_from_favorites">Remove %1$s from favorites</string>
     <string name="unpinned">Removed from favorites</string>
-    <string name="taken_out_of_folder">Taken out of the folder</string>
+    <string name="taken_out_of_folder">Removed from the folder</string>
     <string name="undo">Undo</string>
     <string name="add_to_folder">Add to folder</string>
     <string name="moved_to_folder">Moved to folder</string>
     <string name="app_info">App info</string>
     <string name="uninstall_app">Uninstall</string>
-    <string name="pinned">Pinned</string>
+    <string name="pinned">Favorite</string>
     <string name="app_list_description">Every app on the phone, in alphabetical order.</string>
-    <string name="favorites_description">The apps you pinned, one tap away.</string>
+    <string name="favorites_description">Your favorite apps and folders, one tap away.</string>
     <string name="clock">Clock</string>
     <string name="clock_description">The time and the date.</string>
     <string name="show_date">Show the date</string>
@@ -121,7 +123,7 @@
     <string name="no_widget">Tap to choose a widget.</string>
     <string name="no_widgets">No widgets to show.</string>
     <string name="widgets_unreadable">The widgets could not be read.</string>
-    <string name="widget_unreadable">The widget could not be shown.</string>
+    <string name="widget_unreadable">The widget could not be shown. Tap to choose another.</string>
     <string name="widget_gone">Widget unavailable. Tap to choose another.</string>
     <string name="use_widget">Use this widget</string>
     <string name="widget_color">Show in color</string>
@@ -132,9 +134,10 @@
     <string name="cover_in_color">Cover in color</string>
     <string name="cover_in_gray">Cover in gray</string>
     <string name="open_in_koreader">Open in KOReader</string>
-    <string name="koreader_missing">KOReader is not installed.</string>
+    <string name="koreader_missing">KOReader is not installed. Get it at koreader.rocks.</string>
     <string name="no_reading_folders">Tap to choose your reading folders.</string>
     <string name="no_current_book">No current book. Open one in KOReader.</string>
+    <string name="current_book_outside">Book outside your folders. Tap to add its folder.</string>
     <string name="current_book_unreadable">Book not readable. Tap to check folders.</string>
     <!-- The progress and the title of the book, or its title and why the progress is not known. -->
     <string name="current_book_summary">%1$s · %2$s</string>
@@ -168,7 +171,10 @@
         <item quantity="other">Only %1$d books fit in the height of the module.</item>
     </plurals>
     <string name="covers_color">Show the covers in color</string>
-    <string name="no_recent_books">No other recent books in KOReader.</string>
+    <string name="height_by_hand">You set the height by hand, so the choices below no longer change it.</string>
+    <string name="adjust_height">Adjust the height again</string>
+    <string name="no_recent_books">No other recent books. Open more in KOReader.</string>
+    <string name="recent_books_outside">Books outside your folders. Tap to add their folder.</string>
     <string name="recent_books_unreadable">Books not readable. Tap to check folders.</string>
     <!-- How many books, and the title of the latest one. -->
     <plurals name="recent_books_summary">
@@ -187,10 +193,10 @@
     <string name="library_reading">Reading</string>
     <string name="library_not_read">Not read</string>
     <string name="library_read">Read</string>
-    <string name="library_empty">No books in your folders.</string>
+    <string name="library_empty">No books in your folders. Tap to change them.</string>
     <string name="library_none_here">No books here.</string>
     <string name="library_unreadable">Books not readable. Tap to check folders.</string>
-    <string name="library_book_not_opened">The book could not be opened.</string>
+    <string name="library_book_not_opened">The book could not be opened. Tap to check folders.</string>
     <!-- Beside a book, where there is little room. -->
     <string name="library_progress_unreadable">Progress not readable</string>
     <plurals name="library_summary">
@@ -206,7 +212,6 @@
     <string name="add_folder">Add folder</string>
     <string name="remove_folder">Remove</string>
     <string name="remove_folder_named">Remove %1$s</string>
-    <string name="use_folders">Use these folders</string>
     <string name="folder_problem" translatable="false">%1$s: %2$s</string>
     <string name="folder_not_koreader">This is not the KOReader folder.</string>
     <string name="folder_not_internal">Only the internal storage is supported.</string>
@@ -297,13 +302,13 @@
     <string name="two_modules">%1$s and %2$s</string>
     <string name="three_modules">%1$s, %2$s and %3$s</string>
     <string name="stack">Stack</string>
-    <string name="stack_hint">They share one place and show one at a time. Swipe sideways on the page to see the next one. Tap a module for its settings or to take it out.</string>
+    <string name="stack_hint">They share one place and show one at a time. Swipe sideways on the page to see the next one. Tap a module for its settings or to remove it from the stack.</string>
     <string name="stack_here">Stack another module here</string>
     <string name="stack_with">Stack with %1$s</string>
     <string name="stack_with_hint">They share one place, and a sideways swipe changes which one you see.</string>
     <string name="modules_on_page">On this page</string>
     <string name="new_modules">New modules</string>
-    <string name="take_out_of_stack">Take out of the stack</string>
+    <string name="take_out_of_stack">Remove from the stack</string>
     <!-- The visible module of a stack, and its position in it. -->
     <string name="stack_position">%1$s, module %2$d of %3$d</string>
     <string name="showing_module">Showing: %1$s</string>
@@ -335,15 +340,15 @@
     <string name="tip_index">Slide over the letters to reach any app.</string>
     <string name="tip_long_press">Touch and hold an app or the page for its menu.</string>
     <string name="dismiss_tip">Dismiss this tip</string>
-    <string name="restore_layout">Restore default layout</string>
-    <string name="restore_layout_question">Restore the default layout?</string>
+    <string name="restore_layout">Restore default pages</string>
+    <string name="restore_layout_question">Restore the default pages?</string>
     <string name="restore_layout_effect">Your pages and modules, with their sizes and settings, are replaced by the ones of a new install. Breu goes back to swipeable pages, with the letters on the right edge.</string>
-    <string name="restore_layout_note">Your favorites, reading folders and theme do not change. The layout you have now is kept, so you can undo this here.</string>
-    <string name="restore_layout_loses_older">The layout kept from the last time is lost.</string>
+    <string name="restore_layout_note">Your favorites, reading folders and theme do not change. The pages you have now are kept, so you can undo this here.</string>
+    <string name="restore_layout_loses_older">The pages kept from the last time are lost.</string>
     <string name="restore">Restore</string>
-    <string name="undo_restore">Bring back previous layout</string>
-    <string name="undo_restore_note">The one from before you restored the default.</string>
-    <string name="undo_restore_question">Bring back the previous layout?</string>
+    <string name="undo_restore">Bring back previous pages</string>
+    <string name="undo_restore_note">The ones from before you restored the default.</string>
+    <string name="undo_restore_question">Bring back the previous pages?</string>
     <string name="undo_restore_effect">The pages and modules from before come back, with their sizes and settings. What you changed on the pages since then is lost.</string>
     <string name="back">Back</string>
     <string name="go_back">Go back</string>
@@ -399,7 +404,7 @@
     <string name="help_hold_app">Hold an app</string>
     <string name="help_hold_app_effect">Opens its menu: shortcuts, favorites, folders, app info and uninstall.</string>
     <string name="help_hold_folder">Hold a folder</string>
-    <string name="help_hold_folder_effect">Opens the screen that organizes the favorites and the folders.</string>
+    <string name="help_hold_folder_effect">Opens the screen of the folder, with its name and its apps.</string>
     <string name="help_stack">Swipe sideways on a stack</string>
     <string name="help_stack_effect">Shows the next or the previous module of the stack.</string>
     <string name="help_button">Tap, swipe up or hold the shortcut button</string>

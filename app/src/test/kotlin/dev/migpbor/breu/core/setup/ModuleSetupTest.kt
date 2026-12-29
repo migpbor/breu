@@ -114,7 +114,7 @@ class ModuleSetupTest {
         waitForEditor(page)
     }
 
-    private fun removeButton(name: String = "Remove Pinned") = compose.onNodeWithContentDescription(name)
+    private fun removeButton(name: String = "Remove Favorite") = compose.onNodeWithContentDescription(name)
 
     private fun answered(uri: String) = ModuleSettings().with(SlotModule.choice, uri)
 
@@ -193,7 +193,7 @@ class ModuleSetupTest {
         waitForText(SlotModule.LINE)
         change { layout -> layout.configuring("current_book_1") { answered("content://one") } }
         edit("Leitura")
-        tap("Pinned")
+        tap("Favorite")
         compose.onNodeWithText("This module has no settings.").assertDoesNotExist()
         tap("Add to favorites")
         waitForText("Now: content://one")
@@ -275,7 +275,7 @@ class ModuleSetupTest {
     fun movingCleansUpNothingAndDeletingThePageCleansUpEachModuleOnce() {
         twoSlots()
         edit("Leitura")
-        tap("Pinned")
+        tap("Favorite")
         tap("Move to another page")
         tap("Day")
         waitUntil("The module moved") { savedLayout().pages.last().modules.any { it.id == "current_book_1" } }
@@ -301,7 +301,7 @@ class ModuleSetupTest {
         val blocked = File(file.path + ".tmp")
         File(blocked, "blocker").apply { parentFile?.mkdirs() }.writeText("")
         tap("Use it")
-        waitForText("The change could not be saved.")
+        waitForText("The change could not be saved. Try again.")
         compose.onNodeWithText("Chosen: content://one").assertIsDisplayed()
         assertEquals(emptyList<String?>(), app.slot.cancelled)
 

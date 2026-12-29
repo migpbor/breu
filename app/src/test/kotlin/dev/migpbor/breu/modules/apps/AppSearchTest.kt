@@ -640,7 +640,7 @@ class AppSearchTest {
             compose.onAllNodesWithText("Mapas").fetchSemanticsNodes().isNotEmpty() &&
                 "com.Mapas" in File(folder.root, "favorites.json").takeIf { it.exists() }?.readText().orEmpty()
         }
-        compose.onNodeWithContentDescription("Pinned", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Favorite", useUnmergedTree = true).assertIsDisplayed()
         assertNull(opened())
     }
 

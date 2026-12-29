@@ -128,7 +128,7 @@ class FavoritesSourceTest {
         file.writeText("""{"pins":[$pins]}""")
         assertEquals(DataResult.Ok(listOf(water, clock)), saved())
 
-        change({ addFolder("uni") })
+        change({ addFolder("uni", "") })
         assertTrue(file.readText(), file.readText().startsWith("""{"version":2,"entries":["""))
         installApp(zoom)
         assertEquals(DataResult.Ok(pinned(zoom, water, clock) + folder("")), savedEntries())
@@ -164,7 +164,7 @@ class FavoritesSourceTest {
     @Test
     fun aFolderAndEveryChangeToItSurviveARestart() {
         installApp(zoom)
-        change({ pin(clock) }, { addFolder("uni") })
+        change({ pin(clock) }, { addFolder("uni", "") })
         assertEquals(DataResult.Ok(pinned(clock) + folder("")), savedEntries())
 
         change({
@@ -184,7 +184,7 @@ class FavoritesSourceTest {
     @Test
     fun deletingAFolderLeavesItsAppsInItsPlaceOnce() {
         installApp(zoom)
-        change({ addFolder("uni") }, { pin(clock) })
+        change({ addFolder("uni", "") }, { pin(clock) })
         listOf(zoom, clock, water).forEach { change({ toggleInFolder("uni", it) }) }
         change({ deleteFolder("uni") })
         assertEquals(DataResult.Ok(pinned(zoom, water, clock)), savedEntries())
@@ -192,7 +192,7 @@ class FavoritesSourceTest {
 
     @Test
     fun anAppInAFolderIsPinnedAndUnpinnedApart() {
-        change({ addFolder("uni") }, { toggleInFolder("uni", clock) })
+        change({ addFolder("uni", "") }, { toggleInFolder("uni", clock) })
         assertEquals(DataResult.Missing, saved())
         change({ pin(clock) })
         assertEquals(DataResult.Ok(listOf(folder("", clock)) + pinned(clock)), savedEntries())
@@ -202,7 +202,7 @@ class FavoritesSourceTest {
 
     @Test
     fun anUninstalledAppLeavesTheFolderWhichStaysEmpty() {
-        change({ addFolder("uni") }, { toggleInFolder("uni", clock) })
+        change({ addFolder("uni", "") }, { toggleInFolder("uni", clock) })
         uninstallApp(clock)
         assertEquals(DataResult.Ok(listOf(folder(""))), savedEntries())
         uninstallApp(water)
@@ -211,7 +211,7 @@ class FavoritesSourceTest {
 
     @Test
     fun movingGoesPastTheNextOneOnScreenAndNoFurtherThanTheEnds() {
-        change({ pin(clock) }, { pin(zoom) }, { pin(water) }, { addFolder("uni") })
+        change({ pin(clock) }, { pin(zoom) }, { pin(water) }, { addFolder("uni", "") })
         listOf(clock, zoom, water).forEach { change({ toggleInFolder("uni", it) }) }
         // Zoom is not installed, so nobody sees it between the other two.
         change({
@@ -227,7 +227,7 @@ class FavoritesSourceTest {
     fun quickChangesAreSavedInTheirOrder() {
         val name = "Universidade Federal do Rio de Janeiro"
         withSource { source ->
-            source.addFolder("uni")
+            source.addFolder("uni", "")
             name.indices.map { source.renameFolder("uni", name.take(it + 1)) }.last().join()
         }
         assertEquals(DataResult.Ok(listOf(folder(name))), savedEntries())
@@ -316,7 +316,7 @@ class FavoritesSourceTest {
     @Test
     fun undoingPutsAnAppBackInEachPlaceOfItsFolder() {
         installApp(zoom)
-        change({ addFolder("uni") }, { pin(water) })
+        change({ addFolder("uni", "") }, { pin(water) })
         val apps = listOf(zoom, water, clock)
         apps.forEach { change({ toggleInFolder("uni", it) }) }
         val whole = savedEntries()
@@ -335,7 +335,7 @@ class FavoritesSourceTest {
     @Test
     fun undoingInAFolderKeepsWhatChangedMeanwhile() {
         installApp(zoom)
-        change({ addFolder("uni") })
+        change({ addFolder("uni", "") })
         listOf(zoom, water, clock).forEach { change({ toggleInFolder("uni", it) }) }
         withSource { source ->
             val removal = source.removeFromFolder("uni", water)
@@ -356,7 +356,7 @@ class FavoritesSourceTest {
         installApp(zoom)
         val mail = App("com.mail", "com.mail.Main", "Mail")
         installApp(mail)
-        change({ pin(zoom) }, { addFolder("uni") }, { pin(water) }, { pin(clock) })
+        change({ pin(zoom) }, { addFolder("uni", "") }, { pin(water) }, { pin(clock) })
         withSource { source ->
             val removal = source.unpin(water)
             source.renameFolder("uni", "Universidade")
@@ -389,14 +389,14 @@ class FavoritesSourceTest {
 
     @Test
     fun addingToAFolderNeverTakesTheAppOut() {
-        change({ addFolder("uni") }, { moveToFolder("uni", clock).job }, { moveToFolder("uni", clock).job })
+        change({ addFolder("uni", "") }, { moveToFolder("uni", clock).job }, { moveToFolder("uni", clock).job })
         assertEquals(DataResult.Ok(listOf(folder("", clock))), savedEntries())
     }
 
     @Test
     fun aFavoriteMovesToAFolderAndUndoTakesItBack() {
         installApp(zoom)
-        change({ pin(zoom) }, { pin(clock) }, { addFolder("uni") }, { toggleInFolder("uni", water) })
+        change({ pin(zoom) }, { pin(clock) }, { addFolder("uni", "") }, { toggleInFolder("uni", water) })
         withSource { source ->
             val removal = source.moveToFolder("uni", zoom)
             assertTrue(removal.wasSaved())
@@ -409,7 +409,7 @@ class FavoritesSourceTest {
     /** It keeps its own place too, since it goes nowhere. */
     @Test
     fun aFavoriteThatTheFolderAlreadyHasStaysWhereItIs() {
-        change({ pin(clock) }, { addFolder("uni") }, { toggleInFolder("uni", clock) })
+        change({ pin(clock) }, { addFolder("uni", "") }, { toggleInFolder("uni", clock) })
         withSource { source ->
             val removal = source.moveToFolder("uni", clock)
             assertFalse(removal.wasSaved())

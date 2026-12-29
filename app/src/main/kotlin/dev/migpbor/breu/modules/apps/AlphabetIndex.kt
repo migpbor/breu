@@ -302,7 +302,7 @@ private fun Letters(
     // A few letters stay together instead of spreading over the whole edge.
     val spacing = minOf(maxHeight / initials.size, BreuTheme.spacing.large)
     val height = spacing * initials.size
-    val name = stringResource(R.string.alphabet_index)
+    val name = stringResource(R.string.letters_on_edge)
     val open = stringResource(R.string.open_all_apps)
     Box(
         modifier =

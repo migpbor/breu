@@ -119,7 +119,7 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
             // Its app was uninstalled or disabled.
             DataResult.Missing -> SetupLine(stringResource(R.string.widget_gone), modifier)
 
-            DataResult.Invalid -> QuietLine(stringResource(R.string.widget_unreadable), modifier)
+            DataResult.Invalid -> SetupLine(stringResource(R.string.widget_unreadable), modifier)
         }
     }
 

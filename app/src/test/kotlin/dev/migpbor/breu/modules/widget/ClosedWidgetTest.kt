@@ -48,6 +48,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 /** The slot on a page that closes it, on top of the real source and a fake of the system's widget service. */
 @RunWith(AndroidJUnit4::class)
@@ -218,6 +219,21 @@ class ClosedWidgetTest {
         show(slot("a", add("")))
         compose.onNodeWithText("App").assertIsDisplayed()
     }
+
+    private fun captureUnreadable(theme: String) {
+        val id = add("Inbox")
+        // The system knows the widget, but fails when it is asked for its name.
+        ReflectionHelpers.setField(AppWidgetManager.getInstance(app).getAppWidgetInfo(id), "providerInfo", null)
+        show(slot("a", id), theme = theme)
+        compose.onNodeWithText("The widget could not be shown. Tap to choose another.").assertIsDisplayed()
+        compose.captureScreen("widget_closed_unreadable_$theme")
+    }
+
+    @Test
+    fun unreadableDark() = captureUnreadable("dark")
+
+    @Test
+    fun unreadableLight() = captureUnreadable("light")
 
     /** A widget, one with a long name, a slot without a widget and one whose app is gone. */
     private fun capture(theme: String) {

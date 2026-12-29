@@ -247,8 +247,12 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
         entries.moving(moved, step, among = shown.map { (entry, _) -> entry })
     }
 
-    /** Adds an empty folder after the others. */
-    fun addFolder(id: String): Job = change { entries, _ -> entries + Entry.Folder(id) }
+    /**
+     * Adds an empty folder after the others.
+     *
+     * @param name can be blank, as in [renameFolder].
+     */
+    fun addFolder(id: String, name: String): Job = change { entries, _ -> entries + Entry.Folder(id, name) }
 
     fun renameFolder(id: String, name: String): Job = changeFolder(id) { folder, _ -> folder.copy(name = name) }
 

@@ -40,8 +40,8 @@ class KoreaderBooksSource(
      * only the files that changed.
      *
      * Missing when no folder was chosen, KOReader opened no book yet, or the book was moved, deleted or is outside the
-     * chosen folders. Invalid when KOReader's settings are damaged or a folder cannot be read, and after the guide
-     * also when the history is damaged.
+     * chosen folders, which [isCurrentOutside] tells apart. Invalid when KOReader's settings are damaged or a folder
+     * cannot be read, and after the guide also when the history is damaged.
      */
     val current: Flow<DataResult<KoreaderBook>> =
         folders.chosen.map { reading.withLock { readCurrent(::read) } }.flowOn(dispatcher)
@@ -55,6 +55,22 @@ class KoreaderBooksSource(
                 }
             }
         }.flowOn(dispatcher)
+
+    /** Whether KOReader opened a book last that is in none of the chosen folders. */
+    suspend fun isCurrentOutside(): Boolean = withContext(dispatcher) {
+        reading.withLock {
+            val path = readSettings().then { currentPath(it) }
+            path is DataResult.Ok && folders.isOutside(path.value)
+        }
+    }
+
+    /** Whether KOReader's history has a book, besides the [current] one, that is in none of the chosen folders. */
+    suspend fun isAnyRecentOutside(): Boolean = withContext(dispatcher) {
+        reading.withLock {
+            val current = (readSettings().then { currentPath(it) } as? DataResult.Ok)?.value
+            (readHistory() as? DataResult.Ok)?.value.orEmpty().any { it != current && folders.isOutside(it) }
+        }
+    }
 
     /**
      * The last [count] books of KOReader's history, or fewer when it has no more, in KOReader's order: the newest first.
@@ -111,13 +127,14 @@ class KoreaderBooksSource(
         }
 
     private suspend fun <T> readCurrent(read: ReadBook<T>): DataResult<T> = readSettings().then { settings ->
-        val last = settings.lastFile ?: return@then DataResult.Missing
+        currentPath(settings).then { path -> folders.find(path).then { read(it, path, settings) } }
+    }
+
+    private suspend fun currentPath(settings: ReaderSettings): DataResult<String> {
+        val last = settings.lastFile ?: return DataResult.Missing
         // The history is only opened when it is needed.
         val books = if (isKoreaderGuide(last)) readHistory() else DataResult.Ok(listOf(last))
-        books.then { paths ->
-            val path = paths.firstOrNull() ?: return@then DataResult.Missing
-            folders.find(path).then { read(it, path, settings) }
-        }
+        return books.then { paths -> paths.firstOrNull()?.let { DataResult.Ok(it) } ?: DataResult.Missing }
     }
 
     /** Holds [reading] for one book at a time, so that the current book never waits for the whole list. */

@@ -272,6 +272,42 @@ class FoldersSourceTest {
         assertEquals(DataResult.Ok(folders), withSource { it.chosen.first() })
     }
 
+    /** Also after a restart, and without giving up the access to the folder that is there. */
+    @Test
+    fun aChoiceWithoutAFolderIsKeptUntilTheOtherOneIsChosen() {
+        val koreader = phone.pick("koreader")
+        withSource { source ->
+            source.keep(koreader, FolderUse.Koreader)
+            assertEquals(DataResult.Ok(Unit), source.change { it.copy(koreader = koreader) })
+            source.releaseUnused()
+        }
+        assertEquals(DataResult.Missing, withSource { it.chosen.first() })
+        assertEquals(DataResult.Ok(FolderChoice(koreader)), withSource { it.choice.first() })
+        assertEquals(setOf(koreader), phone.kept())
+
+        val books = phone.pick("Books")
+        withSource { source ->
+            source.keep(books, FolderUse.Books)
+            source.change { it.copy(books = it.books + books) }
+        }
+        assertEquals(DataResult.Ok(Folders(koreader, listOf(books))), withSource { it.chosen.first() })
+    }
+
+    @Test
+    fun aPathIsOutsideOnlyWhenNoChosenFolderHasItsPlace() {
+        fun isOutside(path: String) = withSource { it.isOutside(path) }
+        assertFalse("Nothing is chosen", isOutside("$STORAGE/Download/$BOOK_NAME"))
+        choose()
+
+        listOf("$STORAGE/Download/$BOOK_NAME", "/sdcard/Books 2/$BOOK_NAME", "/storage/1234-5678/$BOOK").forEach {
+            assertTrue(it, isOutside(it))
+        }
+        // Whether or not the file is there.
+        listOf("$STORAGE/$BOOK", "/sdcard/$BOOK", "$STORAGE/Books/Gone.epub", "/sdcard/koreader/Notes.epub").forEach {
+            assertFalse(it, isOutside(it))
+        }
+    }
+
     /** As when the user cancels while the choice is being saved. */
     @Test
     fun aFolderWithoutAccessIsNotSaved() {

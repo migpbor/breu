@@ -60,8 +60,10 @@ import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.module.Placement
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.fitted
+import dev.migpbor.breu.core.module.placing
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.books.CoverDecodes
@@ -73,6 +75,7 @@ import dev.migpbor.breu.data.folders.FolderUse
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.folders.STORAGE
+import dev.migpbor.breu.data.folders.save
 import dev.migpbor.breu.data.koreader.KOREADER_PACKAGE
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
@@ -354,7 +357,7 @@ class RecentBooksModuleTest {
     /** Each problem follows from the one before, as the user solves them. */
     private fun captureProblems(theme: String) {
         show(theme)
-        assertLine("KOReader is not installed.")
+        assertLine("KOReader is not installed. Get it at koreader.rocks.")
         compose.captureScreen("recent_books_no_koreader_$theme")
 
         leaveAndComeBack { installKoreader() }
@@ -388,6 +391,26 @@ class RecentBooksModuleTest {
 
     @Test
     fun problemsLight() = captureProblems("light")
+
+    private fun captureOutside(theme: String) {
+        installKoreader()
+        chooseFolders()
+        history.writeText("""return { [1] = { ["file"] = "$STORAGE/Download/One.epub" } }""")
+        show(theme)
+        compose.captureScreen("recent_books_outside_$theme")
+        compose.onNodeWithText(OUTSIDE).assertIsDisplayed().performClick()
+        assertEquals("It leads to the folders", 1, setups)
+
+        closed = true
+        assertClosedLine(OUTSIDE)
+        compose.captureScreen("recent_books_closed_outside_$theme")
+    }
+
+    @Test
+    fun booksOutsideTheFoldersLeadToThemDark() = captureOutside("dark")
+
+    @Test
+    fun booksOutsideTheFoldersLeadToThemLight() = captureOutside("light")
 
     @Test
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)
@@ -620,7 +643,7 @@ class RecentBooksModuleTest {
     private fun captureClosed(theme: String) {
         closed = true
         show(theme)
-        assertClosedLine("KOReader is not installed.")
+        assertClosedLine("KOReader is not installed. Get it at koreader.rocks.")
         compose.captureScreen("recent_books_closed_no_koreader_$theme")
 
         leaveAndComeBack { installKoreader() }
@@ -699,14 +722,21 @@ class RecentBooksModuleTest {
     @Test
     fun theDefaultLayoutHoldsTheModuleAndItsColorSettingHasTheBatteryNote() {
         assertTrue(DefaultLayout.pages.first { it.id == DefaultPages.READING }.modules.any { it.moduleId == module.id })
-        val instance = ModuleInstance("books", module.id)
+        var shown by mutableStateOf(ModuleInstance("books", module.id))
         compose.setContent {
-            BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, {}, null, onChange = {}) } }
+            BreuTheme { Column { ModuleSettingsForm(PlacedModule(shown, module), {}, {}, null, onChange = {}) } }
         }
         compose.onNodeWithText("5 books").assertIsSelected()
         listOf("1 book", "2 books", "3 books", "10 books").forEach { compose.onNodeWithText(it).assertIsNotSelected() }
         compose.onNodeWithText("Titles in one line").assertIsSelected()
+        // Titles alone have no covers.
+        compose.onNodeWithText("Show the covers in color").assertDoesNotExist()
+        assertNull(module.colorOf(shown.settings))
+        compose.onAllNodesWithText("Can use more battery.").assertCountEquals(1)
+
+        shown = shown.copy(settings = ModuleSettings().with(RecentBooksModule.style, "covers"))
         compose.onNodeWithText("Show the covers in color").assertIsOn()
+        assertEquals(true, module.colorOf(shown.settings)?.isOn)
         // Of the style with covers and of their color.
         compose.onAllNodesWithText("Can use more battery.").assertCountEquals(2)
     }
@@ -908,6 +938,66 @@ class RecentBooksModuleTest {
         assertEquals(2, shownBooks())
     }
 
+    /** Until then nothing says why the number changes nothing. */
+    @Test
+    fun aHeightSetByHandCanFollowTheSettingsAgain() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        showSettings(recentBooks("covers", "3", rows = 13), below)
+        compose.onNodeWithText(BY_HAND).assertDoesNotExist()
+        compose.onNodeWithText(ADJUST).assertDoesNotExist()
+        edited = edited.placing(Placement.Resize("books", ModuleSize(9)), editRegistry)
+        compose.onNodeWithText(BY_HAND).assertExists()
+
+        // The line about the books leads to the screen that changes the height.
+        choose("Only 2 books fit in the height of the module.")
+        assertLine("Resize modules")
+        compose.onNodeWithText("Done").performClick()
+
+        choose(ADJUST)
+        assertEquals(ModuleSize(13), books.size)
+        assertFalse(books.heightChosen)
+        assertEquals(3, shownBooks())
+        compose.onNodeWithText(BY_HAND).assertDoesNotExist()
+        choose("1 book")
+        assertTrue("It follows them again", checkNotNull(books.size).rows < 13)
+    }
+
+    @Test
+    fun adjustingTheHeightAsksWhenThePageHasNoRoom() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        showSettings(
+            recentBooks("covers", "5", rows = 9).copy(heightChosen = true),
+            below.copy(size = ModuleSize(21))
+        )
+        val before = books
+        choose(ADJUST)
+        assertLine("No room on this page")
+        choose("Cancel")
+        assertEquals(before, books)
+        choose(ADJUST)
+        compose.onNodeWithText("Clock").performClick()
+        assertEquals(21, books.size?.rows)
+        assertFalse(books.heightChosen)
+    }
+
+    private fun captureHeightByHand(theme: String) {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        showSettings(recentBooks("covers", "3", rows = 9).copy(heightChosen = true), theme = theme)
+        compose.captureScreen("recent_books_settings_by_hand_$theme")
+    }
+
+    @Test
+    fun heightByHandDark() = captureHeightByHand("dark")
+
+    @Test
+    fun heightByHandLight() = captureHeightByHand("light")
+
     @Test
     fun theHeightOfAStackStays() {
         installKoreader()
@@ -920,6 +1010,14 @@ class RecentBooksModuleTest {
         choose("Titles in one line")
         choose("1 book")
         assertEquals(ModuleSize(14), books.size)
+
+        // It belongs to every module of the stack, so only the screen that changes it is offered.
+        edited = edited.placing(Placement.Resize("books", ModuleSize(9)), editRegistry)
+        choose("With covers")
+        choose("3 books")
+        compose.onNodeWithText(ADJUST).assertDoesNotExist()
+        choose("Only 2 books fit in the height of the module.")
+        assertLine("Resize modules")
     }
 
     /** The fixtures have six books that are not the current one. */
@@ -974,7 +1072,10 @@ class RecentBooksModuleTest {
 
     private companion object {
         const val CURRENT = "Memórias de um coração à toa"
-        const val NO_BOOKS = "No other recent books in KOReader."
+        const val BY_HAND = "You set the height by hand, so the choices below no longer change it."
+        const val ADJUST = "Adjust the height again"
+        const val OUTSIDE = "Books outside your folders. Tap to add their folder."
+        const val NO_BOOKS = "No other recent books. Open more in KOReader."
         const val UNREADABLE = "Books not readable. Tap to check folders."
         val TITLES_WITH_SUBTITLES =
             listOf("Contos: edição completa e comentada", "Noite na Taverna: contos fantásticos de uma madrugada")

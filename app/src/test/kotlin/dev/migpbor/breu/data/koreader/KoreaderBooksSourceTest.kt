@@ -14,6 +14,7 @@ import dev.migpbor.breu.data.folders.FolderUse
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.folders.STORAGE
+import dev.migpbor.breu.data.folders.save
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -127,6 +129,34 @@ class KoreaderBooksSourceTest {
         assertNotNull(book.author)
         assertNotNull(book.cover)
         assertEquals(BookProgress.Known(0.46666666666667, BookStatus.Reading), book.progress)
+    }
+
+    private fun isCurrentOutside() = runBlocking { source.isCurrentOutside() }
+
+    private fun isAnyRecentOutside() = runBlocking { source.isAnyRecentOutside() }
+
+    /** One in another folder is not the same as one that is gone. */
+    @Test
+    fun aBookOutsideTheFoldersIsToldApartFromOneThatIsGone() {
+        val history = File(phone.root, "koreader/history.lua")
+        assertFalse("Nothing is chosen", isCurrentOutside() || isAnyRecentOutside())
+        choose()
+        assertFalse(isCurrentOutside())
+        assertFalse(isAnyRecentOutside())
+
+        open("Gone.epub")
+        assertEquals(DataResult.Missing, read())
+        assertFalse(isCurrentOutside())
+        open("../Download/Other.epub")
+        assertEquals(DataResult.Missing, read())
+        assertTrue(isCurrentOutside())
+
+        // The current one is not one of the others.
+        history.writeText("""return { [1] = { ["file"] = "$STORAGE/Books/../Download/Other.epub" } }""")
+        assertFalse(isAnyRecentOutside())
+        history.writeText("""return { [1] = { ["file"] = "$STORAGE/Download/One.epub" } }""")
+        assertEquals(DataResult.Missing, runBlocking { source.recent(3).first() })
+        assertTrue(isAnyRecentOutside())
     }
 
     /** The same books, without a cover, whatever state they are in. */

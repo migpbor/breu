@@ -29,6 +29,12 @@ interface BreuModule {
         get() = emptyList()
 
     /**
+     * Whether [setting], one of [settings][BreuModule.settings] or of [sharedSettings], changes anything in an instance
+     * with these [settings]. The settings screen hides one that does not, which keeps its value.
+     */
+    fun hasEffect(setting: Setting<*>, settings: ModuleSettings): Boolean = true
+
+    /**
      * What an instance with these [settings] shows that can have color, or null when nothing in it can. The settings of
      * Breu show it with every other one, and change the same settings.
      */
@@ -112,7 +118,7 @@ interface BreuModule {
      * @param place how large the module is on its page, in pixels.
      */
     @Composable
-    fun noteOf(setting: Setting.Choice, settings: ModuleSettings, place: IntSize): String? = null
+    fun noteOf(setting: Setting.Choice, settings: ModuleSettings, place: IntSize): SettingNote? = null
 
     /**
      * An instance with these [settings] was removed, alone or with its page, and the removal is saved. Frees what only
@@ -148,6 +154,13 @@ interface BreuModule {
     @Composable
     fun summary(settings: ModuleSettings): ModuleSummary
 }
+
+/**
+ * What a module says about a choice.
+ *
+ * @param isAboutSize whether another size of the module solves it, so that a tap leads to it.
+ */
+class SettingNote(val text: String, val isAboutSize: Boolean = false)
 
 /** The closed state of a module. */
 sealed interface ModuleSummary {

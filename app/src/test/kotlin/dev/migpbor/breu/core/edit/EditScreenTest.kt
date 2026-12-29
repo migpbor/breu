@@ -256,7 +256,7 @@ class EditScreenTest {
         canSave = false
         show()
         drag("Recent books", rows = 2.5f)
-        compose.onNodeWithText("The change could not be saved.").assertIsDisplayed()
+        compose.onNodeWithText("The change could not be saved. Try again.").assertIsDisplayed()
         assertTrue(top("Recent books") < top("Favorites"))
     }
 
@@ -332,7 +332,7 @@ class EditScreenTest {
     fun addedModuleGoesLastAndAsksForItsPermissions() {
         show()
         compose.onNodeWithText("Add module").performClick()
-        compose.onNodeWithText("The apps you pinned, one tap away.").assertIsDisplayed()
+        compose.onNodeWithText("Your favorite apps and folders, one tap away.").assertIsDisplayed()
         assertEquals(emptySet<String>(), asked)
 
         compose.onNodeWithText("Favorites").performClick()
@@ -356,12 +356,12 @@ class EditScreenTest {
         show()
         compose.onNodeWithText("App list").performClick()
         compose.onNodeWithText("Color icons").assertIsSelected()
-        compose.onNodeWithText("Pinned").assertIsOff()
+        compose.onNodeWithText("Favorite").assertIsOff()
 
         compose.onNodeWithText("Text only").performClick()
         compose.onNodeWithText("Text only").assertIsSelected()
-        compose.onNodeWithText("Pinned").performClick()
-        compose.onNodeWithText("Pinned").assertIsOn()
+        compose.onNodeWithText("Favorite").performClick()
+        compose.onNodeWithText("Favorite").assertIsOn()
 
         val saved = compose.runOnIdle { layout.pages[1].modules.last().settings }
         assertEquals("text" to true, saved[style] to saved[pinned])
@@ -416,8 +416,8 @@ class EditScreenTest {
     fun tapDismissesTheResetLine() {
         layoutWasReset = true
         show()
-        compose.onNodeWithText("The layout was reset. Tap to dismiss.").performClick()
-        compose.onNodeWithText("The layout was reset. Tap to dismiss.").assertDoesNotExist()
+        compose.onNodeWithText("The pages were reset. Tap to dismiss.").performClick()
+        compose.onNodeWithText("The pages were reset. Tap to dismiss.").assertDoesNotExist()
         compose.onNodeWithContentDescription("Edit: Apps").assertIsDisplayed()
     }
 
@@ -1034,6 +1034,6 @@ class EditScreenTest {
         const val LONG_NAME = "Things to read on the train to work every morning"
         const val MOVE = "Move to another page"
         const val MOVE_PT = "Mover para outra página"
-        const val SAVE_FAILED = "The change could not be saved."
+        const val SAVE_FAILED = "The change could not be saved. Try again."
     }
 }

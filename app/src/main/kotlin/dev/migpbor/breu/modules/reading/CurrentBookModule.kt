@@ -85,15 +85,19 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = FoldersSetup(folders)
 
-    private val states = LastKnown(readingStates(koreader, folders, books.current))
-    private val summaries = LastKnown(readingStates(koreader, folders, books.currentSummary))
+    private val states = LastKnown(readingStates(koreader, folders, books.current, books::isCurrentOutside))
+    private val summaries = LastKnown(readingStates(koreader, folders, books.currentSummary, books::isCurrentOutside))
+    private val texts = ReadingTexts(
+        unreadable = R.string.current_book_unreadable,
+        notInFolders = R.string.current_book_outside,
+        nothing = R.string.no_current_book
+    )
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) = ReadingContent(
         states = states,
         koreader = koreader,
-        nothingText = R.string.no_current_book,
-        unreadableText = R.string.current_book_unreadable,
+        texts = texts,
         modifier = modifier,
         notReady = { koreaderInstalled -> NoBookYet(koreaderInstalled, modifier) }
     ) { book, onOpen ->
@@ -114,8 +118,7 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(
         states = summaries,
-        nothingText = R.string.no_current_book,
-        unreadableText = R.string.current_book_unreadable
+        texts = texts
     ) { book ->
         val progress = book.progress
         val problem = problemOf(progress)

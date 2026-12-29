@@ -58,6 +58,7 @@ class FakeWidgetHost : ShadowAppWidgetHost() {
 
     @Implementation
     override fun startListening() {
+        if (failing) throw IllegalStateException("The widget service failed")
         super.startListening()
         listening = true
         wasListening = true
@@ -88,6 +89,9 @@ class FakeWidgetHost : ShadowAppWidgetHost() {
         val content = mutableMapOf<String, RemoteViews>()
         var listening = false
 
+        /** Whether the system fails to show any widget. */
+        var failing = false
+
         /** Whether anything ever listened. */
         var wasListening = false
         var clears = 0
@@ -112,6 +116,7 @@ class FakeWidgetHost : ShadowAppWidgetHost() {
             ids.clear()
             content.clear()
             listening = false
+            failing = false
             wasListening = false
             clears = 0
             views.clear()

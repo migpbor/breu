@@ -106,7 +106,7 @@ class SetupScreenshotTest {
     private fun captureSettings(theme: String) {
         editing = true
         show(theme)
-        compose.onNodeWithText("Pinned").performClick()
+        compose.onNodeWithText("Favorite").performClick()
         compose.captureScreen("setup_in_settings_$theme")
         compose.assertHasTheFrame(darkTheme = theme == "dark")
     }

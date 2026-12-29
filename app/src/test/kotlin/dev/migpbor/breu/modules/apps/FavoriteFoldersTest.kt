@@ -11,6 +11,8 @@ import android.view.View
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
@@ -266,12 +268,12 @@ class FavoriteFoldersTest {
         open()
         compose.onNode(hasText("Biblioteca") and inFolder).performTouchInput { longClick() }
         compose.chooseInMenu("Add to favorites")
-        waitFor(hasText("Biblioteca") and hasContentDescription("Pinned"))
+        waitFor(hasText("Biblioteca") and hasContentDescription("Favorite"))
     }
 
     private fun organize() {
-        waitFor(hasText("Universidade"))
-        compose.onNodeWithText("Universidade").performTouchInput { longClick() }
+        holdFreeSpace()
+        compose.chooseInMenu("Organize favorites")
         waitFor(hasText("New folder"))
     }
 
@@ -306,13 +308,104 @@ class FavoriteFoldersTest {
     /** The row above another one on screen, without the text of the page or the buttons. */
     private fun top(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().positionInRoot.y
 
+    private fun nameNewFolder(name: String) {
+        waitFor(hasContentDescription("Folder name"))
+        compose.onNodeWithContentDescription("Folder name").assertIsFocused().performTextInput(name)
+    }
+
+    /** Holding it, and "Edit" inside it. Back then leads to the page, and not to the favorites. */
+    @Test
+    fun aFolderOpensItsOwnScreenAndBackReturnsToThePage() {
+        show()
+        waitFor(hasText("Universidade"))
+        compose.onNodeWithText("Universidade").performTouchInput { longClick() }
+        waitFor(hasContentDescription("Remove Calculadora from the folder"))
+        compose.onNodeWithContentDescription("Folder name").assert(hasText("Universidade"))
+        compose.onNodeWithText("New folder").assertDoesNotExist()
+
+        // Also after another step.
+        compose.onNodeWithText("Choose apps").performScrollTo()
+        tap("Choose apps")
+        waitFor(hasText("Apps in Universidade"))
+        pressBack()
+        waitFor(hasText("Delete folder"))
+        pressBack()
+        waitFor(hasText("Vazia"))
+        compose.onNodeWithText("Organize favorites").assertDoesNotExist()
+
+        open("Vazia")
+        tap("Edit")
+        waitFor(hasContentDescription("Folder name") and hasText("Vazia"))
+        assertTrue(!isFolderOpen())
+        pressBack()
+        waitFor(hasText("Universidade"))
+        compose.onNodeWithText("Organize favorites").assertDoesNotExist()
+    }
+
+    /** From the favorites, which it goes back to, and from the menu of the page. */
+    @Test
+    fun givingUpANewFolderMakesNothing() {
+        show()
+        organize()
+        for (leave in listOf({ tap("Cancel") }, { pressBack() })) {
+            tap("New folder")
+            nameNewFolder("Leitura")
+            // It would say the same as one of the buttons of the question.
+            compose.onAllNodesWithText("Done").assertCountEquals(1)
+            leave()
+            waitFor(hasContentDescription("Move Vazia up"))
+        }
+        tap("Done")
+
+        for (leave in listOf({ tap("Cancel") }, { pressBack() }, { pressHome() })) {
+            holdFreeSpace()
+            compose.chooseInMenu("New folder")
+            nameNewFolder("Leitura")
+            leave()
+            waitFor(hasText("Vazia"))
+            compose.onNodeWithText("Organize favorites").assertDoesNotExist()
+        }
+        assertEquals(saved, file())
+    }
+
+    /** The folders are deleted on their own screens, which ask first. */
+    @Test
+    fun aRowRemovesItsAppAndUndoBringsItBack() {
+        show()
+        organize()
+        compose.onNodeWithContentDescription("Move Vazia up").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { top("Vazia") < top("Universidade") }
+        val before = file()
+        compose.onNodeWithContentDescription("Remove Vazia from favorites").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Remove Notas from favorites").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { compose.onAllNodesWithText("Notas").fetchSemanticsNodes().isEmpty() }
+        undo("Removed from favorites", before)
+        waitFor(hasText("Notas"))
+    }
+
+    private fun captureNewFolder(theme: ThemeStyle) {
+        show(theme = theme)
+        organize()
+        tap("New folder")
+        waitFor(hasContentDescription("Folder name"))
+        compose.captureScreen("organize_new_folder".of(theme))
+    }
+
+    @Test
+    fun newFolderDark() = captureNewFolder(ThemeStyle.Dark)
+
+    @Test
+    fun newFolderLight() = captureNewFolder(ThemeStyle.Light)
+
     @Test
     fun createsNamesFillsOrdersAndDeletesAFolder() {
         show()
         organize()
         tap("New folder")
-        waitFor(hasContentDescription("Folder name"))
-        compose.onNodeWithContentDescription("Folder name").assertIsFocused().performTextInput("Leitura")
+        nameNewFolder("Leitura")
+        assertEquals("Nothing before the name is confirmed", saved, file())
+        tap("Done")
+        waitFor(hasText("Delete folder"))
         tap("Choose apps")
         for (label in listOf("Moodle", "Biblioteca")) {
             inPicker(label).performClick()
@@ -325,7 +418,7 @@ class FavoriteFoldersTest {
         assertTrue(top("Moodle") < top("Biblioteca"))
         compose.onNodeWithContentDescription("Move Biblioteca up").performClick()
         compose.waitUntil(timeoutMillis = 5_000) { top("Biblioteca") < top("Moodle") }
-        compose.onNodeWithContentDescription("Take Moodle out of the folder").performClick()
+        compose.onNodeWithContentDescription("Remove Moodle from the folder").performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodesWithText("Moodle").fetchSemanticsNodes().isEmpty()
         }
@@ -394,14 +487,14 @@ class FavoriteFoldersTest {
         compose.waitUntil(timeoutMillis = 5_000) { top("Vazia") < top("Universidade") }
         val before = file()
         tap("Universidade")
-        waitFor(hasContentDescription("Take Calculadora out of the folder"))
-        compose.onNodeWithContentDescription("Take Calculadora out of the folder").performScrollTo().performClick()
-        undo("Taken out of the folder", before)
+        waitFor(hasContentDescription("Remove Calculadora from the folder"))
+        compose.onNodeWithContentDescription("Remove Calculadora from the folder").performScrollTo().performClick()
+        undo("Removed from the folder", before)
 
         compose.onNodeWithText("Choose apps").performScrollTo()
         tap("Choose apps")
         inPicker("Calculadora").assertIsOn().performClick()
-        undo("Taken out of the folder", before)
+        undo("Removed from the folder", before)
         inPicker("Calculadora").assertIsOn()
     }
 
@@ -426,18 +519,18 @@ class FavoriteFoldersTest {
         waitFor(hasText("Agenda"))
         File(app.filesDir, "favorites.json.tmp/blocker").apply { parentFile?.mkdirs() }.writeText("")
         inPicker("Agenda").performClick()
-        waitFor(hasText("The change could not be saved."))
+        waitFor(hasText("The change could not be saved. Try again."))
         tap("Done")
         waitFor(hasText("New folder"))
-        compose.onNodeWithText("The change could not be saved.").assertExists()
+        compose.onNodeWithText("The change could not be saved. Try again.").assertExists()
     }
 
     @Test
-    fun editInAnOpenFolderAndTheSettingsOfTheModuleOpenTheSameScreen() {
+    fun editInAnOpenFolderAndTheSettingsOfTheModuleOpenTheScreenOfTheFavorites() {
         show()
         open("Vazia")
         tap("Edit")
-        waitFor(hasText("New folder"))
+        waitFor(hasText("Delete folder"))
         assertTrue(!isFolderOpen())
         tap("Done")
 
@@ -489,10 +582,11 @@ class FavoriteFoldersTest {
             } else {
                 compose.chooseInMenu("New folder")
             }
-            waitFor(hasContentDescription("Folder name"))
-            compose.onNodeWithContentDescription("Folder name").assertIsFocused().performTextInput(name)
+            nameNewFolder(name)
             compose.activityRule.scenario.recreate()
             waitFor(hasText(name))
+            tap("Done")
+            waitFor(hasText("Delete folder"))
             tap("Done")
             if (isRow) {
                 waitFor(isEditorOf("Page 1"))
@@ -530,7 +624,8 @@ class FavoriteFoldersTest {
         // A folder in place of the file that is written first. It has something in it, so it cannot be deleted.
         File(app.filesDir, "favorites.json.tmp/blocker").apply { parentFile?.mkdirs() }.writeText("")
         tap("New folder")
-        waitFor(hasText("The change could not be saved."))
+        tap("Done")
+        waitFor(hasText("The change could not be saved. Try again."))
         compose.captureScreen("organize_favorites_save_failed_dark")
     }
 }

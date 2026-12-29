@@ -170,7 +170,7 @@ class AlphabetIndexTest {
     }
 
     private val column
-        get() = compose.onNodeWithContentDescription("Alphabet index")
+        get() = compose.onNodeWithContentDescription("Letters on the edge")
 
     private val fingerLetter
         get() = compose.onNodeWithTag("letter beside the finger")
@@ -705,7 +705,7 @@ class AlphabetIndexTest {
 
     private fun captureLargeText(darkTheme: Boolean) {
         show(darkTheme = darkTheme, navigation = NavigationStyle.Tabs)
-        val index = compose.onAllNodesWithContentDescription("Índice alfabético")[0]
+        val index = compose.onAllNodesWithContentDescription("Letras na borda")[0]
         index.performTouchInput { slideFrom("M") }
         capture("large_text_pt", darkTheme)
         index.performTouchInput { up() }

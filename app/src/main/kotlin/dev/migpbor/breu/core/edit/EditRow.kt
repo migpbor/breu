@@ -41,6 +41,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * @param steps where the item can go from here: -1 for up, 1 for down. Screen readers also offer them as actions on
  * the name.
  * @param removeLabel what the remove button does; null when the item has to stay, which hides the button.
+ * @param keepsRemovePlace leaves the place of a hidden remove button empty, below rows that have one.
  * @param onClick null when the item has nothing to open.
  * @param nameModifier for the part with the name, such as what drags the item.
  */
@@ -57,7 +58,8 @@ internal fun EditRow(
     modifier: Modifier = Modifier,
     role: Role? = null,
     nameMaxLines: Int = Int.MAX_VALUE,
-    nameModifier: Modifier = Modifier
+    nameModifier: Modifier = Modifier,
+    keepsRemovePlace: Boolean = false
 ) {
     val moves = steps.map { step ->
         CustomAccessibilityAction(stringResource(if (step < 0) R.string.move_up else R.string.move_down)) {
@@ -74,6 +76,8 @@ internal fun EditRow(
             IconButton(onClick = onRemove, modifier = Modifier.width(ButtonWidth)) {
                 Icon(painterResource(R.drawable.ic_remove), removeLabel)
             }
+        } else if (keepsRemovePlace) {
+            Spacer(Modifier.width(BreuTheme.spacing.small + ButtonWidth))
         }
     }
     val buttonsBelow = LocalDensity.current.fontScale >= LARGE_TEXT

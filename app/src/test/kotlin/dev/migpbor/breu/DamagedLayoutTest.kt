@@ -67,6 +67,6 @@ class DamagedLayoutTest {
 
     private companion object {
         const val DAMAGED = """{"version":1,"pages":[{"id":"rea"""
-        const val RESET = "The layout was reset. Tap to dismiss."
+        const val RESET = "The pages were reset. Tap to dismiss."
     }
 }

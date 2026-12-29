@@ -8,8 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -136,6 +134,9 @@ class FoldersSetupTest {
 
     private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
+    /** The button of the setup, which does not scroll with its content. */
+    private fun done() = compose.onNodeWithText(DONE).performClick()
+
     private fun isOpen() = compose.runOnIdle { setup.moduleIn(layout) != null }
 
     private fun saved() = runBlocking { folders.chosen.first() }
@@ -144,7 +145,7 @@ class FoldersSetupTest {
         val chosen = Folders(phone.pick("koreader"), listOf(phone.pick("Books")))
         pick(KOREADER, chosen.koreader)
         pick(BOOKS, chosen.books.single())
-        tap(SAVE)
+        done()
         assertFalse(isOpen())
         assertEquals(DataResult.Ok(chosen), saved())
         return chosen
@@ -188,7 +189,7 @@ class FoldersSetupTest {
         pick(KOREADER, koreader)
         pick(BOOKS, gone)
         pick(BOOKS, closed)
-        tap(SAVE)
+        done()
         phone.removeAccess(closed)
         File(phone.root, "Documents/Livros à toa").deleteRecursively()
 
@@ -225,13 +226,36 @@ class FoldersSetupTest {
     @Test
     fun bothKindsOfFolderAreNeeded() {
         show()
-        compose.onNodeWithText(SAVE).assertIsNotEnabled()
-        pick(KOREADER, phone.pick("koreader"))
-        compose.onNodeWithText(SAVE).assertIsNotEnabled()
-        pick(BOOKS, phone.pick("Books"))
-        compose.onNodeWithText(SAVE).assertIsEnabled()
+        assertEquals(DataResult.Missing, saved())
+        val koreader = phone.pick("koreader")
+        pick(KOREADER, koreader)
+        assertEquals(DataResult.Missing, saved())
+        val books = phone.pick("Books")
+        pick(BOOKS, books)
+        assertEquals(DataResult.Ok(Folders(koreader, listOf(books))), saved())
         compose.onNodeWithContentDescription("Remove Books").performClick()
-        compose.onNodeWithText(SAVE).assertIsNotEnabled()
+        compose.waitForIdle()
+        assertEquals(DataResult.Missing, saved())
+        assertEquals(setOf(koreader), phone.kept())
+    }
+
+    /** Also when it still needs another folder. */
+    @Test
+    fun leavingAtAnyMomentKeepsWhatWasChosen() {
+        show()
+        val koreader = phone.pick("koreader")
+        pick(KOREADER, koreader)
+        // As Home does.
+        compose.runOnIdle { setup.cancel() }
+        assertFalse(isOpen())
+
+        compose.runOnIdle { setup.start(instances.last()) }
+        compose.onNodeWithText("koreader").assertIsDisplayed()
+        val books = phone.pick("Books")
+        pick(BOOKS, books)
+        compose.runOnIdle { setup.cancel() }
+        assertEquals(DataResult.Ok(Folders(koreader, listOf(books))), saved())
+        assertEquals(setOf(koreader, books), phone.kept())
     }
 
     @Test
@@ -262,7 +286,6 @@ class FoldersSetupTest {
         val books = phone.pick("Books")
         pick(KOREADER, koreader)
         pick(BOOKS, books, afterRestart = true)
-        tap(SAVE)
 
         assertEquals(DataResult.Ok(Folders(koreader, listOf(books))), saved())
     }
@@ -281,17 +304,18 @@ class FoldersSetupTest {
     }
 
     @Test
-    fun cancellingKeepsTheSavedChoiceAndOnlyItsAccess() {
+    fun leavingKeepsAccessOnlyToTheChosenFolders() {
         show()
         val chosen = chooseBoth()
         compose.runOnIdle { setup.start(instances.last()) }
-        pick(BOOKS, phone.pick("Documents/Livros à toa"))
-        assertEquals(3, phone.kept().size)
-        compose.onNodeWithText("Cancel").performClick()
+        val more = phone.pick("Documents/Livros à toa")
+        pick(BOOKS, more)
+        compose.onNodeWithContentDescription("Remove Books").performClick()
         compose.waitForIdle()
+        done()
 
-        assertEquals(DataResult.Ok(chosen), saved())
-        assertEquals((chosen.books + chosen.koreader).toSet(), phone.kept())
+        assertEquals(DataResult.Ok(chosen.copy(books = listOf(more))), saved())
+        assertEquals(setOf(more, chosen.koreader), phone.kept())
     }
 
     @Test
@@ -300,12 +324,14 @@ class FoldersSetupTest {
         blocker.writeText("")
         show()
         pick(KOREADER, phone.pick("koreader"))
-        pick(BOOKS, phone.pick("Books"))
-        tap(SAVE)
-        compose.onNodeWithText("The change could not be saved.").assertIsDisplayed()
+        compose.onNodeWithText("The change could not be saved. Try again.").assertIsDisplayed()
 
         blocker.parentFile?.deleteRecursively()
-        tap(SAVE)
+        val koreader = phone.pick("koreader")
+        pick(KOREADER, koreader)
+        compose.onNodeWithText("The change could not be saved. Try again.").assertDoesNotExist()
+        assertEquals(setOf(koreader), phone.kept())
+        done()
         assertFalse(isOpen())
         assertNull(setup.save())
     }
@@ -313,6 +339,6 @@ class FoldersSetupTest {
     private companion object {
         const val KOREADER = "Choose folder"
         const val BOOKS = "Add folder"
-        const val SAVE = "Use these folders"
+        const val DONE = "Done"
     }
 }

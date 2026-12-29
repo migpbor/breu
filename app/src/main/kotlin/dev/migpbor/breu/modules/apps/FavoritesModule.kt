@@ -16,13 +16,15 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.Loading
-import dev.migpbor.breu.core.module.LocalStartSetup
+import dev.migpbor.breu.core.module.LocalStartSetupEntry
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
+import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.SetupLine
 import dev.migpbor.breu.core.module.fillsPlace
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppIconSource
@@ -61,10 +63,12 @@ class FavoritesModule(
         when (val current = entries.value()) {
             null -> Loading(whole)
             DataResult.Missing -> QuietLine(stringResource(R.string.no_favorites), whole)
-            DataResult.Invalid -> QuietLine(stringResource(R.string.favorites_unreadable), whole)
+            DataResult.Invalid -> SetupLine(stringResource(R.string.favorites_unreadable_tap), whole)
             is DataResult.Ok -> FavoriteRows(current.value, AppStyle.of(settings[AppStyle.setting]), whole)
         }
     }
+
+    override fun hasEffect(setting: Setting<*>, settings: ModuleSettings) = AppStyle.hasEffect(setting, settings)
 
     override fun colorOf(settings: ModuleSettings) =
         AppStyle.colorIn(settings, icons = R.string.favorites_icons, markers = R.string.favorites_markers)
@@ -81,7 +85,7 @@ class FavoritesModule(
 
         DataResult.Missing -> ModuleSummary.Line(stringResource(R.string.no_favorites))
 
-        DataResult.Invalid -> ModuleSummary.Line(stringResource(R.string.favorites_unreadable))
+        DataResult.Invalid -> ModuleSummary.Line(stringResource(R.string.favorites_unreadable_tap))
 
         is DataResult.Ok -> {
             val count = remember(current.value) { current.value.countApps() }
@@ -98,7 +102,8 @@ class FavoritesModule(
         LifecycleResumeEffect(Unit) {
             onPauseOrDispose { openFolder = null }
         }
-        val organize = LocalStartSetup.current
+        val startAt = LocalStartSetupEntry.current
+        val edit = { folder: Favorite.Folder -> startAt(FavoritesSetup.entryOf(folder)) }
         val menu = rememberAppMenu(apps, favorites, change)
         val pinned = entries.filterIsInstance<Favorite.Pinned>().map { it.app }
         Column(modifier) {
@@ -123,7 +128,7 @@ class FavoritesModule(
                             style = style,
                             named = named,
                             onOpen = { openFolder = favorite.id },
-                            onOrganize = organize,
+                            onEdit = { edit(favorite) },
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (openFolder == favorite.id) {
@@ -131,7 +136,7 @@ class FavoritesModule(
                                 name = favorite.label,
                                 onEdit = {
                                     openFolder = null
-                                    organize()
+                                    edit(favorite)
                                 },
                                 onClose = { openFolder = null }
                             ) {

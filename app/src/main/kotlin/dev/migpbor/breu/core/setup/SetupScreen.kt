@@ -40,13 +40,14 @@ fun SetupScreen(placed: PlacedModule, state: SetupState, saveFailures: Int, modi
             modifier = Modifier.padding(vertical = BreuTheme.spacing.large),
             verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large)
         ) {
-            ScreenTitle(stringResource(setup.name)) {
+            val close = @Composable {
                 Entry(
                     label = stringResource(if (setup.savesAtOnce) R.string.done else R.string.cancel),
                     onClick = state::cancel,
                     fillsWidth = false
                 )
             }
+            ScreenTitle(stringResource(setup.name), action = close.takeUnless { setup.isQuestion(session) })
             Box(modifier = Modifier.weight(1f)) { content(Modifier.fillMaxWidth()) }
         }
     }

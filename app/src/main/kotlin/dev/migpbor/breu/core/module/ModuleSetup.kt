@@ -53,6 +53,12 @@ interface ModuleSetup {
      */
     fun fillsScreen(session: SetupSession): Boolean = false
 
+    /**
+     * Whether the step of [session] is a question with buttons of its own to confirm and to give up, such as the name of
+     * something new. The button that closes the setup is not there then, because it would say the same as one of them.
+     */
+    fun isQuestion(session: SetupSession): Boolean = false
+
     /** The step to show in Breu's own screen. As on a page, the height is limited, so a long step must scroll. */
     @Composable
     fun Content(session: SetupSession, modifier: Modifier)

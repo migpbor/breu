@@ -48,6 +48,7 @@ import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.SettingNote
 import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
@@ -94,19 +95,24 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     }
 
     @Composable
-    override fun noteOf(setting: Setting.Choice, settings: ModuleSettings, place: IntSize): String? {
+    override fun noteOf(setting: Setting.Choice, settings: ModuleSettings, place: IntSize): SettingNote? {
         if (setting.key != count.key) return null
         val state = states[settings.books].value()
         // The page says every other problem.
-        if (state == ReadingState.NoBook) return stringResource(R.string.no_recent_books)
+        if (state == ReadingState.NoBook) return SettingNote(stringResource(R.string.no_recent_books))
         val books = (state as? ReadingState.Ready)?.value ?: return null
         // An open slat is not limited to the height of the module.
         if (modulesAreSlats) return null
         val fitting = rememberBookRoom().fittingIn(place.height - heightAbove(books, place.width), settings.hasCovers)
         return when {
             minOf(fitting, books.size) >= settings.books -> null
-            fitting < books.size -> pluralStringResource(R.plurals.recent_books_that_fit, fitting, fitting)
-            else -> pluralStringResource(R.plurals.recent_books_that_exist, books.size, books.size)
+
+            fitting < books.size -> SettingNote(
+                pluralStringResource(R.plurals.recent_books_that_fit, fitting, fitting),
+                isAboutSize = true
+            )
+
+            else -> SettingNote(pluralStringResource(R.plurals.recent_books_that_exist, books.size, books.size))
         }
     }
 
@@ -116,17 +122,24 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         (states[settings.books].value() as? ReadingState.Ready)?.value
 
     /** By how many books to read. */
-    private val states = LastKnownByKey { count: Int -> readingStates(koreader, folders, books.recent(count)) }
-    private val summaries =
-        LastKnownByKey { count: Int -> readingStates(koreader, folders, books.recentSummary(count)) }
+    private val states = LastKnownByKey { count: Int ->
+        readingStates(koreader, folders, books.recent(count), books::isAnyRecentOutside)
+    }
+    private val summaries = LastKnownByKey { count: Int ->
+        readingStates(koreader, folders, books.recentSummary(count), books::isAnyRecentOutside)
+    }
+    private val texts = ReadingTexts(
+        unreadable = R.string.recent_books_unreadable,
+        notInFolders = R.string.recent_books_outside,
+        nothing = R.string.no_recent_books
+    )
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
         ReadingContent(
             states = states[settings.books],
             koreader = koreader,
-            nothingText = R.string.no_recent_books,
-            unreadableText = R.string.recent_books_unreadable,
+            texts = texts,
             modifier = modifier
         ) { recent, onOpen ->
             val covers = coverPolicy(inColor = settings[coverColor]).takeIf { settings.hasCovers }
@@ -138,7 +151,12 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         }
     }
 
-    override fun colorOf(settings: ModuleSettings) = ContentColor(R.string.recent_books_covers, coverColor, settings)
+    /** Titles alone have nothing in color. */
+    override fun hasEffect(setting: Setting<*>, settings: ModuleSettings) =
+        setting.key != coverColor.key || settings.hasCovers
+
+    override fun colorOf(settings: ModuleSettings) =
+        ContentColor(R.string.recent_books_covers, coverColor, settings).takeIf { settings.hasCovers }
 
     @Composable
     override fun valueOf(settings: ModuleSettings): String = count.labelOf(settings[count])
@@ -146,8 +164,7 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(
         states = summaries[settings.books],
-        nothingText = R.string.no_recent_books,
-        unreadableText = R.string.recent_books_unreadable
+        texts = texts
     ) { recent ->
         ModuleSummary.Line(
             text = pluralStringResource(

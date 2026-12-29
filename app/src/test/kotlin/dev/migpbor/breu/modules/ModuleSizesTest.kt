@@ -63,6 +63,7 @@ import dev.migpbor.breu.data.folders.FolderUse
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.folders.STORAGE
+import dev.migpbor.breu.data.folders.save
 import dev.migpbor.breu.data.koreader.KOREADER_ACTIVITY
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
@@ -483,7 +484,7 @@ class ModuleSizesTest {
     fun defaultReadingWithoutKoreaderDark() {
         removeKoreader()
         captureDefault("no_koreader", newInstall, "reading", "dark")
-        assertEquals(1, texts().count { it.text == "KOReader is not installed." })
+        assertEquals(1, texts().count { it.text == "KOReader is not installed. Get it at koreader.rocks." })
     }
 
     @Test

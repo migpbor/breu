@@ -85,6 +85,8 @@ class WidgetModuleTest {
     val widgets =
         object : ExternalResource() {
             override fun before() {
+                // Robolectric does not reset it between tests.
+                FakeWidgetHost.reset()
                 installWidget("com.mail", "Mail", "Inbox", Color.RED)
                 installWidget("com.weather", "Weather", "Forecast", Color.BLUE, configurable = true)
                 File(app.filesDir, "layout.json").writeText(layout(ThemeStyle.Dark).toJson())
@@ -872,6 +874,41 @@ class WidgetModuleTest {
     @Test
     fun unavailableLight() = captureUnavailable(ThemeStyle.Light)
 
+    /** The system fails to show the widget, which is not the fault of the user, but another one may work. */
+    private fun showUnreadable(theme: ThemeStyle) {
+        waitForLines(2)
+        manager.setAllowedToBindAppWidgets(true)
+        pick("Inbox")
+        waitForLines(1)
+        FakeWidgetHost.failing = true
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        runWithMainThread { app.layoutStore.update { it.copy(theme = theme) } }
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        waitUntil("The line is there") { compose.onAllNodesWithText(FAILED).fetchSemanticsNodes().size == 1 }
+    }
+
+    @Test
+    fun theLineOfAWidgetThatFailedLeadsToAnotherOne() {
+        showUnreadable(ThemeStyle.Dark)
+        val failed = checkNotNull(savedWidget("a"))
+        FakeWidgetHost.failing = false
+        compose.onNodeWithText(FAILED).performClick()
+        waitUntil("The list is there") { compose.onAllNodesWithText("Forecast").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Inbox").performClick()
+        waitUntil("Another one is saved") { savedWidget("a") != failed }
+    }
+
+    private fun captureUnreadable(theme: ThemeStyle) {
+        showUnreadable(theme)
+        compose.captureScreen("widget_unreadable_${theme.name.lowercase()}")
+    }
+
+    @Test
+    fun unreadableDark() = captureUnreadable(ThemeStyle.Dark)
+
+    @Test
+    fun unreadableLight() = captureUnreadable(ThemeStyle.Light)
+
     private companion object {
         /** What Android keeps free above and below a widget, together. */
         const val MARGIN = 20
@@ -880,6 +917,7 @@ class WidgetModuleTest {
         const val DEFAULT = 9
         const val LARGE = 15
         const val GONE = "Widget unavailable. Tap to choose another."
+        const val FAILED = "The widget could not be shown. Tap to choose another."
         const val LINE = "Tap to choose a widget."
         const val CONFIGURE = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
     }

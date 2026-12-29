@@ -51,15 +51,15 @@ internal fun FolderRow(
     style: AppStyle,
     named: Boolean,
     onOpen: () -> Unit,
-    onOrganize: () -> Unit,
+    onEdit: () -> Unit,
     modifier: Modifier = Modifier
 ) = ListRow(
     name = name,
     named = named,
     clickLabel = stringResource(R.string.open_folder),
-    longClickLabel = stringResource(R.string.organize_favorites),
+    longClickLabel = stringResource(R.string.edit_folder),
     onClick = onOpen,
-    onLongClick = onOrganize,
+    onLongClick = onEdit,
     start = {
         when (style) {
             AppStyle.ColorIcons, AppStyle.GrayIcons -> FolderIcon(name, named)

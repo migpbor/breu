@@ -50,8 +50,11 @@ internal sealed interface ReadingState<out T> {
 
     data object NoFolders : ReadingState<Nothing>
 
-    /** KOReader opened no such book yet, or it is not in the chosen folders. */
+    /** KOReader opened no such book yet, or it is gone. */
     data object NoBook : ReadingState<Nothing>
+
+    /** There is none in the chosen folders, so it is about them. */
+    data object NotInFolders : ReadingState<Nothing>
 
     data object Unreadable : ReadingState<Nothing>
 
@@ -59,18 +62,42 @@ internal sealed interface ReadingState<out T> {
     class Ready<T>(val value: T) : ReadingState<T>
 }
 
+/**
+ * What a module says for the states that are not of KOReader or of a missing choice of folders. A tap on every line but
+ * [nothing] leads to the folders.
+ */
+internal class ReadingTexts(
+    @param:StringRes val unreadable: Int,
+    @param:StringRes val notInFolders: Int,
+    @param:StringRes val nothing: Int = notInFolders
+)
+
+/** @param isOutside whether the folders are why there is no book. Asked only when there is none. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun <T> readingStates(
     koreader: KoreaderApp,
     folders: FoldersSource,
-    books: Flow<DataResult<T>>
+    books: Flow<DataResult<T>>,
+    isOutside: suspend () -> Boolean
 ): Flow<ReadingState<T>> = flow {
     if (!koreader.isInstalled()) {
         emit(ReadingState.NoKoreader)
     } else {
         emitAll(
             folders.chosen.flatMapLatest { chosen ->
-                if (chosen == DataResult.Missing) flowOf(ReadingState.NoFolders) else books.map { it.toState() }
+                if (chosen == DataResult.Missing) {
+                    flowOf(ReadingState.NoFolders)
+                } else {
+                    books.map {
+                        if (it == DataResult.Missing &&
+                            isOutside()
+                        ) {
+                            ReadingState.NotInFolders
+                        } else {
+                            it.toState()
+                        }
+                    }
+                }
             }
         )
     }
@@ -95,8 +122,7 @@ private fun <T> DataResult<T>.toState(): ReadingState<T> = when (this) {
 internal fun <T> ReadingContent(
     states: LastKnown<ReadingState<T>>,
     koreader: KoreaderApp,
-    @StringRes nothingText: Int,
-    @StringRes unreadableText: Int,
+    texts: ReadingTexts,
     modifier: Modifier = Modifier,
     frame: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
     notReady: @Composable (koreaderInstalled: Boolean) -> Unit = { installed ->
@@ -116,7 +142,7 @@ internal fun <T> ReadingContent(
     val lacksSetup = current == ReadingState.NoKoreader || current == ReadingState.NoFolders
     if (refused == null && lacksSetup && LocalSetupAsked.current) return
     frame {
-        Shown(current, koreader, nothingText, unreadableText, modifier, notReady, { refused = it }, ready)
+        Shown(current, koreader, texts, modifier, notReady, { refused = it }, ready)
     }
 }
 
@@ -125,8 +151,7 @@ internal fun <T> ReadingContent(
 private fun <T> Shown(
     state: ReadingState<T>?,
     koreader: KoreaderApp,
-    @StringRes nothingText: Int,
-    @StringRes unreadableText: Int,
+    texts: ReadingTexts,
     modifier: Modifier,
     notReady: @Composable (koreaderInstalled: Boolean) -> Unit,
     onRefused: (ReadingState<T>?) -> Unit,
@@ -139,10 +164,12 @@ private fun <T> Shown(
 
         ReadingState.NoFolders -> notReady(true)
 
-        ReadingState.NoBook -> QuietLine(stringResource(nothingText), modifier)
+        ReadingState.NoBook -> QuietLine(stringResource(texts.nothing), modifier)
+
+        ReadingState.NotInFolders -> SetupLine(stringResource(texts.notInFolders), modifier)
 
         // Often a folder that Breu lost its access to, and the setup tells which one.
-        ReadingState.Unreadable -> SetupLine(stringResource(unreadableText), modifier)
+        ReadingState.Unreadable -> SetupLine(stringResource(texts.unreadable), modifier)
 
         is ReadingState.Ready -> ready(state.value) { book ->
             onRefused(
@@ -160,8 +187,7 @@ private fun <T> Shown(
 @Composable
 internal fun <T> readingSummary(
     states: LastKnown<ReadingState<T>>,
-    @StringRes nothingText: Int,
-    @StringRes unreadableText: Int,
+    texts: ReadingTexts,
     ready: @Composable (T) -> ModuleSummary.Line
 ): ModuleSummary {
     // Null until the books are read. Reads again each time the module comes back on screen.
@@ -176,9 +202,11 @@ internal fun <T> readingSummary(
         ReadingState.NoFolders ->
             if (asked) ModuleSummary.Hidden else ModuleSummary.Line(stringResource(R.string.no_reading_folders))
 
-        ReadingState.NoBook -> ModuleSummary.Line(stringResource(nothingText))
+        ReadingState.NoBook -> ModuleSummary.Line(stringResource(texts.nothing))
 
-        ReadingState.Unreadable -> ModuleSummary.Line(stringResource(unreadableText))
+        ReadingState.NotInFolders -> ModuleSummary.Line(stringResource(texts.notInFolders))
+
+        ReadingState.Unreadable -> ModuleSummary.Line(stringResource(texts.unreadable))
 
         is ReadingState.Ready -> ready(current.value)
     }

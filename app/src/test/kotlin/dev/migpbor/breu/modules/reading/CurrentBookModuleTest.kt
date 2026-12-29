@@ -51,6 +51,7 @@ import dev.migpbor.breu.data.folders.FolderUse
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.folders.STORAGE
+import dev.migpbor.breu.data.folders.save
 import dev.migpbor.breu.data.koreader.KOREADER_ACTIVITY
 import dev.migpbor.breu.data.koreader.KOREADER_PACKAGE
 import dev.migpbor.breu.data.koreader.KoreaderApp
@@ -285,7 +286,7 @@ class CurrentBookModuleTest {
     /** Each problem follows from the one before, as the user solves them. */
     private fun captureProblems(theme: String) {
         show(theme)
-        assertLine("KOReader is not installed.")
+        assertLine("KOReader is not installed. Get it at koreader.rocks.")
         compose.captureScreen("current_book_no_koreader_$theme")
 
         leaveAndComeBack { installKoreader() }
@@ -399,13 +400,33 @@ class CurrentBookModuleTest {
     }
 
     @Test
-    fun aBookOutsideTheFoldersShowsTheLineOfNoBook() {
+    fun aBookThatIsGoneShowsTheLineOfNoBook() {
         installKoreader()
         chooseFolders()
         assertTrue(File(phone.root, "Books/$CURRENT.epub").delete())
         show()
         compose.onNodeWithText(NO_BOOK).assertIsDisplayed().assertHasNoClickAction()
     }
+
+    private fun captureOutside(theme: String) {
+        installKoreader()
+        chooseFolders()
+        open("../Download/One.epub")
+        show(theme)
+        compose.captureScreen("current_book_outside_$theme")
+        compose.onNodeWithText(OUTSIDE).assertIsDisplayed().performClick()
+        assertEquals("It leads to the folders", 1, setups)
+
+        closed = true
+        assertClosedLine(OUTSIDE)
+        compose.captureScreen("current_book_closed_outside_$theme")
+    }
+
+    @Test
+    fun aBookOutsideTheFoldersLeadsToThemDark() = captureOutside("dark")
+
+    @Test
+    fun aBookOutsideTheFoldersLeadsToThemLight() = captureOutside("light")
 
     @Test
     fun koreaderRemovedAfterTheReadLeavesItsLine() {
@@ -414,7 +435,7 @@ class CurrentBookModuleTest {
         show()
         shadowOf(app.packageManager).removeActivity(KOREADER_ACTIVITY)
         compose.onNodeWithText(CURRENT).performClick()
-        assertLine("KOReader is not installed.")
+        assertLine("KOReader is not installed. Get it at koreader.rocks.")
 
         leaveAndComeBack { installKoreader() }
         assertLine(CURRENT)
@@ -587,7 +608,7 @@ class CurrentBookModuleTest {
     private fun captureClosed(theme: String) {
         closed = true
         show(theme)
-        assertClosedLine("KOReader is not installed.")
+        assertClosedLine("KOReader is not installed. Get it at koreader.rocks.")
         compose.captureScreen("current_book_closed_no_koreader_$theme")
 
         leaveAndComeBack { installKoreader() }
@@ -709,6 +730,7 @@ class CurrentBookModuleTest {
 
     private companion object {
         const val CURRENT = "Memórias de um coração à toa"
+        const val OUTSIDE = "Book outside your folders. Tap to add its folder."
         const val NO_BOOK = "No current book. Open one in KOReader."
         const val UNREADABLE = "Book not readable. Tap to check folders."
         const val LONG_TITLE =

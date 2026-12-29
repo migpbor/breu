@@ -46,6 +46,7 @@ import dev.migpbor.breu.core.module.LocalPlaceHeight
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalSetupAsked
 import dev.migpbor.breu.core.module.LocalStartSetup
+import dev.migpbor.breu.core.module.LocalStartSetupEntry
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSummary
@@ -54,6 +55,7 @@ import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.PressMenu
+import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.lines
 import dev.migpbor.breu.core.module.rows
 import dev.migpbor.breu.ui.theme.ArrangedModule
@@ -81,6 +83,7 @@ import kotlin.math.roundToInt
  * @param changeOf saves a change that a module makes to its own settings.
  * @param opened the id of the place that the user opened, or null while the page is as it starts.
  * @param onOpen the user opens the place with this id, which closes the other one when the theme shows only one.
+ * @param onSetupEntry starts the setup of a module at an entry, such as one of its folders.
  */
 @Composable
 internal fun PageContent(
@@ -94,7 +97,8 @@ internal fun PageContent(
     modifier: Modifier = Modifier,
     roomOnLeft: Dp = 0.dp,
     opened: String? = null,
-    onOpen: (placeId: String) -> Unit = {}
+    onOpen: (placeId: String) -> Unit = {},
+    onSetupEntry: (ModuleInstance, SetupEntry) -> Unit = { _, _ -> }
 ) {
     val gap = BreuTheme.spacing.medium
     val slats = modulesAreSlats
@@ -189,6 +193,9 @@ internal fun PageContent(
                         val content = @Composable { (instance, module): PlacedModule ->
                             CompositionLocalProvider(
                                 LocalStartSetup provides { onSetUp(instance) },
+                                LocalStartSetupEntry provides remember(onSetupEntry, instance) {
+                                    { onSetupEntry(instance, it) }
+                                },
                                 LocalChangeSettings provides remember(changeOf, instance.id) { changeOf(instance) },
                                 LocalSetupAsked provides cells.takeWhile { it.id != cell.id }.any {
                                     val shared = module.setup?.sharedId

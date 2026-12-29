@@ -12,6 +12,7 @@ import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
+import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
@@ -48,6 +49,8 @@ class AppListModule(
             modifier = modifier.fillMaxHeight()
         )
     }
+
+    override fun hasEffect(setting: Setting<*>, settings: ModuleSettings) = AppStyle.hasEffect(setting, settings)
 
     override fun colorOf(settings: ModuleSettings) =
         AppStyle.colorIn(settings, icons = R.string.app_list_icons, markers = R.string.app_list_markers)

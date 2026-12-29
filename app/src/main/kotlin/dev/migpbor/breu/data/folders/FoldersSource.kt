@@ -45,12 +45,21 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
     /** Saving and giving up access never overlap, so that a saved folder always keeps its access. */
     private val saving = Mutex()
 
-    /** Missing until the user chooses. Invalid when the saved choice is damaged, until the next one. */
-    val chosen: Flow<DataResult<Folders>> =
+    /** What the user picked so far, also while a folder is missing. Invalid as [chosen]. */
+    val choice: Flow<DataResult<FolderChoice>> =
         dataStore.data.map { it.toResult() }.catch {
             Log.w("Breu", "The chosen folders could not be read", it)
             emit(DataResult.Invalid)
         }
+
+    /** Missing until the user chooses all of them. Invalid when the saved choice is damaged, until the next one. */
+    val chosen: Flow<DataResult<Folders>> = choice.map { choice ->
+        when (choice) {
+            is DataResult.Ok -> choice.value.complete?.let { DataResult.Ok(it) } ?: DataResult.Missing
+            DataResult.Missing -> DataResult.Missing
+            DataResult.Invalid -> DataResult.Invalid
+        }
+    }
 
     /** Android's folder picker, open where the folder usually is. */
     fun picker(use: FolderUse) = SystemScreen { activity, requestCode ->
@@ -73,8 +82,8 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
     suspend fun state(folder: Uri, use: FolderUse): FolderState = inScope { stateOf(folder, use) }
 
     /**
-     * Keeps read access to a [folder] that the picker just gave, if it is [FolderState.Ready]. Call [save] with it, or
-     * [releaseUnused] if the user gives up.
+     * Keeps read access to a [folder] that the picker just gave, if it is [FolderState.Ready]. Call [change] to choose
+     * it, or [releaseUnused] if the user gives up.
      */
     suspend fun keep(folder: Uri, use: FolderUse): FolderState = inScope {
         val state = stateOf(folder, use)
@@ -89,16 +98,20 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
         }
     }
 
-    /** Replaces the choice, and gives up access to every other folder. Invalid when it could not be saved. */
-    suspend fun save(folders: Folders): DataResult<Unit> = inScope {
+    /**
+     * Saves what [change] makes of the choice, which can be without a folder, and gives up access to every other folder.
+     * Invalid when it could not be saved.
+     */
+    suspend fun change(change: (FolderChoice) -> FolderChoice): DataResult<Unit> = inScope {
         saving.withLock {
-            val before = (chosen.first() as? DataResult.Ok)?.value?.all.orEmpty()
+            val before = (choice.first() as? DataResult.Ok)?.value ?: FolderChoice()
+            val after = change(before)
             val readable = resolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
             // The setup was cancelled in the meantime. A folder saved earlier may have lost its access.
-            if (folders.all.any { it !in before && it !in readable }) return@withLock DataResult.Invalid
+            if (after.all.any { it !in before.all && it !in readable }) return@withLock DataResult.Invalid
             try {
-                dataStore.updateData { SavedFolders(folders.koreader.toString(), folders.books.map(Uri::toString)) }
-                releaseAllExcept(folders.all)
+                dataStore.updateData { SavedFolders(after.koreader?.toString(), after.books.map(Uri::toString)) }
+                releaseAllExcept(after.all)
                 DataResult.Ok(Unit)
             } catch (e: IOException) {
                 Log.w("Breu", "The chosen folders could not be saved", e)
@@ -108,16 +121,11 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
     }
 
     /** Gives up access to the folders that were kept but not saved. */
-    suspend fun releaseUnused() = inScope {
+    suspend fun releaseUnused(): Unit = inScope {
         saving.withLock {
-            when (val saved = chosen.first()) {
-                is DataResult.Ok -> releaseAllExcept(saved.value.all)
-
-                DataResult.Missing -> releaseAllExcept(emptyList())
-
-                // Nothing tells which ones are in use.
-                DataResult.Invalid -> Unit
-            }
+            // When the choice cannot be read, nothing tells which ones are in use.
+            val saved = choice.first()
+            if (saved is DataResult.Ok) releaseAllExcept(saved.value.all)
         }
     }
 
@@ -139,6 +147,16 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
 
             DataResult.Invalid -> DataResult.Invalid
         }
+    }
+
+    /**
+     * Whether [path], as KOReader wrote it, is in none of the chosen folders, whether or not the file still exists.
+     * False while there are none.
+     */
+    suspend fun isOutside(path: String): Boolean = inScope {
+        val folders = (chosen.first() as? DataResult.Ok)?.value?.all.orEmpty()
+        val file = realPath(path)
+        folders.isNotEmpty() && folders.mapNotNull(::pathOf).none(file::startsWith)
     }
 
     /** The file at the path [inside] the KOReader folder. Answers as [find] does. */
@@ -299,10 +317,10 @@ private data class SavedFolders(
     /** Whether the file is not valid. It stays as it is until the next choice replaces it. */
     @Transient val damaged: Boolean = false
 ) {
-    fun toResult(): DataResult<Folders> = when {
-        damaged -> DataResult.Invalid
-        koreader == null -> DataResult.Missing
-        else -> DataResult.Ok(Folders(koreader.toUri(), books.map(String::toUri)))
+    fun toResult(): DataResult<FolderChoice> = if (damaged) {
+        DataResult.Invalid
+    } else {
+        DataResult.Ok(FolderChoice(koreader?.toUri(), books.map(String::toUri)))
     }
 }
 

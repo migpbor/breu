@@ -31,10 +31,10 @@ fun Page.resizing(instanceId: String, size: ModuleSize): Page {
     return copy(modules = modules.map { if (it in place) it.copy(size = size) else it })
 }
 
-/** Remembers that the user set the height of the place by hand, also for the modules stacked with this one. */
-internal fun Layout.keepingHeight(instanceId: String): Layout = changingPages { page ->
+/** Remembers whether the user set the height of the place by hand, also for the modules stacked with this one. */
+internal fun Layout.keepingHeight(instanceId: String, chosen: Boolean = true): Layout = changingPages { page ->
     val place = page.modules.placeOf(instanceId)
-    page.copy(modules = page.modules.map { if (it in place) it.copy(heightChosen = true) else it })
+    page.copy(modules = page.modules.map { if (it in place) it.copy(heightChosen = chosen) else it })
 }
 
 /**
