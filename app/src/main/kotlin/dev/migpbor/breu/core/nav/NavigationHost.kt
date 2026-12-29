@@ -251,7 +251,7 @@ fun NavigationHost(
                                     onSelect = goTo,
                                     search = search,
                                     modifier = Modifier.opensMenu { pageMenu },
-                                    margin = maxOf(room, BreuTheme.spacing.medium)
+                                    margin = maxOf(room, BreuTheme.margins.right)
                                 )
 
                                 else -> TabBar(

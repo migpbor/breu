@@ -526,7 +526,7 @@ private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifi
         }
     } else {
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
-            BookProgressDrawing(progress, ProgressSize.Full)
+            BookProgressDrawing(progress, ProgressSize.Full, Modifier.heightIn(max = HighestDrawing))
             text?.let { SmallText(it) }
         }
     }
