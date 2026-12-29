@@ -105,8 +105,9 @@ class SettingsScreenshotTest {
                 SettingsScreen(
                     navigation = NavigationStyle.Pages,
                     onNavigationChange = {},
-                    theme = if (darkTheme) ThemeStyle.Dark else ThemeStyle.Light,
-                    onThemeChange = {},
+                    themeId = "fresta",
+                    style = if (darkTheme) ThemeStyle.Dark else ThemeStyle.Light,
+                    onOpenThemes = {},
                     motion = Motion.Subtle,
                     motionRemoved = problems,
                     onMotionChange = {},

@@ -10,7 +10,7 @@ import androidx.compose.ui.Modifier
 import dev.migpbor.breu.core.module.PlacedModule
 
 /** Which screen of the launcher it is, whatever its details are. */
-enum class ScreenKind { Pages, Search, Settings, ButtonSettings, Edit, Setup }
+enum class ScreenKind { Pages, Search, Settings, ButtonSettings, Themes, Edit, Setup }
 
 /** One of the screens of the launcher, with what it needs to stay drawn while another one fades in over it. */
 sealed class LauncherScreen(val kind: ScreenKind) {
@@ -22,6 +22,8 @@ sealed class LauncherScreen(val kind: ScreenKind) {
     data object Settings : LauncherScreen(ScreenKind.Settings)
 
     data object ButtonSettings : LauncherScreen(ScreenKind.ButtonSettings)
+
+    data object Themes : LauncherScreen(ScreenKind.Themes)
 
     data object Edit : LauncherScreen(ScreenKind.Edit)
 

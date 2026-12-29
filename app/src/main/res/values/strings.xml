@@ -8,7 +8,21 @@
     <string name="navigation_tabs">Bottom tabs</string>
     <string name="theme">Theme</string>
     <string name="theme_dark">Dark</string>
-    <string name="theme_light">Light</string>
+    <string name="theme_light">Paper</string>
+    <string name="theme_fresta" translatable="false">Fresta</string>
+    <string name="theme_reticula">Reticula</string>
+    <string name="theme_persiana" translatable="false">Persiana</string>
+    <string name="choose_theme">Choose theme</string>
+    <!-- The name of the theme, and its dark or paper version. -->
+    <string name="chosen_theme" translatable="false">%1$s · %2$s</string>
+    <!-- What the small pages in the choice of a theme show. -->
+    <string name="sample_time" translatable="false">21:47</string>
+    <string name="sample_date">Mon, Dec 28</string>
+    <string name="sample_book" translatable="false">Dom Casmurro</string>
+    <string name="sample_author" translatable="false">Machado de Assis</string>
+    <string name="sample_other_book" translatable="false">O Alienista</string>
+    <string name="sample_first_app">Messages</string>
+    <string name="sample_second_app">Camera</string>
     <string name="motion">Motion</string>
     <string name="motion_subtle">Subtle</string>
     <string name="motion_none">None</string>

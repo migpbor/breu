@@ -72,7 +72,7 @@ class ArchitectureTest {
             .flatMap { it.functions() }
             .filter { it.name.endsWith("Screen") && it.hasPublicOrDefaultModifier }
         assertEquals(
-            listOf("ButtonSettingsScreen", "EditScreen", "SettingsScreen", "SetupScreen"),
+            listOf("ButtonSettingsScreen", "EditScreen", "SettingsScreen", "SetupScreen", "ThemeScreen"),
             screens.map { it.name }.sorted()
         )
         assertEquals(emptyList<String>(), screens.filterNot { "ScreenFrame(" in it.text }.map { it.name })
