@@ -31,6 +31,7 @@ import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.widgets.Widget
 import dev.migpbor.breu.data.widgets.WidgetSource
+import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.ArrangedModule
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -214,6 +215,61 @@ class ClosedWidgetTest {
     @Test
     fun persianaLight() = capturePersiana("light")
 
+    /**
+     * Two widgets without a background, one with white text and one with black text, each open and then closed. Breu
+     * cannot know which one is of the version of the theme, so both are on every page.
+     */
+    private fun captureTransparent(theme: String) {
+        val white = add("White text")
+        val black = add("Black text", "com.black")
+        for ((packageName, color) in listOf("com.example" to Color.WHITE, "com.black" to Color.BLACK)) {
+            checkNotNull(FakeWidgetHost.content[packageName]).apply {
+                setTextColor(android.R.id.text1, color)
+                setInt(android.R.id.text1, "setBackgroundColor", Color.TRANSPARENT)
+            }
+        }
+        open("white")
+        show(slot("white", white), slot("black", black), theme = theme, look = Persiana)
+        for (id in listOf("white", "black")) {
+            open(id)
+            compose.captureScreen("persiana_widget_transparent_${id}_$theme")
+        }
+    }
+
+    @Test
+    fun transparentInPersianaDark() = captureTransparent("dark")
+
+    @Test
+    fun transparentInPersianaLight() = captureTransparent("light")
+
+    /** The app is there only when the name of the widget does not say it. */
+    @Test
+    fun aClosedWidgetSaysItsNameAndTheAppOnlyWhenItHelps() {
+        installWidget("com.music", "Spotify", "Spotify player", Color.GRAY)
+        val id = (source.reserve() as DataResult.Ok).value
+        source.bind(id, Widget("com.music/com.music.Widget", "Spotify player", "Spotify"))
+        show(slot("a", add("Inbox")), slot("b", id))
+        compose.onNodeWithText("Inbox").assertIsDisplayed()
+        compose.onNodeWithText("App").assertIsDisplayed()
+        compose.onNodeWithText("Spotify player").assertIsDisplayed()
+        compose.onNodeWithText("Spotify").assertDoesNotExist()
+        compose.onNodeWithText("Widget").assertDoesNotExist()
+    }
+
+    /** Breu does not know its colors, and one without a background was made for the ones of the page. */
+    @Test
+    fun anOpenWidgetKeepsTheColorsOfThePage() {
+        val id = add("Inbox")
+        FakeWidgetHost.content.getValue("com.example")
+            .setInt(android.R.id.text1, "setBackgroundColor", Color.TRANSPARENT)
+        open("a")
+        show(slot("a", id), slot("b", null), look = Persiana)
+        fun ground() = compose.screenImage().getPixel(10, 40)
+        assertEquals(Color.BLACK, ground())
+        open("b")
+        assertEquals(Color.BLACK, ground())
+    }
+
     @Test
     fun aWidgetWithoutANameHasTheOneOfItsApp() {
         show(slot("a", add("")))
@@ -241,7 +297,9 @@ class ClosedWidgetTest {
         val long = add("Everything that is on my calendar this week and the next one", "com.calendar")
         val gone = 99
         show(slot("a", named), slot("b", long), slot("c", null), slot("d", gone), theme = theme)
-        compose.onAllNodesWithText("Widget").assertCountEquals(4)
+        // Only where there is no widget to name.
+        compose.onAllNodesWithText("Widget").assertCountEquals(2)
+        compose.onNodeWithText("Inbox").assertIsDisplayed()
         compose.onNodeWithText("Tap to choose a widget.").assertIsDisplayed()
         compose.onNodeWithText("Widget unavailable. Tap to choose another.").assertIsDisplayed()
         compose.captureScreen("widget_closed_$theme")

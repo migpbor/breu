@@ -48,9 +48,7 @@ class SuggestedAppsSource(
 
                 installed is DataResult.Ok -> {
                     val pinned = (favorites as? DataResult.Ok)?.value.orEmpty().map { it.pin }.toSet()
-                    val suggested = saved.used
-                        .sortedByDescending { it.rank }
-                        .map { it.app }
+                    val suggested = saved.byUse()
                         .shownIn(InstalledEntries(installed.value))
                         .filter { it.pin !in pinned }
                         .take(COUNT)
@@ -61,6 +59,21 @@ class SuggestedAppsSource(
             }
         }
             // The favorites follow the apps too, so one change of the apps gets here twice.
+            .distinctUntilChanged()
+            .flowOn(scope.coroutineContext.minusKey(Job))
+
+    /**
+     * Every installed app that is counted, also the favorites, the most used first. Empty when there is none, and while
+     * suggestions are off or cannot be read.
+     */
+    val mostUsed: Flow<List<App>> =
+        combine(apps.apps, this.file.values) { installed, saved ->
+            if (saved.enabled && installed is DataResult.Ok) {
+                saved.byUse().shownIn(InstalledEntries(installed.value))
+            } else {
+                emptyList()
+            }
+        }
             .distinctUntilChanged()
             .flowOn(scope.coroutineContext.minusKey(Job))
 
@@ -96,6 +109,8 @@ private const val HALF_LIFE = 7 * 24 * 60 * 60 * 1000.0
 /** Files from before the apps were counted have a list called "opened" instead, which is left out. */
 @Serializable
 private data class Suggestions(val enabled: Boolean = true, val used: List<Usage> = emptyList()) {
+    fun byUse(): List<Pin> = used.sortedByDescending { it.rank }.map { it.app }
+
     /** Only the [KEPT] most used stay, and always the one that was just opened, or a new app would never get in. */
     fun counting(app: Pin, now: Long): Suggestions {
         // The clock of the phone may have been ahead, and those apps would stay first until it gets there.

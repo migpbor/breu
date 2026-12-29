@@ -70,6 +70,37 @@ class AppTest {
         initials("\uD801\uDC28", "яндекс", "Agenda")
     )
 
+    /** The labels in the order of the phone's language, as the app list has them, and the ones that were opened. */
+    private fun found(query: String, labels: List<String>, vararg mostUsed: String): List<String> {
+        val apps = labels.map { App(it, "Main", it) }
+        return apps.matching(query, mostUsed.map { App(it, "Main", it) }).map { it.label }
+    }
+
+    @Test
+    fun amongNamesThatMatchEquallyTheMostUsedComesFirst() {
+        val labels = listOf("Dual Spot", "Hotspot", "My Spot", "Spotlight", "Spotify", "Teapot spots")
+        assertEquals(
+            "Without use, the order of the list",
+            listOf("Spotlight", "Spotify", "Dual Spot", "My Spot", "Teapot spots", "Hotspot"),
+            found("spot", labels)
+        )
+        assertEquals(
+            "One opening is enough, but never puts a worse match first",
+            listOf("Spotify", "Spotlight", "My Spot", "Dual Spot", "Teapot spots", "Hotspot"),
+            found("spot", labels, "Hotspot", "My Spot", "Spotify")
+        )
+        assertEquals(
+            listOf("Spotify", "Spotlight"),
+            found("spot", labels, "Spotify", "Spotlight").take(2)
+        )
+    }
+
+    @Test
+    fun theExactNameAlwaysComesFirst() {
+        assertEquals(listOf("Maçã", "Maca Pro"), found("maca", listOf("Maca Pro", "Maçã"), "Maca Pro"))
+        assertEquals(listOf("Spot", "Spotify"), found(" SPOT ", listOf("Spotify", "Spot"), "Spotify"))
+    }
+
     private fun matching(query: String) = listOf("Agenda", "Água", "CÂMERA", "İstanbul", "Maçã").map {
         App(it, "Main", it)
     }.matching(query).map { it.label }

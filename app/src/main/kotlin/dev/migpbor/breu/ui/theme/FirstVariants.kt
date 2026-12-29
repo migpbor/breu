@@ -157,7 +157,7 @@ internal object NoModuleFrame : ModuleFrameVariant {
     override val id = "none"
 
     @Composable
-    override fun Frame(state: ModuleState, content: @Composable () -> Unit) = content()
+    override fun Frame(state: ModuleState, keepsColors: Boolean, content: @Composable () -> Unit) = content()
 }
 
 internal object PlainPageBackground : PageBackgroundVariant {

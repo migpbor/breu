@@ -187,6 +187,31 @@ class AppSearchTest {
         capture("no_match", darkTheme)
     }
 
+    /** "Água" and "Agenda" match as well, and "Google Agenda" worse, however much it is used. */
+    @Test
+    fun theAppThatIsUsedMoreComesFirstAndEnterOpensIt() {
+        installApps()
+        show { it.open("Google Agenda", "Google Agenda", "Google Agenda", "Agenda", "Água", "Água") }
+        waitFor("Google Agenda")
+        field.performTextInput("ag")
+        waitFor("Viagens")
+        assertEquals(listOf("Água", "Agenda", "Google Agenda", "Viagens"), shown())
+        field.performImeAction()
+        assertEquals(component("Água"), opened())
+    }
+
+    @Test
+    fun withSuggestionsOffTheSearchKeepsTheOrderOfTheList() {
+        installApps()
+        show {
+            it.open("Água", "Água")
+            it.setEnabled(false)
+        }
+        field.performTextInput("ag")
+        waitFor("Viagens")
+        assertEquals(listOf("Agenda", "Água", "Google Agenda", "Viagens"), shown())
+    }
+
     /** The search is no module and no list of slats, so it stays in the colors of the page. */
     private fun capturePersiana(darkTheme: Boolean) {
         installApps()

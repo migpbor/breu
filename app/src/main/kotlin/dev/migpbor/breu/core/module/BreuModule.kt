@@ -42,7 +42,7 @@ interface BreuModule {
 
     /**
      * What tells an instance with these [settings] apart from the others of its type, such as the name of its widget, or
-     * null when only its place does. Null also until it is read.
+     * null when only its place does. Null also until it is read. A page says it in place of the [name] of the module.
      */
     @Composable
     fun nameOf(settings: ModuleSettings): String? = null
@@ -73,8 +73,22 @@ interface BreuModule {
     val growsWhenOpen: Boolean
         get() = false
 
+    /**
+     * Whether another app draws the module, as with a widget. Breu then does not know its colors, so an open slat keeps
+     * the ones of the page, which its app expects around it.
+     */
+    val bringsItsColors: Boolean
+        get() = false
+
     /** How small the module can be on its page, and how large it starts. */
     val sizes: ModuleSizes
+
+    /**
+     * The least space that the full form of the module needs, or null when it has only one form. A page with room to
+     * spare draws a lower instance that tall, unless the user set its height by hand. The saved size does not change.
+     */
+    @Composable
+    fun fullForm(): DpSize? = null
 
     /** The fewest rows that a page with too little room gives an instance with these [settings]. */
     fun minimumRows(settings: ModuleSettings): Int = sizes.minimum.rows

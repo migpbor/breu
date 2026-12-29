@@ -31,7 +31,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** A widget that an installed app offers. [provider] identifies it. */
-data class Widget(val provider: String, val label: String, val appLabel: String)
+data class Widget(val provider: String, val label: String, val appLabel: String) {
+    /** The one of its app when it has none. */
+    val name: String
+        get() = label.ifBlank { appLabel }
+
+    /** The name of the app, or null when the [name] already has it. */
+    val otherAppLabel: String?
+        get() = appLabel.takeUnless { it.isBlank() || name.contains(it.trim(), ignoreCase = true) }
+}
 
 /**
  * The widgets of other apps. Android knows each one that Breu shows by a number, which stays reserved until [free]. The
@@ -59,7 +67,7 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
             val byLabel = Collator.getInstance()
             val widgets = manager?.installedProviders.orEmpty()
                 .filterNot { it.isHidden() }
-                .map { Widget(it.provider.flattenToString(), it.loadLabel(context.packageManager).orEmpty(), it.app()) }
+                .map { it.toWidget() }
                 .sortedWith(compareBy(byLabel, Widget::appLabel).thenBy(byLabel, Widget::label))
             if (widgets.isEmpty()) DataResult.Missing else DataResult.Ok(widgets)
         }
@@ -127,14 +135,14 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
     }
 
     /**
-     * The name of the widget in [id], or of its app when it has none. Read once, each time someone starts to collect,
-     * without listening to the widget. Missing when the widget is gone.
+     * Which widget is in [id], with its names. Read once, each time someone starts to collect, without listening to the
+     * widget. Missing when the widget is gone.
      */
-    fun name(id: Int): Flow<DataResult<String>> = flow {
+    fun chosen(id: Int): Flow<DataResult<Widget>> = flow {
         emit(
             reading("The widget could not be read") {
                 manager?.getAppWidgetInfo(id)?.let {
-                    DataResult.Ok(it.loadLabel(context.packageManager).orEmpty().ifBlank { it.app() })
+                    DataResult.Ok(it.toWidget())
                 } ?: DataResult.Missing
             }
         )
@@ -214,6 +222,9 @@ class WidgetSource(private val context: Context, private val dispatcher: Corouti
 
     private fun AppWidgetProviderInfo.isHidden() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
         widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER != 0
+
+    private fun AppWidgetProviderInfo.toWidget() =
+        Widget(provider.flattenToString(), loadLabel(context.packageManager).orEmpty(), app())
 
     private fun AppWidgetProviderInfo.app(): String {
         val packages = context.packageManager
