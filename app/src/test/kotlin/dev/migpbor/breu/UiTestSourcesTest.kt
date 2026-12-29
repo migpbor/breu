@@ -3,6 +3,7 @@ package dev.migpbor.breu
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
@@ -15,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -67,6 +69,30 @@ class UiTestSourcesTest {
 
     @Test
     fun appsOfTheTestApplicationArriveOnTheMainThread() = assertChangesArriveOnTheMainThread(context.appsSource)
+
+    /** With `runBlocking` this waits for ever: the read holds the file until the main thread takes its result. */
+    @Test
+    fun aTestCanWaitForAFileThatTheAppIsReading() {
+        val app = CoroutineScope(Dispatchers.Main.immediate)
+        val reading = app.launch { context.layoutStore.saved() }
+        // Its first step on the main thread takes the file, and a later one lets go of it. A fast read may need neither.
+        val main = shadowOf(Looper.getMainLooper())
+        while (main.isIdle && reading.isActive) Thread.sleep(1)
+        main.runOneTask()
+        assertTrue(runWithMainThread { context.layoutStore.update { it.copy(index = IndexEdge.Off) } })
+        assertEquals(IndexEdge.Off, runWithMainThread { context.layoutStore.layout.first() }.index)
+        runWithMainThread { reading.join() }
+    }
+
+    @Test
+    fun noTestBlocksTheMainThreadForTheLayoutOfTheRunningApp() {
+        val blocks = Regex("""runBlocking \{[^}]*\b(app\.layoutStore|store)\b""")
+        val blocking = File("src/test/kotlin").walk().filter { it.isFile }.filter { file ->
+            val code = file.readText()
+            ("MainActivity" in code || "app.layoutStore" in code) && blocks.containsMatchIn(code)
+        }
+        assertEquals(emptyList<String>(), blocking.map { it.name }.toList())
+    }
 
     @Test
     fun favoritesArriveOnTheMainThread() {

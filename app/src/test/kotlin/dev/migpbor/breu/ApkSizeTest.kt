@@ -43,6 +43,16 @@ class ApkSizeTest {
     }
 
     @Test
+    fun mainMayBeGivenAsItsSize() {
+        val same = check(File("1000"), apk("same.apk", 1_100))
+        assertEquals(0, same.exitCode)
+        assertTrue(same.log, same.log.startsWith("Optimized APK: 1000 bytes on main, 1100 bytes here (+10.00%)"))
+        val bigger = check(File("1000"), apk("bigger.apk", 1_101))
+        assertEquals(0, bigger.exitCode)
+        assertTrue(bigger.log, bigger.log.startsWith("::warning::"))
+    }
+
+    @Test
     fun aMissingOrEmptyApkOfMainWarnsAndPasses() {
         listOf(File(folder.root, "missing.apk"), apk("empty.apk", 0)).forEach { noApk ->
             val result = check(noApk, main)

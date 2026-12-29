@@ -23,9 +23,9 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.configuring
 import dev.migpbor.breu.core.module.fitted
+import dev.migpbor.breu.runWithMainThread
 import java.io.File
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -54,12 +54,12 @@ class ModuleSetupTest {
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun savedLayout() = runBlocking { app.layoutStore.layout.first() }
+    private fun savedLayout() = runWithMainThread { app.layoutStore.layout.first() }
 
     private fun instance(id: String) = savedLayout().instances.first { it.id == id }
 
     private fun change(change: (Layout) -> Layout) {
-        runBlocking { assertTrue(app.layoutStore.update(change)) }
+        runWithMainThread { assertTrue(app.layoutStore.update(change)) }
         compose.waitForIdle()
     }
 

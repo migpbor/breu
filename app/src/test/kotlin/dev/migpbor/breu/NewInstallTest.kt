@@ -33,7 +33,6 @@ import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installNewApp
 import java.io.File
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,7 +50,7 @@ class NewInstallTest {
 
     private val app = ApplicationProvider.getApplicationContext<BreuApplication>()
 
-    private fun savedLayout() = runBlocking { app.layoutStore.layout.first() }
+    private fun savedLayout() = runWithMainThread { app.layoutStore.layout.first() }
 
     private fun waitFor(what: String, condition: () -> Boolean) = compose.waitUntil(what, timeoutMillis = 5_000) {
         compose.waitForIdle()
@@ -125,7 +124,7 @@ class NewInstallTest {
     @Test
     fun aLayoutWithoutAStartPageOpensOnItsFirstPage() {
         val earlier = Layout.fromJson(checkNotNull(javaClass.getResource("/layout/version_8.json")).readText())
-        runBlocking { app.layoutStore.update { earlier.copy(previous = null) } }
+        runWithMainThread { app.layoutStore.update { earlier.copy(previous = null) } }
         compose.activityRule.scenario.close()
         ActivityScenario.launch(MainActivity::class.java).use {
             waitForPage("Page 1 of ${earlier.pages.size}")
@@ -171,7 +170,7 @@ class NewInstallTest {
 
     @Test
     fun withoutTheLettersThereIsNoTipAboutThem() {
-        runBlocking { app.layoutStore.update { it.copy(index = IndexEdge.Off) } }
+        runWithMainThread { app.layoutStore.update { it.copy(index = IndexEdge.Off) } }
         openEveryday()
         waitForText(SEARCH_TIP)
         compose.onNodeWithText(SEARCH_TIP).performClick()
@@ -186,7 +185,7 @@ class NewInstallTest {
     @Test
     fun theDefaultLayoutCanBeRestoredAndThatCanBeUndoneAfterARestart() {
         waitForPage("Page 2 of 3")
-        runBlocking {
+        runWithMainThread {
             app.layoutStore.update {
                 it.adding("everyday", "clock").copy(navigation = NavigationStyle.Tabs, index = IndexEdge.Left)
             }

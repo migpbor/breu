@@ -53,9 +53,9 @@ import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.apps.uninstallApp
 import dev.migpbor.breu.menuItems
+import dev.migpbor.breu.runWithMainThread
 import dev.migpbor.breu.screenImage
 import java.io.File
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -109,7 +109,7 @@ class FavoriteFoldersTest {
     ) {
         val settings = ModuleSettings().with(AppStyle.setting, style.id)
         val page = Page("1", modules = listOf(ModuleInstance("favorites_1", "favorites", settings, size)))
-        runBlocking { assertTrue(app.layoutStore.update { Layout(theme = theme, pages = listOf(page)) }) }
+        runWithMainThread { assertTrue(app.layoutStore.update { Layout(theme = theme, pages = listOf(page)) }) }
         waitFor(if (size.width == ModuleWidth.Half) hasContentDescription("Universidade") else hasText("Universidade"))
     }
 

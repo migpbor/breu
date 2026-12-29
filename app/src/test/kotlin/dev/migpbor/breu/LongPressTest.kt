@@ -32,7 +32,6 @@ import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.modules.apps.AppStyle
 import java.io.File
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -137,7 +136,7 @@ class LongPressTest {
     private fun showModules(vararg modules: ModuleInstance) {
         waitForPage()
         val page = Page("1", modules = modules.toList())
-        runBlocking { assertTrue(app.layoutStore.update { Layout(pages = listOf(page, Page("2"), Page("3"))) }) }
+        runWithMainThread { assertTrue(app.layoutStore.update { Layout(pages = listOf(page, Page("2"), Page("3"))) }) }
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.waitForIdle()
             // The third page says that this is the new layout.

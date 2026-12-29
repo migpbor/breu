@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# A fake gh for TestedTreeTest. $FAKE/runs has one line per artifact, "<run id> <expired> <status> <conclusion> <path>",
+# and then the id of the repository that the run came from, when it is not this one (1). "null" is a deleted fork.
+# $FAKE/<run id>.txt is the file in the artifact of that run. No such file: the download fails.
+set -euo pipefail
+
+filter() { while [ "$1" != --jq ]; do shift; done; jq -r "$2"; }
+
+case "$1 $2" in
+  "api repos/{owner}/{repo}/actions/artifacts?name=tested-$TREE&"*)
+    [ -f "$FAKE/runs" ] || { echo "HTTP 500" >&2; exit 1; }
+    jq -Rn '{artifacts: [inputs | split(" ") | {expired: (.[1] == "true"), workflow_run: {id: (.[0] | tonumber)}}]}' \
+      < "$FAKE/runs" | filter "$@"
+    ;;
+  "api repos/{owner}/{repo}/actions/runs/"*)
+    grep "^${2##*/} " "$FAKE/runs" | jq -R 'split(" ") |
+      {status: .[2], conclusion: .[3], path: .[4], html_url: "https://ci/\(.[0])", repository: {id: 1},
+      head_repository: (if .[5] == "null" then null else {id: (.[5] // "1" | tonumber)} end)}' | filter "$@"
+    ;;
+  "run download")
+    [ "$4 $5 $6" = "--name tested-$TREE --dir" ] || { echo "unexpected: gh $*" >&2; exit 1; }
+    [ -f "$FAKE/$3.txt" ] || { echo "no artifact" >&2; exit 1; }
+    mkdir -p "$7"
+    cp "$FAKE/$3.txt" "$7/tested.txt"
+    ;;
+  *) echo "unexpected: gh $*" >&2; exit 1 ;;
+esac
