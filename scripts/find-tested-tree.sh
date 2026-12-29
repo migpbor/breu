@@ -15,9 +15,10 @@ ids="$(gh api "repos/{owner}/{repo}/actions/artifacts?name=tested-$1&per_page=20
   --jq '.artifacts[] | select(.expired | not) | .workflow_run.id')" || exit 1
 
 for id in $ids; do
+  # A fork can change its own ci.yml and keep any tree under this name, so only runs of this repository count.
   url="$(gh api "repos/{owner}/{repo}/actions/runs/$id" --jq \
-    'select(.status == "completed" and .conclusion == "success" and .path == ".github/workflows/ci.yml") | .html_url')" \
-    || continue
+    'select(.status == "completed" and .conclusion == "success" and .path == ".github/workflows/ci.yml"
+      and .repository.id != null and .head_repository.id == .repository.id) | .html_url')" || continue
   [ -n "$url" ] || continue
   gh run download "$id" --name "tested-$1" --dir "$folder/$id" >&2 || continue
   # The run wrote down the tree that it tested, so the name of the artifact is not enough.

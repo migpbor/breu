@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# A fake gh for TestedTreeTest. $FAKE/runs has one line per artifact, "<run id> <expired> <status> <conclusion> <path>".
+# A fake gh for TestedTreeTest. $FAKE/runs has one line per artifact, "<run id> <expired> <status> <conclusion> <path>",
+# and then the id of the repository that the run came from, when it is not this one (1). "null" is a deleted fork.
 # $FAKE/<run id>.txt is the file in the artifact of that run. No such file: the download fails.
 set -euo pipefail
 
@@ -13,7 +14,8 @@ case "$1 $2" in
     ;;
   "api repos/{owner}/{repo}/actions/runs/"*)
     grep "^${2##*/} " "$FAKE/runs" | jq -R 'split(" ") |
-      {status: .[2], conclusion: .[3], path: .[4], html_url: "https://ci/\(.[0])"}' | filter "$@"
+      {status: .[2], conclusion: .[3], path: .[4], html_url: "https://ci/\(.[0])", repository: {id: 1},
+      head_repository: (if .[5] == "null" then null else {id: (.[5] // "1" | tonumber)} end)}' | filter "$@"
     ;;
   "run download")
     [ "$4 $5 $6" = "--name tested-$TREE --dir" ] || { echo "unexpected: gh $*" >&2; exit 1; }

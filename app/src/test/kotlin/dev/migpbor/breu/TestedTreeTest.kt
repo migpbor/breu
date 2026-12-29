@@ -37,6 +37,15 @@ class TestedTreeTest {
         assertEquals(0 to "https://ci/11 2200", find(*runs, "11 false completed success $ci"))
     }
 
+    /** A fork can change its own `ci.yml`, skip every gate and keep any tree. */
+    @Test
+    fun aRunOfAForkIsSkipped() {
+        listOf(7, 8, 9).forEach { tested(it, "$tree 2100") }
+        val forks = arrayOf("7 false completed success $ci 2", "8 false completed success $ci null")
+        assertEquals(1 to "", find(*forks))
+        assertEquals(0 to "https://ci/9 2100", find(*forks, "9 false completed success $ci 1"))
+    }
+
     @Test
     fun anArtifactThatIsMissingDamagedOrOfOtherFilesIsSkipped() {
         val run = "7 false completed success $ci"
