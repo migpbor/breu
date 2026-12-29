@@ -160,12 +160,12 @@ internal fun ClosedSlatText(line: WideLine, modifier: Modifier = Modifier) {
                 .padding(vertical = if (line.large) space.small + space.extraSmall else space.small),
         propagateMinConstraints = true
     ) {
-        TwoTexts(line, Modifier.clearAndSetSemantics {})
+        TwoTexts(line, gap = space.small + space.extraSmall, Modifier.clearAndSetSemantics {})
     }
 }
 
 @Composable
-private fun TwoTexts(line: WideLine, modifier: Modifier) = Layout(
+private fun TwoTexts(line: WideLine, gap: Dp, modifier: Modifier) = Layout(
     modifier = modifier,
     content = {
         val style = if (line.large) BreuTheme.typography.clock else BreuTheme.typography.listTitle
@@ -190,8 +190,8 @@ private fun TwoTexts(line: WideLine, modifier: Modifier) = Layout(
         )
     }
 ) { (main, aside), constraints ->
-    val gap = if (line.aside == null) 0 else TextGap.roundToPx()
-    val room = (constraints.maxWidth - gap).coerceAtLeast(0)
+    val between = if (line.aside == null) 0 else gap.roundToPx()
+    val room = (constraints.maxWidth - between).coerceAtLeast(0)
     // A short text leaves its room to the other. When both are long, each has half.
     val left = if (line.large) room / 2 else main.maxIntrinsicWidth(Constraints.Infinity)
     val ofAside = aside.measure(Constraints(maxWidth = maxOf(room - left, room / 2).coerceAtMost(room)))
@@ -210,7 +210,6 @@ private fun TwoTexts(line: WideLine, modifier: Modifier) = Layout(
 /** The heights in docs/design/persiana. The one of the time is without the status bar, which is above it there. */
 private val SmallSlat = 54.dp
 private val LargeSlat = 96.dp
-private val TextGap = 12.dp
 
 /**
  * One item of a row of a grid, whose rows are slats. The band of an [open] one is as wide as the grid lets it be, so the
