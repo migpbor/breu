@@ -281,7 +281,8 @@ class AutopilotTest {
                 .redirectErrorStream(true)
                 .redirectOutput(output)
         builder.environment().apply {
-            keys.removeAll { it.startsWith("GIT_") }
+            // The autopilot runs these tests too, with its own variables, which would change what the script does.
+            keys.removeAll { it.startsWith("GIT_") || it.startsWith("AUTOPILOT_") }
             put("PATH", "${fake.path}:${get("PATH")}")
             put("FAKE", fake.path)
             put("GIT_CONFIG_GLOBAL", "/dev/null")

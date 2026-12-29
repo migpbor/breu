@@ -11,10 +11,14 @@ No PR merges unless every automated gate is green and the owner has checked the 
 | Lint | Android Lint, warnings as errors | New lint warning, including a string missing in Portuguese or English |
 | Unit tests | JUnit, fixture-based | Any test fails |
 | Screenshots | Roborazzi, dark and paper: every variant of every theme slot in its states, modules and full pages in Fresta, and one page in Persiana | Pixel diff above threshold without a re-record in the PR |
-| Architecture | Konsist rules and a manifest test | A module imports another module or `platform`; a module uses files, `ContentResolver`, `PackageManager` or the Android widget classes, or starts an activity; a module draws a part that belongs to a theme slot, such as a line, border, background, shape, checkbox or progress; a screen of settings, edit mode or a setup draws its own frame; network code outside the news module, or the INTERNET permission before that module exists; WorkManager or AlarmManager outside the news and tasks modules; wake locks, keep-screen-on, job schedulers, services or timers anywhere; code in `data.koreader` that writes, renames or deletes; a data source throws across a layer; a file that uses Compose has literal text instead of a string resource |
+| Architecture | Konsist rules and a manifest test | A module imports another module or `platform`; a layer imports one above it, such as `data` a screen, or a screen a module; a module uses files, `ContentResolver`, `PackageManager` or the Android widget classes, or starts an activity; a module draws a part that belongs to a theme slot, such as a line, border, background, shape, checkbox or progress; code outside `ui.theme`, the previews of the debug build included, has its own color, shape, font, text size or distance in place of a token; a screen of settings, edit mode or a setup draws its own frame; network code outside the news module, or the INTERNET permission before that module exists; WorkManager or AlarmManager outside the news and tasks modules; wake locks, keep-screen-on, job schedulers, services or timers anywhere; code in `data.koreader` that writes, renames or deletes; a data source throws across a layer; a file that uses Compose has literal text instead of a string resource |
 | Size | APK size report | The optimized build fails. Growth is reported and explained, never blocked: CI shows the size on main, the size in the PR and the change, and warns above 10% or when there is no APK of main to compare with |
 
 The text check reports every string literal with a letter, unless its name or function says that it is not language: test tags, ids and keys (`id`, `pageId`, `SETTINGS_KEY`), annotations, regular expressions, font settings, and log or exception messages. Name the argument (`key = "style"`) when a key is reported. It does not read files without Compose, so text that one of them passes to the screen is left to the review.
+
+The check of the tokens finds only a value written where it is used. A measure with a name (`TextGap = 12.dp`) can come from a drawing, so whether it should be a token is left to the review, and so is a `background` without a shape.
+
+Two reference pictures are never the same file: a second one that equals the first proves nothing. `ScreenshotsTest` has the few that are meant to be the same, each with its reason.
 
 GitHub may not enforce these gates on a private repository, so treat a red or missing check as a hard stop: do not merge.
 
@@ -57,4 +61,4 @@ Use generated or public-domain EPUBs, never purchased books.
 
 1. A reviewer agent from a different model family (Gemini), in a fresh session with only the issue, the diff and `AGENTS.md`, never the implementer’s context.
 2. The owner, who checks behavior against the acceptance criteria.
-3. Every two phases, an audit agent reads the whole codebase against `ARCHITECTURE.md` and files issues for drift.
+3. An audit agent reads the whole app against `AGENTS.md`, `docs/` and the owner decisions: before phase 3, after it and after phase 4. It corrects the docs, turns mistakes that happened more than once into tests or rules, and creates at most three urgent issues.

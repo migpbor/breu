@@ -11,6 +11,25 @@ No issue waits for the owner or the owner's phone. Every issue uses the emulator
 
 **Saved data.** Any issue that saves something new also adds it to the export file, with a fixture, and any new field in the layout raises the layout version, with a migration test.
 
+### Issue: Audit the app after phase 3
+Description: Do again the audit of the issue "docs: audit the app before phase 3", with the same limits, for what was merged since then. Leave out its part about adding issues to this plan.
+Specs: AGENTS.md, docs/PRD.md, docs/ARCHITECTURE.md, docs/VERIFICATION.md
+Depends on: none
+Acceptance criteria:
+- [ ] The docs describe the app on main, and the PR body lists what was corrected
+- [ ] Each mistake that happened more than once has a test or a rule, and a row in docs/agent-log.md
+- [ ] At most three urgent issues were created, and the rest is under "Follow-ups"
+
+### Issue: Read KOReader files without LuaJ
+Description: KOReader saves its settings, history and book metadata as Lua tables of plain data, and `LuaReader.kt` runs a whole Lua interpreter to read them. First check that LuaJ is still not maintained and what it adds to the size of the optimized app, and write both in the PR. Then replace it with a small reader that accepts only data (tables, strings, numbers, booleans, nil and comments) and never runs anything. Keep the interface of the reader and its limits of size and depth. Remove the dependency, and correct AGENTS.md and docs/ARCHITECTURE.md.
+Specs: docs/ARCHITECTURE.md (KOReader integration, Constraints), AGENTS.md (Architecture rules, Testing rules)
+Depends on: none
+Acceptance criteria:
+- [ ] Before LuaJ is removed, both readers give the same result for every valid fixture, and the PR body shows it
+- [ ] Every existing test of the reader passes, with changes only where it tests LuaJ itself
+- [ ] Tests cover escapes, long strings, accents, emoji, negative and decimal numbers, nested tables, a cut file, and code instead of data, which gives Invalid
+- [ ] On the emulator, the optimized build shows the current book, its progress and the recent books
+
 ## Group A: focus
 
 ### Issue: Choose the focus apps
@@ -187,6 +206,15 @@ Acceptance criteria:
 - [ ] Tests prove that a damaged, huge, newer or invalid file, and one with colors that are not gray, saves nothing and says why
 - [ ] A literal version 1 theme file is kept as a fixture, and a test fails when the format changes without a new version
 - [ ] Screenshots in dark and paper show the preview and each problem line
+
+### Issue: Audit the app after phase 4
+Description: Do again the audit of the issue "docs: audit the app before phase 3", with the same limits, for what was merged since the last one. Leave out its part about adding issues to this plan.
+Specs: AGENTS.md, docs/PRD.md, docs/ARCHITECTURE.md, docs/VERIFICATION.md
+Depends on: none
+Acceptance criteria:
+- [ ] The docs describe the app on main, and the PR body lists what was corrected
+- [ ] Each mistake that happened more than once has a test or a rule, and a row in docs/agent-log.md
+- [ ] At most three urgent issues were created, and the rest is under "Follow-ups"
 
 ## Phone checks
 

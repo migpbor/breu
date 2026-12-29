@@ -86,7 +86,8 @@ class ModuleSetupTest {
 
     /** Takes the request that Breu made, checks which screen it opened, and answers it. */
     private fun answer(screen: String, uri: String?, afterRecreation: Boolean = false) {
-        compose.waitForIdle()
+        // After Android rebuilt Breu, the setup goes on only once the layout is read again.
+        waitUntil("$screen was opened") { shadowOf(compose.activity).peekNextStartedActivityForResult() != null }
         val request = shadowOf(compose.activity).nextStartedActivityForResult
         assertEquals(screen, request.intent.action)
         if (afterRecreation) compose.activityRule.scenario.recreate()
