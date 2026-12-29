@@ -109,7 +109,7 @@ class MainActivityTest {
     private val defaultPages
         get() = EarlierDefaultLayout.fitted((compose.activity.application as BreuApplication).modules).pages
 
-    private fun savedLayout() = runBlocking { store.layout.first() }
+    private fun savedLayout() = runWithMainThread { store.layout.first() }
 
     /** Opens them from the Day page, which is still empty. */
     private fun openSettings(
@@ -166,7 +166,7 @@ class MainActivityTest {
                 page.copy(modules = page.modules.map { it.copy(settings = it.settings.with(grayscale, true)) })
             }
         ).fitted((compose.activity.application as BreuApplication).modules)
-        runBlocking { store.update { before } }
+        runWithMainThread { store.update { before } }
         openThirdPage()
         openSettings()
 
@@ -209,7 +209,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun backOpensTheFirstTab() {
-        runBlocking { store.update { EarlierDefaultLayout.copy(navigation = NavigationStyle.Tabs) } }
+        runWithMainThread { store.update { EarlierDefaultLayout.copy(navigation = NavigationStyle.Tabs) } }
         waitForText("Day")
         compose.onNodeWithText("Day").performClick()
         compose.onNode(hasText("Day") and isSelected()).assertIsDisplayed()
@@ -523,7 +523,7 @@ class MainActivityTest {
             Page("page_1", modules = listOf(ModuleInstance("favorites_1", ModuleIds.FAVORITES, size = ModuleSize(9)))),
             Page("page_2", modules = listOf(ModuleInstance("app_list_1", ModuleIds.APP_LIST)))
         )
-        runBlocking { store.update { it.copy(pages = pages).fitted(modules) } }
+        runWithMainThread { store.update { it.copy(pages = pages).fitted(modules) } }
         fun openSettingsOf(module: String) {
             compose.onRoot().performTouchInput { longClick() }
             compose.chooseInMenu("Edit page")
@@ -569,7 +569,7 @@ class MainActivityTest {
         waitForPage("Page 1 of 4")
         compose.onNodeWithContentDescription("Page 1 of 4").assertIsDisplayed()
 
-        runBlocking { store.update { it.copy(navigation = NavigationStyle.Tabs) } }
+        runWithMainThread { store.update { it.copy(navigation = NavigationStyle.Tabs) } }
         waitForText("Travel")
         compose.onNodeWithText("Travel").performClick()
         compose.onNode(hasText("Travel") and isSelected()).assertIsDisplayed()
@@ -604,7 +604,7 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun movedModuleIsOnTheOtherPageAfterARestart() {
         editFirstPage()
-        runBlocking { store.update { it.adding("reading", "favorites").adding("reading", "app_list") } }
+        runWithMainThread { store.update { it.adding("reading", "favorites").adding("reading", "app_list") } }
         waitForText("App list")
         compose.onNodeWithText("App list").performClick()
         choose("Text only")
@@ -631,7 +631,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun deletingTheOpenPageLeadsToTheFirstOne() {
-        runBlocking { store.update { it.copy(pages = it.pages + Page("page_1", name = "Travel")) } }
+        runWithMainThread { store.update { it.copy(pages = it.pages + Page("page_1", name = "Travel")) } }
         waitForPage("Page 1 of 4")
         repeat(3) { compose.onRoot().performTouchInput { swipeLeft() } }
         compose.onNodeWithContentDescription("Page 4 of 4").assertIsDisplayed()
@@ -713,7 +713,7 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun theVisibleModuleOfAStackIsSavedAndSurvivesRecreation() {
         val modules = (compose.activity.application as BreuApplication).modules
-        runBlocking { store.update { it.placing(Placement.Stack("current_book_1", onto = "clock_1"), modules) } }
+        runWithMainThread { store.update { it.placing(Placement.Stack("current_book_1", onto = "clock_1"), modules) } }
         waitForPage("Current book, module 2 of 2")
         compose.onRoot().performTouchInput {
             swipe(Offset(centerX, height * 0.1f), Offset(right, height * 0.1f))

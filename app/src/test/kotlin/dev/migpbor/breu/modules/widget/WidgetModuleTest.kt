@@ -54,6 +54,7 @@ import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.isMenuOpen
 import dev.migpbor.breu.menuItems
+import dev.migpbor.breu.runWithMainThread
 import dev.migpbor.breu.screenImage
 import java.io.File
 import kotlin.math.roundToInt
@@ -103,7 +104,7 @@ class WidgetModuleTest {
         )
     )
 
-    private fun savedLayout() = runBlocking { app.layoutStore.layout.first() }
+    private fun savedLayout() = runWithMainThread { app.layoutStore.layout.first() }
 
     private fun savedWidget(instance: String) =
         savedLayout().instances.first { it.id == instance }.settings[WidgetSetup.widgetId]?.toInt()
@@ -165,7 +166,7 @@ class WidgetModuleTest {
     }
 
     private fun remove(instance: String) {
-        runBlocking {
+        runWithMainThread {
             LayoutEditor(app.layoutStore, app.modules).update { layout ->
                 layout.copy(
                     pages = layout.pages.map { page ->
@@ -219,14 +220,14 @@ class WidgetModuleTest {
     }
 
     private fun change(instance: String, change: (ModuleSettings) -> ModuleSettings) {
-        runBlocking { app.layoutStore.update { it.configuring(instance, change) } }
+        runWithMainThread { app.layoutStore.update { it.configuring(instance, change) } }
         compose.waitForIdle()
     }
 
     private fun resize(instance: String, rows: Int) = resize(instance, ModuleSize(rows))
 
     private fun resize(instance: String, size: ModuleSize) {
-        runBlocking {
+        runWithMainThread {
             app.layoutStore.update { layout ->
                 layout.copy(
                     pages = layout.pages.map { page ->
@@ -356,7 +357,7 @@ class WidgetModuleTest {
 
     private fun captureResize(theme: ThemeStyle) {
         addBoth()
-        runBlocking { app.layoutStore.update { it.copy(theme = theme) } }
+        runWithMainThread { app.layoutStore.update { it.copy(theme = theme) } }
         openResize()
         compose.captureScreen("widget_resize_${theme.name.lowercase()}")
         assertGrayscale()
@@ -744,7 +745,7 @@ class WidgetModuleTest {
 
     private fun capture(theme: ThemeStyle) {
         waitForLines(2)
-        runBlocking { app.layoutStore.update { it.copy(theme = theme) } }
+        runWithMainThread { app.layoutStore.update { it.copy(theme = theme) } }
         val name = theme.name.lowercase()
         compose.captureScreen("widget_empty_$name")
         compose.onAllNodesWithText(LINE)[0].performClick()
@@ -778,7 +779,7 @@ class WidgetModuleTest {
 
     private fun captureSettings(theme: ThemeStyle) {
         addBoth()
-        runBlocking { app.layoutStore.update { it.copy(theme = theme) } }
+        runWithMainThread { app.layoutStore.update { it.copy(theme = theme) } }
         val name = theme.name.lowercase()
         resize("a", 2)
         resize("b", LARGE)
@@ -814,7 +815,7 @@ class WidgetModuleTest {
     private fun captureSizes(theme: ThemeStyle) {
         addBoth()
         remove("b")
-        runBlocking { app.layoutStore.update { it.copy(theme = theme) } }
+        runWithMainThread { app.layoutStore.update { it.copy(theme = theme) } }
         val sizes = checkNotNull(app.modules.find("widget")).sizes
         assertEquals(ModuleSize(6, ModuleWidth.Half), sizes.minimum)
         for ((name, size) in listOf(
@@ -858,7 +859,7 @@ class WidgetModuleTest {
                 }
             )
         }
-        runBlocking { app.layoutStore.update { gone } }
+        runWithMainThread { app.layoutStore.update { gone } }
         waitForLines(1)
         compose.onNodeWithText(GONE).assertIsDisplayed()
         compose.captureScreen("widget_error_${theme.name.lowercase()}")

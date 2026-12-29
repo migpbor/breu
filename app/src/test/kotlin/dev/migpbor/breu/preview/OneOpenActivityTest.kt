@@ -14,9 +14,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.core.module.DefaultLayout
+import dev.migpbor.breu.runWithMainThread
 import java.io.File
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -61,7 +61,7 @@ class OneOpenActivityTest {
             }
             waitForOpen("Current book")
             assertEquals(before, savedFile())
-            assertEquals(DefaultLayout, runBlocking { app.layoutStore.layout.first() })
+            assertEquals(DefaultLayout, runWithMainThread { app.layoutStore.layout.first() })
         }
     }
 

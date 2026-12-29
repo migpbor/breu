@@ -44,8 +44,8 @@ import dev.migpbor.breu.foldersInMenu
 import dev.migpbor.breu.isMenuOpen
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.pressBackOnMenu
+import dev.migpbor.breu.runWithMainThread
 import java.io.File
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -391,7 +391,7 @@ class AppMenuTest {
     }
 
     private fun capture(theme: ThemeStyle) {
-        runBlocking { assertTrue(app.layoutStore.update { layout(theme) }) }
+        runWithMainThread { assertTrue(app.layoutStore.update { layout(theme) }) }
         val name = if (theme == ThemeStyle.Dark) "dark" else "light"
         holdFavorite("Mail")
         compose.captureScreen("app_menu_on_page_$name")
@@ -424,7 +424,7 @@ class AppMenuTest {
 
     @Test
     fun newFolderLight() {
-        runBlocking { assertTrue(app.layoutStore.update { layout(ThemeStyle.Light) }) }
+        runWithMainThread { assertTrue(app.layoutStore.update { layout(ThemeStyle.Light) }) }
         captureNewFolder("light", "Study", english)
     }
 
