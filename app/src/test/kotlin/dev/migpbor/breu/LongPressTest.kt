@@ -94,8 +94,8 @@ class LongPressTest {
         longClick(Offset(centerX, height * 0.8f))
     }
 
-    private fun openSettingsAndGoBack() {
-        compose.chooseInMenu("Breu settings")
+    private fun openSettingsAndGoBack(item: String = "Breu settings") {
+        compose.chooseInMenu(item)
         compose.onNodeWithText("Appearance").assertIsDisplayed()
         pressBack()
         compose.onNodeWithText("Appearance").assertDoesNotExist()
@@ -194,7 +194,7 @@ class LongPressTest {
     }
 
     private val ofApp =
-        listOf("Remove from favorites", "Add to folder", "App info", "Uninstall", "Edit page", "Breu settings")
+        listOf("Remove from favorites", "Add to folder", "App info", "Uninstall", "Edit page", "Settings")
 
     /** In the favorites and in the list. */
     @Test
@@ -203,7 +203,7 @@ class LongPressTest {
         for (index in 0..1) {
             pressApp(index)
             assertEquals(ofApp, compose.menuItems())
-            openSettingsAndGoBack()
+            openSettingsAndGoBack("Settings")
             waitForPage()
         }
         assertNull(shadowOf(app as Application).nextStartedActivity)
@@ -221,7 +221,7 @@ class LongPressTest {
         waitForText("Agenda")
         compose.onNodeWithText("Agenda").performTouchInput { longClick() }
         assertEquals(ofApp, compose.menuItems())
-        openSettingsAndGoBack()
+        openSettingsAndGoBack("Settings")
         assertFalse(searchIsOpen())
 
         compose.onNodeWithContentDescription("Page 1 of 2")
@@ -241,7 +241,7 @@ class LongPressTest {
         assertFalse(compose.isMenuOpen())
         compose.onNodeWithText("Agenda").performTouchInput { longClick() }
         assertEquals(ofApp, compose.menuItems())
-        openSettingsAndGoBack()
+        openSettingsAndGoBack("Settings")
     }
 
     /** The finger goes on after the menu opens: sideways, which changes the page, and up, which opens the search. */

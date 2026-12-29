@@ -160,7 +160,7 @@ internal fun AppColumn(
     endSpace: Dp = 0.dp
 ) {
     val change = rememberFavoritesChange(favorites)
-    val menu = rememberAppMenu(source, favorites, change)
+    val menu = rememberAppMenu(source, favorites, change, icons, style)
     Column(modifier) {
         if (change.failed) QuietLine(stringResource(R.string.save_failed))
         AppLines(apps, scroll, groups, focus, endSpace) { app, place, inFocus ->
@@ -369,8 +369,15 @@ internal fun AppStart(app: App, icons: AppIconSource, style: AppStyle, place: Ro
         AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy, iconSize(place, named))
         AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()), iconSize(place, named))
         AppStyle.TextOnly -> Unit
-        AppStyle.Dots -> AppMarker(app, icons, BreuTheme.colorPolicy)
-        AppStyle.GrayDots -> AppMarker(app, icons, ColorPolicy(inColor = emptySet()))
+        AppStyle.Dots, AppStyle.GrayDots -> AppMarker(app, icons, style.markerColors)
+    }
+
+/** In color only when the style is. */
+internal val AppStyle.markerColors: ColorPolicy
+    @Composable
+    get() = when (this) {
+        AppStyle.ColorIcons, AppStyle.Dots -> BreuTheme.colorPolicy
+        AppStyle.GrayIcons, AppStyle.TextOnly, AppStyle.GrayDots -> ColorPolicy(inColor = emptySet())
     }
 
 /** One item of a list of apps, which a tap opens and a long press does more with. */
@@ -523,7 +530,7 @@ private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy, si
 
 /** Leaves its place empty until the color is read. An icon without a color, or that cannot be read, has a gray marker. */
 @Composable
-private fun AppMarker(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
+internal fun AppMarker(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val read by produceState(initialValue = icons.cachedMainColor(app), app, icons, lifecycle) {
         lifecycle.untilOnScreen()

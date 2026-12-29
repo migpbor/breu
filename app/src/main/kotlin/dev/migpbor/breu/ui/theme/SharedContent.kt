@@ -83,15 +83,28 @@ fun BreuFilter(label: String, chosen: Boolean, onChoose: () -> Unit, modifier: M
 fun BreuScreen(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.background, content = content)
 
-/** What opens over a page, such as a folder. */
+/**
+ * What opens over a page, such as a folder.
+ *
+ * @param strongBorder as bright as the text, for one whose parts have lines of their own.
+ */
 @Composable
-fun BreuPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Surface(
+fun BreuPanel(modifier: Modifier = Modifier, strongBorder: Boolean = false, content: @Composable () -> Unit) = Surface(
     modifier = modifier,
     shape = BreuTheme.shapes.other,
     color = MaterialTheme.colorScheme.background,
-    border = BorderStroke(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline),
+    border =
+        BorderStroke(
+            BreuTheme.spacing.line,
+            if (strongBorder) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline
+        ),
     content = content
 )
+
+/** A part of a [BreuPanel] with another background. It has no corners of its own: the panel cuts it at its own. */
+@Composable
+fun BreuPanelGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.surfaceContainer, content = content)
 
 /** One line over whatever is open that says what was just done, in inverted colors so that it stands out. */
 @Composable
