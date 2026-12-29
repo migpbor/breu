@@ -46,6 +46,7 @@ import dev.migpbor.breu.core.nav.PressMenuHost
 import dev.migpbor.breu.core.nav.rememberSearchPull
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
+import dev.migpbor.breu.data.apps.ButtonSide
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.motion.Motion
@@ -243,7 +244,8 @@ open class MainActivity : ComponentActivity() {
                         onSetupEntry = { instance, entry -> startSetup(instance, entry.draft) },
                         onOpenSettings = ::openSettings,
                         onClose = home::close,
-                        openModuleId = home.editedModuleId
+                        openModuleId = home.editedModuleId,
+                        hasButton = (button ?: ShortcutButton()).side != ButtonSide.Off
                     )
                 }
 

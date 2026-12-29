@@ -1,0 +1,196 @@
+{
+  "version": 10,
+  "navigation": "Pages",
+  "theme": "Light",
+  "index": "Right",
+  "pages": [
+    {
+      "id": "reading",
+      "name": null,
+      "modules": [
+        {
+          "id": "clock_2",
+          "moduleId": "clock",
+          "settings": {},
+          "size": {
+            "rows": 6,
+            "width": "Full"
+          },
+          "stack": null,
+          "shown": false,
+          "heightChosen": false
+        },
+        {
+          "id": "current_book_2",
+          "moduleId": "current_book",
+          "settings": {},
+          "size": {
+            "rows": 9,
+            "width": "Full"
+          },
+          "stack": null,
+          "shown": false,
+          "heightChosen": false
+        },
+        {
+          "id": "recent_books_2",
+          "moduleId": "recent_books",
+          "settings": {
+            "style": "covers"
+          },
+          "size": {
+            "rows": 15,
+            "width": "Full"
+          },
+          "stack": null,
+          "shown": false,
+          "heightChosen": true
+        }
+      ]
+    },
+    {
+      "id": "everyday",
+      "name": null,
+      "modules": [
+        {
+          "id": "favorites_2",
+          "moduleId": "favorites",
+          "settings": {},
+          "size": {
+            "rows": 27,
+            "width": "Full"
+          },
+          "stack": null,
+          "shown": false,
+          "heightChosen": false
+        },
+        {
+          "id": "gesture_tips_2",
+          "moduleId": "gesture_tips",
+          "settings": {},
+          "size": {
+            "rows": 3,
+            "width": "Full"
+          },
+          "stack": null,
+          "shown": false,
+          "heightChosen": false
+        }
+      ]
+    }
+  ],
+  "start": "everyday",
+  "shared": {
+    "app_marker": "beam"
+  },
+  "previous": {
+    "version": 10,
+    "navigation": "Tabs",
+    "theme": "Light",
+    "index": "Left",
+    "pages": [
+      {
+        "id": "reading",
+        "name": "Leitura",
+        "modules": [
+          {
+            "id": "clock_1",
+            "moduleId": "clock",
+            "settings": {},
+            "size": {
+              "rows": 6,
+              "width": "Half"
+            },
+            "stack": null,
+            "shown": false,
+            "heightChosen": false
+          },
+          {
+            "id": "current_book_1",
+            "moduleId": "current_book",
+            "settings": {},
+            "size": {
+              "rows": 18,
+              "width": "Full"
+            },
+            "stack": null,
+            "shown": false,
+            "heightChosen": true
+          }
+        ]
+      },
+      {
+        "id": "apps",
+        "name": null,
+        "modules": [
+          {
+            "id": "app_search_1",
+            "moduleId": "app_search",
+            "settings": {},
+            "size": {
+              "rows": 3,
+              "width": "Full"
+            },
+            "stack": null,
+            "shown": false,
+            "heightChosen": false
+          },
+          {
+            "id": "favorites_1",
+            "moduleId": "favorites",
+            "settings": {
+              "style": "dots"
+            },
+            "size": {
+              "rows": 9,
+              "width": "Full"
+            },
+            "stack": null,
+            "shown": false,
+            "heightChosen": false
+          },
+          {
+            "id": "app_list_1",
+            "moduleId": "app_list",
+            "settings": {
+              "style": "text"
+            },
+            "size": null,
+            "stack": null,
+            "shown": false,
+            "heightChosen": false
+          }
+        ]
+      },
+      {
+        "id": "day",
+        "name": null,
+        "modules": [
+          {
+            "id": "calendar_1",
+            "moduleId": "calendar",
+            "settings": {},
+            "size": null,
+            "stack": null,
+            "shown": false,
+            "heightChosen": false
+          },
+          {
+            "id": "tasks_1",
+            "moduleId": "tasks",
+            "settings": {},
+            "size": null,
+            "stack": null,
+            "shown": false,
+            "heightChosen": false
+          }
+        ]
+      }
+    ],
+    "start": "apps",
+    "shared": {
+      "app_marker": "square"
+    },
+    "previous": null
+  }
+}

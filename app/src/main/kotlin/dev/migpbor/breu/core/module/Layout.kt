@@ -106,7 +106,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 9
+        const val CURRENT_VERSION = 10
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)
@@ -136,7 +136,12 @@ data class ModuleInstance(
     /** The same in the modules of one page that share a place, one visible at a time. Not saved before version 5. */
     val stack: String? = null,
     /** Whether it is the visible module of its stack. When none is, the first one is visible. */
-    val shown: Boolean = false
+    val shown: Boolean = false,
+    /**
+     * Whether the user set the height of [size] by hand, so that a change of the settings must not change it. The
+     * modules of a stack have the same value. Not saved before version 10, when nothing said it, so it is false there.
+     */
+    val heightChosen: Boolean = false
 )
 
 private fun ModuleInstance.withFinerRows(): ModuleInstance {

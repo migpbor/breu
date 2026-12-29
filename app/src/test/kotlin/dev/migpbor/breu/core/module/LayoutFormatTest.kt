@@ -7,9 +7,11 @@ import dev.migpbor.breu.modules.apps.AppListModule
 import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.FavoritesModule
+import dev.migpbor.breu.modules.reading.RecentBooksModule
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -201,6 +203,27 @@ class LayoutFormatTest {
         assertEquals("apps", read.undoingRestore().start)
     }
 
+    /** Nothing said who chose the heights, so the settings of a module can change all of them. */
+    @Test
+    fun versionNineOpensUnchangedWithNoHeightChosenByHand() {
+        val read = Layout.fromJson(fixture(9))
+        assertTrue(read.keptInstances.none { it.heightChosen })
+        assertEquals(read, read.migrated().repaired().fitted(registry))
+        assertEquals("5", read.instances.first { it.moduleId == "recent_books" }.settings[RecentBooksModule.count])
+
+        val ten = Layout.fromJson(fixture(10))
+        assertEquals(listOf("recent_books_2", "current_book_1"), ten.keptInstances.chosen())
+        assertEquals(listOf("recent_books_2"), ten.repaired().fitted(registry).instances.chosen())
+        assertEquals(listOf("current_book_1"), ten.undoingRestore().fitted(registry).instances.chosen())
+        fun Layout.withoutChoice() = copy(
+            version = 9,
+            pages = pages.map { page -> page.copy(modules = page.modules.map { it.copy(heightChosen = false) }) }
+        )
+        assertEquals(read, ten.withoutChoice().copy(previous = ten.previous?.withoutChoice()))
+    }
+
+    private fun List<ModuleInstance>.chosen() = filter { it.heightChosen }.map { it.id }
+
     @Test
     fun versionEightKeepsTheMarkerAndTheOneOfThePreviousLayout() {
         val read = Layout.fromJson(fixture(8))
@@ -324,7 +347,7 @@ class LayoutFormatTest {
             "current_book" to mapOf("cover_color" to emptyList()),
             "recent_books" to mapOf(
                 "style" to listOf("compact", "covers"),
-                "count" to listOf("3", "5", "10"),
+                "count" to listOf("1", "2", "3", "5", "10"),
                 "cover_color" to emptyList()
             ),
             "library" to mapOf("view" to listOf("covers", "list"), "cover_color" to emptyList()),

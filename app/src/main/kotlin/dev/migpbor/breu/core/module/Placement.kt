@@ -26,6 +26,10 @@ sealed interface Placement {
     @Serializable
     data class Resize(val instanceId: String, val size: ModuleSize) : Placement
 
+    /** New [settings] of a module. @param rows the height that they need, or null when the height stays as it is. */
+    @Serializable
+    data class Configure(val instanceId: String, val settings: ModuleSettings, val rows: Int?) : Placement
+
     /** Puts a module that is already in the layout in the place of [onto]. */
     @Serializable
     data class Stack(val instanceId: String, val onto: String) : Placement {
@@ -54,11 +58,46 @@ fun Layout.placing(placement: Placement, registry: ModuleRegistry): Layout = whe
 
     is Placement.Reorder -> reordering(placement.pageId, placement.order)
 
-    is Placement.Resize -> resizing(placement.instanceId, placement.size)
+    is Placement.Resize -> {
+        val before = sizeOf(placement.instanceId, registry)?.rows
+        val resized = resizing(placement.instanceId, placement.size)
+        if (placement.size.rows == before) resized else resized.keepingHeight(placement.instanceId)
+    }
+
+    is Placement.Configure -> {
+        val size = sizeOf(placement.instanceId, registry)
+        val configured = configuring(placement.instanceId) { placement.settings }
+        if (placement.rows == null || size == null) {
+            configured
+        } else {
+            configured.resizing(placement.instanceId, size.copy(rows = placement.rows))
+        }
+    }
 
     is Placement.Stack -> stacking(placement.instanceId, placement.onto, sizeOf(placement.onto, registry))
 
     is Placement.Unstack -> unstackingWithSize(placement.instanceId, registry)
+}
+
+/**
+ * What [change] does to the settings of a module, with the height that they then need. The height stays when the user
+ * set it by hand, and in a stack, where it belongs to every module.
+ *
+ * @param rowsFor the rows that the settings after a change need, or null when they need the same height as before.
+ */
+fun Layout.configuration(
+    instanceId: String,
+    rowsFor: (before: ModuleSettings, after: ModuleSettings) -> Int?,
+    change: (ModuleSettings) -> ModuleSettings
+): Placement.Configure? {
+    val instance = instances.find { it.id == instanceId } ?: return null
+    val settings = change(instance.settings)
+    val keepsHeight = instance.heightChosen || instance.stack != null
+    return Placement.Configure(
+        instanceId,
+        settings,
+        rows = if (keepsHeight) null else rowsFor(instance.settings, settings)
+    )
 }
 
 /** A new module starts with its default size, or lower when that is all the room there is, down to its minimum. */
@@ -96,6 +135,7 @@ fun Layout.subjectOf(placement: Placement): String = when (placement) {
     is Placement.Move -> placement.instanceId
     is Placement.Reorder -> placement.instanceId
     is Placement.Resize -> placement.instanceId
+    is Placement.Configure -> placement.instanceId
     is Placement.Stack -> placement.instanceId
     is Placement.Unstack -> placement.instanceId
 }
@@ -145,8 +185,10 @@ fun Layout.placingOnNewPage(placement: Placement, registry: ModuleRegistry): Lay
         place
     } else {
         // Alone on its page, a new module has room for its default size, and another one for the size it had.
-        val size = instances.find { it.id == subject }?.size
-        place.filter { it.id == subject }.map { it.alone().copy(size = size) }
+        val before = instances.find { it.id == subject }
+        place.filter { it.id == subject }.map {
+            it.alone().copy(size = before?.size, heightChosen = before?.heightChosen == true)
+        }
     }
     val page = Page(id = freeId("page", taken = pages.map { it.id }), modules = moved)
     val others = removing(moved).pages
