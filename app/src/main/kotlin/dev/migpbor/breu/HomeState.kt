@@ -22,6 +22,17 @@ class HomeState {
     val settingsOpen
         get() = settings.isNotEmpty()
 
+    /** The page whose own screen is open in the Pages of the settings, or null for the list. */
+    var openPageId by mutableStateOf<String?>(null)
+
+    /** The page that [SettingsPage.EditPage] edits. */
+    var pageInEditor by mutableStateOf<String?>(null)
+        private set
+
+    /** Whether the user is changing the modules of a page, from the page itself or from the settings. */
+    val editorOpen
+        get() = if (settingsOpen) settings.last() == SettingsPage.EditPage else editing
+
     var searchOpen by mutableStateOf(false)
         private set
 
@@ -41,12 +52,24 @@ class HomeState {
     fun openSettings(page: SettingsPage = SettingsPage.Home) {
         if (!editing) close()
         searchOpen = false
+        openPageId = null
         settings = listOf(page)
     }
 
     /** From another screen of the settings. */
     fun openInSettings(page: SettingsPage) {
         settings = settings + page
+    }
+
+    /**
+     * Opens the editor of a page over Pages, also from the editor of another page. Back then leads to the screen of the
+     * page when that one is open, or else to the list, as for a new page.
+     */
+    fun editFromPages(pageId: String) {
+        if (openPageId != pageId) openPageId = null
+        pageInEditor = pageId
+        settings =
+            settings - setOf(SettingsPage.Pages, SettingsPage.EditPage) + SettingsPage.Pages + SettingsPage.EditPage
     }
 
     /** Back to the screen from which this one was opened. */
@@ -92,6 +115,8 @@ class HomeState {
         indexOpen = false
         editing = false
         settings = emptyList()
+        openPageId = null
+        pageInEditor = null
     }
 
     /** What Back does on a page. On the start page it changes nothing. */
@@ -101,7 +126,13 @@ class HomeState {
 
     /** Forgets a page that was deleted, because a new one can get the same id. */
     fun keepPageIn(layout: Layout) {
-        if (layout.pages.none { it.id == pageId }) openStartPage()
+        val ids = layout.pages.map { it.id }
+        if (pageId !in ids) openStartPage()
+        if (openPageId !in ids) openPageId = null
+        if (pageInEditor !in ids) {
+            pageInEditor = null
+            settings = settings - SettingsPage.EditPage
+        }
     }
 
     /** What the Home button does: back to the start page. */
@@ -113,6 +144,8 @@ class HomeState {
     fun save(state: Bundle) {
         state.putString(PAGE_ID, pageId)
         state.putStringArrayList(SETTINGS_KEY, ArrayList(settings.map { it.name }))
+        state.putString(OPEN_PAGE_ID, openPageId)
+        state.putString(EDITED_PAGE_ID, pageInEditor)
         state.putBoolean(EDITING_KEY, editing)
         state.putBoolean(SEARCH_OPEN_KEY, searchOpen)
         state.putBoolean(INDEX_OPEN_KEY, indexOpen)
@@ -122,6 +155,8 @@ class HomeState {
         pageId = state.getString(PAGE_ID)
         settings = state.getStringArrayList(SETTINGS_KEY).orEmpty()
             .mapNotNull { name -> SettingsPage.entries.find { it.name == name } }
+        openPageId = state.getString(OPEN_PAGE_ID)
+        pageInEditor = state.getString(EDITED_PAGE_ID)
         editing = state.getBoolean(EDITING_KEY)
         searchOpen = state.getBoolean(SEARCH_OPEN_KEY)
         indexOpen = state.getBoolean(INDEX_OPEN_KEY)
@@ -130,6 +165,8 @@ class HomeState {
     private companion object {
         const val PAGE_ID = "page_id"
         const val SETTINGS_KEY = "settings"
+        const val OPEN_PAGE_ID = "open_page_id"
+        const val EDITED_PAGE_ID = "edited_page_id"
         const val EDITING_KEY = "editing"
         const val SEARCH_OPEN_KEY = "search_open"
         const val INDEX_OPEN_KEY = "index_open"

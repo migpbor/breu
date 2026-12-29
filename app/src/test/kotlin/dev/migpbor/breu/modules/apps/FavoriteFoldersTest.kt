@@ -52,6 +52,7 @@ import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.apps.uninstallApp
+import dev.migpbor.breu.isEditorOf
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.runWithMainThread
 import dev.migpbor.breu.screenImage
@@ -473,7 +474,7 @@ class FavoriteFoldersTest {
         tap("Organize favorites")
         waitFor(hasContentDescription("Move Vazia up"))
         tap("Done")
-        waitFor(hasText("Edit: Page 1"))
+        waitFor(isEditorOf("Page 1"))
     }
 
     /** It starts at the name, and is made once. */
@@ -494,7 +495,7 @@ class FavoriteFoldersTest {
             waitFor(hasText(name))
             tap("Done")
             if (isRow) {
-                waitFor(hasText("Edit: Page 1"))
+                waitFor(isEditorOf("Page 1"))
                 tap("Done")
             }
             waitFor(hasText("Vazia"))

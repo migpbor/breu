@@ -30,6 +30,8 @@ import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.Shrink
 import dev.migpbor.breu.core.module.cells
 import dev.migpbor.breu.core.module.configuration
+import dev.migpbor.breu.core.module.freeRows
+import dev.migpbor.breu.core.module.isFull
 import dev.migpbor.breu.core.module.lacksRoomFor
 import dev.migpbor.breu.core.module.pageOf
 import dev.migpbor.breu.core.module.placeOf
@@ -53,18 +55,20 @@ import dev.migpbor.breu.ui.settings.SettingOptions
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
- * Changes the modules of one page, and the list of pages. Every change is saved at once.
+ * Changes the modules of one page. Every change is saved at once.
  *
  * @param pageId the page to edit; the first one when it is null or no longer exists.
  * @param saveFailures how many changes in a row could not be saved. One line says so while there are any.
  * @param layoutWasReset shows one line about it until the user taps it.
  * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
  * @param onRemoveModule removes the module, of which it also gets the name, and offers to undo it.
- * @param onDeletePage does the same with a page.
+ * @param onEditPage opens the editor of a page that was made here.
  * @param onRequestPermissions asks for what a module needs, right after the user adds it.
  * @param onSetUp starts a module's setup again, from its settings.
  * @param onSetupEntry starts it at an entry that the row of the module has.
  * @param hasButton whether the shortcut button is below the page, also when there is only one.
+ * @param back the name of the screen that [onClose] goes to.
+ * @param onOpenPages null where the pages are the way back, as [onOpenSettings] for the settings of Breu.
  * @param openModuleId starts on the settings of this module instead of the page. Back then closes edit mode.
  */
 @Composable
@@ -77,12 +81,14 @@ fun EditScreen(
     onDismissReset: () -> Unit,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
     onRemoveModule: (instanceId: String, name: String) -> Unit,
-    onDeletePage: (pageId: String) -> Unit,
     onRequestPermissions: (Set<String>) -> Unit,
     onSetUp: (ModuleInstance) -> Unit,
-    onOpenSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    back: String = stringResource(R.string.back),
+    onEditPage: (pageId: String) -> Unit = {},
+    onOpenPages: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
     onSetupEntry: (ModuleInstance, SetupEntry) -> Unit = { _, _ -> },
     openModuleId: String? = null,
     hasButton: Boolean = false
@@ -91,6 +97,10 @@ fun EditScreen(
     val page = layout.pages.getOrNull(index) ?: return
     val cells = remember(page, registry) { registry.cells(page) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    // Whether the list of modules is open although none of them has room.
+    var addingAnyway by rememberSaveable { mutableStateOf(false) }
+    val full = remember(layout, page.id, registry) { layout.isFull(page.id, registry) }
+    val newPage = rememberNewPage(layout, onChange, onEditPage)
     var configuredId by rememberSaveable { mutableStateOf(openModuleId) }
     // Whether the settings of the module were opened from the page and not from here.
     var cameFromPage by rememberSaveable { mutableStateOf(openModuleId != null) }
@@ -99,7 +109,6 @@ fun EditScreen(
         configuredId = instanceId
     }
     var choosingPage by rememberSaveable { mutableStateOf(false) }
-    var pagesOpen by rememberSaveable { mutableStateOf(false) }
     // The setting that every module shares, opened from the ones of a module.
     var sharedKey by rememberSaveable { mutableStateOf<String?>(null) }
     // Kept by the id of the stack, because its modules can change places and leave.
@@ -179,8 +188,22 @@ fun EditScreen(
                 )
             }
 
-            adding -> {
+            adding && full && !addingAnyway -> {
                 BackHandler { adding = false }
+                EditColumn(screenId = "full") {
+                    FullPageQuestion(
+                        onNewPage = {
+                            adding = false
+                            newPage()
+                        },
+                        onChooseAnyway = { addingAnyway = true },
+                        onCancel = { adding = false }
+                    )
+                }
+            }
+
+            adding -> {
+                BackHandler { if (full) addingAnyway = false else adding = false }
                 EditColumn(screenId = "add") {
                     AddModuleList(registry.addable) { module ->
                         adding = false
@@ -289,15 +312,6 @@ fun EditScreen(
                 }
             }
 
-            pagesOpen -> PageSteps(
-                layout = layout,
-                registry = registry,
-                back = stringResource(R.string.edit_page),
-                onChange = onChange,
-                onDelete = onDeletePage,
-                onBack = { pagesOpen = false }
-            )
-
             else -> {
                 BackHandler(onBack = onClose)
                 EditColumn(screenId = "page") {
@@ -305,6 +319,8 @@ fun EditScreen(
                         layout = layout,
                         pageIndex = index,
                         cells = cells,
+                        back = back,
+                        freeRows = if (full) null else registry.freeRows(page),
                         layoutWasReset = layoutWasReset,
                         onDismissReset = onDismissReset,
                         onRemove = onRemoveModule,
@@ -313,10 +329,13 @@ fun EditScreen(
                             resizedId = null
                             resizing = true
                         },
-                        onAdd = { adding = true },
+                        onAdd = {
+                            addingAnyway = false
+                            adding = true
+                        },
                         onConfigure = { if (it.isStack) stackId = it.stackId else configure(it.id) },
                         onSetupEntry = onSetupEntry,
-                        onOpenPages = { pagesOpen = true },
+                        onOpenPages = onOpenPages,
                         onOpenSettings = onOpenSettings,
                         onClose = onClose
                     )

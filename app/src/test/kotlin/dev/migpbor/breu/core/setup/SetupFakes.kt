@@ -121,7 +121,7 @@ class SharedModule : BreuModule {
     override val permissions = emptySet<String>()
 
     override val setup = object : ModuleSetup {
-        override val name = R.string.rename_page
+        override val name = R.string.name_of_page
 
         override suspend fun startsWhenAdded() = folder == null
 

@@ -54,6 +54,7 @@ import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.ui.settings.labelOf
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
@@ -138,6 +139,9 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     }
 
     override fun colorOf(settings: ModuleSettings) = ContentColor(R.string.recent_books_covers, coverColor, settings)
+
+    @Composable
+    override fun valueOf(settings: ModuleSettings): String = count.labelOf(settings[count])
 
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(

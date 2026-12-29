@@ -65,6 +65,28 @@ class PlacementTest {
     }
 
     @Test
+    fun theFreeRowsAreTheOnesThatANewModuleCanTake() {
+        fun free(vararg modules: ModuleInstance) = registry.freeRows(layout(*modules).pages[0])
+        assertEquals(PAGE_ROWS, free())
+        assertEquals(3 * LINE_ROWS, free(small("a", 3), small("b", 4)))
+        // Two of half width share a line, and a list that fills the page gives what it does not need.
+        assertEquals(6 * LINE_ROWS, free(small("a", 3, ModuleWidth.Half), small("b", 4, ModuleWidth.Half)))
+        assertEquals(4 * LINE_ROWS, free(small("a", 3), ModuleInstance("l", "list")))
+        assertEquals(0, free(small("a", 6), small("b", 6)))
+    }
+
+    /** The smallest module has two lines. */
+    @Test
+    fun aPageIsFullWhenNoModuleHasRoomAtItsSmallestSize() {
+        assertFalse(layout().isFull("1", registry))
+        assertFalse(layout(small("a", 8)).isFull("1", registry))
+        assertTrue(layout(small("a", 9)).isFull("1", registry))
+        assertTrue(layout(small("a", 5), small("b", 5)).isFull("1", registry))
+        assertFalse(layout(small("a", 5), ModuleInstance("l", "list")).isFull("1", registry))
+        assertTrue(layout(small("a", 6), ModuleInstance("l", "list")).isFull("1", registry))
+    }
+
+    @Test
     fun everyWayToTakeRowsIsChecked() {
         val full = layout(
             small("a", 4, ModuleWidth.Half),

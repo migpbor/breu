@@ -51,14 +51,24 @@ internal fun Option(label: String, selected: Boolean, onSelect: () -> Unit, note
  * On or off.
  *
  * @param note a quiet line below the label.
+ * @param enabled false for an answer that only changes somewhere else, which the [note] then says.
  */
 @Composable
-internal fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit, note: String? = null) = MarkedRow(
+internal fun Toggle(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    enabled: Boolean = true
+) = MarkedRow(
     label = label,
     note = note,
     marked = checked,
     kind = CheckboxKind.OnOff,
-    onClick = { onChange(!checked) }
+    onClick = { onChange(!checked) },
+    modifier = modifier,
+    enabled = enabled
 )
 
 /**
@@ -92,9 +102,14 @@ internal fun SettingOptions(
 internal fun Setting.Choice.labelOf(id: String): String = stringResource(options.first { it.id == id }.label)
 
 /** A tap chooses the row, and screen readers say which [kind] of choice it is and whether it is [chosen]. */
-internal fun Modifier.choice(chosen: Boolean, kind: CheckboxKind, onClick: () -> Unit): Modifier = when (kind) {
-    CheckboxKind.OneOfSeveral -> selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
-    CheckboxKind.OnOff -> toggleable(value = chosen, role = Role.Checkbox, onValueChange = { onClick() })
+internal fun Modifier.choice(
+    chosen: Boolean,
+    kind: CheckboxKind,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+): Modifier = when (kind) {
+    CheckboxKind.OneOfSeveral -> selectable(chosen, enabled, role = Role.RadioButton, onClick = onClick)
+    CheckboxKind.OnOff -> toggleable(chosen, enabled, role = Role.Checkbox, onValueChange = { onClick() })
 }
 
 /**
@@ -141,7 +156,7 @@ internal fun Entry(
 /**
  * Something with a screen of its own, with what is chosen there now.
  *
- * @param value empty while it is not known yet, which keeps the place of the line.
+ * @param value empty while it is not known yet, which keeps the place of the line, and null when there is none.
  */
 @Composable
 internal fun OpenEntry(label: String, value: String?, onClick: () -> Unit, modifier: Modifier = Modifier) = Row(
@@ -149,7 +164,7 @@ internal fun OpenEntry(label: String, value: String?, onClick: () -> Unit, modif
         modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = OpenEntryHeight)
+            .heightIn(min = if (value == null) PlainEntryHeight else OpenEntryHeight)
             .padding(vertical = BreuTheme.spacing.small),
     horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
     verticalAlignment = Alignment.CenterVertically
@@ -166,7 +181,10 @@ internal fun OpenEntry(label: String, value: String?, onClick: () -> Unit, modif
 }
 
 /** As in docs/design/settings. */
-private val OpenEntryHeight = 68.dp
+internal val OpenEntryHeight = 68.dp
+
+/** Of one without a line below its name, as in docs/design/settings/edit-page. */
+private val PlainEntryHeight = 52.dp
 
 /** A quiet line that explains what is next to it. */
 @Composable
@@ -187,12 +205,20 @@ internal fun DismissibleNote(text: String, onDismiss: () -> Unit) = Box(
 
 /** What is on or off has its mark at the end of the line, and one of several values before its name. */
 @Composable
-private fun MarkedRow(label: String, marked: Boolean, kind: CheckboxKind, onClick: () -> Unit, note: String? = null) {
+private fun MarkedRow(
+    label: String,
+    marked: Boolean,
+    kind: CheckboxKind,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+    enabled: Boolean = true
+) {
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
-                .choice(marked, kind, onClick)
+                .choice(marked, kind, onClick, enabled)
                 .heightIn(min = MarkedRowHeight)
                 .padding(vertical = BreuTheme.spacing.small),
         horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),

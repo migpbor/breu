@@ -41,6 +41,7 @@ import dev.migpbor.breu.data.apps.addShortcut
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.apps.launcherAppsShadow
 import dev.migpbor.breu.foldersInMenu
+import dev.migpbor.breu.isEditorOpen
 import dev.migpbor.breu.isMenuOpen
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.pressBackOnMenu
@@ -370,7 +371,7 @@ class AppMenuTest {
         for (hold in places) {
             hold()
             compose.chooseInMenu("Edit page")
-            waitForCount("Edit: Page 1", 1)
+            compose.waitUntil(timeoutMillis = 5_000) { compose.isEditorOpen("Page 1") }
             pressBack()
             waitForCount("Mail", 2)
             compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()

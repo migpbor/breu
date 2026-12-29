@@ -72,16 +72,24 @@ data class GridCell(val modules: List<PlacedModule>, val size: ModuleSize) {
 
 /** The places of the modules that this version knows on [page], each with its own size or the default one. */
 fun ModuleRegistry.cells(page: Page): List<GridCell> {
-    val cells = page.modules.places().map { it.mapNotNull(::place) }.filter { it.isNotEmpty() }.map { modules ->
-        val (instance, module) = modules.first()
-        val size = modules.firstNotNullOfOrNull { it.instance.size } ?: module.firstSize(instance.settings)
-        GridCell(modules, modules.map { it.module.sizes }.together().closestTo(size))
-    }
+    val cells = cellsBeforeFilling(page)
     val free = PAGE_ROWS - cells.lines().sumOf { it.rows }
     val filling = cells.lastOrNull { it.isAutomatic }
     if (free <= 0 || filling == null) return cells
     return cells.map { if (it === filling) it.withRows(it.size.rows + free) else it }
 }
+
+/** A module that fills its page has here only the rows that it needs. */
+private fun ModuleRegistry.cellsBeforeFilling(page: Page): List<GridCell> =
+    page.modules.places().map { it.mapNotNull(::place) }.filter { it.isNotEmpty() }.map { modules ->
+        val (instance, module) = modules.first()
+        val size = modules.firstNotNullOfOrNull { it.instance.size } ?: module.firstSize(instance.settings)
+        GridCell(modules, modules.map { it.module.sizes }.together().closestTo(size))
+    }
+
+/** How many rows of [page] a new module can take, also the ones that a module filling the page has only until then. */
+fun ModuleRegistry.freeRows(page: Page): Int =
+    (PAGE_ROWS - cellsBeforeFilling(page).lines().sumOf { it.rows }).coerceAtLeast(0)
 
 /** From top to bottom. A line has one place, or two of half width. */
 internal fun List<GridCell>.lines(): List<List<GridCell>> = fold(emptyList()) { lines, cell ->

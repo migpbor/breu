@@ -149,6 +149,10 @@ fun Layout.lacksRoomFor(placement: Placement, registry: ModuleRegistry): Boolean
     return registry.rowsMissing(page) > before
 }
 
+/** Whether no module that the user can add has room on this page, not even at its smallest size. */
+fun Layout.isFull(pageId: String, registry: ModuleRegistry): Boolean =
+    registry.addable.all { lacksRoomFor(Placement.Add(it.id, pageId), registry) }
+
 /** How many rows the modules on [page] take beyond the ones it has. */
 fun ModuleRegistry.rowsMissing(page: Page): Int = (cells(page).lines().sumOf { it.rows } - PAGE_ROWS).coerceAtLeast(0)
 

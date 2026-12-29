@@ -132,6 +132,9 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
     }
 
     @Composable
+    override fun valueOf(settings: ModuleSettings): String = (summary(settings) as? ModuleSummary.Line)?.text.orEmpty()
+
+    @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary {
         val widget = WidgetSetup.widgetIn(settings) ?: return ModuleSummary.Line(stringResource(R.string.no_widget))
         return key(widget) {

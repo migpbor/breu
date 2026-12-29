@@ -108,6 +108,10 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override fun colorOf(settings: ModuleSettings) = ContentColor(R.string.current_book_cover, coverColor, settings)
 
     @Composable
+    override fun valueOf(settings: ModuleSettings): String =
+        stringResource(if (settings[coverColor]) R.string.cover_in_color else R.string.cover_in_gray)
+
+    @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(
         states = summaries,
         nothingText = R.string.no_current_book,

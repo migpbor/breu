@@ -316,7 +316,6 @@ class AppModulesTest {
                     onDismissReset = {},
                     onChange = { change, _ -> layout = change(layout) },
                     onRemoveModule = { _, _ -> },
-                    onDeletePage = {},
                     onRequestPermissions = {},
                     onSetUp = {},
                     onOpenSettings = {},

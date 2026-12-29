@@ -16,6 +16,7 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.ui.settings.labelOf
 
 /** Every app in alphabetical order. */
 class AppListModule(
@@ -50,6 +51,9 @@ class AppListModule(
 
     override fun colorOf(settings: ModuleSettings) =
         AppStyle.colorIn(settings, icons = R.string.app_list_icons, markers = R.string.app_list_markers)
+
+    @Composable
+    override fun valueOf(settings: ModuleSettings): String = AppStyle.setting.labelOf(settings[AppStyle.setting])
 
     /** Never shown, because the list never closes. */
     @Composable

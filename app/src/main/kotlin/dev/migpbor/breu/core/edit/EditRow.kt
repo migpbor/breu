@@ -42,7 +42,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * the name.
  * @param removeLabel what the remove button does; null when the item has to stay, which hides the button.
  * @param onClick null when the item has nothing to open.
- * @param start what comes before the name.
+ * @param nameModifier for the part with the name, such as what drags the item.
  */
 @Composable
 internal fun EditRow(
@@ -57,7 +57,7 @@ internal fun EditRow(
     modifier: Modifier = Modifier,
     role: Role? = null,
     nameMaxLines: Int = Int.MAX_VALUE,
-    start: @Composable () -> Unit = {}
+    nameModifier: Modifier = Modifier
 ) {
     val moves = steps.map { step ->
         CustomAccessibilityAction(stringResource(if (step < 0) R.string.move_up else R.string.move_down)) {
@@ -79,7 +79,6 @@ internal fun EditRow(
     val buttonsBelow = LocalDensity.current.fontScale >= LARGE_TEXT
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            start()
             Column(
                 modifier =
                     Modifier
@@ -90,7 +89,8 @@ internal fun EditRow(
                             } else {
                                 Modifier.clickable(onClickLabel = clickLabel, role = role, onClick = onClick)
                             }
-                        ).semantics(mergeDescendants = true) { customActions = moves }
+                        ).then(nameModifier)
+                        .semantics(mergeDescendants = true) { customActions = moves }
                         .heightIn(min = if (note == null) LocalMinimumInteractiveComponentSize.current else NotedHeight)
                         .padding(vertical = BreuTheme.spacing.small),
                 verticalArrangement = Arrangement.Center

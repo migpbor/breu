@@ -522,7 +522,8 @@ class WidgetModuleTest {
 
     private fun centerOf(text: String) = centerOf(shown().first { it.text.toString() == text })
 
-    private fun isEditing() = compose.onAllNodesWithText("Edit: ", substring = true).fetchSemanticsNodes().isNotEmpty()
+    private fun isEditing() =
+        compose.onAllNodesWithContentDescription("Edit: ", substring = true).fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun aLongPressOnAWidgetOpensTheMenuAndIsNoTap() {

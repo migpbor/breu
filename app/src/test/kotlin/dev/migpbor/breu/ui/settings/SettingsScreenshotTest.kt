@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,9 +19,11 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.BreuApplication
+import dev.migpbor.breu.R
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.edit.EditScreen
 import dev.migpbor.breu.core.edit.PagesScreen
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
@@ -29,6 +32,7 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppsSource
@@ -183,12 +187,95 @@ class SettingsScreenshotTest {
     @Config(qualifiers = LARGE, fontScale = 2f)
     fun homeInLargeTextLight() = captureHome("settings_large_text_pt", "light", problems = true)
 
-    private fun capturePages(name: String, theme: String) {
+    /** The list, or the screen of the page [openPageId]. */
+    private fun capturePages(name: String, theme: String, openPageId: String? = null) {
         show(theme) {
-            PagesScreen(layout, registry, saveFailures = 0, onChange = { _, _ -> }, onDeletePage = {}, onClose = {})
+            PagesScreen(
+                layout = layout,
+                registry = registry,
+                back = stringResource(R.string.settings),
+                openPageId = openPageId,
+                onOpenPage = {},
+                saveFailures = 0,
+                onChange = { _, _ -> },
+                onDeletePage = {},
+                onEditPage = {},
+                onClose = {}
+            )
         }
         capture(name, theme, marksOne = true)
     }
+
+    @Test fun pageDark() = capturePages("settings_page", "dark", openPageId = "everyday")
+
+    @Test fun pageLight() = capturePages("settings_page", "light", openPageId = "everyday")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun pageInPortuguese() = capturePages("settings_page_pt", "dark", openPageId = "everyday")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun pageInLargeTextDark() = capturePages("settings_page_large_text_pt", "dark", openPageId = "everyday")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun pageInLargeTextLight() = capturePages("settings_page_large_text_pt", "light", openPageId = "everyday")
+
+    /** The one that Home opens, whose mark cannot be taken away here. */
+    @Test fun startPageDark() = capturePages("settings_start_page", "dark", openPageId = "reading")
+
+    @Test fun startPageLight() = capturePages("settings_start_page", "light", openPageId = "reading")
+
+    /** Of the real modules, with what is chosen for each one. */
+    private fun captureEditor(name: String, theme: String) {
+        val editor = layout.fitted(registry)
+        show(theme) {
+            EditScreen(
+                layout = editor,
+                registry = registry,
+                pageId = "reading",
+                saveFailures = 0,
+                layoutWasReset = false,
+                onDismissReset = {},
+                onChange = { _, _ -> },
+                onRemoveModule = { _, _ -> },
+                onRequestPermissions = {},
+                onSetUp = {},
+                onClose = {},
+                back = stringResource(R.string.pages)
+            )
+        }
+        // The favorites are read from their file.
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.onAllNodesWithText(
+                if ("pt" in
+                    name
+                ) {
+                    "Nenhum ainda"
+                } else {
+                    "None yet"
+                }
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        capture(name, theme, marksOne = true)
+    }
+
+    @Test fun editorDark() = captureEditor("settings_edit_page", "dark")
+
+    @Test fun editorLight() = captureEditor("settings_edit_page", "light")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun editorInPortuguese() = captureEditor("settings_edit_page_pt", "dark")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun editorInLargeTextDark() = captureEditor("settings_edit_page_large_text_pt", "dark")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun editorInLargeTextLight() = captureEditor("settings_edit_page_large_text_pt", "light")
 
     @Test fun pagesDark() = capturePages("settings_pages", "dark")
 

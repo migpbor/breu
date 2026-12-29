@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -226,23 +227,14 @@ open class MainActivity : ComponentActivity() {
                 }
 
                 LauncherScreen.Edit -> states.SaveableStateProvider(EDIT_MODE_KEY) {
-                    EditScreen(
+                    Editor(
                         layout = layout,
-                        registry = modules,
                         pageId = home.pageId,
-                        saveFailures = saveFailures,
-                        layoutWasReset = layoutWasReset,
-                        onDismissReset = ::dismissReset,
-                        onChange = ::change,
-                        onRemoveModule = ::removeModule,
-                        onDeletePage = ::deletePage,
-                        onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
-                        onSetUp = { startSetup(it) },
-                        onSetupEntry = { instance, entry -> startSetup(instance, entry.draft) },
+                        back = stringResource(R.string.back),
+                        onOpenPages = { openSettings(SettingsPage.Pages) },
                         onOpenSettings = { openSettings() },
                         onClose = home::close,
-                        openModuleId = home.editedModuleId,
-                        hasButton = (button ?: ShortcutButton()).side != ButtonSide.Off
+                        openModuleId = home.editedModuleId
                     )
                 }
 
@@ -304,10 +296,43 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The editor of a page, from the page itself or from the settings, which are then its way back. */
+    @Composable
+    private fun Editor(
+        layout: Layout,
+        pageId: String?,
+        back: String,
+        onClose: () -> Unit,
+        onOpenPages: (() -> Unit)? = null,
+        onOpenSettings: (() -> Unit)? = null,
+        openModuleId: String? = null
+    ) = EditScreen(
+        layout = layout,
+        registry = modules,
+        pageId = pageId,
+        saveFailures = saveFailures,
+        layoutWasReset = layoutWasReset,
+        onDismissReset = ::dismissReset,
+        onChange = ::change,
+        onRemoveModule = ::removeModule,
+        onRequestPermissions = { permissionRequest.launch(it.toTypedArray()) },
+        onSetUp = { startSetup(it) },
+        onSetupEntry = { instance, entry -> startSetup(instance, entry.draft) },
+        back = back,
+        onEditPage = ::editFromPages,
+        onOpenPages = onOpenPages,
+        onOpenSettings = onOpenSettings,
+        onClose = onClose,
+        openModuleId = openModuleId,
+        hasButton = (button ?: ShortcutButton()).side != ButtonSide.Off
+    )
+
     /** The screens of the settings of Breu. Each one has its own way back. */
     @Composable
     private fun SettingsOf(page: SettingsPage, layout: Layout) {
         val leave = home::leaveSettingsPage
+        // Edit mode and the shortcut button also lead to one of them.
+        val fromHome = SettingsPage.Home in home.settings
         when (page) {
             SettingsPage.Home -> {
                 val folders by foldersSource.chosen.collectAsStateWithLifecycle(initialValue = null)
@@ -330,11 +355,25 @@ open class MainActivity : ComponentActivity() {
             SettingsPage.Pages -> PagesScreen(
                 layout = layout,
                 registry = modules,
+                back = stringResource(if (fromHome) R.string.settings else R.string.edit_page),
+                openPageId = home.openPageId,
+                onOpenPage = { home.openPageId = it },
                 saveFailures = saveFailures,
                 onChange = ::change,
                 onDeletePage = ::deletePage,
+                onEditPage = ::editFromPages,
                 onClose = leave
             )
+
+            // Nothing of one page stays when another one takes its place.
+            SettingsPage.EditPage -> key(home.pageInEditor) {
+                Editor(
+                    layout = layout,
+                    pageId = home.pageInEditor,
+                    back = stringResource(if (home.openPageId == null) R.string.pages else R.string.page),
+                    onClose = leave
+                )
+            }
 
             SettingsPage.Appearance -> AppearanceScreen(
                 layout = layout,
@@ -376,7 +415,7 @@ open class MainActivity : ComponentActivity() {
                 onActionChange = { gesture, action -> saveChoice { buttonSource.setAction(gesture, action) } },
                 saveFailures = saveFailures,
                 // A long press on the button opens them from the page.
-                back = stringResource(if (SettingsPage.Home in home.settings) R.string.settings else R.string.back),
+                back = stringResource(if (fromHome) R.string.settings else R.string.back),
                 onClose = leave
             ) { gesture, action, onChoose -> ActionPicker(appPicker, gesture, action, onChoose) }
 
@@ -501,11 +540,9 @@ open class MainActivity : ComponentActivity() {
         setup.start(instance, draft)
     }
 
-    /** Does nothing if the user has already left edit mode. */
+    /** Does nothing if the user has already left the editor. */
     private suspend fun startSetupOfNew(placed: PlacedModule) {
-        if (placed.module.setup?.startsWhenAdded() == true && home.editing && !home.settingsOpen) {
-            startSetup(placed.instance)
-        }
+        if (placed.module.setup?.startsWhenAdded() == true && home.editorOpen) startSetup(placed.instance)
     }
 
     private fun edit(layout: Layout, moduleId: String? = null) {
@@ -519,6 +556,11 @@ open class MainActivity : ComponentActivity() {
         saveFailures = 0
         if (home.searchOpen) closeSearch()
         home.openSettings(page)
+    }
+
+    private fun editFromPages(pageId: String) {
+        saveFailures = 0
+        home.editFromPages(pageId)
     }
 
     private fun openInSettings(page: SettingsPage) {

@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -140,9 +142,9 @@ class NewInstallTest {
         compose.onNodeWithText("Pages").performClick()
         compose.onNodeWithText("start page", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Everyday").performClick()
-        compose.onNodeWithText("Make it the start page").performClick()
+        compose.onNodeWithText("Start page").assertIsOff().performClick()
         waitFor("Saved") { savedLayout().start == "everyday" }
-        waitForText("Home opens this page.")
+        compose.onNodeWithText("Start page").assertIsOn().assertIsNotEnabled()
         pressHome()
         waitForPage("Page 3 of 3")
     }
