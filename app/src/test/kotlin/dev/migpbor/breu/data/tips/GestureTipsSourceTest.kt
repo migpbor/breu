@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -61,6 +62,22 @@ class GestureTipsSourceTest {
         file.delete()
         file.mkdirs()
         assertEquals(DataResult.Missing, nextAfter { it.done(Gesture.Search) })
+    }
+
+    /** What was done since the start must not hide a tip that the new file does not know. */
+    @Test
+    fun aWholeReplacementAlsoCountsForWhatWasJustDone() {
+        val next = nextAfter { source ->
+            source.done(Gesture.Search)
+            runBlocking {
+                source.next.first { it == DataResult.Ok(Gesture.Index) }
+                assertTrue(source.replace("""{"known":["index"]}"""))
+                assertEquals(DataResult.Ok(Gesture.Search), source.next.first())
+                source.done(Gesture.Search)
+            }
+        }
+        assertEquals(DataResult.Ok(Gesture.LongPress), next)
+        assertEquals(DataResult.Ok(Gesture.LongPress), nextAfter())
     }
 
     private companion object {

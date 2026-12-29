@@ -1,0 +1,1 @@
+{"side":"left","tap":{"type":"app","pin":{"packageName":"com.google.android.calendar","activityName":"com.android.calendar.AllInOneActivity"},"name":"Calendar"},"swipe_up":{"type":"app","pin":{"packageName":"com.google.android.deskclock","activityName":"com.android.deskclock.DeskClock"},"name":"Clock"}}

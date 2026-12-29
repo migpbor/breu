@@ -1,27 +1,21 @@
 package dev.migpbor.breu.data.apps
 
-import android.util.Log
-import androidx.datastore.core.DataStoreFactory
-import androidx.datastore.core.Serializer
 import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.JsonFile
+import dev.migpbor.breu.data.SavedChoices
 import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import kotlin.math.log2
 import kotlin.math.pow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * What the search offers before the user types: the apps that are opened most often and most recently from Breu, without
@@ -36,24 +30,19 @@ class SuggestedAppsSource(
     file: File,
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis
-) {
-    private val dataStore =
-        DataStoreFactory.create(serializer = SuggestionsSerializer, scope = scope, produceFile = { file })
-
-    private val saved: Flow<Suggestions> = dataStore.data.catch {
-        Log.w("Breu", "The suggested apps could not be read", it)
-        emit(Unreadable)
-    }
+) : SavedChoices {
+    private val file =
+        JsonFile(file, scope, Suggestions.serializer(), default = Suggestions(), ifDamaged = Unreadable)
 
     /** Whether the user wants suggestions. */
-    val enabled: Flow<Boolean> = saved.map { it.enabled }.distinctUntilChanged()
+    val enabled: Flow<Boolean> = this.file.values.map { it.enabled }.distinctUntilChanged()
 
     /**
      * Up to [COUNT] apps, the most used first, and a new list only when it changes. Missing when there is none to show,
      * as before any was opened.
      */
     val suggestions: Flow<DataResult<List<App>>> =
-        combine(apps.apps, favorites.favorites, saved) { installed, favorites, saved ->
+        combine(apps.apps, favorites.favorites, this.file.values) { installed, favorites, saved ->
             when {
                 !saved.enabled -> DataResult.Missing
 
@@ -82,21 +71,16 @@ class SuggestedAppsSource(
 
     /** Counts that [app] was opened now. Finishes even if the screen that opened it is gone. */
     internal fun onOpened(app: App): Job = scope.launch {
-        try {
-            dataStore.updateData { saved -> if (saved.enabled) saved.counting(app.pin, now()) else saved }
-        } catch (e: IOException) {
-            Log.w("Breu", "The suggested apps could not be saved", e)
-        }
+        file.update { saved -> if (saved.enabled) saved.counting(app.pin, now()) else saved }
     }
 
     /** Turning it off also forgets the apps. Returns false when it could not be saved. */
-    suspend fun setEnabled(enabled: Boolean): Boolean = try {
-        dataStore.updateData { if (it.enabled == enabled) it else Suggestions(enabled) }
-        true
-    } catch (e: IOException) {
-        Log.w("Breu", "The choice about suggested apps could not be saved", e)
-        false
-    }
+    suspend fun setEnabled(enabled: Boolean): Boolean =
+        file.update { if (it.enabled == enabled) it else Suggestions(enabled) }
+
+    override suspend fun saved(): DataResult<String> = file.saved()
+
+    override suspend fun replace(saved: String): Boolean = file.replace(saved)
 
     companion object {
         const val COUNT = 5
@@ -134,23 +118,3 @@ private data class Usage(val app: Pin, val score: Double, val lastOpened: Long) 
 
 /** Off, because the user may have turned it off. */
 private val Unreadable = Suggestions(enabled = false)
-
-private val SuggestionsJson = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-}
-
-private object SuggestionsSerializer : Serializer<Suggestions> {
-    override val defaultValue = Suggestions()
-
-    override suspend fun readFrom(input: InputStream): Suggestions = try {
-        SuggestionsJson.decodeFromString(input.readBytes().decodeToString())
-    } catch (_: IllegalArgumentException) {
-        // Without the exception, whose text has the names of the apps.
-        Log.w("Breu", "The saved suggested apps are not valid")
-        Unreadable
-    }
-
-    override suspend fun writeTo(t: Suggestions, output: OutputStream) =
-        output.write(SuggestionsJson.encodeToString(t).encodeToByteArray())
-}

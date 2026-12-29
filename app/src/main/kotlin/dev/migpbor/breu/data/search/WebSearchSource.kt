@@ -6,13 +6,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.util.Log
-import androidx.datastore.core.DataStoreFactory
-import androidx.datastore.core.Serializer
 import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.JsonFile
+import dev.migpbor.breu.data.SavedChoices
 import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -23,24 +20,16 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * Hands a text to the app that searches the web on this phone. Breu itself never uses the network for it. Saves in
  * [file] only whether the user wants this, never a text. Reads and writes in [scope]. Create only one per file.
  */
-class WebSearchSource(private val context: Context, file: File, scope: CoroutineScope) {
-    private val dataStore =
-        DataStoreFactory.create(serializer = WebSearchSerializer, scope = scope, produceFile = { file })
+class WebSearchSource(private val context: Context, file: File, scope: CoroutineScope) : SavedChoices {
+    private val file = JsonFile(file, scope, WebSearch.serializer(), default = WebSearch())
 
     /** Whether the user wants to search the web. Off until they turn it on. */
-    val enabled: Flow<Boolean> = dataStore.data
-        .catch {
-            Log.w("Breu", "The choice about web search could not be read", it)
-            emit(WebSearch())
-        }
-        .map { it.enabled }
-        .distinctUntilChanged()
+    val enabled: Flow<Boolean> = this.file.values.map { it.enabled }.distinctUntilChanged()
 
     /** Whether an app can do it. Looks once for each collector, so again on every return to Breu. */
     val available: Flow<Boolean> =
@@ -50,13 +39,11 @@ class WebSearchSource(private val context: Context, file: File, scope: Coroutine
     val offered: Flow<Boolean> = combine(enabled, available) { enabled, available -> enabled && available }
 
     /** Returns false when it could not be saved. */
-    suspend fun setEnabled(enabled: Boolean): Boolean = try {
-        dataStore.updateData { it.copy(enabled = enabled) }
-        true
-    } catch (e: IOException) {
-        Log.w("Breu", "The choice about web search could not be saved", e)
-        false
-    }
+    suspend fun setEnabled(enabled: Boolean): Boolean = file.update { it.copy(enabled = enabled) }
+
+    override suspend fun saved(): DataResult<String> = file.saved()
+
+    override suspend fun replace(saved: String): Boolean = file.replace(saved)
 
     /** Opens the results for [text] in the other app. Missing when no app can do it any more. */
     fun search(text: String): DataResult<Unit> {
@@ -99,22 +86,3 @@ private val AnyWebPage =
 
 @Serializable
 private data class WebSearch(val enabled: Boolean = false)
-
-private val WebSearchJson = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-}
-
-private object WebSearchSerializer : Serializer<WebSearch> {
-    override val defaultValue = WebSearch()
-
-    override suspend fun readFrom(input: InputStream): WebSearch = try {
-        WebSearchJson.decodeFromString(input.readBytes().decodeToString())
-    } catch (e: IllegalArgumentException) {
-        Log.w("Breu", "The saved choice about web search is not valid", e)
-        defaultValue
-    }
-
-    override suspend fun writeTo(t: WebSearch, output: OutputStream) =
-        output.write(WebSearchJson.encodeToString(t).encodeToByteArray())
-}

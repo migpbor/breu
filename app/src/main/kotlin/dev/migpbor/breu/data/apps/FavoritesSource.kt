@@ -1,15 +1,11 @@
 package dev.migpbor.breu.data.apps
 
-import android.util.Log
-import androidx.datastore.core.DataStoreFactory
-import androidx.datastore.core.Serializer
+import dev.migpbor.breu.data.ChoicesJson
 import dev.migpbor.breu.data.DataResult
-import dev.migpbor.breu.data.keepCorruptCopy
+import dev.migpbor.breu.data.JsonFile
+import dev.migpbor.breu.data.SavedChoices
 import dev.migpbor.breu.data.puttingBack
 import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -17,7 +13,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -27,8 +22,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 
@@ -66,18 +59,14 @@ interface Removal {
  * Every change finishes even if the screen that asked for it is gone. If it cannot be saved, it shows up in
  * [failedChange].
  */
-class FavoritesSource(private val apps: AppsSource, file: File, private val scope: CoroutineScope) {
-    private val dataStore =
-        DataStoreFactory.create(serializer = FavoritesSerializer(file), scope = scope, produceFile = { file })
-
-    private val saved: Flow<DataResult<List<Entry>>> =
-        dataStore.data
-            .map<SavedFavorites, DataResult<List<Entry>>> {
-                if (it.damaged) DataResult.Invalid else DataResult.Ok(it.entries)
-            }.catch {
-                Log.w("Breu", "The favorites could not be read", it)
-                emit(DataResult.Invalid)
-            }
+class FavoritesSource(private val apps: AppsSource, file: File, private val scope: CoroutineScope) : SavedChoices {
+    private val file = JsonFile(
+        file,
+        scope,
+        SavedFavorites.serializer(),
+        default = SavedFavorites(),
+        decode = ::favoritesFrom
+    )
 
     /** Saves the changes in the order the user made them, such as the letters of a name. */
     private val changes = Mutex()
@@ -92,13 +81,13 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
      * folder, but keeps its place, so it is back after a reinstall. A folder stays even when it is empty. Missing when
      * there is none to show. Invalid when the file is damaged, until the next change.
      */
-    val entries: Flow<DataResult<List<Favorite>>> = combine(apps.apps, saved) { apps, saved ->
+    val entries: Flow<DataResult<List<Favorite>>> = combine(apps.apps, this.file.results) { apps, saved ->
         when {
             apps is DataResult.Invalid || saved !is DataResult.Ok -> DataResult.Invalid
 
             else -> {
                 val installed = InstalledEntries((apps as? DataResult.Ok)?.value.orEmpty())
-                val shown = saved.value.shown(installed).map { (_, favorite) -> favorite }
+                val shown = saved.value.entries.shown(installed).map { (_, favorite) -> favorite }
                 if (shown.isEmpty()) DataResult.Missing else DataResult.Ok(shown)
             }
         }
@@ -294,21 +283,23 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
         change: (List<Entry>, InstalledEntries) -> List<Entry>
     ): Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
         changes.withLock {
-            try {
-                var old = emptyList<Entry>()
-                dataStore.updateData { saved ->
-                    old = saved.entries
-                    val installed = InstalledEntries((apps.apps.first() as? DataResult.Ok)?.value.orEmpty())
-                    val changed = change(saved.entries, installed)
-                    if (changed == saved.entries) saved else SavedFavorites(entries = changed)
-                }
-                onSaved(old)
-                mutableFailedChange.value = null
-            } catch (e: IOException) {
-                Log.w("Breu", "The favorites could not be saved", e)
-                mutableFailedChange.value = coroutineContext.job
+            var old = emptyList<Entry>()
+            val isSaved = file.update { saved ->
+                old = saved.entries
+                val installed = InstalledEntries((apps.apps.first() as? DataResult.Ok)?.value.orEmpty())
+                val changed = change(saved.entries, installed)
+                if (changed == saved.entries) saved else SavedFavorites(entries = changed)
             }
+            if (isSaved) onSaved(old)
+            mutableFailedChange.value = if (isSaved) null else coroutineContext.job
         }
+    }
+
+    /** With every change that was asked for before. */
+    override suspend fun saved(): DataResult<String> = changes.withLock { file.saved() }
+
+    override suspend fun replace(saved: String): Boolean = changes.withLock {
+        file.replace(saved).also { isSaved -> if (isSaved) mutableFailedChange.value = null }
     }
 }
 
@@ -360,12 +351,7 @@ private sealed interface Entry {
 }
 
 @Serializable
-private data class SavedFavorites(
-    val version: Int = CURRENT_VERSION,
-    val entries: List<Entry> = emptyList(),
-    /** Whether the file is not valid. It stays as it is until the next change replaces it. */
-    @Transient val damaged: Boolean = false
-) {
+private data class SavedFavorites(val version: Int = CURRENT_VERSION, val entries: List<Entry> = emptyList()) {
     companion object {
         /** Raise it, with a migration, a fixture and a test, when an older file can no longer be read as it is. */
         const val CURRENT_VERSION = 2
@@ -378,32 +364,11 @@ private data class FavoritesVersion1(val pins: List<Pin> = emptyList()) {
     fun migrated() = SavedFavorites(entries = pins.map(Entry::Pinned))
 }
 
-private val FavoritesJson = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-}
-
-private class FavoritesSerializer(private val file: File) : Serializer<SavedFavorites> {
-    override val defaultValue = SavedFavorites()
-
-    /** A file that is not valid is copied and counts as empty, so the user can pin again. */
-    override suspend fun readFrom(input: InputStream): SavedFavorites {
-        val content = input.readBytes()
-        return try {
-            val json = FavoritesJson.parseToJsonElement(content.decodeToString())
-            if ("version" in json.jsonObject) {
-                FavoritesJson.decodeFromJsonElement<SavedFavorites>(json)
-            } else {
-                FavoritesJson.decodeFromJsonElement<FavoritesVersion1>(json).migrated()
-            }
-        } catch (_: IllegalArgumentException) {
-            // Without the exception, whose text has the names of the apps.
-            Log.w("Breu", "The saved favorites are not valid")
-            file.keepCorruptCopy(content)
-            SavedFavorites(damaged = true)
-        }
+private fun favoritesFrom(text: String): SavedFavorites {
+    val json = ChoicesJson.parseToJsonElement(text)
+    return if ("version" in json.jsonObject) {
+        ChoicesJson.decodeFromJsonElement<SavedFavorites>(json)
+    } else {
+        ChoicesJson.decodeFromJsonElement<FavoritesVersion1>(json).migrated()
     }
-
-    override suspend fun writeTo(t: SavedFavorites, output: OutputStream) =
-        output.write(FavoritesJson.encodeToString(t).encodeToByteArray())
 }

@@ -1,18 +1,13 @@
 package dev.migpbor.breu.data.apps
 
-import android.util.Log
-import androidx.datastore.core.DataStoreFactory
-import androidx.datastore.core.Serializer
 import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.JsonFile
+import dev.migpbor.breu.data.SavedChoices
 import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -21,7 +16,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** What the user chose for a gesture to do. */
 sealed interface QuickAction {
@@ -72,20 +66,15 @@ data class ShortcutButton(
  * Where the shortcut button is and what it does, saved in [file]. An app that is gone stays saved, because it comes
  * back after an update or when it is enabled again. Reads and writes in [scope]. Create only one per file.
  */
-class ShortcutButtonSource(private val apps: AppsSource, file: File, scope: CoroutineScope) {
-    private val dataStore =
-        DataStoreFactory.create(serializer = ButtonSerializer, scope = scope, produceFile = { file })
+class ShortcutButtonSource(private val apps: AppsSource, file: File, scope: CoroutineScope) : SavedChoices {
+    private val file = JsonFile(file, scope, SavedButton.serializer(), default = SavedButton())
 
     /**
      * Does not wait for the app list: until it is read, or when it cannot be, the chosen apps count as installed.
      * Reads it only while the button is on and opens an app.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val button: Flow<ShortcutButton> = dataStore.data
-        .catch {
-            Log.w("Breu", "The shortcut button could not be read", it)
-            emit(SavedButton())
-        }
+    val button: Flow<ShortcutButton> = this.file.values
         .flatMapLatest { saved ->
             val opensApp = saved.tap is SavedAction.OpenApp || saved.swipeUp is SavedAction.OpenApp
             if (saved.side == ButtonSide.Off || !opensApp) {
@@ -98,7 +87,7 @@ class ShortcutButtonSource(private val apps: AppsSource, file: File, scope: Coro
         .flowOn(scope.coroutineContext.minusKey(Job))
 
     /** Turning the button off keeps its actions. Returns false when it could not be saved. */
-    suspend fun setSide(side: ButtonSide): Boolean = save { it.copy(side = side) }
+    suspend fun setSide(side: ButtonSide): Boolean = file.update { it.copy(side = side) }
 
     /** Returns false when it could not be saved. An app that is gone cannot be chosen, so it changes nothing. */
     suspend fun setAction(gesture: ButtonGesture, action: QuickAction): Boolean {
@@ -108,7 +97,7 @@ class ShortcutButtonSource(private val apps: AppsSource, file: File, scope: Coro
             QuickAction.Settings -> SavedAction.Settings
             is QuickAction.OpenApp -> SavedAction.OpenApp((action.app ?: return true).pin, action.name)
         }
-        return save {
+        return file.update {
             when (gesture) {
                 ButtonGesture.Tap -> it.copy(tap = saved)
                 ButtonGesture.SwipeUp -> it.copy(swipeUp = saved)
@@ -116,13 +105,9 @@ class ShortcutButtonSource(private val apps: AppsSource, file: File, scope: Coro
         }
     }
 
-    private suspend fun save(change: (SavedButton) -> SavedButton): Boolean = try {
-        dataStore.updateData(change)
-        true
-    } catch (e: IOException) {
-        Log.w("Breu", "The shortcut button could not be saved", e)
-        false
-    }
+    override suspend fun saved(): DataResult<String> = file.saved()
+
+    override suspend fun replace(saved: String): Boolean = file.replace(saved)
 }
 
 /** Null when the list could not be read, so nothing is known about any app. */
@@ -176,24 +161,4 @@ private sealed interface SavedAction {
             return QuickAction.OpenApp(app?.label ?: name, app)
         }
     }
-}
-
-private val ButtonJson = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-}
-
-private object ButtonSerializer : Serializer<SavedButton> {
-    override val defaultValue = SavedButton()
-
-    override suspend fun readFrom(input: InputStream): SavedButton = try {
-        ButtonJson.decodeFromString(input.readBytes().decodeToString())
-    } catch (_: IllegalArgumentException) {
-        // Without the exception, whose text has the names of the apps.
-        Log.w("Breu", "The saved shortcut button is not valid")
-        defaultValue
-    }
-
-    override suspend fun writeTo(t: SavedButton, output: OutputStream) =
-        output.write(ButtonJson.encodeToString(t).encodeToByteArray())
 }

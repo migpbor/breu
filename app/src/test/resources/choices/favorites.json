@@ -1,0 +1,1 @@
+{"version":2,"entries":[{"type":"app","pin":{"packageName":"com.google.android.deskclock","activityName":"com.android.deskclock.DeskClock"}},{"type":"app","pin":{"packageName":"com.google.android.calendar","activityName":"com.android.calendar.AllInOneActivity"}},{"type":"folder","id":"607dcb3c-d7a2-43a5-93af-409dd20bfbd8","name":"Work","apps":[]}]}

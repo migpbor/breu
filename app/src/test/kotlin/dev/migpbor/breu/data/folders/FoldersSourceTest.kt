@@ -352,6 +352,20 @@ class FoldersSourceTest {
         assertEquals(folders.all.toSet(), phone.kept())
     }
 
+    /** So that an import that fails halfway can put them back. */
+    @Test
+    fun aWholeReplacementKeepsTheAccessToTheFoldersFromBefore() {
+        val folders = choose()
+        withSource { source ->
+            val before = (source.saved() as DataResult.Ok).value
+            assertTrue(source.replace("{}"))
+            assertEquals(DataResult.Missing, source.chosen.first())
+            assertEquals(folders.all.toSet(), phone.kept())
+            assertTrue(source.replace(before))
+        }
+        assertEquals(document(folders.books.single(), BOOK), find("$STORAGE/$BOOK"))
+    }
+
     @Test
     fun thePickerOpensWhereTheFolderUsuallyIs() {
         val activity = Robolectric.buildActivity(Activity::class.java).get()
