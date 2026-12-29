@@ -128,6 +128,21 @@ class SuggestedAppsSourceTest {
         assertEquals("AGFED", suggested())
     }
 
+    private fun mostUsed() = withSource { source -> source.mostUsed.first().joinToString("") { it.label } }
+
+    /** The search needs also the favorites, and every app that is counted. */
+    @Test
+    fun theMostUsedHaveTheFavoritesTooAndNothingWhileSuggestionsAreOff() {
+        assertEquals("", mostUsed())
+        open("ABCDEFGG")
+        pin('G')
+        assertEquals("GFEDCBA", mostUsed())
+        setEnabled(false)
+        assertEquals("", mostUsed())
+        setEnabled(true)
+        assertEquals("Turning it off forgets them", "", mostUsed())
+    }
+
     @Test
     fun favoritesAreLeftOutAndComeBackWhenUnpinned() {
         open("ABCDEFG")

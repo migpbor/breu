@@ -145,15 +145,19 @@ fun BreuAppMarker(color: Color?, modifier: Modifier = Modifier, colorPolicy: Col
  * @param state whether the module is the open one, for a theme that closes the others.
  * @param gapAbove gives the pixels up to the line above it, or null in the first line of its page. Read only while
  * drawing. Without it, the gap is the usual one below the top of the page.
+ * @param keepsColors whether another app draws the content, which must then have the colors of the page around it.
  */
 @Composable
 fun BreuModuleFrame(
     state: ModuleState = ModuleState.NeverCloses,
     gapAbove: (() -> Int?)? = null,
+    keepsColors: Boolean = false,
     content: @Composable () -> Unit
 ) = ModulePlace { place ->
     place.gapAbove = gapAbove
-    CompositionLocalProvider(LocalModulePlace provides place) { BreuTheme.slots.moduleFrame.Frame(state, content) }
+    CompositionLocalProvider(LocalModulePlace provides place) {
+        BreuTheme.slots.moduleFrame.Frame(state, keepsColors, content)
+    }
 }
 
 /**

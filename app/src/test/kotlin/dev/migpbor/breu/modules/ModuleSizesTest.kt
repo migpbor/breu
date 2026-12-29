@@ -39,6 +39,7 @@ import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.DefaultPages
+import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -47,6 +48,7 @@ import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
@@ -258,8 +260,9 @@ class ModuleSizesTest {
         }
     }
 
+    /** With the sizes that the user set by hand, which a page with room to spare does not change either. */
     private fun place(vararg sizes: Pair<String, ModuleSize?>) {
-        modules = sizes.map { (id, size) -> ModuleInstance(id, id, size = size) }
+        modules = sizes.map { (id, size) -> ModuleInstance(id, id, size = size, heightChosen = size != null) }
         compose.waitForIdle()
     }
 
@@ -587,6 +590,96 @@ class ModuleSizesTest {
         captureReadingInPersiana("no_koreader", newInstall, "light")
     }
 
+    /** Both pages of the default layout with modules that the theme arranges, for a theme besides the default one. */
+    private fun captureDefaultInReticula(theme: String) {
+        var pageId by mutableStateOf("reading")
+        Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark", theme = Reticula) {
+                NavigationHost(DefaultLayout, registry, pageId, {}, {}, {}, {})
+            }
+        }
+        compose.waitForIdle()
+        for (page in listOf("reading", "everyday")) {
+            pageId = page
+            compose.waitForIdle()
+            compose.captureScreen("reticula_default_${page}_$theme")
+            assertNoTextIsCut()
+        }
+    }
+
+    @Test
+    fun defaultInReticulaDark() = captureDefaultInReticula("dark")
+
+    @Test
+    fun defaultInReticulaLight() = captureDefaultInReticula("light")
+
+    /** The first page of an install from before the default of now, whose book has only 9 rows and much room below it. */
+    private fun captureEarlierDefault(theme: String) {
+        show(theme, hours = 24)
+        modules = EarlierDefaultLayout.fitted(registry).pages.first().modules
+        val inFullForm = listOf("fresta", "reticula", "persiana").filter { look ->
+            inReticula = look == "reticula"
+            inPersiana = look == "persiana"
+            compose.waitForIdle()
+            compose.captureScreen("earlier_default_reading_${look}_$theme")
+            texts().any { it.text == "Continue" }
+        }
+        assertEquals(listOf("fresta", "reticula", "persiana"), inFullForm)
+    }
+
+    @Test
+    fun earlierDefaultDark() = captureEarlierDefault("dark")
+
+    @Test
+    fun earlierDefaultLight() = captureEarlierDefault("light")
+
+    /** Few favorites leave room too, and the size that is saved stays as it is. */
+    @Test
+    fun aLowBookGetsItsFullFormOnlyWhereThereIsRoomAndNobodyChoseItsHeight() {
+        keepFavorites(2)
+        show(hours = 24)
+        fun pageOf(favorites: Int, chosen: Boolean) = listOf(
+            ModuleInstance("clock", "clock", size = ModuleSize(6)),
+            ModuleInstance("book", "current_book", size = ModuleSize(9), heightChosen = chosen),
+            ModuleInstance("favorites", "favorites", size = ModuleSize(favorites))
+        )
+
+        fun isFull(page: List<ModuleInstance>): Boolean {
+            modules = page
+            compose.waitForIdle()
+            assertNoTextIsCut()
+            assertNothingOverlaps()
+            return texts().any { it.text == "Continue" }
+        }
+        assertTrue("Free rows", isFull(pageOf(favorites = 6, chosen = false)))
+        assertTrue("Room that the favorites leave", isFull(pageOf(favorites = 15, chosen = false)))
+        assertTrue("Chosen by hand", !isFull(pageOf(favorites = 6, chosen = true)))
+        val full = ModuleInstance("recent", "recent_books", size = ModuleSize(15))
+        assertTrue("No room", !isFull(pageOf(favorites = 6, chosen = false).take(2) + full))
+    }
+
+    /** With a list, the closed slats touch and the list has the rest. Without one, all have the same room below. */
+    @Test
+    fun noBlockOfAPageInPersianaStaysEmpty() {
+        inPersiana = true
+        show()
+        fun closed(name: String) =
+            compose.onNode(hasText(name) and hasStateDescription("Closed")).fetchSemanticsNode().boundsInRoot
+        place("clock" to ModuleSize(6), "recent_books" to ModuleSize(3), "favorites" to ModuleSize(8))
+        val above = bounds("Agenda").top - closed("Recent books").bottom
+        // The dots take 48 dp of the screen.
+        val end = compose.onRoot().fetchSemanticsNode().size.height - 48 * compose.density.density
+        assertEquals(above, end - bounds("Telefone").bottom, 24 * compose.density.density)
+
+        modules = listOf("clock", "recent_books", "gesture_tips").map { ModuleInstance(it, it) }
+        compose.waitForIdle()
+        val recent = closed("Recent books")
+        val tips = closed("Gesture tips")
+        assertEquals(tips.top - recent.bottom, end - tips.bottom, 2f)
+        assertTrue(end - tips.bottom > 0)
+    }
+
     private fun captureEverydayInPersiana(theme: String) {
         showDefault(registry, "everyday", theme, Persiana)
         compose.captureScreen("persiana_default_everyday_$theme")
@@ -832,7 +925,9 @@ class ModuleSizesTest {
     private fun captureCompactSubtitle(theme: String, name: String = theme) {
         write("Book 0", "Sapiens: uma breve história da humanidade", 0)
         show(theme)
-        modules = listOf(6, 9).map { ModuleInstance("book_$it", "current_book", size = ModuleSize(it)) }
+        modules = listOf(6, 9).map {
+            ModuleInstance("book_$it", "current_book", size = ModuleSize(it), heightChosen = true)
+        }
         compose.waitForIdle()
         compose.captureScreen("current_book_compact_subtitle_$name")
     }

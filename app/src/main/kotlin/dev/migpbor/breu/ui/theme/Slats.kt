@@ -47,17 +47,22 @@ val modulesAreSlats: Boolean
     @Composable @ReadOnlyComposable
     get() = BreuTheme.slots.moduleFrame.makesSlats
 
-/** Closed, it has the colors of the page and a line below it. Open, it is a band in inverted colors. */
+/**
+ * Closed, it has the colors of the page and a line below it. Open, it is a band in inverted colors, or keeps the colors
+ * of the page between two thicker lines.
+ */
 internal object SlatModuleFrame : ModuleFrameVariant {
     override val id = "slat"
     override val makesSlats = true
 
     @Composable
-    override fun Frame(state: ModuleState, content: @Composable () -> Unit) {
+    override fun Frame(state: ModuleState, keepsColors: Boolean, content: @Composable () -> Unit) {
+        val open = state == ModuleState.Open
         // The gap that a module leaves in the other themes is inside its slat, half above it and half below.
-        val space = if (state == ModuleState.Open) BreuTheme.spacing.small else 0.dp
+        val space = if (open) BreuTheme.spacing.small else 0.dp
         BreuSlat(
-            open = state == ModuleState.Open,
+            open = open && !keepsColors,
+            modifier = if (open && keepsColors) Modifier.linesAround() else Modifier,
             hasLine = state == ModuleState.Closed,
             space = space,
             content = content
@@ -146,6 +151,20 @@ internal fun Modifier.lineBelow(): Modifier {
     return drawBehind {
         val height = line.toPx()
         drawRect(color, Offset(0f, size.height - height), Size(size.width, height))
+    }
+}
+
+/** Above and below an open slat without a band, twice as thick as the line of a closed one. */
+@Composable
+private fun Modifier.linesAround(): Modifier {
+    val color = MaterialTheme.colorScheme.onBackground
+    val line = BreuTheme.spacing.line * 2
+    return drawBehind {
+        // Nothing around a module that hides itself.
+        if (size.height == 0f) return@drawBehind
+        val across = Size(size.width, line.toPx())
+        drawRect(color, Offset.Zero, across)
+        drawRect(color, Offset(0f, size.height - across.height), across)
     }
 }
 

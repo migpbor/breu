@@ -81,6 +81,13 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override val asksToStartOpen = true
     override val growsWhenOpen = true
 
+    @Composable
+    override fun fullForm(): DpSize? {
+        // An open slat already takes the height that it needs.
+        if (modulesAreSlats) return null
+        return DpSize(FullWidth, FullHeight * LocalDensity.current.textScale() + BreuTheme.spacing.small * 2)
+    }
+
     /** Android asks for the folders during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = FoldersSetup(folders)

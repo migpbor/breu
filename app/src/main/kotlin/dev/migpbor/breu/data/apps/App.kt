@@ -32,14 +32,16 @@ fun List<App>.sortedByLabel(): List<App> = sortedWith(
 )
 
 /**
- * The apps with [query] in the label: first the labels that start with it, then the ones with a word that does, then the
- * rest. Each group keeps the order of this list. Case and accents make no difference.
+ * The apps with [query] in the label: first the labels that are the same, then the ones that start with it, then the ones
+ * with a word that does, then the rest. In each group the [mostUsed] come first, in their order, and then the others in
+ * the order of this list. Case and accents make no difference.
  */
-fun List<App>.matching(query: String): List<App> {
+fun List<App>.matching(query: String, mostUsed: List<App> = emptyList()): List<App> {
     val wanted = query.trim().simplified()
     if (wanted.isEmpty()) return this
-    return mapNotNull { app -> app.label.simplified().placeOf(wanted)?.let { app to it } }
-        .sortedBy { (_, place) -> place }
+    val ranks = mostUsed.withIndex().associate { (rank, app) -> app.pin to rank }
+    return mapNotNull { app -> app.label.trim().simplified().placeOf(wanted)?.let { app to it } }
+        .sortedWith(compareBy({ (_, place) -> place }, { (app, _) -> ranks[app.pin] ?: Int.MAX_VALUE }))
         .map { (app, _) -> app }
 }
 
@@ -71,12 +73,13 @@ private fun String.initial(): String {
     return if (Character.isLetter(first)) String(Character.toChars(Character.toUpperCase(first))) else OTHER_INITIALS
 }
 
-private enum class MatchPlace { Start, StartOfWord, InsideWord }
+private enum class MatchPlace { Whole, Start, StartOfWord, InsideWord }
 
 private fun String.placeOf(wanted: String): MatchPlace? {
     val places = generateSequence(indexOf(wanted)) { indexOf(wanted, startIndex = it + 1) }.takeWhile { it >= 0 }
     return places.minOfOrNull {
         when {
+            this == wanted -> MatchPlace.Whole
             it == 0 -> MatchPlace.Start
             !this[it - 1].isLetterOrDigit() -> MatchPlace.StartOfWord
             else -> MatchPlace.InsideWord

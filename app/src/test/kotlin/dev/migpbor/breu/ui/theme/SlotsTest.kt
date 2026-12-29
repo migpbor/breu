@@ -100,7 +100,7 @@ class SlotsTest {
         override fun Tab(current: Boolean, modifier: Modifier) = Text("tab $current", modifier)
 
         @Composable
-        override fun Frame(state: ModuleState, content: @Composable () -> Unit) = Column {
+        override fun Frame(state: ModuleState, keepsColors: Boolean, content: @Composable () -> Unit) = Column {
             Text("frame")
             content()
         }

@@ -79,6 +79,7 @@ class AppSearch(
     private val input = TextFieldState()
     private val installedApps = LastKnown(apps.apps)
     private val suggestions = LastKnown(suggested.suggestions)
+    private val mostUsedApps = LastKnown(suggested.mostUsed)
     private val pinnedApps = LastKnown(favorites.favorites)
 
     /** Forgets what was typed. Whoever closes the screen calls it. */
@@ -100,11 +101,14 @@ class AppSearch(
         // Null until they are read. Stops listening to the system while the search is not on screen.
         val installed = installedApps.value()
         val beforeTyping = suggestions.value()
+        val mostUsed = mostUsedApps.value().orEmpty()
         val pinned = pinnedApps.value()
         val offersWeb by web.offered.collectAsStateWithLifecycle(initialValue = false)
         val query = input.text.toString()
         var webFailed by remember(query) { mutableStateOf(false) }
-        val found = remember(installed, beforeTyping, query) { find(query, installed, beforeTyping) }
+        val found = remember(installed, beforeTyping, mostUsed, query) {
+            find(query, installed, beforeTyping, mostUsed)
+        }
         val settingsNames =
             listOf(R.string.app_name, R.string.settings, R.string.launcher_settings).map { stringResource(it) }
         val offersSettings = startsOneOf(query, settingsNames)
@@ -124,7 +128,7 @@ class AppSearch(
                 SearchField(input, typing) {
                     // Reads the text again, because Enter can come before the last letter is drawn.
                     val text = input.text.toString()
-                    val now = find(text, installed, beforeTyping)
+                    val now = find(text, installed, beforeTyping, mostUsed)
                     val first = (now as? DataResult.Ok)?.value?.firstOrNull()
                     when {
                         first != null -> apps.open(first)
@@ -186,9 +190,14 @@ private fun ActionRow(text: String, onClick: () -> Unit) = Text(
             .padding(vertical = BreuTheme.spacing.small)
 )
 
-private fun find(query: String, installed: DataResult<List<App>>?, beforeTyping: DataResult<List<App>>?) = when {
+private fun find(
+    query: String,
+    installed: DataResult<List<App>>?,
+    beforeTyping: DataResult<List<App>>?,
+    mostUsed: List<App>
+) = when {
     query.isBlank() -> beforeTyping
-    installed is DataResult.Ok -> DataResult.Ok(installed.value.matching(query))
+    installed is DataResult.Ok -> DataResult.Ok(installed.value.matching(query, mostUsed))
     else -> installed
 }
 

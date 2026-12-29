@@ -162,7 +162,7 @@ internal object DotsModuleFrame : ModuleFrameVariant {
     override val id = "dots"
 
     @Composable
-    override fun Frame(state: ModuleState, content: @Composable () -> Unit) {
+    override fun Frame(state: ModuleState, keepsColors: Boolean, content: @Composable () -> Unit) {
         val page = LocalPageMarks.current
         val place = LocalModulePlace.current ?: return content()
         val dots = dividerDots()

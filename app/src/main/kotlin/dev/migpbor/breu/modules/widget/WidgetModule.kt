@@ -50,13 +50,14 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
     override val settings = listOf(color)
     override val sizes = ModuleSizes(minimum = ModuleSize(6, ModuleWidth.Half), default = ModuleSize(9))
     override val batteryNote = R.string.live_widgets_note
+    override val bringsItsColors = true
 
     /** Android asks for each widget during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = WidgetSetup(widgets)
 
     private val states = LastKnownByKey(widgets::widget)
-    private val names = LastKnownByKey(widgets::name)
+    private val chosen = LastKnownByKey(widgets::chosen)
 
     override fun firstSize(settings: ModuleSettings): ModuleSize {
         val old = OldHeight.entries.find { it.id == settings[oldHeight] }
@@ -128,21 +129,27 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
     @Composable
     override fun nameOf(settings: ModuleSettings): String? {
         val widget = WidgetSetup.widgetIn(settings) ?: return null
-        return key(widget) { (names[widget].value() as? DataResult.Ok)?.value }
+        return key(widget) { (chosen[widget].value() as? DataResult.Ok)?.value?.name }
     }
 
     @Composable
-    override fun valueOf(settings: ModuleSettings): String = (summary(settings) as? ModuleSummary.Line)?.text.orEmpty()
+    override fun valueOf(settings: ModuleSettings): String =
+        nameOf(settings) ?: (summary(settings) as? ModuleSummary.Line)?.text.orEmpty()
 
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary {
         val widget = WidgetSetup.widgetIn(settings) ?: return ModuleSummary.Line(stringResource(R.string.no_widget))
         return key(widget) {
             // Null until the name is read. Reads again each time the module comes back on screen.
-            when (val current = names[widget].value()) {
+            when (val current = chosen[widget].value()) {
                 null -> ModuleSummary.NameOnly
-                is DataResult.Ok -> ModuleSummary.Line(current.value)
+
+                // The page says the name of the widget in place of the one of the module.
+                is DataResult.Ok -> current.value.otherAppLabel?.let { ModuleSummary.Line(it) }
+                    ?: ModuleSummary.NameOnly
+
                 DataResult.Missing -> ModuleSummary.Line(stringResource(R.string.widget_gone))
+
                 DataResult.Invalid -> ModuleSummary.Line(stringResource(R.string.widget_unreadable))
             }
         }

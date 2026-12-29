@@ -79,9 +79,11 @@ interface ModuleFrameVariant : SlotVariant {
     /**
      * Draws nothing around a [content] without height, which is a module that hides itself. The content is cut at its own
      * edges, but the frame may also draw in the gap around it.
+     *
+     * @param keepsColors whether the content must have the colors of the page around it, also when it is open.
      */
     @Composable
-    fun Frame(state: ModuleState, content: @Composable () -> Unit)
+    fun Frame(state: ModuleState, keepsColors: Boolean, content: @Composable () -> Unit)
 }
 
 interface PageBackgroundVariant : SlotVariant {
