@@ -15,8 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.edit.EditRow
@@ -30,8 +28,9 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.ui.settings.Entry
+import dev.migpbor.breu.ui.settings.SectionTitle
 import dev.migpbor.breu.ui.theme.BreuButton
-import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 import java.util.UUID
 import kotlinx.coroutines.Job
@@ -167,13 +166,6 @@ private fun Step(id: String, content: @Composable ColumnScope.() -> Unit) = key(
     )
 }
 
-@Composable
-private fun Heading(text: String) = Text(
-    text = text,
-    style = BreuTheme.typography.sectionTitle,
-    modifier = Modifier.semantics { heading() }
-)
-
 /** @param damaged the saved favorites could not be read. The next change replaces them. */
 @Composable
 private fun FavoriteList(
@@ -218,7 +210,7 @@ private fun FavoriteList(
     }
     Column {
         BreuButton(onClick = onChooseApps) { Text(stringResource(R.string.choose_apps)) }
-        BreuTextButton(onClick = onAdd) { Text(stringResource(R.string.new_folder)) }
+        Entry(stringResource(R.string.new_folder), onAdd)
     }
 }
 
@@ -260,19 +252,19 @@ private fun FolderForm(
     }
     Column {
         BreuButton(onClick = onChooseApps) { Text(stringResource(R.string.choose_apps)) }
-        BreuTextButton(onClick = onDelete) { Text(stringResource(R.string.delete_folder)) }
+        Entry(stringResource(R.string.delete_folder), onDelete)
     }
 }
 
 @Composable
 private fun DeleteFolderQuestion(name: String, hasApps: Boolean, onDelete: () -> Unit, onCancel: () -> Unit) {
     Column {
-        Heading(stringResource(R.string.delete_folder_question, name))
+        SectionTitle(stringResource(R.string.delete_folder_question, name))
         if (hasApps) QuietLine(stringResource(R.string.delete_folder_note))
     }
     Column {
         BreuButton(onClick = onDelete) { Text(stringResource(R.string.delete_folder)) }
-        BreuTextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        Entry(stringResource(R.string.cancel), onCancel)
     }
 }
 

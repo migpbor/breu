@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
+import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LINE_ROWS
@@ -334,6 +335,7 @@ class ResizeTest {
             repeat(10) { moveBy(Offset(0f, height / 10f)) }
         }
         compose.captureScreen("edit_${name}_$theme")
+        compose.assertHasTheFrame(darkTheme = theme == "dark")
     }
 
     @Test
@@ -359,6 +361,7 @@ class ResizeTest {
         click(add)
         click(module)
         compose.captureScreen("edit_${name}_$theme")
+        compose.assertHasTheFrame(darkTheme = theme == "dark")
     }
 
     @Test

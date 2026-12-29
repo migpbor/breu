@@ -11,7 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 
-/** Text styles by purpose. Literata is for the clock, books, article titles and large letters, Inter for the rest. */
+/** Text styles by purpose. Literata is for the clock, books, titles and large letters, Inter for the rest. */
 @Immutable
 data class BreuTypography(
     val clock: TextStyle,
@@ -29,6 +29,7 @@ data class BreuTypography(
     val groupInitial: TextStyle,
     /** The letter beside the finger in the alphabet index, which must be readable at a glance. */
     val indexLetter: TextStyle,
+    /** The name of a screen that is not a page, such as the settings. */
     val pageTitle: TextStyle,
     val sectionTitle: TextStyle,
     /** The first app of the letter that the finger chose. */
@@ -58,8 +59,8 @@ internal fun TypeScale.toTypography() = BreuTypography(
     initial = initial.style(R.font.literata),
     groupInitial = groupInitial.style(R.font.literata),
     indexLetter = indexLetter.style(R.font.literata),
-    pageTitle = pageTitle.style(R.font.inter),
-    sectionTitle = sectionTitle.style(R.font.inter),
+    pageTitle = pageTitle.style(R.font.literata),
+    sectionTitle = sectionTitle.style(R.font.literata),
     firstAppName = firstAppName.style(R.font.inter),
     appName = appName.style(R.font.inter),
     favoriteName = favoriteName.style(R.font.inter),

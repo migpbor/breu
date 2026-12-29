@@ -4,12 +4,10 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -17,13 +15,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -32,8 +27,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.IndexEdge
@@ -45,11 +38,12 @@ import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.matching
+import dev.migpbor.breu.ui.settings.Entry
+import dev.migpbor.breu.ui.settings.ScreenTitle
 import dev.migpbor.breu.ui.settings.choice
 import dev.migpbor.breu.ui.theme.BreuAppMarker
 import dev.migpbor.breu.ui.theme.BreuCheckbox
 import dev.migpbor.breu.ui.theme.BreuPageBackground
-import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CheckboxKind
 
@@ -238,17 +232,8 @@ class AppPicker(apps: AppsSource, private val icons: AppIconSource) {
 }
 
 @Composable
-private fun Title(text: String, onDone: (() -> Unit)?) = Row(
-    modifier = Modifier.heightIn(min = LocalMinimumInteractiveComponentSize.current),
-    verticalAlignment = Alignment.CenterVertically
-) {
-    Text(
-        text = text,
-        style = BreuTheme.typography.pageTitle,
-        modifier = Modifier.weight(1f).semantics { heading() }
-    )
-    onDone?.let { BreuTextButton(onClick = it) { Text(stringResource(R.string.done)) } }
-}
+private fun Title(text: String, onDone: (() -> Unit)?) =
+    ScreenTitle(text, action = onDone?.let { { Entry(stringResource(R.string.done), it, fillsWidth = false) } })
 
 /** Its name lines up with those of the apps. */
 @Composable

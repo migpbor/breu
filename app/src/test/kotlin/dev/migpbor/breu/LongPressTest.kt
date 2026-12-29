@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -24,11 +25,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.modules.apps.AppStyle
 import java.io.File
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -124,6 +128,70 @@ class LongPressTest {
         // Back returns to the page, where the press was.
         pressBack()
         compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
+    }
+
+    private val ofPage = listOf("Edit page", "Breu settings")
+    private val ofFavorites =
+        listOf("Edit page", "Settings of this module", "Organize favorites", "New folder", "Breu settings")
+
+    private fun showModules(vararg modules: ModuleInstance) {
+        waitForPage()
+        val page = Page("1", modules = modules.toList())
+        runBlocking { assertTrue(app.layoutStore.update { Layout(pages = listOf(page, Page("2"), Page("3"))) }) }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.waitForIdle()
+            // The third page says that this is the new layout.
+            compose.onAllNodesWithContentDescription("Page 1 of 3").fetchSemanticsNodes().isNotEmpty() &&
+                namesFromTheTop().size == modules.size
+        }
+    }
+
+    private fun namesFromTheTop() =
+        compose.onAllNodesWithText("Agenda").fetchSemanticsNodes().map { it.boundsInRoot }.sortedBy { it.top }
+
+    private fun assertMenuAt(y: Float, items: List<String>) {
+        compose.onRoot().performTouchInput { longClick(Offset(centerX, y)) }
+        assertEquals("At $y", items, compose.menuItems())
+        compose.pressBackOnMenu()
+        compose.waitForIdle()
+    }
+
+    /** The page spreads the room, but it is still of the favorites, up to the end of the last module. */
+    @Test
+    fun theRoomThatTheFavoritesLeaveOpensTheirMenu() {
+        // Much taller than its only app, so its saved rows would reach past the list.
+        showModules(
+            ModuleInstance("favorites_1", "favorites", size = ModuleSize(21)),
+            ModuleInstance("list", "app_list", size = ModuleSize(9))
+        )
+        val (favorite, inList) = namesFromTheTop()
+        assertMenuAt(favorite.top / 2, ofFavorites)
+        assertMenuAt((favorite.bottom + inList.top) / 2, ofFavorites)
+        // Below the list, where the saved rows of the favorites would still be.
+        assertMenuAt(compose.onRoot().fetchSemanticsNode().size.height * 0.8f, ofPage)
+    }
+
+    @Test
+    fun belowTheFavoritesAloneIsThePage() {
+        showModules(ModuleInstance("favorites_1", "favorites", size = ModuleSize(27)))
+        val favorite = namesFromTheTop().single()
+        assertMenuAt(favorite.top / 2, ofFavorites)
+        assertMenuAt(favorite.bottom + 150, ofPage)
+    }
+
+    /** Each one has the room up to the next. */
+    @Test
+    fun ofTwoFavoritesEachHasItsRoom() {
+        val textOnly = ModuleSettings().with(AppStyle.setting, AppStyle.TextOnly.id)
+        showModules(
+            ModuleInstance("favorites_1", "favorites", textOnly, ModuleSize(9)),
+            ModuleInstance("favorites_2", "favorites", size = ModuleSize(9))
+        )
+        val (one, two) = namesFromTheTop()
+        assertMenuAt((one.bottom + two.top) / 2, ofFavorites)
+        compose.onRoot().performTouchInput { longClick(Offset(centerX, (one.bottom + two.top) / 2)) }
+        compose.chooseInMenu("Settings of this module")
+        compose.onNodeWithText("Text only").assertIsSelected()
     }
 
     private val ofApp =

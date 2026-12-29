@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -16,6 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.ui.theme.BreuCheckbox
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CheckboxKind
@@ -52,6 +57,45 @@ internal fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit
 internal fun Modifier.choice(chosen: Boolean, kind: CheckboxKind, onClick: () -> Unit): Modifier = when (kind) {
     CheckboxKind.OneOfSeveral -> selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
     CheckboxKind.OnOff -> toggleable(value = chosen, role = Role.Checkbox, onValueChange = { onClick() })
+}
+
+/**
+ * Something to do or to open, in the size of the settings and at their left edge.
+ *
+ * @param fillsWidth false when something else is beside this one.
+ * @param note a quiet line below the label.
+ * @param description what screen readers say in place of the label.
+ */
+@Composable
+internal fun Entry(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    fillsWidth: Boolean = true,
+    enabled: Boolean = true,
+    note: String? = null,
+    description: String? = null,
+    maxLines: Int = Int.MAX_VALUE
+) = Column(
+    modifier =
+        (if (fillsWidth) modifier.fillMaxWidth() else modifier)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .sizeIn(
+                minWidth = LocalMinimumInteractiveComponentSize.current,
+                minHeight = LocalMinimumInteractiveComponentSize.current
+            ).padding(vertical = BreuTheme.spacing.small),
+    verticalArrangement = Arrangement.Center
+) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = label,
+        style = BreuTheme.typography.body,
+        color = if (enabled) colors.onBackground else colors.onSurfaceVariant,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = if (description == null) Modifier else Modifier.semantics { contentDescription = description }
+    )
+    if (note != null) Note(note)
 }
 
 /** A quiet line that explains what is next to it. */

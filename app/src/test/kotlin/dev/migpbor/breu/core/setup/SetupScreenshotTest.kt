@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.edit.EditScreen
 import dev.migpbor.breu.core.module.EarlierDefaultLayout
@@ -89,8 +90,10 @@ class SetupScreenshotTest {
         compose.onNodeWithText(SlotModule.LINE).performClick()
         compose.onNodeWithText("Pick").assertIsDisplayed()
         compose.captureScreen("setup_step_$theme")
+        compose.assertHasTheFrame(darkTheme = theme == "dark")
         compose.runOnIdle { saveFailures = 1 }
         compose.captureScreen("setup_not_saved_$theme")
+        compose.assertHasTheFrame(darkTheme = theme == "dark")
     }
 
     @Test
@@ -104,6 +107,7 @@ class SetupScreenshotTest {
         show(theme)
         compose.onNodeWithText("Pinned").performClick()
         compose.captureScreen("setup_in_settings_$theme")
+        compose.assertHasTheFrame(darkTheme = theme == "dark")
     }
 
     @Test

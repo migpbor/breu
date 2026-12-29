@@ -20,8 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.data.apps.ButtonGesture
 import dev.migpbor.breu.data.apps.ButtonSide
@@ -57,11 +55,7 @@ fun ButtonSettingsScreen(
     ScreenFrame(saveFailures, modifier) {
         ScreenColumn(scroll) {
             Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small)) {
-                Text(
-                    text = stringResource(R.string.shortcut_button),
-                    style = BreuTheme.typography.pageTitle,
-                    modifier = Modifier.semantics { heading() }
-                )
+                ScreenTitle(stringResource(R.string.shortcut_button))
                 Note(stringResource(R.string.shortcut_button_note))
             }
             Column(Modifier.selectableGroup()) {

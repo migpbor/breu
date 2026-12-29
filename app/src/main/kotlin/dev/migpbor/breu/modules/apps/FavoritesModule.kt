@@ -2,7 +2,6 @@ package dev.migpbor.breu.modules.apps
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +23,7 @@ import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
+import dev.migpbor.breu.core.module.fillsPlace
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
@@ -53,7 +53,7 @@ class FavoritesModule(
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
         // The free space below the apps is of the module too, so that holding it opens the menu of the module.
-        val whole = modifier.fillMaxHeight()
+        val whole = modifier.fillsPlace()
         // Null until the favorites are read. Stops listening while the module is not on screen.
         when (val current = entries.value()) {
             null -> Loading(whole)

@@ -231,8 +231,9 @@ internal fun rememberFavoritesChange(favorites: FavoritesSource): FavoritesChang
 
 /**
  * As many whole [favorites] as fit, from left to right and then down. At full width there are two columns, which line up with
- * two modules of half width. They get a little lower when one more line then fits. At the smallest size each one is only
- * its icon, when it has one, so that more of them fit.
+ * two modules of half width. They get a little lower when one more line then fits, and a little further
+ * apart when there is room left. At the smallest size each one is only its icon, when it has one, so that more of them
+ * fit.
  */
 @Composable
 internal fun FavoriteColumns(
@@ -259,7 +260,10 @@ internal fun FavoriteColumns(
     val shown = (maxHeight / lowest).toInt().coerceIn(1, lines.size.coerceAtLeast(1))
     // In whole pixels, because rounding up would leave no room for the last line.
     val share = with(LocalDensity.current) { (constraints.maxHeight / shown).toDp() }
-    val height = share.coerceIn(lowest, maxOf(lowest, LocalMinimumInteractiveComponentSize.current))
+    val height = share.coerceIn(
+        lowest,
+        LocalMinimumInteractiveComponentSize.current.coerceAtLeast(lowest) + BreuTheme.spacing.medium
+    )
     val ofHeight = if (named) Modifier.height(height) else Modifier
     WholeItems(if (named) lines.take(shown) else lines, key = { it.first().key }) { line ->
         Row(horizontalArrangement = Arrangement.spacedBy(if (named) BreuTheme.spacing.medium else 0.dp)) {

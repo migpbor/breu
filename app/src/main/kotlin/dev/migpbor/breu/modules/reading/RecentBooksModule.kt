@@ -285,30 +285,45 @@ private fun BookLine(book: KoreaderBook, onOpen: () -> Unit, modifier: Modifier)
     }
 }
 
+/** Where the whole [title] has no room, only the part before the subtitle, as in the other reading modules. */
 @Composable
 private fun LineTitle(title: String, modifier: Modifier) = BoxWithConstraints(modifier) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val typography = BreuTheme.typography
-    val style = remember(title, typography, density, constraints) {
-        measurer.fitLines(title, typography, constraints)
+    val (shown, style) = remember(title, typography, density, constraints) {
+        val short = title.splitTitle().first
+        measurer.fitWhole(title, typography, constraints)?.let { title to it }
+            ?: (short to (measurer.fitWhole(short, typography, constraints) ?: lineStyles(typography).first()))
     }
-    Text(text = title, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(
+        text = shown,
+        modifier = if (shown == title) Modifier else Modifier.spokenAs(title),
+        style = style,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
-/** The largest size when the whole title is in one line, or else the largest of the small ones that shows all of it. */
-private fun TextMeasurer.fitLines(title: String, styles: BreuTypography, constraints: Constraints): TextStyle {
+/**
+ * The largest size when the whole title is in one line, or else the largest of the small ones that shows all of it.
+ * Null when none does.
+ */
+private fun TextMeasurer.fitWhole(title: String, styles: BreuTypography, constraints: Constraints): TextStyle? {
     val large = styles.listTitle
     if (measure(title, large, softWrap = false).size.width <= constraints.maxWidth) return large
-    val small = generateSequence(styles.bodySmall.fontSize.value) { it - 1 }
-        .takeWhile { it >= styles.caption.fontSize.value }
-        // In proportion to the letters, and low, so that two lines fit in the height of one row.
-        .map { large.copy(fontSize = it.sp, lineHeight = LowLines) }
-    return small.firstOrNull {
+    return lineStyles(styles).firstOrNull {
         val layout = measure(title, it, constraints = Constraints(maxWidth = constraints.maxWidth))
         layout.lineCount <= 2 && layout.size.height <= constraints.maxHeight
-    } ?: small.first()
+    }
 }
+
+/** The small sizes of a title in two lines, from the largest to the smallest. */
+private fun lineStyles(styles: BreuTypography): Sequence<TextStyle> =
+    generateSequence(styles.bodySmall.fontSize.value) { it - 1 }
+        .takeWhile { it >= styles.caption.fontSize.value }
+        // In proportion to the letters, and low, so that two lines fit in the height of one row.
+        .map { styles.listTitle.copy(fontSize = it.sp, lineHeight = LowLines) }
 
 @Composable
 private fun Modifier.opens(onOpen: () -> Unit) = combinedClickable(

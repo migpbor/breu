@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -277,6 +279,9 @@ private fun TextMeasurer.fitTitle(
     return FullFit(best.style, best.coverHeight.coerceIn(lowest, tallest))
 }
 
+/** For a [Text] with a short text on screen, whose [whole] one screen readers still say. */
+internal fun Modifier.spokenAs(whole: String) = semantics { text = AnnotatedString(whole) }
+
 /** The part after the first colon is the subtitle. */
 internal fun String.splitTitle(): Pair<String, String?> {
     val title = substringBefore(':').trim()
@@ -311,6 +316,13 @@ private fun BoxWithConstraintsScope.CompactBook(book: KoreaderBook, colorPolicy:
     // A long line about the progress needs the place of the author when there are only a few lines.
     val compact = maxHeight < CompactHeight * LocalDensity.current.textScale()
     val explained = book.progress == BookProgress.InCentralFolder || book.progress == BookProgress.Unreadable
+    val author = book.author?.takeUnless { compact && explained }
+    val authorLines = if (compact) 1 else 2
+    val (title, subtitle) = remember(book.title) { book.title.splitTitle() }
+    val width = maxWidth - (coverSize?.let { it.width + BreuTheme.spacing.medium } ?: 0.dp)
+    val shownSubtitle = subtitle?.takeIf {
+        hasRoomFor(it, title, author, authorLines, progressLine(book.progress), compact, width)
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
         if (book.cover != null && coverSize != null) {
             CoverImage(book.cover, colorPolicy, Modifier.width(coverSize.width))
@@ -324,12 +336,57 @@ private fun BoxWithConstraintsScope.CompactBook(book: KoreaderBook, colorPolicy:
                 verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
             ) {
                 // Takes the height that the rest leaves.
-                Title(book.title, Modifier.weight(1f, fill = false))
-                book.author?.takeUnless {
-                    compact && explained
-                }?.let { SmallText(it, maxLines = if (compact) 1 else 2) }
+                val spoken = if (subtitle != null && shownSubtitle == null) Modifier.spokenAs(book.title) else Modifier
+                Title(title, Modifier.weight(1f, fill = false).then(spoken))
+                shownSubtitle?.let { SmallText(it, maxLines = SUBTITLE_LINES) }
+                author?.let { SmallText(it, maxLines = authorLines) }
             }
             Progress(book.progress, compact)
+        }
+    }
+}
+
+/** What is written below the author, or null when nothing is. */
+@Composable
+private fun progressLine(progress: BookProgress): String? = when (progress) {
+    is BookProgress.Known -> progressText(progress)
+    BookProgress.NotSaved -> null
+    BookProgress.InCentralFolder -> stringResource(R.string.progress_in_central_folder)
+    BookProgress.Unreadable -> stringResource(R.string.progress_unreadable)
+}
+
+/** Whether the whole [subtitle] fits in the compact form without taking anything from the other texts. */
+@Composable
+private fun BoxWithConstraintsScope.hasRoomFor(
+    subtitle: String,
+    title: String,
+    author: String?,
+    authorLines: Int,
+    progress: String?,
+    compact: Boolean,
+    width: Dp
+): Boolean {
+    val measurer = rememberTextMeasurer()
+    val styles = BreuTheme.typography
+    val spacing = BreuTheme.spacing
+    val density = LocalDensity.current
+    val drawing = if (fullProgressIsOutside || compact) 0.dp else HighestDrawing + spacing.extraSmall
+    return remember(subtitle, title, author, progress, constraints, width, density, styles, spacing, drawing) {
+        with(density) {
+            val measure = { text: String, style: TextStyle, lines: Int ->
+                measurer.measure(text, style, maxLines = lines, constraints = Constraints(maxWidth = width.roundToPx()))
+            }
+            val titleLayout = measure(title, styles.bookTitle, TITLE_LINES)
+            val subtitleLayout = measure(subtitle, styles.bodySmall, SUBTITLE_LINES)
+            val whole = listOf(titleLayout, subtitleLayout).none { it.hasVisualOverflow } &&
+                titleLayout.multiParagraph.minIntrinsicWidth <= width.toPx()
+            val authorHeight = author
+                ?.let { measure(it, styles.bodySmall, authorLines).size.height + spacing.extraSmall.roundToPx() } ?: 0
+            val progressHeight = progress
+                ?.let { measure(it, styles.bodySmall, Int.MAX_VALUE).size.height + spacing.small.roundToPx() } ?: 0
+            val needed = titleLayout.size.height + spacing.extraSmall.roundToPx() + subtitleLayout.size.height +
+                authorHeight + progressHeight + drawing.roundToPx()
+            whole && needed <= constraints.maxHeight
         }
     }
 }

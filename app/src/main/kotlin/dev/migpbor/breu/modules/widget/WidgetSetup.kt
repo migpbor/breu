@@ -1,23 +1,14 @@
 package dev.migpbor.breu.modules.widget
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
@@ -27,7 +18,8 @@ import dev.migpbor.breu.core.module.SetupSession
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.widgets.Widget
 import dev.migpbor.breu.data.widgets.WidgetSource
-import dev.migpbor.breu.ui.theme.BreuTextButton
+import dev.migpbor.breu.ui.settings.Entry
+import dev.migpbor.breu.ui.settings.SectionTitle
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /** The user picks a widget, lets Breu show it, and goes through its own configuration when it has one. */
@@ -39,7 +31,7 @@ internal class WidgetSetup(private val widgets: WidgetSource) : ModuleSetup {
     override fun Content(session: SetupSession, modifier: Modifier) {
         if (session.draft[step] == Step.Chosen.name) {
             // Only seen when the choice could not be saved.
-            BreuTextButton(onClick = session::finish, modifier = modifier) { Text(stringResource(R.string.use_widget)) }
+            Entry(stringResource(R.string.use_widget), session::finish, modifier)
             return
         }
         // Null until the list is read.
@@ -117,24 +109,10 @@ private fun WidgetList(widgets: List<Widget>, onChoose: (Widget) -> Unit, modifi
     LazyColumn(modifier) {
         apps.forEach { (app, ofApp) ->
             item(key = app) {
-                Text(
-                    text = ofApp.first().appLabel,
-                    style = BreuTheme.typography.sectionTitle,
-                    modifier = Modifier.padding(top = BreuTheme.spacing.medium).semantics { heading() }
-                )
+                SectionTitle(ofApp.first().appLabel, Modifier.padding(top = BreuTheme.spacing.medium))
             }
             items(ofApp, key = { it.provider }) { widget ->
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.Button) { onChoose(widget) }
-                            .minimumInteractiveComponentSize()
-                            .padding(vertical = BreuTheme.spacing.small),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Text(text = widget.label, style = BreuTheme.typography.body)
-                }
+                Entry(widget.label, onClick = { onChoose(widget) })
             }
         }
     }

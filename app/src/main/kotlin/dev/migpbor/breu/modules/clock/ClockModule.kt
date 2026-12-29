@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
@@ -92,7 +93,10 @@ class ClockModule(clock: ClockSource) : BreuModule {
     }
 }
 
-/** The time is as large as the module allows, with some air around it. The date takes the space it needs first. */
+/**
+ * The time is as large as the module allows, and the date takes the space it needs first. What is left is above them, up
+ * to a limit, so that they keep away from what is over the module and are not far from what is below it.
+ */
 @Composable
 private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modifier) =
     BoxWithConstraints(modifier.padding(vertical = BreuTheme.spacing.small)) {
@@ -100,7 +104,8 @@ private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modif
         val density = LocalDensity.current
         val measurer = rememberTextMeasurer()
         val styles = BreuTheme.typography
-        val gap = BreuTheme.spacing.small
+        val gap = BreuTheme.spacing.small + BreuTheme.spacing.extraSmall
+        val mostAbove = BreuTheme.spacing.medium
         val text = remember(time, locale) { time.toText(locale) }
         val date = remember(text.date, showDate, constraints, density, styles) {
             if (showDate) measurer.fitDate(text.date, styles, constraints.maxWidth) else null
@@ -115,7 +120,11 @@ private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modif
                 height = minOf(constraints.maxHeight - dateHeight, (constraints.maxHeight * DIGITS_SHARE).toInt())
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        val above = with(density) {
+            val content = timeStyle.digitsHeight(density) + (date?.let { it.size.height + gap.roundToPx() } ?: 0)
+            (constraints.maxHeight - content).toDp().coerceIn(0.dp, mostAbove)
+        }
+        Column(modifier = Modifier.padding(top = above), verticalArrangement = Arrangement.spacedBy(gap)) {
             Text(
                 text = text.styledTime(styles),
                 style = timeStyle,
@@ -178,14 +187,16 @@ private fun TextMeasurer.fitDate(date: String, styles: BreuTypography, width: In
 /** Leaves out the empty space that the font has above and below the digits, so that they start where a cover does. */
 private fun Modifier.asTallAsDigits(style: TextStyle) = layout { measurable, constraints ->
     val text = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-    val height = (style.fontSize.toPx() * DIGIT_HEIGHT).roundToInt()
+    val height = style.digitsHeight(this)
     layout(text.width, height) { text.place(0, height - text[FirstBaseline]) }
 }
+
+private fun TextStyle.digitsHeight(density: Density) = with(density) { (fontSize.toPx() * DIGIT_HEIGHT).roundToInt() }
 
 /** How tall the digits of Literata are, compared with the size of the font. */
 private const val DIGIT_HEIGHT = 0.76f
 
 /** The most of the height that the digits take, so that they do not touch the edges of the module. */
-private const val DIGITS_SHARE = 0.6f
+private const val DIGITS_SHARE = 0.55f
 private const val TIME_DIGITS = 4
 private const val DATE_LINES = 2

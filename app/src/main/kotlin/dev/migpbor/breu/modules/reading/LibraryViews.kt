@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -161,12 +159,15 @@ private fun BookInGrid(book: LibraryBook, covers: Covers, modifier: Modifier) =
         val stage = book.progress.stage
         Column(Modifier.padding(start = BesideCover)) {
             val spoken = (book.progress as? BookProgress.Known)?.let { progressText(it) }
+            val (title, subtitle) = remember(book.title) { book.title.splitTitle() }
             Text(
-                text = book.title,
+                text = title,
                 style = BreuTheme.typography.bodySmall,
                 color = if (stage == ReadingStage.Reading) colors.onBackground else colors.onSurfaceVariant,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                // A column has no room for the subtitle.
+                modifier = if (subtitle == null) Modifier else Modifier.spokenAs(book.title)
             )
             // The drawing shows the rest, which only screen readers need in words.
             val note = noteOf(book.progress)
@@ -323,7 +324,7 @@ private fun Cover(book: LibraryBook, covers: Covers, titled: Boolean, modifier: 
 
         LibraryCover.NotRead -> BreuPlainCover(title = null, modifier)
 
-        LibraryCover.None -> BreuPlainCover(book.title.takeIf { titled }, modifier)
+        LibraryCover.None -> BreuPlainCover(book.title.splitTitle().first.takeIf { titled }, modifier)
     }
 
 /** Null until it is read, which waits until its page is on screen. */

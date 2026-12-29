@@ -137,9 +137,15 @@ fun BreuAppMarker(color: Color?, modifier: Modifier = Modifier, colorPolicy: Col
     BreuTheme.slots.appMarker.Marker(shown, modifier.clearAndSetSemantics {})
 }
 
-/** What is around the place of a module, or of a stack. It says nothing to screen readers, unlike its [content]. */
+/**
+ * What is around the place of a module, or of a stack. It says nothing to screen readers, unlike its [content].
+ *
+ * @param gapAbove gives the pixels up to the line above it, or null in the first line of its page. Read only while
+ * drawing. Without it, the gap is the usual one below the top of the page.
+ */
 @Composable
-fun BreuModuleFrame(content: @Composable () -> Unit) = ModulePlace { place ->
+fun BreuModuleFrame(gapAbove: (() -> Int?)? = null, content: @Composable () -> Unit) = ModulePlace { place ->
+    place.gapAbove = gapAbove
     CompositionLocalProvider(LocalModulePlace provides place) { BreuTheme.slots.moduleFrame.Frame(content) }
 }
 

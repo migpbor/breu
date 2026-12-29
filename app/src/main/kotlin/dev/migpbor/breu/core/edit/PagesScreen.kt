@@ -1,28 +1,25 @@
 package dev.migpbor.breu.core.edit
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.canDelete
 import dev.migpbor.breu.core.nav.automaticLabel
 import dev.migpbor.breu.core.nav.label
+import dev.migpbor.breu.ui.settings.Entry
 import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.settings.ScreenTitle
 import dev.migpbor.breu.ui.theme.BreuButton
-import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
@@ -45,7 +42,7 @@ internal fun PageList(
     val byId = layout.pages.associateBy { it.id }
     val startId = layout.pages.getOrNull(layout.startIndex)?.id
     Column {
-        Title(stringResource(R.string.pages), onDone)
+        Title(stringResource(R.string.pages), onDone = onDone)
         Note(stringResource(R.string.pages_hint))
     }
     Column {
@@ -93,11 +90,7 @@ internal fun DeletePageQuestion(
     onCancel: () -> Unit
 ) {
     val count = page.modules.size
-    Text(
-        text = stringResource(R.string.delete_page_question, page.label(index)),
-        style = BreuTheme.typography.pageTitle,
-        modifier = Modifier.semantics { heading() }
-    )
+    ScreenTitle(stringResource(R.string.delete_page_question, page.label(index)))
     Column {
         Text(
             text = pluralStringResource(R.plurals.delete_page_modules, count, count),
@@ -107,7 +100,7 @@ internal fun DeletePageQuestion(
     }
     Column {
         BreuButton(onClick = onDelete) { Text(stringResource(R.string.delete_page)) }
-        BreuTextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        Entry(stringResource(R.string.cancel), onCancel)
     }
 }
 
@@ -125,7 +118,7 @@ internal fun PageNameForm(
     onStart: (() -> Unit)?,
     onDone: () -> Unit
 ) {
-    Title(stringResource(R.string.rename_page), onDone)
+    Title(stringResource(R.string.rename_page), onDone = onDone)
     NameField(
         name = page.name.orEmpty(),
         automaticName = page.automaticLabel(index),
@@ -138,16 +131,10 @@ internal fun PageNameForm(
     if (onStart == null) {
         Note(stringResource(R.string.is_start_page))
     } else {
-        BreuTextButton(onClick = onStart) { Text(stringResource(R.string.make_start_page)) }
+        Entry(stringResource(R.string.make_start_page), onStart)
     }
 }
 
 @Composable
-internal fun Title(text: String, onDone: () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Text(
-        text = text,
-        style = BreuTheme.typography.pageTitle,
-        modifier = Modifier.weight(1f).semantics { heading() }
-    )
-    BreuTextButton(onClick = onDone) { Text(stringResource(R.string.done)) }
-}
+internal fun Title(text: String, maxLines: Int = Int.MAX_VALUE, onDone: () -> Unit) =
+    ScreenTitle(text, maxLines) { Entry(stringResource(R.string.done), onDone, fillsWidth = false) }

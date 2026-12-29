@@ -164,14 +164,20 @@ internal object DotsModuleFrame : ModuleFrameVariant {
     @Composable
     override fun Frame(content: @Composable () -> Unit) {
         val page = LocalPageMarks.current
-        val place = LocalModulePlace.current
+        val place = LocalModulePlace.current ?: return content()
         val dots = dividerDots()
-        val gap = BreuTheme.spacing.medium
+        val usual = BreuTheme.spacing.medium
         val divider = Modifier.drawBehind {
-            // Both are where the page put them, and only change what is drawn.
-            val top = place?.onPage?.top ?: return@drawBehind
-            val pageTop = page?.content?.top ?: return@drawBehind
-            if (size.height > 0 && top > pageTop) drawRow(dots, middle = -gap.toPx() / 2)
+            // Where the page put its lines, which only changes what is drawn.
+            val told = place.gapAbove
+            val gap = if (told == null) {
+                val top = place.onPage?.top ?: return@drawBehind
+                val pageTop = page?.content?.top ?: return@drawBehind
+                usual.toPx().takeIf { top > pageTop }
+            } else {
+                told()?.toFloat()
+            }
+            if (gap != null && size.height > 0) drawRow(dots, middle = -gap / 2)
         }
         Box(divider, propagateMinConstraints = true) { content() }
     }

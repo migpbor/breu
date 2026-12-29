@@ -35,6 +35,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
+import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.EarlierDefaultLayout
@@ -305,7 +306,10 @@ class EditScreenTest {
         compose.runOnIdle { assertTrue(closed) }
     }
 
-    private fun capture(name: String, theme: String) = compose.captureScreen("edit_${name}_$theme")
+    private fun capture(name: String, theme: String) {
+        compose.captureScreen("edit_${name}_$theme")
+        compose.assertHasTheFrame(darkTheme = theme == "dark")
+    }
 
     /** One module is being dragged. */
     private fun capturePage(theme: String) {

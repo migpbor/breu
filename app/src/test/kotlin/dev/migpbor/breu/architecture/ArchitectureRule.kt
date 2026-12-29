@@ -22,6 +22,12 @@ enum class ArchitectureRule(private val matches: (packageName: String, code: Str
         moduleOf(packageName) != null && listOf(DRAWING, MATERIAL_PARTS).any { it.containsMatchIn(code) }
     }),
 
+    /** Every screen of settings, of edit mode and of a setup has the one of `ScreenFrame`, with its margins and title. */
+    SettingsShareOneFrame({ packageName, code ->
+        (packageName.isIn("ui.settings", "core.edit", "core.setup") || SETUP.containsMatchIn(code)) &&
+            FRAME_ITSELF !in code && FRAME.containsMatchIn(code)
+    }),
+
     OnlyNewsUsesTheNetwork({ packageName, code ->
         !packageName.isIn("modules.news", "data.rss") && NETWORK.containsMatchIn(code)
     }),
@@ -93,6 +99,16 @@ private val MATERIAL_PARTS =
             """(Linear|Circular)\w*ProgressIndicator|(Elevated|Outlined)?Card|(Outlined|Secure)?TextField|""" +
             """(Range)?Slider)\b|(?<![.\w])(Elevated|FilledTonal|Outlined|Text)?Button\s*[({]|""" +
             """\bandroidx\.compose\.material3\.\w*Button\b"""
+    )
+private val SETUP = Regex(""":\s*ModuleSetup\b""")
+private const val FRAME_ITSELF = "fun ScreenFrame("
+
+/** Backgrounds of a whole screen, the space of the bars of Android, the margins of a page and the style of a title. */
+private val FRAME =
+    Regex(
+        """\b(BreuScreen|BreuPageBackground|Surface|Scaffold)\s*[({]|\bpageContent\b|\bWindowInsets\b|""" +
+            """\b(safe(Drawing|Content|Gestures)|systemBars|statusBars|navigationBars|windowInsets)Padding\b|""" +
+            """\bBreuTheme\.margins\b|\.(pageTitle|moduleTitle)\b"""
     )
 private val NETWORK =
     Regex(

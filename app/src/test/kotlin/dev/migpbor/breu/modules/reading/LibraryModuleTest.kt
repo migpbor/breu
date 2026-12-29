@@ -230,6 +230,28 @@ class LibraryModuleTest {
     @Test
     fun coversLight() = captureFilters("covers", "light")
 
+    private fun captureSubtitles(theme: String) {
+        app.installKoreader()
+        addBooks(
+            listOf(
+                MadeUpBook("Sapiens: uma breve história da humanidade", progress = progress(0.4)),
+                MadeUpBook("Triste fim: de Policarpo Quaresma", progress = progress(0.1), color = 0xFF99582A.toInt()),
+                MadeUpBook("Contos: edição completa e comentada", color = null)
+            )
+        )
+        chooseFolders()
+        show(theme)
+        compose.captureScreen("library_covers_subtitles_$theme")
+        // On screen there is only the title, and screen readers say all of it.
+        assertLine("Sapiens: uma breve história da humanidade")
+    }
+
+    @Test
+    fun subtitlesDark() = captureSubtitles("dark")
+
+    @Test
+    fun subtitlesLight() = captureSubtitles("light")
+
     @Test
     fun listDark() = captureFilters("list", "dark")
 

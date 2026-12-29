@@ -2,6 +2,7 @@ package dev.migpbor.breu.ui.theme
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -101,6 +102,12 @@ class PageMarks internal constructor() {
 @Stable
 internal class Place {
     var onPage by mutableStateOf<Rect?>(null)
+
+    /**
+     * For a module, gives the pixels up to the line above it, or null in the first line of its page. It is null itself
+     * when nobody says it. Read it while drawing.
+     */
+    var gapAbove: (() -> Int?)? = null
 }
 
 private fun Modifier.keepsIn(place: Place, marks: PageMarks?) =
@@ -108,6 +115,11 @@ private fun Modifier.keepsIn(place: Place, marks: PageMarks?) =
 
 /** Null outside a page, such as in the settings. */
 internal val LocalPageMarks = staticCompositionLocalOf<PageMarks?> { null }
+
+/** Modules that are not on a page of their own, so the background of the screen shows nothing of them. */
+@Composable
+fun BreuPreview(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalPageMarks provides null, content = content)
 
 /** The module around what is drawn, or null outside one. */
 internal val LocalModulePlace = staticCompositionLocalOf<Place?> { null }
