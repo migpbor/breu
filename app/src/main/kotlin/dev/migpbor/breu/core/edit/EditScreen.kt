@@ -28,6 +28,7 @@ import dev.migpbor.breu.core.module.Placement
 import dev.migpbor.breu.core.module.STACK_MODULES
 import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.Shrink
+import dev.migpbor.breu.core.module.adjustingHeight
 import dev.migpbor.breu.core.module.cells
 import dev.migpbor.breu.core.module.configuration
 import dev.migpbor.breu.core.module.freeRows
@@ -259,9 +260,19 @@ fun EditScreen(
             configured != null -> {
                 BackHandler { if (cameFromPage) onClose() else configuredId = null }
                 val id = configured.instance.id
-                WithPlace(layout, registry, screen, configured, hasButton) { place, rowsFor ->
+                WithPlace(layout, registry, screen, configured, hasButton) { place, rowsFor, rowsOf ->
                     // The size and the page of a stack belong to all of it, so they are on its own screen.
                     val stacked = cells.any { it.isStack && id in it }
+                    // Asks first when the page has no room.
+                    val change = { placementIn: (Layout) -> Placement? ->
+                        val placement = placementIn(layout)
+                        if (placement != null && layout.lacksRoomFor(placement, registry)) {
+                            pending = PendingPlacement(placement)
+                        } else {
+                            // Again from the saved layout, which another change may have just reached.
+                            onChange({ saved -> placementIn(saved)?.let { saved.placing(it, registry) } ?: saved }) {}
+                        }
+                    }
                     ModuleSettingsForm(
                         placed = configured,
                         onSetUp = { onSetUp(configured.instance) },
@@ -279,19 +290,13 @@ fun EditScreen(
                         shared = layout.shared,
                         onOpenShared = { sharedKey = it.key },
                         place = place,
-                        onChange = { change ->
-                            val placement = layout.configuration(id, rowsFor, change)
-                            if (placement != null && layout.lacksRoomFor(placement, registry)) {
-                                pending = PendingPlacement(placement)
-                            } else {
-                                // Again from the saved layout, which another change may have just reached.
-                                val configuring = { saved: Layout ->
-                                    saved.configuration(id, rowsFor, change)?.let { saved.placing(it, registry) }
-                                        ?: saved
-                                }
-                                onChange(configuring) {}
-                            }
-                        }
+                        onOpenSize = { resize(id) },
+                        onAdjustHeight = if (layout.adjustingHeight(id, rowsOf) == null) {
+                            null
+                        } else {
+                            { change { it.adjustingHeight(id, rowsOf) } }
+                        },
+                        onChange = { new -> change { it.configuration(id, rowsFor, new) } }
                     )
                 }
             }
@@ -348,7 +353,8 @@ fun EditScreen(
 
 /**
  * The settings of [placed], with the size of its place on the page in pixels, and with the rows that new settings need,
- * or null when they need the same height as the old ones.
+ * or null when they need the same height as the old ones. The last ones are the rows that some settings need, whatever
+ * the height is now, or null when it does not follow them.
  *
  * @param screen the size that a page has here, with its margins.
  */
@@ -361,7 +367,8 @@ private fun WithPlace(
     hasButton: Boolean,
     form: @Composable ColumnScope.(
         place: IntSize?,
-        rowsFor: (before: ModuleSettings, after: ModuleSettings) -> Int?
+        rowsFor: (before: ModuleSettings, after: ModuleSettings) -> Int?,
+        rowsOf: (ModuleSettings) -> Int?
     ) -> Unit
 ) {
     val (instance, module) = placed
@@ -380,9 +387,11 @@ private fun WithPlace(
     val width = grid.widthOf(size?.width ?: ModuleWidth.Full)
     val needed = module.neededHeight(instance.settings, width)
     EditColumn(screenId = "configure") {
-        form(size?.let { IntSize(width, grid.heightOf(it.rows)) }) { before, after ->
-            needed?.takeIf { it(before) != it(after) }?.let { grid.rowsFor(it(after)) }
-        }
+        form(
+            size?.let { IntSize(width, grid.heightOf(it.rows)) },
+            { before, after -> needed?.takeIf { it(before) != it(after) }?.let { grid.rowsFor(it(after)) } },
+            { settings -> needed?.let { grid.rowsFor(it(settings)) } }
+        )
     }
 }
 

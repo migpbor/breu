@@ -119,11 +119,14 @@ fun AppsScreen(
                         modifier = Modifier.mattersNow(MattersNow.Focus)
                     )
                     StyleEntries(layout, styled) { choosing = it }
-                    OpenEntry(
-                        label = stringResource(R.string.app_marker),
-                        value = AppMarkerChoice.setting.labelOf(layout.shared[AppMarkerChoice.setting]),
-                        onClick = { choosing = SharedChoice.Marker.name }
-                    )
+                    // The search and the letters have the style of one of these modules.
+                    if (styled.any { AppStyle.of(it.instance.settings).hasMarker }) {
+                        OpenEntry(
+                            label = stringResource(R.string.app_marker),
+                            value = AppMarkerChoice.setting.labelOf(layout.shared[AppMarkerChoice.setting]),
+                            onClick = { choosing = SharedChoice.Marker.name }
+                        )
+                    }
                     OpenEntry(
                         label = stringResource(R.string.letters_on_edge),
                         value = stringResource(layout.index.label),

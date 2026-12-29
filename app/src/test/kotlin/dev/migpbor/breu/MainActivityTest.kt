@@ -44,6 +44,7 @@ import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
@@ -538,10 +539,12 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun theAppMarkerIsOneChoiceAndSurvivesARestart() {
+        // Only the styles with a marker offer it.
+        val marked = ModuleSettings().with(AppStyle.setting, AppStyle.Dots.id)
         val modules = (compose.activity.application as BreuApplication).modules
         val pages = listOf(
-            Page("page_1", modules = listOf(ModuleInstance("favorites_1", ModuleIds.FAVORITES, size = ModuleSize(9)))),
-            Page("page_2", modules = listOf(ModuleInstance("app_list_1", ModuleIds.APP_LIST)))
+            Page("page_1", modules = listOf(ModuleInstance("favorites_1", ModuleIds.FAVORITES, marked, ModuleSize(9)))),
+            Page("page_2", modules = listOf(ModuleInstance("app_list_1", ModuleIds.APP_LIST, marked)))
         )
         runWithMainThread { store.update { it.copy(pages = pages).fitted(modules) } }
         fun openSettingsOf(module: String) {
@@ -558,7 +561,7 @@ class MainActivityTest {
         compose.activityRule.scenario.recreate()
         waitForText("Diamond")
         pressBack()
-        waitForText("Color icons")
+        waitForText("Text with a colored marker")
         pressBack()
         waitForText("Resize modules")
         pressBack()
@@ -566,7 +569,7 @@ class MainActivityTest {
         compose.onRoot().performTouchInput { swipeLeft() }
         waitForPage("Page 2 of 2")
         openSettingsOf("App list")
-        compose.onNodeWithText("Color icons").assertIsSelected()
+        compose.onNodeWithText("Text with a colored marker").assertIsSelected()
         compose.onNodeWithText("Marker").performScrollTo().performClick()
         compose.onNodeWithText("Diamond").assertIsSelected()
     }
@@ -827,6 +830,6 @@ class MainActivityTest {
 
     private companion object {
         const val SEARCH = "Search apps"
-        const val INDEX = "Alphabet index"
+        const val INDEX = "Letters on the edge"
     }
 }

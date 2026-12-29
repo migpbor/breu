@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.SettingNote
 import dev.migpbor.breu.ui.theme.BreuCheckbox
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CheckboxKind
@@ -75,16 +76,18 @@ internal fun Toggle(
  * The options of a [setting], under a title of whoever calls it, with the notes that it has.
  *
  * @param noteOnPage what the module says about the choice on its page.
+ * @param onOpenSize where a note about the size leads.
  */
 @Composable
 internal fun SettingOptions(
     setting: Setting.Choice,
     selected: String,
-    noteOnPage: String? = null,
+    noteOnPage: SettingNote? = null,
+    onOpenSize: () -> Unit = {},
     onSelect: (String) -> Unit
 ) {
     setting.note?.let { Note(stringResource(it)) }
-    noteOnPage?.let { Note(it) }
+    noteOnPage?.let { if (it.isAboutSize) OpenNote(it.text, onOpenSize) else Note(it.text) }
     Column(modifier = Modifier.selectableGroup()) {
         setting.options.forEach { option ->
             Option(
@@ -193,6 +196,25 @@ internal fun Note(text: String) = Text(
     style = BreuTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant
 )
+
+/** A quiet line that leads to where the user can change what it says. */
+@Composable
+private fun OpenNote(text: String, onClick: () -> Unit) = Row(
+    modifier =
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = LocalMinimumInteractiveComponentSize.current),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+    verticalAlignment = Alignment.CenterVertically
+) {
+    Box(Modifier.weight(1f)) { Note(text) }
+    Icon(
+        painter = painterResource(R.drawable.ic_open),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
 
 /** A quiet line that goes away when the user taps it. */
 @Composable

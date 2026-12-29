@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.modules.apps.AppStyle
+import dev.migpbor.breu.modules.reading.RecentBooksModule
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -25,7 +26,12 @@ class ContentColorTest {
     /** A new module with a setting about color needs an answer here too. */
     @Test
     fun everyModuleWithColorOffersIt() {
-        val withColor = registry.modules.filter { it.colorOf(ModuleSettings()) != null }.map { it.id }.toSet()
+        // Recent books start as titles alone, which have nothing in color.
+        val covers = ModuleSettings().with(RecentBooksModule.style, "covers")
+        val withColor = registry.modules
+            .filter { it.colorOf(ModuleSettings()) != null || it.colorOf(covers) != null }
+            .map { it.id }
+            .toSet()
         assertEquals(setOf("current_book", "recent_books", "library", "favorites", "app_list", "widget"), withColor)
         assertEquals(
             "What can cost more battery",
@@ -95,7 +101,10 @@ class ContentColorTest {
         val values = Json.encodeToJsonElement(ModuleSettings.serializer(), settings).jsonObject
         fun saved(key: String) = values[key]?.jsonPrimitive?.content
         return when (moduleId) {
-            "current_book", "recent_books", "library" -> saved("cover_color") != "false"
+            "current_book", "library" -> saved("cover_color") != "false"
+
+            // Titles alone have nothing in color.
+            "recent_books" -> if (saved("style") == "covers") saved("cover_color") != "false" else null
 
             "widget" -> saved("color") == "true"
 

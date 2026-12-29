@@ -108,7 +108,9 @@ class OneOpenActivityTest {
             // Every module is open.
             compose.waitUntil("The page is shown", timeoutMillis = 5_000) {
                 compose.waitForIdle()
-                compose.onAllNodes(hasText("KOReader is not installed.")).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodes(
+                    hasText("KOReader is not installed. Get it at koreader.rocks.")
+                ).fetchSemanticsNodes().isNotEmpty()
             }
         }
     }

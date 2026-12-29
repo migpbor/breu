@@ -42,7 +42,9 @@ class SavedThemeTest {
     private fun waitForFresta() = compose.waitUntil("Fresta is shown", timeoutMillis = 5_000) {
         compose.waitForIdle()
         closedClocks() == 0 &&
-            compose.onAllNodes(hasText("KOReader is not installed.")).fetchSemanticsNodes().isNotEmpty() &&
+            compose.onAllNodes(
+                hasText("KOReader is not installed. Get it at koreader.rocks.")
+            ).fetchSemanticsNodes().isNotEmpty() &&
             compose.onAllNodes(hasContentDescription("Page 2 of 3")).fetchSemanticsNodes().isNotEmpty()
     }
 

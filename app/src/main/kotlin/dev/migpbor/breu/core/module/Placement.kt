@@ -26,9 +26,19 @@ sealed interface Placement {
     @Serializable
     data class Resize(val instanceId: String, val size: ModuleSize) : Placement
 
-    /** New [settings] of a module. @param rows the height that they need, or null when the height stays as it is. */
+    /**
+     * New [settings] of a module.
+     *
+     * @param rows the height that they need, or null when the height stays as it is.
+     * @param freesHeight whether the height follows the settings again, after the user had set it by hand.
+     */
     @Serializable
-    data class Configure(val instanceId: String, val settings: ModuleSettings, val rows: Int?) : Placement
+    data class Configure(
+        val instanceId: String,
+        val settings: ModuleSettings,
+        val rows: Int?,
+        val freesHeight: Boolean = false
+    ) : Placement
 
     /** Puts a module that is already in the layout in the place of [onto]. */
     @Serializable
@@ -67,6 +77,7 @@ fun Layout.placing(placement: Placement, registry: ModuleRegistry): Layout = whe
     is Placement.Configure -> {
         val size = sizeOf(placement.instanceId, registry)
         val configured = configuring(placement.instanceId) { placement.settings }
+            .let { if (placement.freesHeight) it.keepingHeight(placement.instanceId, chosen = false) else it }
         if (placement.rows == null || size == null) {
             configured
         } else {
@@ -97,6 +108,22 @@ fun Layout.configuration(
         instanceId,
         settings,
         rows = if (keepsHeight) null else rowsFor(instance.settings, settings)
+    )
+}
+
+/**
+ * Gives a module the height that its settings need, which then follows them again. Null when the height is not one that
+ * the user set by hand, or belongs to a stack.
+ *
+ * @param rowsFor the rows that some settings need, or null when the height does not follow them.
+ */
+fun Layout.adjustingHeight(instanceId: String, rowsFor: (ModuleSettings) -> Int?): Placement.Configure? {
+    val instance = instances.find { it.id == instanceId }?.takeIf { it.heightChosen && it.stack == null } ?: return null
+    return Placement.Configure(
+        instanceId,
+        instance.settings,
+        rows = rowsFor(instance.settings) ?: return null,
+        freesHeight = true
     )
 }
 

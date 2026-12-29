@@ -8,6 +8,7 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.SettingNote
 import dev.migpbor.breu.core.module.hasSettings
 import dev.migpbor.breu.ui.settings.Entry
 import dev.migpbor.breu.ui.settings.Note
@@ -31,6 +32,9 @@ import dev.migpbor.breu.ui.settings.labelOf
  * @param place how large the module is on its page, in pixels.
  * @param shared the values that every module of the layout shares. Each one has a screen of its own, which
  * [onOpenShared] opens, because it is not only about this module.
+ * @param onOpenSize opens the page to change the size, from a line about it. In a stack too, which has [onResize] on its
+ * own screen.
+ * @param onAdjustHeight makes the height follow the settings again. Null while it does, or when it never does.
  */
 @Composable
 internal fun ModuleSettingsForm(
@@ -43,20 +47,29 @@ internal fun ModuleSettingsForm(
     shared: ModuleSettings = ModuleSettings(),
     onOpenShared: (Setting.Choice) -> Unit = {},
     place: IntSize? = null,
+    onOpenSize: () -> Unit = {},
+    onAdjustHeight: (() -> Unit)? = null,
     onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit
 ) {
     val (instance, module) = placed
     ScreenTitle(stringResource(module.name))
     module.batteryNote?.let { Note(stringResource(it)) }
     if (!module.hasSettings) Note(stringResource(R.string.no_module_settings))
-    module.settings.forEach { setting ->
-        SettingControl(setting, instance.settings, onChange) {
+    if (onAdjustHeight != null) {
+        Column {
+            Note(stringResource(R.string.height_by_hand))
+            Entry(stringResource(R.string.adjust_height), onAdjustHeight)
+        }
+    }
+    module.settings.filter { module.hasEffect(it, instance.settings) }.forEach { setting ->
+        SettingControl(setting, instance.settings, onChange, onOpenSize) {
             if (setting is Setting.Choice && place != null) module.noteOf(setting, instance.settings, place) else null
         }
     }
-    if (module.sharedSettings.isNotEmpty()) {
+    val sharedSettings = module.sharedSettings.filter { module.hasEffect(it, instance.settings) }
+    if (sharedSettings.isNotEmpty()) {
         Column {
-            module.sharedSettings.forEach {
+            sharedSettings.forEach {
                 OpenEntry(stringResource(it.label), it.labelOf(shared[it]), onClick = { onOpenShared(it) })
             }
         }
@@ -76,13 +89,17 @@ internal fun ModuleSettingsForm(
     }
 }
 
-/** @param noteOnPage what the module says about the choice on its page. */
+/**
+ * @param onOpenSize where a note about the size leads.
+ * @param noteOnPage what the module says about the choice on its page.
+ */
 @Composable
 private fun SettingControl(
     setting: Setting<*>,
     values: ModuleSettings,
     onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit,
-    noteOnPage: @Composable () -> String?
+    onOpenSize: () -> Unit,
+    noteOnPage: @Composable () -> SettingNote?
 ) = Column {
     when (setting) {
         is Setting.Toggle -> {
@@ -96,7 +113,9 @@ private fun SettingControl(
 
         is Setting.Choice -> {
             SectionTitle(stringResource(setting.label))
-            SettingOptions(setting, values[setting], noteOnPage()) { value -> onChange { it.with(setting, value) } }
+            SettingOptions(setting, values[setting], noteOnPage(), onOpenSize) { value ->
+                onChange { it.with(setting, value) }
+            }
         }
     }
 }

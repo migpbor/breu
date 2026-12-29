@@ -159,7 +159,7 @@ class NewInstallTest {
         waitForText(INDEX_TIP)
         compose.onNodeWithText(SEARCH_TIP).assertDoesNotExist()
 
-        compose.onNodeWithContentDescription("Alphabet index")
+        compose.onNodeWithContentDescription("Letters on the edge")
             .performTouchInput { swipe(bottomCenter - Offset(0f, 44f), bottomCenter - Offset(0f, 4f)) }
         pressBack()
         waitForText(PRESS_TIP)
@@ -210,7 +210,7 @@ class NewInstallTest {
         compose.activityRule.scenario.recreate()
         waitForText(UNDO)
         compose.onNodeWithText(UNDO).performScrollTo().performClick()
-        compose.onNodeWithText("Bring back the previous layout?").assertIsDisplayed()
+        compose.onNodeWithText("Bring back the previous pages?").assertIsDisplayed()
         compose.onNodeWithText(UNDO).performClick()
         waitFor("The layout is back") { savedLayout() == mine }
         compose.onNodeWithText(UNDO).assertDoesNotExist()
@@ -220,7 +220,7 @@ class NewInstallTest {
         const val SEARCH_TIP = "Swipe up to search your apps."
         const val INDEX_TIP = "Slide over the letters to reach any app."
         const val PRESS_TIP = "Touch and hold an app or the page for its menu."
-        const val RESTORE = "Restore default layout"
-        const val UNDO = "Bring back previous layout"
+        const val RESTORE = "Restore default pages"
+        const val UNDO = "Bring back previous pages"
     }
 }

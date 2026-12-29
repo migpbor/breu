@@ -397,8 +397,8 @@ class SettingsScreenshotTest {
     /** The screen and both of its questions. */
     private fun captureRestore(theme: String, language: String = "") {
         val portuguese = language.isNotEmpty()
-        val restore = if (portuguese) "Restaurar layout padrão" else "Restore default layout"
-        val undo = if (portuguese) "Trazer de volta o layout anterior" else "Bring back previous layout"
+        val restore = if (portuguese) "Restaurar páginas padrão" else "Restore default pages"
+        val undo = if (portuguese) "Trazer de volta as páginas anteriores" else "Bring back previous pages"
         show(theme) {
             RestoreScreen(
                 isDefaultLayout = false,

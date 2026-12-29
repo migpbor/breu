@@ -13,6 +13,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.test.core.app.ApplicationProvider
+import dev.migpbor.breu.data.DataResult
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -166,3 +167,7 @@ class FakePhone : ContentProvider() {
         fun tree(id: String, authority: String = AUTHORITY): Uri = DocumentsContract.buildTreeDocumentUri(authority, id)
     }
 }
+
+/** Chooses these [folders] in place of the ones before. */
+suspend fun FoldersSource.save(folders: Folders): DataResult<Unit> =
+    change { FolderChoice(folders.koreader, folders.books) }

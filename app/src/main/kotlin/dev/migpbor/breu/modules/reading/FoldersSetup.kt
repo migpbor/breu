@@ -23,33 +23,35 @@ import dev.migpbor.breu.core.module.ScreenResult
 import dev.migpbor.breu.core.module.SetupAnswer
 import dev.migpbor.breu.core.module.SetupSession
 import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.folders.FolderChoice
 import dev.migpbor.breu.data.folders.FolderState
 import dev.migpbor.breu.data.folders.FolderUse
-import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.ui.settings.Entry
 import dev.migpbor.breu.ui.settings.SectionTitle
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 
 /**
  * The user picks the KOReader folder and the books folders. Every reading module uses this setup, and [folders] keeps
- * the answer for all of them, so it stays when one of them is removed.
+ * the answer for all of them, so it stays when one of them is removed. Each folder is saved as it is picked, also while
+ * another one is missing.
  */
 class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
     override val name = R.string.reading_folders
 
     override val sharedId = "reading_folders"
 
+    override val savesAtOnce = true
+
     override suspend fun startsWhenAdded() = folders.chosen.first() !is DataResult.Ok
 
     @Composable
     override fun Content(session: SetupSession, modifier: Modifier) {
         // Null until the saved choice is read.
-        val saved by folders.chosen.collectAsStateWithLifecycle(initialValue = null)
-        val choice = choiceIn(session.draft, saved ?: return)
+        val saved by folders.choice.collectAsStateWithLifecycle(initialValue = null)
+        val choice = ((saved ?: return) as? DataResult.Ok)?.value ?: FolderChoice()
         val scope = rememberCoroutineScope()
         Column(
             modifier = modifier.verticalScroll(rememberScrollState()),
@@ -62,17 +64,12 @@ class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
             Section(R.string.books_folders, R.string.books_folders_hint) {
                 choice.books.forEach { folder ->
                     ChosenFolder(folder, FolderUse.Books, session) {
-                        session.draft = session.draft.withChoice(choice.copy(books = choice.books - folder))
+                        scope.launch { save(session) { it.copy(books = it.books - folder) } }
                     }
                 }
                 PickButton(R.string.add_folder, FolderUse.Books, session)
             }
             if (session.draft[notSaved] != null) FolderLine(stringResource(R.string.save_failed))
-            Entry(
-                label = stringResource(R.string.use_folders),
-                onClick = { scope.launch { save(session, choice) } },
-                enabled = choice.complete != null
-            )
         }
     }
 
@@ -129,59 +126,33 @@ class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
         )
     }
 
-    /** Going back from the picker returns to the setup, with what was already chosen. */
+    /** Going back from the picker returns to the setup and changes nothing. */
     override suspend fun onResult(session: SetupSession, result: ScreenResult) {
         val use = FolderUse.entries.find { it.name == session.draft[picking] } ?: return
         val folder = result.uri?.takeIf { result.accepted }?.let(Uri::parse) ?: return
         val state = folders.keep(folder, use)
-        val choice = choiceIn(session.draft, folders.chosen.first())
-        session.draft = when {
-            state != FolderState.Ready ->
-                session.draft.with(refused, state.name).with(refusedFolder, folder.toString())
-
-            use == FolderUse.Koreader ->
-                session.draft.withChoice(choice.copy(koreader = folder)).with(picking, null)
-
-            else -> session.draft.withChoice(
-                choice.copy(books = (choice.books + folder).distinct())
-            ).with(picking, null)
+        if (state != FolderState.Ready) {
+            session.draft = session.draft.with(refused, state.name).with(refusedFolder, folder.toString())
+            return
         }
+        save(session) {
+            when (use) {
+                FolderUse.Koreader -> it.copy(koreader = folder)
+                FolderUse.Books -> it.copy(books = (it.books + folder).distinct())
+            }
+        }
+        session.draft = session.draft.with(picking, null)
     }
 
     override suspend fun onCancelled(draft: ModuleSettings) = folders.releaseUnused()
 
-    private suspend fun save(session: SetupSession, choice: Choice) {
-        when (folders.save(choice.complete ?: return)) {
-            is DataResult.Ok -> session.finish()
-            else -> session.draft = session.draft.with(notSaved, "")
-        }
-    }
-
-    private data class Choice(val koreader: Uri?, val books: List<Uri>) {
-        /** Null while a folder is missing. */
-        val complete: Folders?
-            get() = if (koreader == null || books.isEmpty()) null else Folders(koreader, books)
-    }
-
-    private fun ModuleSettings.withChoice(choice: Choice) = with(koreader, choice.koreader?.toString().orEmpty())
-        .with(books, Json.encodeToString(choice.books.map(Uri::toString)))
-
-    /** The draft, or the saved choice until the user changes something. */
-    private fun choiceIn(draft: ModuleSettings, saved: DataResult<Folders>): Choice {
-        val drafted = draft[books]
-        val current = (saved as? DataResult.Ok)?.value
-        if (drafted == null) return Choice(current?.koreader, current?.books.orEmpty())
-        return Choice(
-            koreader = draft[koreader]?.ifEmpty { null }?.let(Uri::parse),
-            books = Json.decodeFromString<List<String>>(drafted).map(Uri::parse)
-        )
+    private suspend fun save(session: SetupSession, change: (FolderChoice) -> FolderChoice) {
+        val saved = folders.change(change) is DataResult.Ok
+        session.draft = session.draft.with(notSaved, if (saved) null else "")
     }
 
     /** Only for the setup. The source saves the answer, so none of these is ever in the layout. */
     private companion object {
-        val koreader = SetupAnswer(key = "koreader")
-        val books = SetupAnswer(key = "books")
-
         /** What the picker is or was open for. */
         val picking = SetupAnswer(key = "picking")
 

@@ -23,6 +23,10 @@ enum class AppStyle(val id: String, @get:StringRes val label: Int) {
     val hasIcon: Boolean
         get() = this == ColorIcons || this == GrayIcons
 
+    /** Whether the choice of a marker changes anything. */
+    val hasMarker: Boolean
+        get() = this == Dots || this == GrayDots
+
     companion object {
         /** Has battery impact because color costs more on an OLED screen. */
         val setting = Setting.Choice(
@@ -36,6 +40,10 @@ enum class AppStyle(val id: String, @get:StringRes val label: Int) {
         fun of(id: String): AppStyle = entries.first { it.id == id }
 
         fun of(settings: ModuleSettings): AppStyle = of(settings[setting])
+
+        /** For the modules whose only setting without effect is the marker, in a style that has none. */
+        fun hasEffect(setting: Setting<*>, settings: ModuleSettings): Boolean =
+            setting.key != AppMarkerChoice.setting.key || of(settings).hasMarker
 
         /**
          * The module whose style the apps outside a module have, as in the search and the list of the letters: the first

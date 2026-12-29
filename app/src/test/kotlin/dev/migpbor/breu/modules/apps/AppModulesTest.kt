@@ -302,8 +302,8 @@ class AppModulesTest {
 
     /** Both modules lead to the same value, which is not in the settings of either. */
     private fun assertEveryMarkerOffered(moduleId: String, name: String, labels: List<String>) {
-        val instance = ModuleInstance(moduleId, moduleId)
-        val pages = listOf(Page("1", modules = listOf(instance)))
+        val marked = ModuleSettings().with(AppStyle.setting, AppStyle.Dots.id)
+        val pages = listOf(Page("1", modules = listOf(ModuleInstance(moduleId, moduleId, marked))))
         var layout by mutableStateOf(Layout(pages = pages))
         compose.setContent {
             BreuTheme(appMarker = AppMarkerChoice.chosenIn(layout)) {
@@ -630,7 +630,7 @@ class AppModulesTest {
         // A folder in place of the file cannot be read.
         folder.newFolder("favorites.json")
         show(*pageWithFavorites, darkTheme = theme == "dark")
-        waitFor("The favorites could not be read.")
+        waitFor("The favorites could not be read. Tap to choose them again.")
         waitFor("Notas")
         capture("favorites_error_$theme")
     }
@@ -680,7 +680,7 @@ class AppModulesTest {
 
     private fun captureClosedUnreadableFavorites(theme: String) {
         folder.newFolder("favorites.json")
-        captureClosedFavorites("_error", "The favorites could not be read.", theme)
+        captureClosedFavorites("_error", "The favorites could not be read. Tap to choose them again.", theme)
     }
 
     @Test
@@ -714,11 +714,11 @@ class AppModulesTest {
         installApps()
         File(folder.root, "favorites.json").writeText("""{"pins":[{"packa""")
         show(*pageWithFavorites)
-        waitFor("The favorites could not be read.")
+        waitFor("The favorites could not be read. Tap to choose them again.")
         waitFor("Notas")
 
         pin("Notas")
-        compose.onNodeWithText("The favorites could not be read.").assertDoesNotExist()
+        compose.onNodeWithText("The favorites could not be read. Tap to choose them again.").assertDoesNotExist()
     }
 
     /** A folder in place of the file that is written first. It has something in it, so it cannot be deleted. */
@@ -811,6 +811,6 @@ class AppModulesTest {
     }
 
     private companion object {
-        const val SAVE_FAILED = "The change could not be saved."
+        const val SAVE_FAILED = "The change could not be saved. Try again."
     }
 }

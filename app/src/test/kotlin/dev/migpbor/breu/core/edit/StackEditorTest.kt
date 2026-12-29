@@ -200,7 +200,7 @@ class StackEditorTest {
         // They belong to the whole stack.
         compose.onNodeWithText("Change size").assertDoesNotExist()
         compose.onNodeWithText("Move to another page").assertDoesNotExist()
-        click("Take out of the stack")
+        click("Remove from the stack")
         assertEquals(listOf(listOf("favorites") to 4, listOf("clock") to 3, listOf("widget") to 3), places())
         compose.onNodeWithContentDescription("Edit: One").assertIsDisplayed()
     }
@@ -211,12 +211,12 @@ class StackEditorTest {
         show(full)
         click(stackRow)
         click("Clock")
-        click("Take out of the stack")
+        click("Remove from the stack")
         compose.onNodeWithText("Clock needs 6 more rows.").assertIsDisplayed()
         click("Cancel")
         compose.runOnIdle { assertEquals(full, layout) }
         click("Clock")
-        click("Take out of the stack")
+        click("Remove from the stack")
         click("Put Clock on a new page")
         assertEquals(listOf(listOf("favorites") to 4, listOf("widget") to 6), places())
         assertEquals(listOf(listOf("clock") to 4), places(page = 1))

@@ -135,7 +135,7 @@ class AppPickerTest {
     /** Slides from the top of the letters to [letter]. */
     private fun slideTo(letter: String) {
         val letters = listOf("A", "B", "C", "D", "F", "G", "M", "N", "P", "R", "S", "T", "W", "Y")
-        compose.onNodeWithContentDescription("Alphabet index").performTouchInput {
+        compose.onNodeWithContentDescription("Letters on the edge").performTouchInput {
             down(Offset(centerX, 1f))
             moveBy(Offset(0f, viewConfiguration.touchSlop + 1))
             moveTo(Offset(centerX, height * (letters.indexOf(letter) + 0.5f) / letters.size))
@@ -174,7 +174,7 @@ class AppPickerTest {
         compose.onNodeWithText("Saúde").assertIsDisplayed()
         compose.onNodeWithText("Spotify").assertDoesNotExist()
         compose.onNodeWithText("Nothing").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Alphabet index").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Letters on the edge").assertDoesNotExist()
         field.performImeAction()
         assertEquals("Saúde", (chosenActions.single() as QuickAction.OpenApp).app?.label)
         field.performTextInput("xyz")
@@ -233,7 +233,7 @@ class AppPickerTest {
     @Test
     fun withoutLettersTheListAndTheSearchStay() {
         show(look = AppListLook(AppStyle.Dots, IndexEdge.Off)) { _, picker -> Several(picker) }
-        compose.onNodeWithContentDescription("Alphabet index").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Letters on the edge").assertDoesNotExist()
         largeLetter("A").assertIsDisplayed()
         field.performTextInput("tele")
         compose.onNodeWithText("Telefone").performClick().assertIsOn()

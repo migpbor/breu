@@ -237,7 +237,7 @@ class LongPressTest {
     @Test
     fun theSettingsOpenFromAnAppInTheAlphabetIndex() {
         waitForPage()
-        compose.onNodeWithContentDescription("Alphabet index").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Letters on the edge").performTouchInput { longClick() }
         assertFalse(compose.isMenuOpen())
         compose.onNodeWithText("Agenda").performTouchInput { longClick() }
         assertEquals(ofApp, compose.menuItems())

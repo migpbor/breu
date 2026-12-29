@@ -9,6 +9,16 @@ data class Folders(val koreader: Uri, val books: List<Uri>) {
         get() = books + koreader
 }
 
+/** What the user picked so far, which the reading modules use once it is [complete]. */
+data class FolderChoice(val koreader: Uri? = null, val books: List<Uri> = emptyList()) {
+    /** Null while a folder is missing. */
+    val complete: Folders?
+        get() = if (koreader == null || books.isEmpty()) null else Folders(koreader, books)
+
+    internal val all: List<Uri>
+        get() = books + listOfNotNull(koreader)
+}
+
 /** What a folder has in it: a file or another folder. */
 class FolderEntry internal constructor(
     /** The same address that [FoldersSource.find] gives. */

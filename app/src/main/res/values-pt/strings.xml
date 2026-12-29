@@ -16,8 +16,8 @@
     <string name="motion_subtle">Sutil</string>
     <string name="motion_none">Nenhum</string>
     <string name="motion_removed">As animações estão desativadas no Android, então nada se move.</string>
-    <string name="save_failed">Não foi possível salvar a alteração.</string>
-    <string name="layout_reset">O layout foi redefinido. Toque para dispensar.</string>
+    <string name="save_failed">Não foi possível salvar a alteração. Tente de novo.</string>
+    <string name="layout_reset">As páginas foram redefinidas. Toque para dispensar.</string>
     <string name="empty_page">Nada aqui ainda. Toque e segure, depois toque em “%1$s”.</string>
     <string name="page_reading">Leitura</string>
     <string name="page_everyday">Dia a dia</string>
@@ -28,7 +28,6 @@
     <string name="page_position">Página %1$d de %2$d</string>
     <string name="next_page">Próxima página</string>
     <string name="previous_page">Página anterior</string>
-    <string name="alphabet_index">Índice alfabético</string>
     <string name="alphabet_index_note">Deslize o dedo pelas letras para chegar a qualquer app.</string>
     <string name="index_right">Do lado direito</string>
     <string name="index_left">Do lado esquerdo</string>
@@ -70,6 +69,8 @@
         <item quantity="other">%1$d apps</item>
     </plurals>
     <string name="favorites_unreadable">Não foi possível ler os favoritos.</string>
+    <string name="favorites_unreadable_tap">Não foi possível ler os favoritos. Toque para escolher de novo.</string>
+    <string name="favorites_unreadable_choose">Não foi possível ler os favoritos. Escolha os apps de novo.</string>
     <string name="organize_favorites">Organizar favoritos</string>
     <string name="organize_favorites_hint">Toque em uma pasta para mudá-la. Escolha os apps aqui, ou toque em um e segure em qualquer lista.</string>
     <string name="folder">Pasta</string>
@@ -86,22 +87,23 @@
     </plurals>
     <string name="choose_apps">Escolher apps</string>
     <string name="folder_apps_title">Apps em %1$s</string>
-    <string name="remove_from_folder">Tirar %1$s da pasta</string>
+    <string name="remove_from_folder">Remover %1$s da pasta</string>
     <string name="delete_folder">Excluir pasta</string>
     <string name="delete_folder_question">Excluir %1$s?</string>
     <string name="delete_folder_note">Os apps dela continuam nos favoritos.</string>
     <string name="pin_app">Adicionar aos favoritos</string>
     <string name="unpin_app">Remover dos favoritos</string>
+    <string name="remove_from_favorites">Remover %1$s dos favoritos</string>
     <string name="unpinned">Removido dos favoritos</string>
-    <string name="taken_out_of_folder">Tirado da pasta</string>
+    <string name="taken_out_of_folder">Removido da pasta</string>
     <string name="undo">Desfazer</string>
     <string name="add_to_folder">Adicionar à pasta</string>
     <string name="moved_to_folder">Movido para a pasta</string>
     <string name="app_info">Informações do app</string>
     <string name="uninstall_app">Desinstalar</string>
-    <string name="pinned">Fixado</string>
+    <string name="pinned">Favorito</string>
     <string name="app_list_description">Todos os apps do celular, em ordem alfabética.</string>
-    <string name="favorites_description">Os apps que você fixou, a um toque.</string>
+    <string name="favorites_description">Seus apps e pastas favoritos, a um toque.</string>
     <string name="clock">Relógio</string>
     <string name="clock_description">A hora e a data.</string>
     <string name="show_date">Mostrar a data</string>
@@ -114,7 +116,7 @@
     <string name="no_widget">Toque para escolher um widget.</string>
     <string name="no_widgets">Nenhum widget para mostrar.</string>
     <string name="widgets_unreadable">Não foi possível ler os widgets.</string>
-    <string name="widget_unreadable">Não foi possível mostrar o widget.</string>
+    <string name="widget_unreadable">Não foi possível mostrar o widget. Toque para escolher outro.</string>
     <string name="widget_gone">Widget indisponível. Toque para escolher outro.</string>
     <string name="use_widget">Usar este widget</string>
     <string name="widget_color">Mostrar em cores</string>
@@ -125,9 +127,10 @@
     <string name="cover_in_color">Capa em cores</string>
     <string name="cover_in_gray">Capa em cinza</string>
     <string name="open_in_koreader">Abrir no KOReader</string>
-    <string name="koreader_missing">O KOReader não está instalado.</string>
+    <string name="koreader_missing">O KOReader não está instalado. Baixe em koreader.rocks.</string>
     <string name="no_reading_folders">Toque para escolher suas pastas de leitura.</string>
     <string name="no_current_book">Nenhum livro atual. Abra um no KOReader.</string>
+    <string name="current_book_outside">Livro fora das suas pastas. Toque para adicionar a dele.</string>
     <string name="current_book_unreadable">Livro ilegível. Toque para ver as pastas.</string>
     <!-- The progress and the title of the book, or its title and why the progress is not known. -->
     <string name="current_book_summary">%1$s · %2$s</string>
@@ -163,7 +166,10 @@
         <item quantity="other">Só %1$d livros cabem na altura do módulo.</item>
     </plurals>
     <string name="covers_color">Mostrar as capas em cores</string>
-    <string name="no_recent_books">Nenhum outro livro recente no KOReader.</string>
+    <string name="height_by_hand">Você definiu a altura à mão, então as escolhas abaixo não a mudam mais.</string>
+    <string name="adjust_height">Ajustar a altura de novo</string>
+    <string name="no_recent_books">Nenhum outro livro recente. Abra mais no KOReader.</string>
+    <string name="recent_books_outside">Livros fora das suas pastas. Toque para adicionar a deles.</string>
     <string name="recent_books_unreadable">Livros ilegíveis. Toque para ver as pastas.</string>
     <!-- How many books, and the title of the latest one. -->
     <plurals name="recent_books_summary">
@@ -183,10 +189,10 @@
     <string name="library_reading">Lendo</string>
     <string name="library_not_read">Não lidos</string>
     <string name="library_read">Lidos</string>
-    <string name="library_empty">Nenhum livro nas suas pastas.</string>
+    <string name="library_empty">Nenhum livro nas suas pastas. Toque para mudá-las.</string>
     <string name="library_none_here">Nenhum livro aqui.</string>
     <string name="library_unreadable">Livros ilegíveis. Toque para ver as pastas.</string>
-    <string name="library_book_not_opened">Não foi possível abrir o livro.</string>
+    <string name="library_book_not_opened">Não foi possível abrir o livro. Toque para ver as pastas.</string>
     <!-- Beside a book, where there is little room. -->
     <string name="library_progress_unreadable">Progresso ilegível</string>
     <plurals name="library_summary">
@@ -203,7 +209,6 @@
     <string name="add_folder">Adicionar pasta</string>
     <string name="remove_folder">Remover</string>
     <string name="remove_folder_named">Remover %1$s</string>
-    <string name="use_folders">Usar estas pastas</string>
     <string name="folder_not_koreader">Esta não é a pasta do KOReader.</string>
     <string name="folder_not_internal">Só o armazenamento interno é aceito.</string>
     <string name="folder_gone">Esta pasta não existe mais.</string>
@@ -298,13 +303,13 @@
     <string name="two_modules">%1$s e %2$s</string>
     <string name="three_modules">%1$s, %2$s e %3$s</string>
     <string name="stack">Pilha</string>
-    <string name="stack_hint">Dividem um só lugar e aparecem um de cada vez. Deslize para o lado na página para ver o próximo. Toque em um módulo para configurar ou tirar da pilha.</string>
+    <string name="stack_hint">Dividem um só lugar e aparecem um de cada vez. Deslize para o lado na página para ver o próximo. Toque em um módulo para configurar ou remover da pilha.</string>
     <string name="stack_here">Empilhar outro módulo aqui</string>
     <string name="stack_with">Empilhar com %1$s</string>
     <string name="stack_with_hint">Dividem um só lugar, e deslizar para o lado troca o que aparece.</string>
     <string name="modules_on_page">Nesta página</string>
     <string name="new_modules">Módulos novos</string>
-    <string name="take_out_of_stack">Tirar da pilha</string>
+    <string name="take_out_of_stack">Remover da pilha</string>
     <!-- The visible module of a stack, and its position in it. -->
     <string name="stack_position">%1$s, módulo %2$d de %3$d</string>
     <string name="showing_module">Aparece agora: %1$s</string>
@@ -335,15 +340,15 @@
     <string name="tip_index">Deslize pelas letras para chegar a qualquer app.</string>
     <string name="tip_long_press">Toque e segure um app ou a página para ver o menu.</string>
     <string name="dismiss_tip">Dispensar esta dica</string>
-    <string name="restore_layout">Restaurar layout padrão</string>
-    <string name="restore_layout_question">Restaurar o layout padrão?</string>
+    <string name="restore_layout">Restaurar páginas padrão</string>
+    <string name="restore_layout_question">Restaurar as páginas padrão?</string>
     <string name="restore_layout_effect">Suas páginas e módulos, com tamanhos e configurações, dão lugar aos de uma instalação nova. O Breu volta às páginas deslizáveis, com as letras na borda direita.</string>
-    <string name="restore_layout_note">Seus favoritos, pastas de leitura e tema não mudam. O layout de agora fica guardado, e você pode desfazer aqui.</string>
-    <string name="restore_layout_loses_older">O layout guardado da última vez se perde.</string>
+    <string name="restore_layout_note">Seus favoritos, pastas de leitura e tema não mudam. As páginas de agora ficam guardadas, e você pode desfazer aqui.</string>
+    <string name="restore_layout_loses_older">As páginas guardadas da última vez se perdem.</string>
     <string name="restore">Restaurar</string>
-    <string name="undo_restore">Trazer de volta o layout anterior</string>
-    <string name="undo_restore_note">O que você tinha antes de restaurar o padrão.</string>
-    <string name="undo_restore_question">Trazer de volta o layout anterior?</string>
+    <string name="undo_restore">Trazer de volta as páginas anteriores</string>
+    <string name="undo_restore_note">As que você tinha antes de restaurar o padrão.</string>
+    <string name="undo_restore_question">Trazer de volta as páginas anteriores?</string>
     <string name="undo_restore_effect">As páginas e os módulos de antes voltam, com tamanhos e configurações. O que você mudou nas páginas desde então se perde.</string>
     <string name="back">Voltar</string>
     <string name="go_back">Voltar</string>
@@ -351,7 +356,7 @@
     <string name="apps">Apps</string>
     <string name="help">Ajuda</string>
     <string name="apps_subjects">Favoritos, pastas, letras e busca</string>
-    <string name="restore_subject">Páginas de fábrica</string>
+    <string name="restore_subject">Páginas padrão</string>
     <string name="help_subject">Todos os gestos</string>
     <string name="theme_in_dark">%1$s, escuro</string>
     <string name="theme_in_paper">%1$s, papel</string>
@@ -394,7 +399,7 @@
     <string name="help_hold_app">Segurar um app</string>
     <string name="help_hold_app_effect">Abre o menu dele: atalhos, favoritos, pastas, informações e desinstalar.</string>
     <string name="help_hold_folder">Segurar uma pasta</string>
-    <string name="help_hold_folder_effect">Abre a tela que organiza os favoritos e as pastas.</string>
+    <string name="help_hold_folder_effect">Abre a tela da pasta, com o nome e os apps dela.</string>
     <string name="help_stack">Deslizar para os lados em uma pilha</string>
     <string name="help_stack_effect">Mostra o próximo módulo da pilha ou o anterior.</string>
     <string name="help_button">Tocar, deslizar para cima ou segurar o botão de atalho</string>

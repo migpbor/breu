@@ -52,6 +52,7 @@ import dev.migpbor.breu.data.folders.FolderUse
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.folders.STORAGE
+import dev.migpbor.breu.data.folders.save
 import dev.migpbor.breu.data.koreader.KOREADER_PACKAGE
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
@@ -290,7 +291,7 @@ class LibraryModuleTest {
     private fun captureProblems(theme: String) {
         show(theme)
         assertLine("Library")
-        assertLine("KOReader is not installed.")
+        assertLine("KOReader is not installed. Get it at koreader.rocks.")
         compose.captureScreen("library_no_koreader_$theme")
 
         leaveAndComeBack { app.installKoreader() }
@@ -298,8 +299,10 @@ class LibraryModuleTest {
         compose.captureScreen("library_no_folder_$theme")
 
         chooseFolders()
-        assertLine("No books in your folders.")
+        assertLine("No books in your folders. Tap to change them.")
         compose.captureScreen("library_no_books_$theme")
+        compose.onNodeWithText("No books in your folders. Tap to change them.").performClick()
+        assertEquals("It leads to the folders", 1, setups)
 
         leaveAndComeBack {
             phone.add(books[4])
@@ -318,7 +321,7 @@ class LibraryModuleTest {
         assertLine(UNREADABLE)
         compose.captureScreen("library_unreadable_$theme")
         compose.onNodeWithText(UNREADABLE).performClick()
-        assertEquals(1, setups)
+        assertEquals(2, setups)
     }
 
     @Test
@@ -457,9 +460,10 @@ class LibraryModuleTest {
         showLibrary()
         assertTrue(File(phone.root, books[1].path).delete())
         compose.onNodeWithText("Noite na Taverna").performClick()
-        assertLine("The book could not be opened.")
         assertLine("Helena")
         assertNull(shadowOf(app).nextStartedActivity)
+        compose.onNodeWithText("The book could not be opened. Tap to check folders.").assertIsDisplayed().performClick()
+        assertEquals("It leads to the folders", 1, setups)
     }
 
     @Test

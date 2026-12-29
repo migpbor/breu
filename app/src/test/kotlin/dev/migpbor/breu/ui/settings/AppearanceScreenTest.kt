@@ -162,7 +162,7 @@ class AppearanceScreenTest {
         show()
         click(GRAY)
         assertEquals(several.colorsOn(), inColor())
-        compose.onNodeWithText("The change could not be saved.").assertIsDisplayed()
+        compose.onNodeWithText("The change could not be saved. Try again.").assertIsDisplayed()
         compose.onNodeWithText(UNDO).assertDoesNotExist()
         canSave = true
         click(GRAY)

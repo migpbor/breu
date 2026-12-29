@@ -68,7 +68,7 @@ import dev.migpbor.breu.ui.theme.modulesAreSlats
  * @param onEdit starts editing the page on screen, from the menu that a long press opens. The dots and the tabs have
  * that menu too. The one of a tab is about its page, which opens only to be edited.
  * @param onSetUp starts the setup of a module that asks for it on the page.
- * @param onSetupEntry starts it at an entry that the menu of the module has.
+ * @param onSetupEntry starts it at an entry that the menu of the module has, or the module itself.
  * @param onSearch opens the search. A swipe up calls it, also on the dots or the tabs, because an app list that fills
  * its page keeps every swipe on it.
  * @param onShow saves that a module is now the visible one of its stack.
@@ -226,7 +226,8 @@ fun NavigationHost(
                                             .semantics { customActions = listOf(search) },
                                     roomOnLeft = strip.left,
                                     opened = openModules.on(screen.id),
-                                    onOpen = { openModules.open(screen.id, it) }
+                                    onOpen = { openModules.open(screen.id, it) },
+                                    onSetupEntry = onSetupEntry
                                 )
                             }
                         }

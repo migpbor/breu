@@ -33,6 +33,7 @@ import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.SetupLine
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
@@ -65,8 +66,12 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = FoldersSetup(folders)
 
-    private val states = LastKnown(readingStates(koreader, folders, library.library))
-    private val summaries = LastKnown(readingStates(koreader, folders, library.count))
+    private val states = LastKnown(readingStates(koreader, folders, library.library, isOutside = { true }))
+    private val summaries = LastKnown(readingStates(koreader, folders, library.count, isOutside = { true }))
+
+    /** It has every book of the folders, so without one the answer is always in them. */
+    private val texts =
+        ReadingTexts(unreadable = R.string.library_unreadable, notInFolders = R.string.library_empty)
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
@@ -75,8 +80,7 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
         ReadingContent(
             states = states,
             koreader = koreader,
-            nothingText = R.string.library_empty,
-            unreadableText = R.string.library_unreadable,
+            texts = texts,
             // The title is there at once, also while the books are read.
             frame = { content ->
                 Column(modifier.fillMaxHeight()) {
@@ -114,8 +118,7 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(
         states = summaries,
-        nothingText = R.string.library_empty,
-        unreadableText = R.string.library_unreadable
+        texts = texts
     ) { count -> ModuleSummary.Line(pluralStringResource(R.plurals.library_summary, count, count)) }
 
     companion object {
@@ -178,7 +181,10 @@ private fun Books(
     if (books.any { it.progress == BookProgress.InCentralFolder }) {
         SmallText(stringResource(R.string.progress_in_central_folder))
     }
-    problem?.let { SmallText(stringResource(it)) }
+    problem?.let {
+        // The other one is about KOReader, and not about the folders.
+        if (it == R.string.library_book_not_opened) SetupLine(stringResource(it)) else SmallText(stringResource(it))
+    }
     if (modulesAreSlats) Spacer(Modifier.fillMaxWidth().height(BreuTheme.spacing.small).toPageEdges().lineBelow())
     val shown = remember(books, stage) { if (stage == null) books else books.filter { it.progress.stage == stage } }
     when {
