@@ -2,6 +2,7 @@
 <resources>
     <string name="preview_one_open">Launcher com um módulo aberto de cada vez</string>
     <string name="preview_reticula">Launcher em Retícula</string>
+    <string name="preview_persiana">Launcher em Persiana</string>
     <string name="preview_dark_theme">Tema escuro</string>
     <string name="preview_light_theme">Tema claro</string>
     <string name="preview_clock">Relógio</string>

@@ -47,13 +47,15 @@ fun BreuPlainCover(title: String?, modifier: Modifier = Modifier) = Box(
     }
 }
 
-/** One of the things that a list can be limited to. The chosen one has a line below it. */
+/** One of the things that a list can be limited to. The chosen one has a line below it, except in a theme of slats. */
 @Composable
 fun BreuFilter(label: String, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val line = BreuTheme.spacing.line * 2
     val gap = BreuTheme.spacing.extraSmall
     val least = LocalMinimumInteractiveComponentSize.current
+    // Between slats the only lines are the ones that separate them, and the weight says which one is chosen.
+    val hasLine = chosen && !modulesAreSlats
     Box(
         modifier =
             modifier
@@ -68,7 +70,7 @@ fun BreuFilter(label: String, chosen: Boolean, onChoose: () -> Unit, modifier: M
             color = if (chosen) colors.onBackground else colors.onSurfaceVariant,
             modifier = Modifier.drawBehind {
                 val top = Offset(0f, size.height + gap.toPx())
-                if (chosen) drawRect(colors.onBackground, top, Size(size.width, line.toPx()))
+                if (hasLine) drawRect(colors.onBackground, top, Size(size.width, line.toPx()))
             }
         )
     }

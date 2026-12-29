@@ -6,7 +6,7 @@
         <activity
             android:name=".preview.ThemePreviewActivity"
             android:exported="true" />
-        <!-- These two are as MainActivity, each in a task of its own so that none closes another. -->
+        <!-- These three are as MainActivity, each in a task of its own so that none closes another. -->
         <activity
             android:name=".preview.OneOpenActivity"
             android:exported="true"
@@ -18,6 +18,12 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:taskAffinity=".reticula"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".preview.PersianaActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=".persiana"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".preview.BookOpenActivity"

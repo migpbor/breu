@@ -1,7 +1,9 @@
 package dev.migpbor.breu.ui.theme
 
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -9,12 +11,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 
 private val LocalTypography = staticCompositionLocalOf { DefaultTheme.type.toTypography() }
 private val LocalMargins = staticCompositionLocalOf { DefaultTheme.margins }
 private val LocalSpacing = staticCompositionLocalOf { DefaultTheme.spacing }
 private val LocalShapes = staticCompositionLocalOf { DefaultTheme.corners.toShapes() }
 private val LocalSlots = staticCompositionLocalOf { BuiltInSlots.variantsOf(DefaultTheme) }
+private val LocalVersions = staticCompositionLocalOf { DefaultTheme.versions(darkTheme = true) }
 private val LocalColorPolicy = staticCompositionLocalOf { ColorPolicy() }
 
 /** Reads the tokens Material has no place for. Colors are in `MaterialTheme.colorScheme`. */
@@ -34,6 +38,11 @@ object BreuTheme {
     val shapes: BreuShapes
         @Composable @ReadOnlyComposable
         get() = LocalShapes.current
+
+    /** The color of the line between two things. */
+    internal val separator: Color
+        @Composable @ReadOnlyComposable
+        get() = LocalVersions.current.shown.separator
 
     /** Only for the parts themselves, such as [BreuDivider], which modules and screens use. */
     internal val slots: SlotVariants
@@ -64,7 +73,7 @@ fun BreuTheme(
     content: @Composable () -> Unit
 ) {
     val shown = remember(theme, registry) { theme.orDefault(registry) }
-    val colors = remember(shown, darkTheme) { (if (darkTheme) shown.dark else shown.paper).toColorScheme() }
+    val versions = remember(shown, darkTheme) { shown.versions(darkTheme) }
     val typography = remember(shown) { shown.type.toTypography() }
     val slots = remember(shown, registry, appMarker) {
         val ofTheme = registry.variantsOf(shown)
@@ -72,7 +81,7 @@ fun BreuTheme(
     }
     val shapes = remember(shown) { shown.corners.toShapes() }
     MaterialTheme(
-        colorScheme = colors,
+        colorScheme = versions.shown.scheme,
         shapes = remember(shapes) { shapes.toMaterial() },
         typography = remember(typography) { typography.toMaterial() }
     ) {
@@ -82,10 +91,48 @@ fun BreuTheme(
             LocalMargins provides shown.margins,
             LocalShapes provides shapes,
             LocalSlots provides slots,
+            LocalVersions provides versions,
             LocalColorPolicy provides colorPolicy,
             // The ripple and the overscroll stretch are animations; the interface is static by default.
             LocalRippleConfiguration provides null,
             LocalOverscrollFactory provides null,
+            content = content
+        )
+    }
+}
+
+/** The colors of one version of a theme. */
+internal class VersionColors(grays: Grays) {
+    val scheme: ColorScheme = grays.toColorScheme()
+    val separator: Color = grays.separator
+}
+
+/** The version on screen, and the [other] one of the same theme. */
+internal class Versions(val shown: VersionColors, val other: VersionColors)
+
+private fun Theme.versions(darkTheme: Boolean): Versions {
+    val (shown, other) = if (darkTheme) dark to paper else paper to dark
+    return Versions(VersionColors(shown), VersionColors(other))
+}
+
+/**
+ * The [content] in the grays of the other version of the theme while it is [inverted], text included. Both versions pass
+ * the same check. What is inside stays the same when this changes.
+ */
+@Composable
+internal fun InvertedColors(inverted: Boolean, content: @Composable () -> Unit) {
+    val versions = LocalVersions.current
+    val inside = remember(versions, inverted) {
+        if (inverted) Versions(shown = versions.other, other = versions.shown) else versions
+    }
+    MaterialTheme(
+        colorScheme = inside.shown.scheme,
+        shapes = MaterialTheme.shapes,
+        typography = MaterialTheme.typography
+    ) {
+        CompositionLocalProvider(
+            LocalVersions provides inside,
+            LocalContentColor provides inside.shown.scheme.onBackground,
             content = content
         )
     }

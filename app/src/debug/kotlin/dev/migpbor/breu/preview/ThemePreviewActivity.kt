@@ -17,7 +17,8 @@ class ThemePreviewActivity : ComponentActivity() {
         setContent {
             ThemePreviewScreen(
                 onOpenOneAtATime = { startActivity(Intent(this, OneOpenActivity::class.java)) },
-                onOpenReticula = { startActivity(Intent(this, ReticulaActivity::class.java)) }
+                onOpenReticula = { startActivity(Intent(this, ReticulaActivity::class.java)) },
+                onOpenPersiana = { startActivity(Intent(this, PersianaActivity::class.java)) }
             )
         }
     }

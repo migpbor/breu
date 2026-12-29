@@ -58,6 +58,7 @@ import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.ui.theme.BreuPageBackground
 import dev.migpbor.breu.ui.theme.BreuScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.modulesAreSlats
 
 /**
  * Renders [layout] as swipeable pages or as bottom tabs. With motion a page follows the finger that swipes it. Only the
@@ -147,7 +148,8 @@ fun NavigationHost(
                     maxHeight - barHeight(layout.navigation),
                     BreuTheme.spacing
                 )
-                val halves = LocalDensity.current.halvesAreReadable(
+                // Every slat has the full width.
+                val halves = !modulesAreSlats && LocalDensity.current.halvesAreReadable(
                     pageWidth(maxWidth, strip),
                     BreuTheme.spacing
                 )
@@ -221,8 +223,8 @@ fun NavigationHost(
                                         Modifier
                                             .fillMaxSize()
                                             .opensMenu { pageMenu }
-                                            .semantics { customActions = listOf(search) }
-                                            .absolutePadding(left = strip.left),
+                                            .semantics { customActions = listOf(search) },
+                                    roomOnLeft = strip.left,
                                     opened = openModules.on(screen.id),
                                     onOpen = { openModules.open(screen.id, it) }
                                 )

@@ -33,7 +33,7 @@ internal fun Theme.isValid(registry: SlotRegistry = BuiltInSlots): Boolean = dar
     registry.find(slots)?.workTogether == true
 
 private fun Grays.areValid(): Boolean {
-    val all = listOf(background, text, mutedText, raised, raisedMore, outline, faintOutline)
+    val all = listOf(background, text, mutedText, raised, raisedMore, outline, faintOutline, separator)
     val behindText = listOf(background, raised, raisedMore)
     return all.all { it.isGray() } &&
         listOf(text, mutedText).all { ink -> behindText.all { contrast(ink, it) >= TEXT_CONTRAST } } &&
@@ -66,21 +66,21 @@ private fun PageMargins.areValid() = left.isIn(8.dp, 80.dp) && right.isIn(8.dp, 
 
 private fun Dp.isIn(smallest: Dp, largest: Dp) = value in smallest.value..largest.value
 
-private fun TypeScale.isValid() =
-    listOf(clock, initial, indexLetter, bookProgress).all { it.isValid(sizes = 32f..96f) } &&
-        listOf(
-            moduleTitle,
-            bookTitle,
-            articleTitle,
-            listTitle,
-            groupInitial,
-            pageTitle,
-            sectionTitle,
-            firstAppName,
-            appName
-        ).all { it.isValid(sizes = 14f..40f) } &&
-        listOf(favoriteName, filter, chosenFilter, body, bodySmall, label, coverTitle, caption)
-            .all { it.isValid(sizes = 10f..24f) }
+private fun TypeScale.isValid() = listOf(clock, initial, indexLetter).all { it.isValid(sizes = 32f..96f) } &&
+    bookProgress.isValid(sizes = 24f..96f) &&
+    listOf(
+        moduleTitle,
+        bookTitle,
+        articleTitle,
+        listTitle,
+        groupInitial,
+        pageTitle,
+        sectionTitle,
+        firstAppName,
+        appName
+    ).all { it.isValid(sizes = 14f..40f) } &&
+    listOf(favoriteName, filter, chosenFilter, body, bodySmall, label, coverTitle, caption)
+        .all { it.isValid(sizes = 10f..24f) }
 
 private fun TypeToken.isValid(sizes: ClosedFloatingPointRange<Float>) =
     size in sizes && lineHeight / size in LineHeights && weight in Weights

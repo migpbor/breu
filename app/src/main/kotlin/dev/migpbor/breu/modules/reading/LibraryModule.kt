@@ -4,7 +4,10 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LastKnown
@@ -37,6 +41,9 @@ import dev.migpbor.breu.data.library.LibraryBook
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.isBookRead
+import dev.migpbor.breu.ui.theme.lineBelow
+import dev.migpbor.breu.ui.theme.modulesAreSlats
+import dev.migpbor.breu.ui.theme.toPageEdges
 
 /** Every book of the chosen folders, in covers or in a list. A tap opens one in KOReader, where the reader left it. */
 class LibraryModule(folders: FoldersSource, private val library: LibrarySource, private val koreader: KoreaderApp) :
@@ -48,6 +55,9 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
 
     /** The title, the filters and a row of covers. */
     override val sizes = ModuleSizes(minimum = ModuleSize(12), default = ModuleSize(PAGE_ROWS))
+
+    /** A list that fills its page, as the app list. */
+    override val neverCloses = true
 
     /** Android asks for the folders during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
@@ -99,7 +109,7 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
         states = summaries,
         nothingText = R.string.library_empty,
         unreadableText = R.string.library_unreadable
-    ) { count -> pluralStringResource(R.plurals.library_summary, count, count) }
+    ) { count -> ModuleSummary.Line(pluralStringResource(R.plurals.library_summary, count, count)) }
 
     companion object {
         private const val COVERS_ID = "covers"
@@ -150,7 +160,10 @@ private fun Books(
     covers: Covers,
     @StringRes problem: Int?,
     onOpen: (LibraryBook) -> Unit
-) = Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small)) {
+) = Column(
+    // The list of slats begins at a line right below what is above it.
+    verticalArrangement = Arrangement.spacedBy(if (modulesAreSlats) 0.dp else BreuTheme.spacing.small)
+) {
     // Null shows every book.
     var stage by rememberSaveable { mutableStateOf<ReadingStage?>(null) }
     LibraryFilters(stage, onChoose = { stage = it })
@@ -159,10 +172,13 @@ private fun Books(
         SmallText(stringResource(R.string.progress_in_central_folder))
     }
     problem?.let { SmallText(stringResource(it)) }
+    if (modulesAreSlats) Spacer(Modifier.fillMaxWidth().height(BreuTheme.spacing.small).toPageEdges().lineBelow())
     val shown = remember(books, stage) { if (stage == null) books else books.filter { it.progress.stage == stage } }
     when {
         shown.isEmpty() ->
             SmallText(stringResource(R.string.library_none_here), Modifier.padding(vertical = BreuTheme.spacing.small))
+
+        inList && modulesAreSlats -> BookSlats(shown, stage, covers, onOpen)
 
         inList -> BookList(shown, headings = stage == null, stage, covers, onOpen)
 

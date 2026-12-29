@@ -86,8 +86,57 @@ internal val Reticula =
             )
     )
 
+/**
+ * Made of slats as wide as the screen, with one open at a time, as in docs/design/persiana. The page has the same
+ * background as in the other themes, so that the start of the app shows no flash. The open slat has the other version.
+ */
+internal val Persiana =
+    Fresta.copy(
+        id = "persiana",
+        dark =
+            Fresta.dark.copy(
+                text = Color(0xFFF2F2F2),
+                mutedText = Color(0xFFA9A9A9),
+                faintOutline = Color(0xFF7A7A7A),
+                separator = Color(0xFF3D3D3D)
+            ),
+        paper =
+            Fresta.paper.copy(
+                text = Color.Black,
+                mutedText = Color(0xFF505050),
+                faintOutline = Color(0xFF8A8A8A),
+                separator = Color(0xFFC4C4C4)
+            ),
+        margins = PageMargins(left = 24.dp, right = 24.dp),
+        type =
+            Fresta.type.copy(
+                clock = TypeToken(size = 60f, lineHeight = 60f, weight = 300),
+                bookTitle = TypeToken(size = 26f, lineHeight = 30f, weight = 400),
+                articleTitle = TypeToken(size = 18f, lineHeight = 23f, weight = 400),
+                bookProgress = TypeToken(size = 30f, lineHeight = 30f, weight = 300),
+                initial = TypeToken(size = 52f, lineHeight = 52f, weight = 300),
+                groupInitial = TypeToken(size = 20f, lineHeight = 26f, weight = 400),
+                firstAppName = TypeToken(size = 22f, lineHeight = 28f, weight = 600),
+                appName = TypeToken(size = 17f, lineHeight = 22f, weight = 400),
+                label = TypeToken(size = 15f, lineHeight = 20f, weight = 600),
+                caption = TypeToken(size = 13f, lineHeight = 17f, weight = 400)
+            ),
+        // The progress, the checkbox and the page indicator are those of the other themes until Persiana has its own.
+        slots =
+            SlotIds(
+                progress = DotsProgress.id,
+                checkbox = SquareCheckbox.id,
+                divider = LineDivider.id,
+                pageIndicator = LinesPageIndicator.id,
+                moduleFrame = SlatModuleFrame.id,
+                pageBackground = PlainPageBackground.id,
+                pageArrangement = OneOpen.id,
+                appMarker = LyingSlitMarker.id
+            )
+    )
+
 /** An id is saved with the layout, so it must never change. */
-internal val BuiltInThemes = listOf(Fresta, Reticula)
+internal val BuiltInThemes = listOf(Fresta, Reticula, Persiana)
 
 /** Also takes the place of any theme that cannot be shown. */
 val DefaultTheme = Fresta

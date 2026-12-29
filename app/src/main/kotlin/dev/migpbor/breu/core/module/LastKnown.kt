@@ -1,14 +1,15 @@
 package dev.migpbor.breu.core.module
 
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -42,7 +43,22 @@ class LastKnownByKey<K : Any, T : Any>(private val valuesOf: (K) -> Flow<T>) {
 
 /** Keeps the place of a module that was never read, so that nothing below it moves when it is. */
 @Composable
-fun Loading(modifier: Modifier = Modifier) = Spacer(modifier.fillMaxHeight())
+fun Loading(modifier: Modifier = Modifier) {
+    val place = LocalPlaceHeight.current
+    Spacer(
+        modifier.layout { measurable, constraints ->
+            val height = minOf(constraints.maxHeight, place?.invoke() ?: constraints.maxHeight)
+            val space = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+            layout(space.width, space.height) { space.place(0, 0) }
+        }
+    )
+}
+
+/**
+ * How tall, in pixels, the place of a module is that gets more room than that ([BreuModule.growsWhenOpen]), or null for
+ * one that gets only its place. Read while measuring.
+ */
+internal val LocalPlaceHeight = staticCompositionLocalOf<(() -> Int)?> { null }
 
 /**
  * False on a page that is ready beside the one on screen, or below another screen. Its lifecycle is not started either,

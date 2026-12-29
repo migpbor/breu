@@ -111,7 +111,7 @@ internal object LineDivider : DividerVariant {
     override fun Divider(modifier: Modifier) = HorizontalDivider(
         modifier = modifier,
         thickness = BreuTheme.spacing.line,
-        color = MaterialTheme.colorScheme.outline
+        color = BreuTheme.separator
     )
 }
 
@@ -157,7 +157,7 @@ internal object NoModuleFrame : ModuleFrameVariant {
     override val id = "none"
 
     @Composable
-    override fun Frame(content: @Composable () -> Unit) = content()
+    override fun Frame(state: ModuleState, content: @Composable () -> Unit) = content()
 }
 
 internal object PlainPageBackground : PageBackgroundVariant {

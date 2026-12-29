@@ -54,6 +54,9 @@ import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Persiana
+import dev.migpbor.breu.ui.theme.Theme
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -104,12 +107,13 @@ class AppPickerTest {
         installed: List<App> = apps,
         context: Context = this.context,
         look: AppListLook = AppListLook(AppStyle.Dots),
+        theme: Theme = DefaultTheme,
         content: @Composable (AppsSource, AppPicker) -> Unit
     ) {
         val source = source(context, installed)
         val picker = AppPicker(source, icons)
         compose.setContent {
-            BreuTheme(darkTheme = darkTheme) {
+            BreuTheme(darkTheme = darkTheme, theme = theme) {
                 CompositionLocalProvider(LocalAppListLook provides look) { content(source, picker) }
             }
         }
@@ -270,6 +274,25 @@ class AppPickerTest {
     @Test
     @Config(qualifiers = "en-w1080dp-h780dp-xhdpi")
     fun besideTheListLight() = captureBesideTheList("light")
+
+    private fun capturePersiana(theme: String) {
+        checked += "Spotify"
+        var one by mutableStateOf(true)
+        show(darkTheme = theme == "dark", theme = Persiana) { _, picker -> if (one) One(picker) else Several(picker) }
+        compose.captureScreen("persiana_app_picker_$theme")
+        slideTo("M")
+        compose.captureScreen("persiana_app_picker_letter_$theme")
+        one = false
+        compose.waitForIdle()
+        slideTo("S")
+        compose.captureScreen("persiana_app_picker_several_$theme")
+    }
+
+    @Test
+    fun persianaDark() = capturePersiana("dark")
+
+    @Test
+    fun persianaLight() = capturePersiana("light")
 
     private fun captureStates(theme: String) {
         checked += "Spotify"

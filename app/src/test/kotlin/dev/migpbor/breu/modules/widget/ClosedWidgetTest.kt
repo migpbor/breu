@@ -36,6 +36,8 @@ import dev.migpbor.breu.ui.theme.ArrangedModule
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.PageArrangementVariant
+import dev.migpbor.breu.ui.theme.Persiana
+import dev.migpbor.breu.ui.theme.Theme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -86,13 +88,13 @@ class ClosedWidgetTest {
     private fun slot(id: String, widget: Int?) =
         ModuleInstance(id, module.id, ModuleSettings().with(WidgetSetup.widgetId, widget?.toString()))
 
-    private fun show(vararg slots: ModuleInstance, theme: String = "dark") {
+    private fun show(vararg slots: ModuleInstance, theme: String = "dark", look: Theme = DefaultTheme) {
         compose.setContent {
             // A new one each time, because a page only asks an arrangement again when it changes.
             val chosen = remember(open) { Chosen(open) }
             BreuTheme(
                 darkTheme = theme == "dark",
-                theme = DefaultTheme.copy(id = chosen.id, slots = DefaultTheme.slots.copy(pageArrangement = chosen.id)),
+                theme = look.copy(id = chosen.id, slots = look.slots.copy(pageArrangement = chosen.id)),
                 registry = AllClosed.registry.copy(pageArrangement = AllClosed.registry.pageArrangement + chosen)
             ) {
                 NavigationHost(
@@ -191,6 +193,25 @@ class ClosedWidgetTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.onNodeWithText("Widget unavailable. Tap to choose another.").assertIsDisplayed()
     }
+
+    /** Open, closed, unavailable and not chosen yet. A widget keeps its own colors in a slat. */
+    private fun capturePersiana(theme: String) {
+        val gone = add("Forecast", "com.weather")
+        val slots = arrayOf(slot("a", add("Inbox")), slot("b", gone), slot("c", null))
+        removeWidgetApp(gone)
+        open("a")
+        show(*slots, theme = theme, look = Persiana)
+        for ((id, name) in listOf("a" to "widget", "b" to "widget_unavailable", "c" to "widget_empty")) {
+            open(id)
+            compose.captureScreen("persiana_${name}_$theme")
+        }
+    }
+
+    @Test
+    fun persianaDark() = capturePersiana("dark")
+
+    @Test
+    fun persianaLight() = capturePersiana("light")
 
     @Test
     fun aWidgetWithoutANameHasTheOneOfItsApp() {

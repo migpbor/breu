@@ -35,7 +35,9 @@ Every feature on screen is a module. A module declares an id, a display name, a 
 
 - **Open.** Its full content, a Composable drawn inside the space its page gives.
 - **Closed.** A one-line summary, as text only. The theme draws the line, with the module’s name, and the full content does not run. A module that needs setup or has a problem gives the same quiet line it shows when open.
-- **Never closes.** A module may say so (`neverCloses`). Only the app list does.
+- **Never closes.** A module may say so (`neverCloses`). The app list, the favorites and the library do: each is a list to act on, not one thing to read.
+- **Wide closed line.** A summary may also give a `WideLine`: the two texts of a closed slat, what it is about on the left and the rest on the right. Without one, the theme writes the name and the summary. Screen readers always hear the name and the summary.
+- **Taller when open.** A module may say `growsWhenOpen`. In a theme of slats, its open slat then takes the height its content needs, up to what the other slats leave, and not only its saved size.
 - **Request to start open.** Any module may ask to start open (`asksToStartOpen`). Only the current book does for now. An arrangement that shows every module open ignores the request.
 - **Hidden.** A module that hides itself leaves no frame, line or gap, open or closed. Closed, its summary is `ModuleSummary.Hidden`.
 
@@ -144,17 +146,26 @@ Issues #80 to #92 build this section, in the order of `plans/themes.md`. No them
 - **Checkbox.** On or off is a round outline that is filled when on. One of several values has an outline made of dots, with a larger dot inside when on.
 - **Preview.** Until the theme picker exists, only debug builds show it: `ThemePreviewActivity` has a button for `ReticulaActivity`, the whole launcher in this theme.
 
-**Open and closed.** A module gives its full content and a one-line text summary; the theme draws the line, so the summary is text only. A closed module does not run its full content: a closed widget does not listen, and closed books decode no cover. A module may say that it never closes; only the app list does. A module may also ask to start open; only the current book does for now. An arrangement that shows every module open ignores the request. A module that hides itself leaves no frame, line or gap, open or closed.
+**Open and closed.** A module gives its full content and a one-line text summary; the theme draws the line, so the summary is text only. A closed module does not run its full content: a closed widget does not listen, and closed books decode no cover. A module may say that it never closes; the app list, the favorites and the library do. A module may also ask to start open; only the current book does for now. An arrangement that shows every module open ignores the request. A module that hides itself leaves no frame, line or gap, open or closed.
 
-**One open at a time.** The first module from the top that asks to start open starts open, wherever it is on the page. When none asks, the first one that can close starts open. Tapping a closed one opens it and closes the other; tapping the open one does nothing. The open module is remembered per page until Home is pressed or the launcher restarts. It is never saved in the layout. The app list is always shown in full, in page colors, and does not count as the open one.
+**One open at a time.** The first module from the top that asks to start open starts open, wherever it is on the page. When none asks, the first one that can close starts open. Tapping a closed one opens it and closes the other; tapping the open one does nothing. The open module is remembered per page until Home is pressed or the launcher restarts. It is never saved in the layout. A module that never closes is always shown in full, in page colors, and does not count as the open one.
 
 - **Memory.** `OpenModules` (`core.nav`) keeps what the user opened, in memory only. It survives turning the phone, and a new start of the launcher or Home empties it. When a page needs more than one screen, each screen has its own open module.
-- **Size.** The open module has the size it has on its page, so it is always whole on the screen and nothing has to scroll or move to show it. A page is divided into screens as if every module were open. The rows that the closed ones leave stay empty at the bottom.
+- **Size.** The open module has the size it has on its page, or more when it says `growsWhenOpen` in a theme of slats, so it is always whole on the screen and nothing has to scroll or move to show it. A page is divided into screens as if every module were open. The rows that the closed ones leave stay empty at the bottom.
 - **Stacks.** The place is what is open or closed. Swiping to another module of a stack changes neither its place nor the rest of the page, whatever that module asks for.
 - **Screen readers.** Every module says its name and whether it is open or closed, and a closed one has the action to open it. An arrangement that closes nothing says nothing about it (`closesModules`).
 - **Preview.** Until the theme picker exists, only debug builds show it: `ThemePreviewActivity` has a button for `OneOpenActivity`, the whole launcher with this arrangement.
 
 **Inverted colors.** The open slat uses the grays of the other version of the same theme: paper grays on a dark page, dark grays on a paper page. They pass the same contrast checks.
+
+**How Persiana works.**
+
+- **Slats.** `Slats.kt` in `ui.theme` has all of it. A slat is as wide as the screen and its content stays between the margins. `BreuPageEdges` says where the margins are, `toPageEdges` goes out to the edges and `insidePageEdges` comes back. In the other themes these change nothing.
+- **Page.** `PageContent` puts one slat right below the other, each only as tall as what it shows, and what is left stays empty at the bottom. Every module has the full width, also one of half width, so a page may need one more screen. A module that never closes keeps the page colors.
+- **Lists.** In the list of all apps, the app picker and the list view of the library, each item is a slat and the one in focus is open. The focus moves at once, because the slats change height. In the covers view, the row in focus has the band. The app list module and the search results stay in page colors.
+- **Letters.** The letters over the open slat have its colors, also when its edge is in the middle of a letter (`OverSlats`).
+- **Lines.** `Grays.separator` is the color of the lines between slats and of the dividers. It is fainter than the 3:1 of the marks, because it says nothing that the text does not. A theme that does not set it uses `outline`.
+- **Preview.** Until the theme picker exists, only debug builds show it: `ThemePreviewActivity` has a button for `PersianaActivity`.
 
 **Vertical line in Fresta.** On a page with the current book the whole line is the progress: bright from the top of the page down to the percentage, with a small minimum so that a started book is always visible, and down to the end when the book is finished. Of two books, the first from the top counts. It is plain when the book was not started or its progress is unknown. It always shows the progress, because a plain line beside a started book would read as 0%. Apart from that, a page has at most one bright segment: beside the field being typed in, or else beside the item in focus of a list, or else beside the first thing from the top that matters now, such as the next event in the calendar. With none of these, the line stays plain.
 

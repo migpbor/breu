@@ -17,8 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -35,6 +36,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -63,12 +65,16 @@ import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.ui.theme.BreuDivider
 import dev.migpbor.breu.ui.theme.BreuFilter
 import dev.migpbor.breu.ui.theme.BreuPlainCover
+import dev.migpbor.breu.ui.theme.BreuSlatOfRow
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.coverOutline
+import dev.migpbor.breu.ui.theme.insidePageEdges
+import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.textScale
+import dev.migpbor.breu.ui.theme.toPageEdges
 import kotlin.math.roundToInt
 
 /** Where the covers come from, and whether they show color. */
@@ -128,18 +134,35 @@ internal fun CoverGrid(books: List<LibraryBook>, stage: ReadingStage?, covers: C
             val scroll = rememberLazyGridState()
             // Beside the covers, without the texts below them.
             val focus = rememberScrollFocus(scroll, columns) { ((it - besideCover) / COVER_RATIO).roundToInt() }
+            val slats = modulesAreSlats
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
-                modifier = Modifier.followsScroll(focus),
+                // The band of the row in focus is as wide as the screen.
+                modifier = Modifier.followsScroll(focus).then(
+                    if (slats) Modifier.toPageEdges().clipToBounds().insidePageEdges() else Modifier
+                ),
                 state = scroll,
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalArrangement = Arrangement.spacedBy(gap),
-                contentPadding = PaddingValues(bottom = gap)
+                contentPadding = PaddingValues(top = if (slats) gap else 0.dp, bottom = gap)
             ) {
-                items(books, key = { it.uri.toString() }) { BookInGrid(it, covers, Modifier.opensBook { onOpen(it) }) }
+                itemsIndexed(books, key = { _, book -> book.uri.toString() }) { index, book ->
+                    val opens = Modifier.opensBook { onOpen(book) }
+                    if (!slats) return@itemsIndexed BookInGrid(book, covers, opens)
+                    BreuSlatOfRow(
+                        open = focus.isOn(index / columns),
+                        isFirst = index % columns == 0,
+                        space = gap / 2,
+                        height = { scroll.heightOfRow(index / columns) }
+                    ) { BookInGrid(book, covers, opens) }
+                }
             }
         }
     }
+
+/** The tallest item gives the height of a row. Read while drawing. */
+private fun LazyGridState.heightOfRow(row: Int): Int =
+    layoutInfo.visibleItemsInfo.filter { it.row == row }.maxOfOrNull { it.size.height } ?: 0
 
 @Composable
 private fun BookInGrid(book: LibraryBook, covers: Covers, modifier: Modifier) =
@@ -180,7 +203,7 @@ private fun BookInGrid(book: LibraryBook, covers: Covers, modifier: Modifier) =
 
 /** What is unusual about the progress. */
 @Composable
-private fun noteOf(progress: BookProgress): String? = when {
+internal fun noteOf(progress: BookProgress): String? = when {
     progress == BookProgress.Unreadable -> stringResource(R.string.library_progress_unreadable)
 
     progress is BookProgress.Known && progress.stage == ReadingStage.Reading && progress.status == BookStatus.OnHold ->
@@ -305,7 +328,7 @@ private fun BookInList(book: LibraryBook, covers: Covers, modifier: Modifier) = 
  * @param titled whether a book without a cover has its title there.
  */
 @Composable
-private fun Cover(book: LibraryBook, covers: Covers, titled: Boolean, modifier: Modifier) =
+internal fun Cover(book: LibraryBook, covers: Covers, titled: Boolean, modifier: Modifier) =
     when (val cover = book.cover) {
         is LibraryCover.Saved -> {
             val image = coverImage(cover, covers.source)
@@ -341,7 +364,7 @@ private fun coverImage(cover: LibraryCover.Saved, source: LibrarySource): Bitmap
     }
 }
 
-private const val COVER_RATIO = 2 / 3f
+internal const val COVER_RATIO = 2 / 3f
 
 /** The progress on the left of a cover, with the gap between them. */
 private val BesideCover = 8.dp

@@ -46,6 +46,8 @@ import dev.migpbor.breu.ui.theme.BreuCheckbox
 import dev.migpbor.breu.ui.theme.BreuPageBackground
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CheckboxKind
+import dev.migpbor.breu.ui.theme.insidePageEdges
+import dev.migpbor.breu.ui.theme.toPageEdges
 
 /** How the lists of every app look outside a module: the search, the letters and the picker have the same. */
 data class AppListLook(val style: AppStyle = AppStyle.ColorIcons, val edge: IndexEdge = IndexEdge.Right) {
@@ -154,8 +156,8 @@ class AppPicker(apps: AppsSource, private val icons: AppIconSource) {
         // What was found is not in the order of the letters.
         val letters = if (look.edge == IndexEdge.Off || query.isNotBlank()) emptyList() else byLetter.initials
         BreuPageBackground(modifier.fillMaxSize()) {
-            LettersAtTheEdge(letters, strip, bar = 0.dp, onLetter) {
-                Column(Modifier.fillMaxSize().safeDrawingPadding().besideLetters(strip).selectableGroup()) {
+            LettersAtTheEdge(letters, strip, bar = 0.dp, onLetter, openSlat = byLetter::openSlat) {
+                BesideLetters(strip, Modifier.fillMaxSize().safeDrawingPadding().selectableGroup()) {
                     Title(title, onDone)
                     note?.let { QuietLine(it) }
                     SearchField(input, takesFocus = false) {
@@ -269,7 +271,8 @@ private fun Below(scroll: ScrollState, before: @Composable () -> Unit, list: @Co
                     if (available.y < 0) Offset(0f, -scroll.dispatchRawDelta(-available.y)) else Offset.Zero
             }
         }
-        Column(Modifier.verticalScroll(scroll)) {
+        // What scrolls is cut at the edges of the screen, which the slats of the list reach.
+        Column(Modifier.toPageEdges().verticalScroll(scroll).insidePageEdges()) {
             before()
             Box(Modifier.height(height).nestedScroll(beforeFirst)) { list() }
         }
