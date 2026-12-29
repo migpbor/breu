@@ -67,13 +67,14 @@ class ClockModule(clock: ClockSource) : BreuModule {
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
         val styles = BreuTheme.typography
+        val gap = BreuTheme.spacing.extraSmall
         val locale = LocalConfiguration.current.locales[0]
         val date = (time.value() as? DataResult.Ok)?.value?.takeIf { settings[showDate] }?.toText(locale)?.date
         val tallest = tallestTime()
         return { width ->
             val below = date?.let {
                 measurer.fitDate(it, styles, width).size.height +
-                    with(density) { DateGap.roundToPx() }
+                    with(density) { gap.roundToPx() }
             }
             ceil(tallest(width)).toInt() + (below ?: 0)
         }
@@ -180,12 +181,13 @@ private fun DrawnClock(time: ClockTime, showDate: Boolean, modifier: Modifier = 
         val density = LocalDensity.current
         val measurer = rememberTextMeasurer()
         val styles = BreuTheme.typography
+        val gap = BreuTheme.spacing.extraSmall
         val text = remember(time, locale) { time.toText(locale) }
         val date = remember(text.date, showDate, constraints, density, styles) {
             if (showDate) measurer.fitDate(text.date, styles, constraints.maxWidth) else null
         }
-        val left = with(density) { maxHeight - (date?.let { it.size.height.toDp() + DateGap } ?: 0.dp) }
-        Column(verticalArrangement = Arrangement.spacedBy(DateGap)) {
+        val left = with(density) { maxHeight - (date?.let { it.size.height.toDp() + gap } ?: 0.dp) }
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             BreuTime(text.time, Modifier.heightIn(max = left.coerceAtLeast(0.dp)), text.dayPeriod)
             date?.let { Date(text.date, it) }
         }
@@ -256,6 +258,3 @@ private const val DIGIT_HEIGHT = 0.76f
 private const val DIGITS_SHARE = 0.55f
 private const val TIME_DIGITS = 4
 private const val DATE_LINES = 2
-
-/** Below numbers that the theme draws, as in docs/design/reticula/home. */
-private val DateGap = 6.dp

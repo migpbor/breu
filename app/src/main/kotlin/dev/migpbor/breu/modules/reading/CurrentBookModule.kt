@@ -97,7 +97,8 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override fun usefulHeight(settings: ModuleSettings): ((width: Int) -> Int)? {
         if (modulesAreSlats || !progressIsWide) return null
         val density = LocalDensity.current
-        return { width -> with(density) { ceil(tallestWideBook(width.toDp(), textScale()).toPx()).toInt() } }
+        val spacing = BreuTheme.spacing
+        return { width -> with(density) { ceil(tallestWideBook(width.toDp(), textScale(), spacing).toPx()).toInt() } }
     }
 
     /** Android asks for the folders during the setup, not with a runtime permission. */

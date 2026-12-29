@@ -41,27 +41,29 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.progressIsWide
 import dev.migpbor.breu.ui.theme.textScale
 
-// The form of the current book in a theme whose full progress is as wide as the module, with the measures of
+// The form of the current book in a theme whose full progress is as wide as the module, with the sizes of
 // docs/design/reticula/home: everything else is beside the cover, and the progress is below both.
 
 /** The least space for this form, whatever the width of the page is. */
 @Composable
 internal fun leastWideBook() =
-    DpSize(LeastWidth, LeastTexts * LocalDensity.current.textScale() + Below + TallestProgress)
+    DpSize(LeastWidth, LeastTexts * LocalDensity.current.textScale() + BreuTheme.spacing.medium + TallestProgress)
 
 /** The tallest that this form gets in this [width]. */
-internal fun tallestWideBook(width: Dp, textScale: Float): Dp =
-    WideCoverHeight * textScale + Below + progressHeight(width)
+internal fun tallestWideBook(width: Dp, textScale: Float, spacing: Spacing): Dp =
+    WideCoverHeight * textScale + spacing.medium + progressHeight(width)
 
 @Composable
 @ReadOnlyComposable
 internal fun BoxWithConstraintsScope.hasRoomForWideBook(): Boolean =
     progressIsWide && !modulesAreSlats && maxWidth >= LeastWidth &&
-        maxHeight - belowMarks() - Below - progressHeight(maxWidth) >= LeastTexts * LocalDensity.current.textScale()
+        maxHeight - belowMarks() - BreuTheme.spacing.medium - progressHeight(maxWidth) >=
+        LeastTexts * LocalDensity.current.textScale()
 
 @Composable
 internal fun BoxWithConstraintsScope.WideBook(book: KoreaderBook, colorPolicy: ColorPolicy) {
@@ -117,7 +119,8 @@ private fun BoxWithConstraintsScope.WideForm(
     progress: BookProgress.Known?
 ) {
     val number = progress?.let { shortProgressText(it) }
-    val room = maxHeight - belowMarks() - Below - progressHeight(maxWidth)
+    val spacing = BreuTheme.spacing
+    val room = maxHeight - belowMarks() - spacing.medium - progressHeight(maxWidth)
     // Large text needs more height than the cover has.
     val height = minOf(room, WideCoverHeight * LocalDensity.current.textScale())
     val tallestCover = minOf(height, WideCoverHeight)
@@ -132,12 +135,12 @@ private fun BoxWithConstraintsScope.WideForm(
         subtitle = subtitle,
         detail = detail,
         detailLines = detailLines,
-        width = maxWidth - coverSize.width - BesideCover,
-        height = height - (if (button == null) 0.dp else WideButton + LeastGap) -
-            if (number == null) 0.dp else numberHeight() + LeastGap
+        width = maxWidth - coverSize.width - spacing.medium,
+        height = height - (if (button == null) 0.dp else WideButton + spacing.extraSmall) -
+            if (number == null) 0.dp else numberHeight() + spacing.extraSmall
     )
-    Column(Modifier.padding(top = belowMarks()), verticalArrangement = Arrangement.spacedBy(Below)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(BesideCover)) {
+    Column(Modifier.padding(top = belowMarks()), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
             BreuCover(cover, Modifier.size(coverSize), colorPolicy)
             Column(Modifier.weight(1f).height(height), verticalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f, fill = false)) {
@@ -150,7 +153,7 @@ private fun BoxWithConstraintsScope.WideForm(
                             .then(if (subtitle != null && !texts.hasSubtitle) Modifier.spokenAs(whole) else Modifier)
                     )
                     subtitle?.takeIf { texts.hasSubtitle }?.let { SmallText(it, maxLines = WIDE_SUBTITLE_LINES) }
-                    detail?.let { SmallText(it, Modifier.padding(top = AboveDetail), maxLines = detailLines) }
+                    detail?.let { SmallText(it, Modifier.padding(top = spacing.extraSmall), maxLines = detailLines) }
                 }
                 if (number != null) WideNumber(number, progress)
                 button?.let { BreuButtonLabel(it, large = true, height = WideButton) }
@@ -187,14 +190,15 @@ private fun wideTexts(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val styles = BreuTheme.typography
-    return remember(title, subtitle, detail, detailLines, width, height, density, styles) {
+    val gap = BreuTheme.spacing.extraSmall
+    return remember(title, subtitle, detail, detailLines, width, height, density, styles, gap) {
         with(density) {
             val room = Constraints(maxWidth = width.roundToPx().coerceAtLeast(0))
             fun heightOf(text: String, lines: Int) =
                 measurer.measure(text, styles.bodySmall, TextOverflow.Ellipsis, maxLines = lines, constraints = room)
                     .size.height
             val left = height.roundToPx() -
-                (detail?.let { heightOf(it, detailLines) + AboveDetail.roundToPx() } ?: 0)
+                (detail?.let { heightOf(it, detailLines) + gap.roundToPx() } ?: 0)
             val article = styles.articleTitle.fontSize.value
             val withSubtitle = subtitle?.let {
                 val rest = left - heightOf(it, WIDE_SUBTITLE_LINES)
@@ -204,7 +208,11 @@ private fun wideTexts(
                 WideTexts(withSubtitle, hasSubtitle = true)
             } else {
                 val sizes = titleStyles(styles, smallest = styles.listTitle.fontSize.value)
-                WideTexts(sizes.firstOrNull { measurer.fits(title, it, room, left) } ?: sizes.last(), false)
+                // A custom theme may have smaller titles of books than of lists, and then there is no size to try.
+                val style = sizes.firstOrNull { measurer.fits(title, it, room, left) }
+                    ?: sizes.lastOrNull()
+                    ?: styles.listTitle
+                WideTexts(style, hasSubtitle = false)
             }
         }
     }
@@ -232,15 +240,9 @@ private fun progressHeight(width: Dp): Dp = minOf(width / 4, TallestProgress)
 
 private val WideCoverWidth = 116.dp
 private val WideCoverHeight = 174.dp
-private val BesideCover = 18.dp
-private val AboveDetail = 6.dp
 
-/** Between the cover and the progress. */
-private val Below = 16.dp
 private val WideButton = 44.dp
 
-/** At least this is between the texts, the percentage and the button. */
-private val LeastGap = 6.dp
 private val TallestProgress = 100.dp
 
 /** What the texts beside the cover need at least, in text of the usual size. */

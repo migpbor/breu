@@ -98,6 +98,7 @@ import dev.migpbor.breu.ui.theme.Reticula
 import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.dottedDividerTops
 import dev.migpbor.breu.ui.theme.dottedDividers
+import dev.migpbor.breu.ui.theme.orDefault
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDateTime
@@ -141,6 +142,7 @@ class ModuleSizesTest {
     private var drawsProgressInside by mutableStateOf(false)
     private var inReticula by mutableStateOf(false)
     private var coversInDots by mutableStateOf(true)
+    private var customTheme by mutableStateOf<Theme?>(null)
     private var inLinedReticula by mutableStateOf(false)
     private var inPersiana by mutableStateOf(false)
 
@@ -259,6 +261,7 @@ class ModuleSizesTest {
                 theme = when {
                     closed -> AllClosed.theme
                     drawsProgressInside -> inside.theme
+                    customTheme != null -> checkNotNull(customTheme)
                     inLinedReticula -> LinedReticula
                     inReticula -> Reticula
                     inPersiana -> Persiana
@@ -1116,6 +1119,23 @@ class ModuleSizesTest {
             assertTrue(author.bottom <= percentage.top && percentage.bottom <= button.top)
             assertNoTextIsCut()
         }
+    }
+
+    /** Both sizes are valid, so a custom theme can have them with the parts of Reticula. */
+    @Test
+    fun aThemeWithSmallerTitlesOfBooksThanOfListsShowsTheCurrentBook() {
+        val small = Reticula.type.copy(
+            bookTitle = Reticula.type.bookTitle.copy(size = 16f, lineHeight = 20f),
+            listTitle = Reticula.type.listTitle.copy(size = 20f, lineHeight = 26f)
+        )
+        val custom = Reticula.copy(id = "custom", type = small)
+        assertEquals("It is valid", custom, custom.orDefault())
+        customTheme = custom
+        show()
+        place("current_book" to ModuleSize(12))
+        compose.onNodeWithText("Continue", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(20f, texts().single { it.text == TITLES[0] }.layout.layoutInput.style.fontSize.value)
+        assertNoTextIsCut()
     }
 
     /** Each compact form, the smallest one and a taller one, with a long subtitle. */
