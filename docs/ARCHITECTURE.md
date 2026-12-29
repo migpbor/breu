@@ -4,7 +4,9 @@ A single-module Kotlin app built around a module system: a core that renders the
 
 ## Stack
 
-Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serialization for the layout, DataStore for settings, Room for tasks, notes, RSS sources and cached items, WorkManager for feed refresh, AlarmManager for task reminders, Coil for news images and covers (with a grayscale transform), androidx.palette for each app icon’s main color (computed once and cached), LuaJ to parse KOReader’s Lua metadata. Gradle with a version catalog. Min SDK 26, target the latest stable SDK.
+Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serialization for the layout, DataStore for the layout, the favorites and every other choice of the user, androidx.palette for each app icon’s main color (computed once and cached), LuaJ to parse KOReader’s Lua metadata. Covers and icons are decoded with what Android has. Gradle with a version catalog. Min SDK 26, target the latest stable SDK.
+
+Phase 3 adds the rest, each with the issue that first needs it, and nothing of it is in the project yet: Room for tasks, notes, RSS sources and cached items, WorkManager for feed refresh, AlarmManager for task reminders, and Coil for news images (with a grayscale transform).
 
 ## Packages
 
@@ -16,16 +18,18 @@ Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serializat
 | `core.edit` | Edit mode: add, remove, resize, drag modules; opens each module’s settings; create, delete, rename and reorder pages, and move modules between them |
 | `ui.theme` | Themes: tokens (grays for dark and paper, corners, spacing, type sizes and weights), the slots with the registry of their variants, the built-in themes, and the check with its fallback. Also the shared drawing of content that looks the same in every theme, such as cover outlines and calendar items, and the surfaces that modules show, such as an open folder. A color policy decides where covers, icons, images and widgets may show color |
 | `ui.settings` | App settings screen: navigation style, theme picker with dark or paper, motion, Home app. Also the settings of the shortcut button |
-| `modules.apps` | App list and favorites modules, the app search screen (`AppSearch`) the alphabet index (`AlphabetIndex`) and the only screen that chooses apps (`AppPicker`), which share their rows and styles. Also `ActionPicker`, which chooses what a gesture does |
+| `modules.apps` | App list and favorites modules, the app search screen (`AppSearch`), the alphabet index (`AlphabetIndex`) and the only screen that chooses apps (`AppPicker`), which share their rows and styles. Also `ActionPicker`, which chooses what a gesture does |
 | `modules.reading` | The choice of the reading folders; current book, recent books, library (`LibraryModule`), later highlights, stats and goal modules |
 | `modules.clock` | Clock and date module |
 | `modules.widget` | Widget slot module: shows one widget of another app, chosen in its setup, with its own color setting. `data.widgets` hosts it |
 | `modules.tips` | The line of the default layout that shows each gesture once |
-| `modules.calendar` | Calendar module: reads `CalendarContract`, merges dated tasks |
-| `modules.tasks` | Tasks and notes module: lists, checklists, reminders |
-| `modules.news` | News module: RSS sources, cards, refresh |
-| `data.*` | One data source per external system: apps, web search (`data.search`), clock, the gestures the user knows (`data.tips`), motion (`data.motion`), widgets (`AppWidgetHost`), folders (the KOReader and books folders the user picked), KOReader, books (EPUB files, with their cache), the library (`data.library`: every book of the books folders, with its own cache), calendar, tasks DB, RSS, notifications |
-| `platform` | Intents (open book, launch app, open calendar, open browser), Home role, alarms, permissions |
+| `modules.calendar` (phase 3) | Calendar module: shows the events of `data.calendar`, merges dated tasks |
+| `modules.tasks` (phase 3) | Tasks and notes module: lists, checklists, reminders |
+| `modules.news` (phase 3) | News module: RSS sources, cards, refresh |
+| `data.*` | One data source per external system: apps, web search (`data.search`), clock, the gestures the user knows (`data.tips`), motion (`data.motion`), widgets (`AppWidgetHost`), folders (the KOReader and books folders the user picked), KOReader, books (EPUB files, with their cache), the library (`data.library`: every book of the books folders, with its own cache). Phase 3 adds the calendar, the tasks and notes with their reminders (`data.tasks`) and the feeds (`data.rss`), and phase 4 the notifications. A source that hands something to another app does it itself: `data.koreader` opens a book, and `data.search` a web search |
+| `platform` | What only `data` and `MainActivity` use of Android: opening an app, one of its shortcuts, its page in Android’s settings or the question to uninstall it (`AppLauncher`), the Home role, and whether Breu was updated or is a new install (`InstallHistory`) |
+
+Imports only point down: `core`, `ui` and `modules` use `data`, `data` uses `platform`, and never the other way around. Only `ModuleRegistry` in `core.module` knows the modules, and `MainActivity` puts everything together. The rule `LayersPointDown` checks it.
 
 ## Module contract
 
@@ -113,7 +117,7 @@ A page is exactly one screen and never scrolls. It has 30 rows (`PAGE_ROWS`) of 
 
 A theme decides how Breu draws its interface, never what the user has on each page. There are three built-in themes: Fresta, the default, Reticula and Persiana. Each has a dark and a paper version; the layout saves paper as `Light`.
 
-Issues #80 to #92 build this section, in the order of `plans/themes.md`. No theme draws a search module: the app search is a screen of its own and uses only the tokens and the divider and page background slots. The calendar day slot is the exception: it is built with the calendar module in phase 3, first the month cell of the three themes and then their week form. The custom theme editor and theme import and export come in phase 4, and an imported theme goes through the same check and fallback.
+Everything here is built, except what says phase 3 or phase 4. No theme draws a search module: the app search is a screen of its own and uses only the tokens and the divider and page background slots. The calendar day slot is the exception: it is built with the calendar module in phase 3, first the month cell of the three themes and then their week form. The custom theme editor and theme import and export come in phase 4, and an imported theme goes through the same check and fallback.
 
 **Data.** An id, a name (a built-in theme takes its own from the string resources), the tokens (gray levels for dark and for paper, corner shapes for buttons and for the rest, spacing, the margins of a page at the left and at the right, type sizes and weights) and one variant id per slot. The built-in themes are serializable values in the app, so nothing extra is read at start. A theme is valid when every color is gray, text has at least 4.5:1, marks have at least 3:1, sizes are within limits, every variant id is registered and the variants work together: Fresta's progress needs Fresta's page background, which draws it. Otherwise the whole theme is replaced by Fresta, never mixed with it. An unknown theme id shows Fresta but stays saved.
 

@@ -27,6 +27,7 @@ class ArchitectureTest {
     fun everyRuleCatchesItsViolations() {
         val expected = mapOf(
             ArchitectureRule.ModulesStandAlone to listOf("ModuleUsesModule", "ModuleUsesPlatform"),
+            ArchitectureRule.LayersPointDown to listOf("DataUsesLayout", "PlatformUsesData", "ScreenUsesModule"),
             ArchitectureRule.ModulesReachThePhoneThroughData to listOf(
                 "ModuleLaunchesActivity",
                 "ModuleOpensLink",
@@ -38,6 +39,7 @@ class ArchitectureTest {
             ),
             ArchitectureRule.ModulesLeaveTheDrawingToTheTheme to
                 listOf("ModuleDrawsCheckbox", "ModuleDrawsDivider", "ModuleDrawsProgress"),
+            ArchitectureRule.LooksComeFromTheTheme to listOf("ScreenDrawsItsColor"),
             ArchitectureRule.SettingsShareOneFrame to listOf("SettingsDrawTheirFrame", "SetupDrawsItsFrame"),
             ArchitectureRule.OnlyNewsUsesTheNetwork to listOf(
                 "ClockUsesDownloadManager",
@@ -124,6 +126,24 @@ class ArchitectureTest {
             "import androidx.compose.material3.TextButton"
         )
         assertCaught(
+            ArchitectureRule.LayersPointDown,
+            "ui.settings",
+            "import dev.migpbor.breu.platform.HomeRole",
+            "import dev.migpbor.breu.modules.apps.AppPicker"
+        )
+        assertCaught(
+            ArchitectureRule.LooksComeFromTheTheme,
+            "modules.clock",
+            "Text(text, color = Color(0xFF888888))",
+            "Text(text, color = Color(red = 1f, green = 1f, blue = 1f))",
+            "Text(text, color = Color.DarkGray)",
+            "val edges = RoundedCornerShape(4.dp)",
+            "TextStyle(fontFamily = FontFamily.Serif)",
+            "style.copy(fontSize = 14.sp)",
+            "Modifier.padding(horizontal = 12.dp)",
+            "Arrangement.spacedBy(8.dp)"
+        )
+        assertCaught(
             ArchitectureRule.SettingsShareOneFrame,
             "core.edit",
             "BreuScreen { }",
@@ -185,6 +205,25 @@ class ArchitectureTest {
             "resolver.update(uri, ContentValues(), null, null)"
         )
     }
+
+    /** The previews show the tokens, so they must use them too. */
+    @Test
+    fun previewsTakeTheirLooksFromTheTheme() {
+        val previews = Konsist.scopeFromExternalDirectory(File("src/debug/kotlin").absolutePath)
+        assertTrue(previews.files.any { it.name == "ThemePreviewScreen" })
+        assertEquals(emptyList<String>(), ArchitectureRule.LooksComeFromTheTheme.violations(previews))
+    }
+
+    @Test
+    fun looksOfTheThemeAreAllowed() = assertEquals(
+        emptyList<String>(),
+        listOf(
+            "Modifier.background(Color.Transparent, BreuTheme.shapes.other)",
+            "val marker = Color(result.value)",
+            "Modifier.padding(start = 0.dp, end = BreuTheme.spacing.small)",
+            "style.copy(fontSize = size.sp)"
+        ).filter { ArchitectureRule.LooksComeFromTheTheme.isBrokenBy("dev.migpbor.breu.modules.clock", it) }
+    )
 
     @Test
     fun appTextComesFromStringResources() =

@@ -13,6 +13,20 @@ enum class ArchitectureRule(private val matches: (packageName: String, code: Str
         } ?: false
     }),
 
+    /** Only the registry knows the modules, and only `data` uses `platform`. `MainActivity` puts all of them together. */
+    LayersPointDown({ packageName, code ->
+        when {
+            packageName.isIn("platform") -> UPPER_LAYERS.containsMatchIn(code) || DATA.containsMatchIn(code)
+
+            packageName.isIn("data") -> UPPER_LAYERS.containsMatchIn(code)
+
+            packageName.isIn("core", "ui") -> PLATFORM.containsMatchIn(code) ||
+                (!packageName.isIn("core.module") && MODULE.containsMatchIn(code))
+
+            else -> false
+        }
+    }),
+
     ModulesReachThePhoneThroughData({ packageName, code ->
         moduleOf(packageName) != null && listOf(FILES, PHONE_DATA, ACTIVITIES).any { it.containsMatchIn(code) }
     }),
@@ -20,6 +34,12 @@ enum class ArchitectureRule(private val matches: (packageName: String, code: Str
     /** The theme draws the parts, so a module asks for them, as in `BreuDivider()`. */
     ModulesLeaveTheDrawingToTheTheme({ packageName, code ->
         moduleOf(packageName) != null && listOf(DRAWING, MATERIAL_PARTS).any { it.containsMatchIn(code) }
+    }),
+
+    /** Only what is written in one expression. A measure with a name, such as one from a drawing, is left to the review. */
+    LooksComeFromTheTheme({ packageName, code ->
+        packageName.isIn("core", "ui", "modules", "preview") && !packageName.isIn("ui.theme") &&
+            OWN_LOOKS.containsMatchIn(code)
     }),
 
     /** Every screen of settings, of edit mode and of a setup has the one of `ScreenFrame`, with its margins and title. */
@@ -61,6 +81,8 @@ enum class ArchitectureRule(private val matches: (packageName: String, code: Str
 }
 
 private val PLATFORM = Regex("""\bdev\.migpbor\.breu\.platform\b""")
+private val DATA = Regex("""\bdev\.migpbor\.breu\.data\b""")
+private val UPPER_LAYERS = Regex("""\bdev\.migpbor\.breu\.(core|ui|modules)\b""")
 private val MODULE = Regex("""\bdev\.migpbor\.breu\.modules\.(\w+)""")
 
 /** The folders have no import when they come from a Context. Settings files and databases are files too. */
@@ -99,6 +121,16 @@ private val MATERIAL_PARTS =
             """(Linear|Circular)\w*ProgressIndicator|(Elevated|Outlined)?Card|(Outlined|Secure)?TextField|""" +
             """(Range)?Slider)\b|(?<![.\w])(Elevated|FilledTonal|Outlined|Text)?Button\s*[({]|""" +
             """\bandroidx\.compose\.material3\.\w*Button\b"""
+    )
+
+/** Transparent is no color, and a color that comes from content, such as an icon, is a value and not a number. */
+private val OWN_LOOKS =
+    Regex(
+        """\bColor\s*\(\s*(0[xX]|red\b|\d)|""" +
+            """\bColor\.(Black|White|\w*Gray|Red|Green|Blue|Yellow|Cyan|Magenta|hsl|hsv)\b|""" +
+            """\b(\w+Corner|Circle|Rectangle)Shape\b|\bFontFamily\b|""" +
+            """\b(fontSize|lineHeight|letterSpacing)\s*=\s*[\d.]+f?\.(sp|em)\b|""" +
+            """\b(\w*[pP]adding|spacedBy)\s*\([^()]*(?<![\w.])(?!0+\.dp)\d[\d.]*\.dp\b"""
     )
 private val SETUP = Regex(""":\s*ModuleSetup\b""")
 private const val FRAME_ITSELF = "fun ScreenFrame("
