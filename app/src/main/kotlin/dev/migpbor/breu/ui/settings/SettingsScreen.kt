@@ -15,15 +15,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.ui.theme.BreuButton
-import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /** The settings of the whole launcher. Each module has its own in edit mode. */
@@ -77,11 +74,7 @@ fun SettingsScreen(
             return@ScreenFrame
         }
         ScreenColumn(scroll) {
-            Text(
-                text = stringResource(R.string.settings),
-                style = BreuTheme.typography.pageTitle,
-                modifier = Modifier.semantics { heading() }
-            )
+            ScreenTitle(stringResource(R.string.settings))
             if (layoutWasReset) DismissibleNote(stringResource(R.string.layout_reset), onDismissReset)
             Section(R.string.navigation) {
                 NavigationStyle.entries.forEach { style ->
@@ -123,39 +116,27 @@ fun SettingsScreen(
                 }
             }
             Column {
-                Text(
-                    text = stringResource(R.string.search),
-                    style = BreuTheme.typography.sectionTitle,
-                    modifier = Modifier.semantics { heading() }
-                )
+                SectionTitle(stringResource(R.string.search))
                 Toggle(stringResource(R.string.suggest_apps), checked = suggestsApps, onChange = onSuggestAppsChange)
                 Note(stringResource(R.string.suggest_apps_note))
                 Toggle(stringResource(R.string.search_web), checked = searchesWeb, onChange = onSearchWebChange)
                 Note(stringResource(if (canSearchWeb) R.string.search_web_note else R.string.search_web_missing))
-                BreuTextButton(onClick = onOpenSearch) { Text(text = stringResource(R.string.search_apps)) }
+                Entry(stringResource(R.string.search_apps), onOpenSearch)
             }
             Column {
-                Text(
-                    text = stringResource(R.string.shortcut_button),
-                    style = BreuTheme.typography.sectionTitle,
-                    modifier = Modifier.semantics { heading() }
-                )
+                SectionTitle(stringResource(R.string.shortcut_button))
                 Note(stringResource(R.string.shortcut_button_note))
-                BreuTextButton(onClick = onOpenButtonSettings) { Text(text = stringResource(R.string.set_up_button)) }
+                Entry(stringResource(R.string.set_up_button), onOpenButtonSettings)
             }
             Column {
-                Text(
-                    text = stringResource(R.string.layout),
-                    style = BreuTheme.typography.sectionTitle,
-                    modifier = Modifier.semantics { heading() }
+                SectionTitle(stringResource(R.string.layout))
+                Entry(
+                    label = stringResource(R.string.restore_layout),
+                    onClick = { question = LayoutQuestion.Restore },
+                    enabled = !isDefaultLayout
                 )
-                BreuTextButton(onClick = { question = LayoutQuestion.Restore }, enabled = !isDefaultLayout) {
-                    Text(text = stringResource(R.string.restore_layout))
-                }
                 if (canUndoRestore) {
-                    BreuTextButton(onClick = { question = LayoutQuestion.Undo }) {
-                        Text(text = stringResource(R.string.undo_restore))
-                    }
+                    Entry(stringResource(R.string.undo_restore), onClick = { question = LayoutQuestion.Undo })
                     Note(stringResource(R.string.undo_restore_note))
                 }
             }
@@ -177,10 +158,8 @@ private fun LayoutQuestionForm(
     onCancel: () -> Unit
 ) {
     val restoring = question == LayoutQuestion.Restore
-    Text(
-        text = stringResource(if (restoring) R.string.restore_layout_question else R.string.undo_restore_question),
-        style = BreuTheme.typography.pageTitle,
-        modifier = Modifier.semantics { heading() }
+    ScreenTitle(
+        stringResource(if (restoring) R.string.restore_layout_question else R.string.undo_restore_question)
     )
     Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small)) {
         Text(
@@ -196,7 +175,7 @@ private fun LayoutQuestionForm(
         BreuButton(onClick = onConfirm) {
             Text(stringResource(if (restoring) R.string.restore else R.string.undo_restore))
         }
-        BreuTextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        Entry(stringResource(R.string.cancel), onCancel)
     }
 }
 
@@ -204,11 +183,7 @@ private fun LayoutQuestionForm(
 @Composable
 private fun Section(@StringRes title: Int, @StringRes note: Int? = null, options: @Composable ColumnScope.() -> Unit) =
     Column {
-        Text(
-            text = stringResource(title),
-            style = BreuTheme.typography.sectionTitle,
-            modifier = Modifier.semantics { heading() }
-        )
+        SectionTitle(stringResource(title))
         Column(modifier = Modifier.selectableGroup(), content = options)
         if (note != null) Note(stringResource(note))
     }

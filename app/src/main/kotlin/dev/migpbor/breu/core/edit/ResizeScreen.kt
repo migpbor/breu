@@ -24,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -50,6 +49,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -72,9 +72,11 @@ import dev.migpbor.breu.core.nav.StackMarks
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.core.nav.readableRows
 import dev.migpbor.breu.core.nav.savedGrid
+import dev.migpbor.breu.ui.settings.Entry
 import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.settings.SectionTitle
 import dev.migpbor.breu.ui.theme.BreuModuleFrame
-import dev.migpbor.breu.ui.theme.BreuTextButton
+import dev.migpbor.breu.ui.theme.BreuPreview
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -84,6 +86,7 @@ import kotlin.math.roundToInt
  * size and then scaled, and do not react to touches. While the user drags, only the lines beside them change: a module, and with
  * it a widget, gets its new size once, after the drag.
  *
+ * @param screen the size that the page has here, with its margins.
  * @param selectedId the module to resize; the first one when it is not on the page.
  * @param onResize saves the size, or asks when there is no room, and calls the last argument if it was not saved.
  */
@@ -92,6 +95,7 @@ internal fun ResizeScreen(
     layout: Layout,
     page: Page,
     registry: ModuleRegistry,
+    screen: DpSize,
     selectedId: String?,
     onSelect: (instanceId: String) -> Unit,
     onResize: (instanceId: String, size: ModuleSize, onFailed: () -> Unit) -> Unit,
@@ -101,7 +105,7 @@ internal fun ResizeScreen(
     val selected =
         saved.find { cell -> selectedId?.let { it in cell } == true } ?: saved.firstOrNull()
             ?: return@BoxWithConstraints
-    val grid = savedGrid(maxWidth, maxHeight, layout.navigation.takeIf { layout.pages.size > 1 }, layout.index)
+    val grid = savedGrid(screen.width, screen.height, layout.navigation.takeIf { layout.pages.size > 1 }, layout.index)
     val density = LocalDensity.current
     val minimumRows = remember(selected, grid, density) { grid.minimumRows(selected, density) }
     val canBeHalf = remember(selected, grid, density) { grid.fitsHalf(selected, density) }
@@ -133,8 +137,8 @@ internal fun ResizeScreen(
     val controls = @Composable { SizeControls(selected, state.size, minimumRows, canBeHalf, save) }
     val rowsOnScreen = density.readableRows(with(density) { grid.height.toDp() }, BreuTheme.spacing)
 
-    Column(modifier = Modifier.padding(horizontal = BreuTheme.spacing.large)) {
-        Title(stringResource(R.string.resize_modules), onDone)
+    Column(modifier = Modifier.padding(top = BreuTheme.spacing.large)) {
+        Title(stringResource(R.string.resize_modules), onDone = onDone)
         if (rowsOnScreen < PAGE_ROWS) Note(stringResource(R.string.resize_large_text))
         if (landscape) {
             Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large)) {
@@ -158,24 +162,19 @@ private fun SizeControls(
     onResize: (ModuleSize) -> Unit
 ) = Column(modifier = Modifier.padding(bottom = BreuTheme.spacing.medium)) {
     Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-        Text(text = cell.label(), style = BreuTheme.typography.sectionTitle)
+        SectionTitle(cell.label())
         Note(size.label())
     }
-    FlowRow {
-        BreuTextButton(onClick = { onResize(size.oneLineLower(minimumRows)) }, enabled = size.rows > minimumRows) {
-            Text(stringResource(R.string.smaller))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large)) {
+        val entry = @Composable { label: Int, enabled: Boolean, next: ModuleSize ->
+            Entry(stringResource(label), onClick = { onResize(next) }, fillsWidth = false, enabled = enabled)
         }
-        BreuTextButton(onClick = { onResize(size.oneLineTaller()) }, enabled = size.rows < PAGE_ROWS) {
-            Text(stringResource(R.string.larger))
-        }
+        entry(R.string.smaller, size.rows > minimumRows, size.oneLineLower(minimumRows))
+        entry(R.string.larger, size.rows < PAGE_ROWS, size.oneLineTaller())
         if (size.width == ModuleWidth.Half) {
-            BreuTextButton(onClick = { onResize(size.copy(width = ModuleWidth.Full)) }) {
-                Text(stringResource(R.string.use_full_width))
-            }
+            entry(R.string.use_full_width, true, size.copy(width = ModuleWidth.Full))
         } else {
-            BreuTextButton(onClick = { onResize(size.copy(width = ModuleWidth.Half)) }, enabled = canBeHalf) {
-                Text(stringResource(R.string.use_half_width))
-            }
+            entry(R.string.use_half_width, canBeHalf, size.copy(width = ModuleWidth.Half))
         }
     }
 }
@@ -267,11 +266,13 @@ private fun PreviewModule(
     val colors = MaterialTheme.colorScheme
     val description = stringResource(R.string.module_and_size, cell.label(), cell.size.label())
     Box(modifier = Modifier.clipToBounds().scaled(contentSize, scale).clearAndSetSemantics {}) {
-        BreuModuleFrame {
-            Box {
-                module.Content(instance.settings, Modifier.fillMaxWidth())
-                if (cell.isStack) {
-                    StackMarks(cell.modules.size, current = cell.modules.indexOf(cell.shown), description = null)
+        BreuPreview {
+            BreuModuleFrame {
+                Box {
+                    module.Content(instance.settings, Modifier.fillMaxWidth())
+                    if (cell.isStack) {
+                        StackMarks(cell.modules.size, current = cell.modules.indexOf(cell.shown), description = null)
+                    }
                 }
             }
         }

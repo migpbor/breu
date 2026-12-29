@@ -1,7 +1,6 @@
 package dev.migpbor.breu.core.edit
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -14,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
@@ -136,7 +136,7 @@ fun EditScreen(
     // The place that goes to another page.
     val moving = stack ?: cells.find { cell -> configured != null && configured.instance.id in cell }
 
-    ScreenFrame(saveFailures, modifier) {
+    ScreenFrame(saveFailures, modifier) { screen ->
         val waiting = pending
         when {
             waiting != null -> {
@@ -144,6 +144,7 @@ fun EditScreen(
                 NoRoom(
                     layout = layout,
                     registry = registry,
+                    screen = screen,
                     pending = waiting,
                     onShrink = { shrink ->
                         val next = waiting + shrink
@@ -170,6 +171,7 @@ fun EditScreen(
                     layout = layout,
                     page = page,
                     registry = registry,
+                    screen = screen,
                     selectedId = resizedId,
                     onSelect = { resizedId = it },
                     onResize = { id, size, onFailed -> place(Placement.Resize(id, size), onFailed) },
@@ -221,7 +223,7 @@ fun EditScreen(
             configured != null -> {
                 BackHandler { if (cameFromPage) onClose() else configuredId = null }
                 val id = configured.instance.id
-                WithPlace(layout, registry, configured, hasButton) { place, rowsFor ->
+                WithPlace(layout, registry, screen, configured, hasButton) { place, rowsFor ->
                     // The size and the page of a stack belong to all of it, so they are on its own screen.
                     val stacked = cells.any { it.isStack && id in it }
                     ModuleSettingsForm(
@@ -359,22 +361,25 @@ fun EditScreen(
 /**
  * The settings of [placed], with the size of its place on the page in pixels, and with the rows that new settings need,
  * or null when they need the same height as the old ones.
+ *
+ * @param screen the size that a page has here, with its margins.
  */
 @Composable
 private fun WithPlace(
     layout: Layout,
     registry: ModuleRegistry,
+    screen: DpSize,
     placed: PlacedModule,
     hasButton: Boolean,
     form: @Composable ColumnScope.(
         place: IntSize?,
         rowsFor: (before: ModuleSettings, after: ModuleSettings) -> Int?
     ) -> Unit
-) = BoxWithConstraints {
+) {
     val (instance, module) = placed
     val grid = drawnGrid(
-        maxWidth,
-        maxHeight,
+        screen.width,
+        screen.height,
         layout.navigation,
         layout.index,
         hasBar = layout.pages.size > 1 || hasButton
@@ -397,16 +402,17 @@ private fun WithPlace(
 private fun NoRoom(
     layout: Layout,
     registry: ModuleRegistry,
+    screen: DpSize,
     pending: PendingPlacement,
     onShrink: (Shrink) -> Unit,
     onNewPage: () -> Unit,
     onCancel: () -> Unit
-) = BoxWithConstraints {
-    val grid = savedGrid(maxWidth, maxHeight, layout.navigation.takeIf { layout.pages.size > 1 }, layout.index)
+) {
+    val grid = savedGrid(screen.width, screen.height, layout.navigation.takeIf { layout.pages.size > 1 }, layout.index)
     val density = LocalDensity.current
     val subject = layout.subjectOf(pending.placement)
-    val page = pending.applyTo(layout, registry).pageOf(subject) ?: return@BoxWithConstraints
-    val cell = registry.cells(page).find { subject in it } ?: return@BoxWithConstraints
+    val page = pending.applyTo(layout, registry).pageOf(subject) ?: return
+    val cell = registry.cells(page).find { subject in it } ?: return
     val module = cell.modules.first { it.instance.id == subject }.module
     val shrinks = remember(page, grid, density) {
         registry.shrinks(page, subject, minimumRows = { grid.minimumRows(it, density) })

@@ -38,6 +38,7 @@ class ArchitectureTest {
             ),
             ArchitectureRule.ModulesLeaveTheDrawingToTheTheme to
                 listOf("ModuleDrawsCheckbox", "ModuleDrawsDivider", "ModuleDrawsProgress"),
+            ArchitectureRule.SettingsShareOneFrame to listOf("SettingsDrawTheirFrame", "SetupDrawsItsFrame"),
             ArchitectureRule.OnlyNewsUsesTheNetwork to listOf(
                 "ClockUsesDownloadManager",
                 "ClockUsesNetwork",
@@ -61,6 +62,20 @@ class ArchitectureTest {
             ArchitectureRule.DataSourcesDoNotThrow to listOf("DataSourceRequires", "DataSourceThrows")
         )
         assertEquals(expected, ArchitectureRule.entries.associateWith { it.violations(fixtures) })
+    }
+
+    /** The rule above says what a screen must not draw, and this one that it has the frame. */
+    @Test
+    fun everyScreenOfSettingsHasTheFrame() {
+        val packages = listOf("ui.settings", "core.edit", "core.setup").map { "dev.migpbor.breu.$it" }
+        val screens = app.files.filter { it.packagee?.name in packages }
+            .flatMap { it.functions() }
+            .filter { it.name.endsWith("Screen") && it.hasPublicOrDefaultModifier }
+        assertEquals(
+            listOf("ButtonSettingsScreen", "EditScreen", "SettingsScreen", "SetupScreen"),
+            screens.map { it.name }.sorted()
+        )
+        assertEquals(emptyList<String>(), screens.filterNot { "ScreenFrame(" in it.text }.map { it.name })
     }
 
     /** Other ways to do what the fixtures do. */
@@ -107,6 +122,17 @@ class ArchitectureTest {
             "OutlinedTextField(text)",
             "Button(onClick) {}",
             "import androidx.compose.material3.TextButton"
+        )
+        assertCaught(
+            ArchitectureRule.SettingsShareOneFrame,
+            "core.edit",
+            "BreuScreen { }",
+            "Surface(color = color) {}",
+            "Scaffold { }",
+            "Modifier.systemBarsPadding()",
+            "Modifier.windowInsetsPadding(WindowInsets.systemBars)",
+            "Modifier.padding(start = BreuTheme.margins.left)",
+            "Text(text, style = BreuTheme.typography.moduleTitle)"
         )
         assertCaught(
             ArchitectureRule.OnlyNewsUsesTheNetwork,

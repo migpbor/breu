@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.NavigationStyle
@@ -62,9 +63,11 @@ class SettingsScreenshotTest {
         show(darkTheme = theme == "dark", canUndo = true)
         compose.onNodeWithText(undo).performScrollTo()
         compose.captureScreen("settings_layout_$name")
+        compose.assertHasTheFrame(darkTheme = theme == "dark")
         for ((button, question) in listOf(restore to "restore", undo to "undo_restore")) {
             compose.onNodeWithText(button).performScrollTo().performClick()
             compose.captureScreen("settings_${question}_$name")
+            compose.assertHasTheFrame(darkTheme = theme == "dark")
             compose.onNodeWithText(cancel).performScrollTo().performClick()
         }
         assertEquals("Cancel changes nothing", 0, restores + undos)
@@ -88,6 +91,7 @@ class SettingsScreenshotTest {
     private fun capture(darkTheme: Boolean, name: String, problems: Boolean = false, layoutWasReset: Boolean = false) {
         show(darkTheme, problems, layoutWasReset)
         compose.captureScreen(name)
+        compose.assertHasTheFrame(darkTheme)
     }
 
     private fun show(

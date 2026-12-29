@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
+import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
@@ -131,6 +132,7 @@ class ButtonSettingsScreenTest {
     private fun capture(name: String, button: ShortcutButton, theme: String) {
         show(button, darkTheme = theme == "dark")
         compose.captureScreen("button_settings_${name}_$theme")
+        compose.assertHasTheFrame(darkTheme = theme == "dark")
     }
 
     @Test

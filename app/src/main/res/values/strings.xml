@@ -235,6 +235,7 @@
     <string name="move_down">Move down</string>
     <string name="move_item_up">Move %1$s up</string>
     <string name="move_item_down">Move %1$s down</string>
+    <string name="actions">Actions</string>
     <string name="no_module_settings">This module has no settings.</string>
     <string name="move_to_page">Move to another page</string>
     <string name="move_module">Move %1$s</string>

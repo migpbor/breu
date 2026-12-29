@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
+import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.LINE_ROWS
@@ -257,6 +258,7 @@ class StackEditorTest {
         show(stacked, darkTheme = theme == "dark")
         clicks.forEach(::click)
         compose.captureScreen("edit_${name}_$theme")
+        compose.assertHasTheFrame(darkTheme = theme == "dark")
     }
 
     @Test

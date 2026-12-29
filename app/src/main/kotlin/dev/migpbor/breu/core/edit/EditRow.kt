@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
+import dev.migpbor.breu.ui.settings.LARGE_TEXT
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTheme
 
@@ -103,6 +104,3 @@ internal fun EditRow(
 @Composable
 private fun MoveButton(@DrawableRes icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) =
     IconButton(onClick = onClick, enabled = enabled) { Icon(painterResource(icon), description) }
-
-/** The font scale from which a name needs the whole width. */
-private const val LARGE_TEXT = 1.3f

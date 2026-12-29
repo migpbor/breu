@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
@@ -205,9 +207,9 @@ class RecentBooksModuleTest {
     }
 
     /** A history of twelve books, the newest first, with covers of the largest size that the cache keeps. */
-    private fun openTwelveBooks() {
+    private fun openTwelveBooks(titles: List<String> = TITLES) {
         val fixture = File(phone.root, "Books/Just started.sdr/metadata.epub.lua")
-        val entries = TITLES.mapIndexed { index, title ->
+        val entries = titles.mapIndexed { index, title ->
             val opf = epubResource("epub3.opf").decodeToString()
                 .replace("As Farpas &amp; outros textos", title)
                 .encodeToByteArray()
@@ -395,6 +397,44 @@ class RecentBooksModuleTest {
         show()
         assertLine("Just started")
         compose.captureScreen("recent_books_large_text_pt_dark")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun aTitleWithoutRoomLeavesItsSubtitleOut() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks(TITLES_WITH_SUBTITLES)
+        settings = ModuleSettings()
+        size = ModuleSize(6)
+        show()
+        assertEquals(listOf("Contos", "Noite na Taverna"), TITLES_WITH_SUBTITLES.map(::drawn))
+        compose.captureScreen("recent_books_subtitles_large_text_pt_dark")
+    }
+
+    /** With enough room, the whole title is there. */
+    @Test
+    fun aTitleWithRoomKeepsItsSubtitle() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks(TITLES_WITH_SUBTITLES)
+        settings = ModuleSettings()
+        size = ModuleSize(4)
+        show()
+        assertEquals(TITLES_WITH_SUBTITLES, TITLES_WITH_SUBTITLES.map(::drawn))
+    }
+
+    /** What is on screen for the text that screen readers say as [title]. */
+    private fun drawn(title: String): String {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(title, useUnmergedTree = true).assertIsDisplayed()
+            .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val layout = layouts.single()
+        assertFalse(
+            "$title is cut",
+            layout.didOverflowHeight || (0 until layout.lineCount).any(layout::isLineEllipsized)
+        )
+        return layout.layoutInput.text.text
     }
 
     @Test
@@ -935,6 +975,8 @@ class RecentBooksModuleTest {
         const val CURRENT = "Memórias de um coração à toa"
         const val NO_BOOKS = "No other recent books in KOReader."
         const val UNREADABLE = "Books not readable. Tap to check folders."
+        val TITLES_WITH_SUBTITLES =
+            listOf("Contos: edição completa e comentada", "Noite na Taverna: contos fantásticos de uma madrugada")
         val TITLES = listOf(
             "Dom Casmurro",
             "História da vida do capitão que atravessou sete mares à procura de uma ilha que ninguém mais viu",

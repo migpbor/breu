@@ -15,9 +15,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -30,7 +27,8 @@ import dev.migpbor.breu.data.folders.FolderState
 import dev.migpbor.breu.data.folders.FolderUse
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
-import dev.migpbor.breu.ui.theme.BreuTextButton
+import dev.migpbor.breu.ui.settings.Entry
+import dev.migpbor.breu.ui.settings.SectionTitle
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -70,9 +68,11 @@ class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
                 PickButton(R.string.add_folder, FolderUse.Books, session)
             }
             if (session.draft[notSaved] != null) FolderLine(stringResource(R.string.save_failed))
-            BreuTextButton(onClick = { scope.launch { save(session, choice) } }, enabled = choice.complete != null) {
-                Text(stringResource(R.string.use_folders))
-            }
+            Entry(
+                label = stringResource(R.string.use_folders),
+                onClick = { scope.launch { save(session, choice) } },
+                enabled = choice.complete != null
+            )
         }
     }
 
@@ -84,19 +84,21 @@ class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
             value = folders.state(folder, use)
         }
         val path = folders.nameOf(folder)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = path, style = BreuTheme.typography.body)
                 state?.problem?.let { FolderLine(stringResource(it)) }
             }
             if (onRemove != null) {
-                val description = stringResource(R.string.remove_folder_named, path)
-                BreuTextButton(onClick = onRemove) {
-                    Text(
-                        text = stringResource(R.string.remove_folder),
-                        modifier = Modifier.semantics { contentDescription = description }
-                    )
-                }
+                Entry(
+                    label = stringResource(R.string.remove_folder),
+                    onClick = onRemove,
+                    fillsWidth = false,
+                    description = stringResource(R.string.remove_folder_named, path)
+                )
             }
         }
     }
@@ -118,12 +120,13 @@ class FoldersSetup(private val folders: FoldersSource) : ModuleSetup {
                 else -> FolderLine(stringResource(R.string.folder_problem, folders.nameOf(folder), problem))
             }
         }
-        BreuTextButton(
+        Entry(
+            label = stringResource(label),
             onClick = {
                 session.draft = session.draft.with(picking, use.name).with(refused, null).with(notSaved, null)
                 session.open(folders.picker(use))
             }
-        ) { Text(stringResource(label)) }
+        )
     }
 
     /** Going back from the picker returns to the setup, with what was already chosen. */
@@ -201,11 +204,7 @@ val FolderState.problem: Int?
 
 @Composable
 private fun Section(title: Int, hint: Int, content: @Composable () -> Unit) = Column {
-    Text(
-        text = stringResource(title),
-        style = BreuTheme.typography.sectionTitle,
-        modifier = Modifier.semantics { heading() }
-    )
+    SectionTitle(stringResource(title))
     FolderLine(stringResource(hint))
     content()
 }

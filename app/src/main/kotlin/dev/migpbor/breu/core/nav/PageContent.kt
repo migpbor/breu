@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,6 +40,7 @@ import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.LINE_ROWS
 import dev.migpbor.breu.core.module.LocalChangeSettings
+import dev.migpbor.breu.core.module.LocalContentHeight
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalSetupAsked
 import dev.migpbor.breu.core.module.LocalStartSetup
@@ -125,12 +127,21 @@ internal fun PageContent(
             rowsOf = line.map { it.id to it.size.rows },
             rows = line.rows,
             width = line.first().size.width,
-            closed = line.none(isOpen)
+            closed = line.none(isOpen),
+            // A theme that closes modules leaves the room at the bottom, and a stack is of all its modules.
+            spreads = !tellsState && line.none { it.isStack }
         )
     }
+    // How tall the content is of each place that says it. The room that it leaves is spread over the page.
+    val contents = remember { mutableStateMapOf<String, Int>() }
+    val leavesRoom = { cell: GridCell -> !tellsState && !cell.isStack && cell.id in contents }
     Layout(
         modifier = page.clipToBounds(),
         content = {
+            // Behind the modules. A long press on the room around them is one on the module that leaves it.
+            cells.lastOrNull(leavesRoom)?.let { cell ->
+                Box(Modifier.then(Room).opensMenu { menuOf(stacks.shownIn(cell).instance) })
+            }
             cells.forEach { cell ->
                 key(cell.id) {
                     Box(
@@ -154,7 +165,10 @@ internal fun PageContent(
                                     shared != null && stacks.shownIn(it).module.setup?.sharedId == shared
                                 },
                                 // Always the same one, because a new one would draw the whole module again.
-                                LocalPressMenu provides remember(menuOf, instance.id) { menuOf(instance) }
+                                LocalPressMenu provides remember(menuOf, instance.id) { menuOf(instance) },
+                                LocalContentHeight provides remember(cell.id) {
+                                    { height: Int -> if (contents[cell.id] != height) contents[cell.id] = height }
+                                }
                             ) {
                                 val full = @Composable { module.Content(instance.settings, Modifier.fillMaxWidth()) }
                                 when {
@@ -195,11 +209,15 @@ internal fun PageContent(
             if (focused == null) 0 else keyboard.getBottom(this) - systemBars.getBottom(this) - spaceBelow()
         val visible = constraints.maxHeight - covered.coerceIn(0, constraints.maxHeight)
         val grid = Grid(constraints.maxWidth, constraints.maxHeight, rows, gap = gap.roundToPx())
-        val placed = grid.measure(lines, measurables)
+        val placed = grid.measure(lines, measurables, contents)
+        // What is below the last module is of the page.
+        val end = placed.maxOfOrNull { it.top + it.placeable.height }?.coerceAtMost(grid.height) ?: 0
+        val room = measurables.find { it.parentData == Room }?.measure(Constraints.fixed(grid.width, end))
         val bottomOfFocused = placed.filter { it.id == focused }.maxOfOrNull { it.top + it.placeable.height } ?: 0
         // Only the field being typed in moves out from under the keyboard.
         val shift = (bottomOfFocused - visible).coerceAtLeast(0)
         layout(constraints.maxWidth, constraints.maxHeight) {
+            room?.place(0, 0)
             placed.forEach { it.placeable.placeRelative(it.left, it.top - shift) }
         }
     }
@@ -246,15 +264,19 @@ private fun WithOpenState(name: String, content: @Composable () -> Unit) = Layou
 /**
  * @param rowsOf the id and the height of each place. The tallest one gives the [rows] of the line.
  * @param closed whether no place here is open. The line is then only as tall as what it shows.
+ * @param spreads whether the page can use what its modules leave empty at the bottom.
  */
 private data class GridLine(
     val rowsOf: List<Pair<String, Int>>,
     val rows: Int,
     val width: ModuleWidth,
-    val closed: Boolean
+    val closed: Boolean,
+    val spreads: Boolean
 )
 
-private class PlacedCell(val id: String, val placeable: Placeable, val left: Int, val top: Int)
+private class PlacedCell(val id: String, val placeable: Placeable, val left: Int, val top: Int) {
+    fun lower(by: Int) = PlacedCell(id, placeable, left, top + by)
+}
 
 /** The measures of a page in pixels, without its margins. */
 internal data class Grid(val width: Int, val height: Int, val rows: Int, val gap: Int) {
@@ -269,10 +291,20 @@ internal data class Grid(val width: Int, val height: Int, val rows: Int, val gap
     fun widthOf(width: ModuleWidth) = if (width == ModuleWidth.Half) (this.width - gap) / 2 else this.width
 }
 
-private fun Grid.measure(lines: List<GridLine>, measurables: List<Measurable>): List<PlacedCell> {
+/**
+ * Each line begins where the one above ends. On a page with a module that says how tall its content is
+ * ([contents], by the id of the place), the room that is left does not stay in one block at the bottom: the top, the bottom and the gaps of
+ * the page share it equally.
+ */
+private fun Grid.measure(
+    lines: List<GridLine>,
+    measurables: List<Measurable>,
+    contents: Map<String, Int>
+): List<PlacedCell> {
     val byId = measurables.associateBy { it.parentData }
-    val placed = mutableListOf<PlacedCell>()
+    val placed = mutableListOf<List<PlacedCell>>()
     var top = 0
+    var shares = false
     for (line in lines) {
         val height = heightOf(line.rows)
         val cellWidth = widthOf(line.width)
@@ -283,14 +315,18 @@ private fun Grid.measure(lines: List<GridLine>, measurables: List<Measurable>): 
             )
             placeable?.let { PlacedCell(id, it, left = index * (width - cellWidth), top = top) }
         }
-        placed += cells
         // A module that hides itself leaves no gap behind.
         val tallest = cells.maxOfOrNull { it.placeable.height } ?: 0
-        if (tallest > 0) {
-            top += (if (line.closed) tallest else height) + gap
-        }
+        if (tallest == 0) continue
+        placed += cells
+        val spreads = line.spreads && cells.any { it.id in contents }
+        if (spreads) shares = true
+        val used = if (spreads) cells.maxOf { contents[it.id] ?: height } else height
+        top += (if (line.closed) tallest else used) + gap
     }
-    return placed
+    val left = (height + gap - top).coerceAtLeast(0)
+    val share = if (shares) left / (placed.size + 1) else 0
+    return placed.flatMapIndexed { index, cells -> cells.map { it.lower(by = share * (index + 1)) } }
 }
 
 /**
@@ -353,4 +389,9 @@ private val ReadableHalf = 100.dp
 
 private data class CellId(private val id: String) : ParentDataModifier {
     override fun Density.modifyParentData(parentData: Any?) = id
+}
+
+/** In place of the id of a cell, for the room around the modules. */
+private object Room : ParentDataModifier {
+    override fun Density.modifyParentData(parentData: Any?) = this@Room
 }

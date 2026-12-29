@@ -111,6 +111,7 @@ class ModuleSizesTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private lateinit var phone: FakePhone
     private lateinit var registry: ModuleRegistry
+    private lateinit var favorites: FavoritesSource
 
     /** Without folders and without favorites. */
     private lateinit var newInstall: ModuleRegistry
@@ -135,7 +136,7 @@ class ModuleSizesTest {
         val folders = foldersIn("folders.json")
         val apps = AppsSource(app, UiTestSources.scope())
         val icons = AppIconSource(app, UiTestSources.dispatcher)
-        val favorites = FavoritesSource(apps, File(temporary.root, "favorites.json"), UiTestSources.scope())
+        favorites = FavoritesSource(apps, File(temporary.root, "favorites.json"), UiTestSources.scope())
         val books = KoreaderBooksSource(
             app,
             folders,
@@ -573,9 +574,10 @@ class ModuleSizesTest {
         val sizes = listOf(ModuleSize(6, ModuleWidth.Half), ModuleSize(6), ModuleSize(9)).map {
             place("clock" to it)
             assertNoTextIsCut()
-            // As high on the page as a cover would be.
+            // Away from the status bar, as in the drawing, and never lower than that.
             val time = texts().single { ':' in it.text }
-            assertEquals(8f, time.bounds.digitsTop(time.layout) / compose.density.density, 1.5f)
+            val top = time.bounds.digitsTop(time.layout) / compose.density.density
+            assertTrue("$top", top in 12f..25.5f)
             digits()
         }
         assertEquals("$sizes", sizes.sorted().distinct(), sizes)
@@ -653,6 +655,96 @@ class ModuleSizesTest {
             }
         }
     }
+
+    /** Each compact form, the smallest one and a taller one, with a long subtitle. */
+    private fun captureCompactSubtitle(theme: String, name: String = theme) {
+        write("Book 0", "Sapiens: uma breve história da humanidade", 0)
+        show(theme)
+        modules = listOf(6, 9).map { ModuleInstance("book_$it", "current_book", size = ModuleSize(it)) }
+        compose.waitForIdle()
+        compose.captureScreen("current_book_compact_subtitle_$name")
+    }
+
+    @Test
+    fun compactSubtitleDark() = captureCompactSubtitle("dark")
+
+    @Test
+    fun compactSubtitleLight() = captureCompactSubtitle("light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun compactSubtitleInLargeText() = captureCompactSubtitle("dark", "large_text_pt_dark")
+
+    /** The subtitle is only where the whole of it fits, and screen readers always have it. */
+    @Test
+    fun aCompactBookHasItsSubtitleOnlyWhereThereIsRoom() {
+        write("Book 0", "Sapiens: uma breve história da humanidade", 0)
+        show()
+        for (reticula in listOf(false, true)) {
+            inReticula = reticula
+            place("current_book" to ModuleSize(6))
+            assertEquals(listOf("Sapiens", "Ramalho Ortigão", "47% read"), texts().map { it.text })
+            compose.onNodeWithText("Sapiens: uma breve história da humanidade").assertIsDisplayed()
+            assertNoTextIsCut()
+            place("current_book" to ModuleSize(9))
+            assertEquals(
+                listOf("Sapiens", "uma breve história da humanidade", "Ramalho Ortigão", "47% read"),
+                texts().map { it.text }
+            )
+            assertNoTextIsCut()
+        }
+    }
+
+    private fun bounds(text: String) = texts().single { it.text == text }.bounds
+
+    /** What the favorites leave empty is shared by the page, so no block of it is larger than another. */
+    @Test
+    fun thePageSharesWhatTheFavoritesLeaveEmpty() {
+        showDefault(registry, "reading")
+        val before = listOf("21:41", TITLES[1]).map { bounds(it).top }
+        keepFavorites(3)
+        compose.waitForIdle()
+        val (clock, recent) = listOf("21:41", TITLES[1]).zip(before) { text, top -> bounds(text).top - top }
+        assertTrue("The clock is $clock lower", clock > 0)
+        // The recent books are the third line.
+        assertEquals(clock * 3, recent, 3f)
+        assertNoTextIsCut()
+        assertNothingOverlaps()
+        installedApps.take(3).forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
+
+        keepFavorites(0)
+        compose.waitForIdle()
+        assertNothingOverlaps()
+        assertTrue(bounds("21:41").top > before[0] + clock)
+    }
+
+    /** Alone on its page, the module has as much room above it as below it. */
+    @Test
+    fun fewFavoritesAloneAreInTheMiddleOfTheirPage() {
+        keepFavorites(4)
+        Gesture.entries.forEach(tips::done)
+        showDefault(registry, "everyday")
+        val screen = compose.onRoot().fetchSemanticsNode().size.height
+        val above = bounds("Agenda").top
+        // The dots take 48 dp of the screen.
+        val below = screen - 48 * compose.density.density - bounds("Câmera").bottom
+        assertEquals(above, below, 20 * compose.density.density)
+    }
+
+    private fun keepFavorites(count: Int) = runBlocking {
+        installedApps.drop(count).forEach { favorites.unpin(it).job.join() }
+    }
+
+    private fun captureFewFavorites(theme: String) {
+        keepFavorites(3)
+        captureDefault("few_favorites", registry, "reading", theme)
+    }
+
+    @Test
+    fun fewFavoritesDark() = captureFewFavorites("dark")
+
+    @Test
+    fun fewFavoritesLight() = captureFewFavorites("light")
 
     /** The same first page with the margins and the parts of another theme. */
     @Test

@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
@@ -20,9 +19,11 @@ import dev.migpbor.breu.core.module.placing
 import dev.migpbor.breu.core.module.rows
 import dev.migpbor.breu.core.module.shrinking
 import dev.migpbor.breu.core.nav.label
+import dev.migpbor.breu.ui.settings.Entry
 import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.settings.ScreenTitle
+import dev.migpbor.breu.ui.settings.SectionTitle
 import dev.migpbor.breu.ui.theme.BreuButton
-import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -64,11 +65,7 @@ internal fun NoRoomQuestion(
     onCancel: () -> Unit
 ) {
     Column {
-        Text(
-            text = stringResource(R.string.no_room),
-            style = BreuTheme.typography.pageTitle,
-            modifier = Modifier.semantics { heading() }
-        )
+        ScreenTitle(stringResource(R.string.no_room))
         Text(
             text = pluralStringResource(R.plurals.rows_missing, missing, name, missing),
             style = BreuTheme.typography.body,
@@ -76,15 +73,11 @@ internal fun NoRoomQuestion(
         )
     }
     Column {
-        Text(
-            text = stringResource(R.string.shrink_another),
-            style = BreuTheme.typography.sectionTitle,
-            modifier = Modifier.semantics { heading() }
-        )
+        SectionTitle(stringResource(R.string.shrink_another))
         shrinks.forEach { shrink ->
             val names = shrink.cells.map { it.label() }
-            ChoiceRow(
-                name = if (names.size == 1) names[0] else stringResource(R.string.two_modules, names[0], names[1]),
+            Entry(
+                label = if (names.size == 1) names[0] else stringResource(R.string.two_modules, names[0], names[1]),
                 note = pluralStringResource(R.plurals.shrink_rows, shrink.rows, shrink.cells.rows, shrink.rows),
                 onClick = { onShrink(shrink) }
             )
@@ -93,6 +86,6 @@ internal fun NoRoomQuestion(
     }
     Column {
         BreuButton(onClick = onNewPage) { Text(stringResource(R.string.put_on_new_page, name)) }
-        BreuTextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        Entry(stringResource(R.string.cancel), onCancel)
     }
 }

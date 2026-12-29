@@ -1,5 +1,6 @@
 package dev.migpbor.breu.core.edit
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Text
@@ -7,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.migpbor.breu.R
@@ -16,8 +16,10 @@ import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.SetupEntry
+import dev.migpbor.breu.ui.settings.Entry
 import dev.migpbor.breu.ui.settings.Note
-import dev.migpbor.breu.ui.theme.BreuTextButton
+import dev.migpbor.breu.ui.settings.ScreenTitle
+import dev.migpbor.breu.ui.settings.SectionTitle
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
@@ -40,11 +42,7 @@ internal fun StackEditor(
     onMove: (() -> Unit)?
 ) {
     Column {
-        Text(
-            text = stringResource(R.string.stack),
-            style = BreuTheme.typography.pageTitle,
-            modifier = Modifier.semantics { heading() }
-        )
+        ScreenTitle(stringResource(R.string.stack))
         Note(stringResource(R.string.stack_hint))
     }
     OrderedRows(
@@ -69,19 +67,23 @@ internal fun StackEditor(
             style = BreuTheme.typography.body,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
-        FlowRow {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large)) {
             listOf(R.string.previous_module to -1, R.string.next_module to 1).forEach { (label, step) ->
                 val target = cell.modules.getOrNull(index + step)
-                BreuTextButton(onClick = { target?.let { onShow(it.instance.id) } }, enabled = target != null) {
-                    Text(stringResource(label))
-                }
+                Entry(
+                    label = stringResource(label),
+                    onClick = { target?.let { onShow(it.instance.id) } },
+                    fillsWidth = false,
+                    enabled = target != null
+                )
             }
         }
     }
     Column {
-        if (onStack != null) BreuTextButton(onClick = onStack) { Text(stringResource(R.string.stack_here)) }
-        BreuTextButton(onClick = onResize) { Text(stringResource(R.string.change_size)) }
-        if (onMove != null) BreuTextButton(onClick = onMove) { Text(stringResource(R.string.move_to_page)) }
+        SectionTitle(stringResource(R.string.actions))
+        if (onStack != null) Entry(stringResource(R.string.stack_here), onStack)
+        Entry(stringResource(R.string.change_size), onResize)
+        if (onMove != null) Entry(stringResource(R.string.move_to_page), onMove)
     }
 }
 
@@ -97,32 +99,21 @@ internal fun StackChoice(
     onAdd: (BreuModule) -> Unit
 ) {
     Column {
-        Text(
-            text = stringResource(R.string.stack_with, name),
-            style = BreuTheme.typography.pageTitle,
-            modifier = Modifier.semantics { heading() }
-        )
+        ScreenTitle(stringResource(R.string.stack_with, name))
         Note(stringResource(R.string.stack_with_hint))
     }
     if (onPage.isNotEmpty()) {
         Column {
             SectionTitle(stringResource(R.string.modules_on_page))
             onPage.forEach { (instance, module) ->
-                ChoiceRow(stringResource(module.name), stringResource(module.description)) { onStack(instance.id) }
+                ModuleEntry(module) { onStack(instance.id) }
             }
         }
     }
     Column {
         SectionTitle(stringResource(R.string.new_modules))
         modules.forEach { module ->
-            ChoiceRow(stringResource(module.name), stringResource(module.description)) { onAdd(module) }
+            ModuleEntry(module) { onAdd(module) }
         }
     }
 }
-
-@Composable
-private fun SectionTitle(text: String) = Text(
-    text = text,
-    style = BreuTheme.typography.sectionTitle,
-    modifier = Modifier.semantics { heading() }
-)

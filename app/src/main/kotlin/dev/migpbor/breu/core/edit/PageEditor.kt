@@ -5,10 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -25,9 +25,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
@@ -38,9 +35,9 @@ import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.DismissibleNote
+import dev.migpbor.breu.ui.settings.Entry
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuButton
-import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 
 @Composable
@@ -62,16 +59,7 @@ internal fun PageEditor(
 ) {
     val page = layout.pages[pageIndex]
     Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.edit_page_title, page.label(pageIndex)),
-                style = BreuTheme.typography.pageTitle,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).semantics { heading() }
-            )
-            BreuTextButton(onClick = onClose) { Text(stringResource(R.string.done)) }
-        }
+        Title(stringResource(R.string.edit_page_title, page.label(pageIndex)), maxLines = 2, onDone = onClose)
         Note(stringResource(if (cells.isEmpty()) R.string.edit_empty_page else R.string.edit_hint))
     }
     if (layoutWasReset) DismissibleNote(stringResource(R.string.layout_reset), onDismissReset)
@@ -90,11 +78,9 @@ internal fun PageEditor(
     }
     Column {
         BreuButton(onClick = onAdd) { Text(stringResource(R.string.add_module)) }
-        if (cells.isNotEmpty()) {
-            BreuTextButton(onClick = onResize) { Text(stringResource(R.string.resize_modules)) }
-        }
-        BreuTextButton(onClick = onOpenPages) { Text(stringResource(R.string.pages)) }
-        BreuTextButton(onClick = onOpenSettings) { Text(stringResource(R.string.launcher_settings)) }
+        if (cells.isNotEmpty()) Entry(stringResource(R.string.resize_modules), onResize)
+        Entry(stringResource(R.string.pages), onOpenPages)
+        Entry(stringResource(R.string.launcher_settings), onOpenSettings)
     }
 }
 
@@ -204,8 +190,11 @@ private fun EditedRow(
         }
         if (row.entries.isNotEmpty()) {
             // Below the name, which starts after the handle.
-            FlowRow(Modifier.padding(start = LocalMinimumInteractiveComponentSize.current)) {
-                row.entries.forEach { BreuTextButton(onClick = it.onClick) { Text(stringResource(it.label)) } }
+            FlowRow(
+                modifier = Modifier.padding(start = LocalMinimumInteractiveComponentSize.current),
+                horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large)
+            ) {
+                row.entries.forEach { Entry(stringResource(it.label), it.onClick, fillsWidth = false) }
             }
         }
     }
