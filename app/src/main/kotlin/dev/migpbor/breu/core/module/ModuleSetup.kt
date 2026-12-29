@@ -47,6 +47,12 @@ interface ModuleSetup {
     /** Whether to start right after the user adds the module. False when a shared answer already exists. */
     suspend fun startsWhenAdded(): Boolean = true
 
+    /**
+     * Whether the step of [session] is a screen of its own, from edge to edge and without the title and the button that
+     * closes the setup. Such a step must have its own way back. Read while drawing, so it can depend on the draft.
+     */
+    fun fillsScreen(session: SetupSession): Boolean = false
+
     /** The step to show in Breu's own screen. As on a page, the height is limited, so a long step must scroll. */
     @Composable
     fun Content(session: SetupSession, modifier: Modifier)

@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -95,65 +96,30 @@ class AlphabetIndex(
         if (edge == IndexEdge.Off) return page(IndexStrip.None)
         // Null until the list is read. Stops listening to the system while Breu is not on screen.
         val installed = installedApps.value()
-        val groups = remember(installed) { (installed as? DataResult.Ok)?.value.orEmpty().byInitial() }
-        // How many apps come before each letter.
-        val firstApps = remember(groups) { groups.runningFold(0) { before, group -> before + group.apps.size } }
-        val scroll = rememberLazyListState()
-        // Each letter but the first has a heading in the list, just before its first app.
-        val headings = remember(groups) { groups.indices.drop(1).map { firstApps[it] + it - 1 } }
-        val focus = rememberScrollFocus(scroll, headings)
+        val apps = rememberAppsByLetter(installed)
         val strip = indexStrip(edge)
         val fade = rememberFade(open) { _, opens -> opens }
-        val viewConfiguration = LocalViewConfiguration.current
-        val touch = remember(viewConfiguration) { LettersTouch(viewConfiguration) }
-        val initials = remember(groups) { groups.map { it.initial } }
-        val bar = barHeight(navigation)
-        val spacing = BreuTheme.spacing.large
         val onLetter = { index: Int ->
-            focus.choose(firstApps[index])
-            scroll.requestScrollToItem(firstApps[index] + index)
+            apps.goTo(index)
             onOpen()
         }
-        Box(modifier = modifier.fillMaxSize().opensLetters(touch, initials, strip, bar, spacing, onLetter)) {
-            CompositionLocalProvider(LocalViewConfiguration provides touch) {
-                // The page stays whole below the list, so that it is there at once when the list closes.
-                ScreenLayer(onScreen = !open, visible = { !open || fade.isRunning }) { page(strip) }
-                if (open) {
-                    AppsByLetter(installed, groups, firstApps, scroll, focus, strip, style, Modifier.fadesIn(fade))
-                }
-            }
-            if (initials.isNotEmpty()) {
-                Letters(initials, strip, touch, onLetter, Modifier.safeArea().padding(bottom = bar))
-            }
+        LettersAtTheEdge(apps.initials, strip, barHeight(navigation), onLetter, modifier) {
+            // The page stays whole below the list, so that it is there at once when the list closes.
+            ScreenLayer(onScreen = !open, visible = { !open || fade.isRunning }) { page(strip) }
+            if (open) AllApps(installed, apps, strip, style, Modifier.fadesIn(fade))
         }
     }
 
     @Composable
-    private fun AppsByLetter(
+    private fun AllApps(
         installed: DataResult<List<App>>?,
-        groups: List<AppGroup>,
-        firstApps: List<Int>,
-        scroll: LazyListState,
-        focus: ScrollFocus,
+        byLetter: AppsByLetter,
         strip: IndexStrip,
         style: AppStyle,
         modifier: Modifier
     ) = BreuPageBackground(modifier.fillMaxSize()) {
         val pinned = pinnedApps.value()
-        val margins = BreuTheme.margins
-        // Where the letters show, a name would be under them.
-        val letters = BreuTheme.spacing.extraLarge * 2
-        val right = strip.edge == IndexEdge.Right
-        Column(
-            Modifier
-                .safeArea()
-                .absolutePadding(
-                    left = if (right) margins.left else maxOf(margins.left + strip.left, letters),
-                    right = if (right) maxOf(margins.right, letters) else margins.right
-                )
-                // On the left the letters would be over the line, so there is none.
-                .then(if (right) Modifier.pageContent(margins.left) else Modifier)
-        ) {
+        Column(Modifier.safeArea().besideLetters(strip)) {
             when (installed) {
                 null -> Unit
 
@@ -161,37 +127,115 @@ class AlphabetIndex(
 
                 DataResult.Invalid -> QuietLine(stringResource(R.string.apps_unreadable))
 
-                is DataResult.Ok -> {
-                    LetterInFocus(groups, firstApps, focus)
-                    BoxWithConstraints {
-                        AppColumn(
-                            apps = installed.value,
-                            icons = icons,
-                            style = style,
-                            pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
-                            source = apps,
-                            favorites = favorites,
-                            modifier = Modifier.fillMaxSize(),
-                            scroll = scroll,
-                            groups = groups,
-                            focus = focus,
-                            // Lets the last app reach the top too.
-                            endSpace = (maxHeight - lowestRow(style)).coerceAtLeast(BreuTheme.spacing.large)
-                        )
-                    }
+                is DataResult.Ok -> BelowLetter(byLetter, style) { endSpace ->
+                    AppColumn(
+                        apps = installed.value,
+                        icons = icons,
+                        style = style,
+                        pinned = (pinned as? DataResult.Ok)?.value.orEmpty(),
+                        source = apps,
+                        favorites = favorites,
+                        modifier = Modifier.fillMaxSize(),
+                        scroll = byLetter.scroll,
+                        groups = byLetter.groups,
+                        focus = byLetter.focus,
+                        endSpace = endSpace
+                    )
                 }
             }
         }
     }
 }
 
-/** Stays above the list. Only this is composed again when the focus goes to another letter. */
-@Composable
-private fun LetterInFocus(groups: List<AppGroup>, firstApps: List<Int>, focus: ScrollFocus) {
-    val letter by remember(groups, firstApps, focus) {
-        derivedStateOf { groups.indices.lastOrNull { firstApps[it] <= focus.index }?.let { groups[it].initial } }
+/**
+ * The apps in [groups], one for each letter, and where their list is.
+ *
+ * @param firstApps how many apps come before each letter.
+ */
+@Stable
+internal class AppsByLetter(
+    val groups: List<AppGroup>,
+    private val firstApps: List<Int>,
+    val scroll: LazyListState,
+    val focus: ScrollFocus
+) {
+    val initials = groups.map { it.initial }
+
+    /** Of the app in focus, or null without apps. */
+    val letter by derivedStateOf { initials.getOrNull(groups.indices.indexOfLast { firstApps[it] <= focus.index }) }
+
+    /** Puts the first app of the letter at the top of the list, in focus. */
+    fun goTo(letter: Int) {
+        focus.choose(firstApps[letter])
+        // Each letter but the first has a heading in the list, just before its first app.
+        scroll.requestScrollToItem(firstApps[letter] + letter)
     }
-    letter?.let { InitialHeading(it, large = true) }
+}
+
+@Composable
+internal fun rememberAppsByLetter(installed: DataResult<List<App>>?): AppsByLetter {
+    val groups = remember(installed) { (installed as? DataResult.Ok)?.value.orEmpty().byInitial() }
+    val firstApps = remember(groups) { groups.runningFold(0) { before, group -> before + group.apps.size } }
+    val scroll = rememberLazyListState()
+    val headings = remember(groups) { groups.indices.drop(1).map { firstApps[it] + it - 1 } }
+    val focus = rememberScrollFocus(scroll, headings)
+    return remember(groups, firstApps, scroll, focus) { AppsByLetter(groups, firstApps, scroll, focus) }
+}
+
+/** The large letter of the app in focus, and the [list] of [apps] below it. */
+@Composable
+internal fun BelowLetter(apps: AppsByLetter, style: AppStyle, list: @Composable (endSpace: Dp) -> Unit) = Column {
+    LetterInFocus(apps)
+    BoxWithConstraints {
+        // Lets the last app reach the top too.
+        list((maxHeight - lowestRow(style)).coerceAtLeast(BreuTheme.spacing.large))
+    }
+}
+
+/** Only this is composed again when the focus goes to another letter. */
+@Composable
+private fun LetterInFocus(apps: AppsByLetter) {
+    apps.letter?.let { InitialHeading(it, large = true) }
+}
+
+/**
+ * The whole screen with the letters at the edge, over the [content].
+ *
+ * @param bar what is at the bottom of the screen and has no letters beside it.
+ * @param onLetter the finger, or a screen reader, is on another of the [initials].
+ */
+@Composable
+internal fun LettersAtTheEdge(
+    initials: List<String>,
+    strip: IndexStrip,
+    bar: Dp,
+    onLetter: (index: Int) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val viewConfiguration = LocalViewConfiguration.current
+    val touch = remember(viewConfiguration) { LettersTouch(viewConfiguration) }
+    val spacing = BreuTheme.spacing.large
+    Box(modifier = modifier.fillMaxSize().opensLetters(touch, initials, strip, bar, spacing, onLetter)) {
+        CompositionLocalProvider(LocalViewConfiguration provides touch, content = content)
+        if (initials.isNotEmpty()) {
+            Letters(initials, strip, touch, onLetter, Modifier.safeArea().padding(bottom = bar))
+        }
+    }
+}
+
+/** The margins of a list with the letters, which would show over the names, and of a page when there are no letters. */
+@Composable
+internal fun Modifier.besideLetters(strip: IndexStrip): Modifier {
+    val margins = BreuTheme.margins
+    val letters = BreuTheme.spacing.extraLarge * 2
+    val left = strip.edge == IndexEdge.Left
+    return absolutePadding(
+        left = if (left) maxOf(margins.left + strip.left, letters) else margins.left,
+        right = if (strip.edge == IndexEdge.Right) maxOf(margins.right, letters) else margins.right
+    )
+        // On the left the letters would be over the line, so there is none.
+        .then(if (left) Modifier else Modifier.pageContent(margins.left))
 }
 
 /**

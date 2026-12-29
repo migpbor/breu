@@ -46,7 +46,7 @@ class FavoritesModule(
     override val sharedSettings = listOf(AppMarkerChoice.setting)
     override val sizes = ModuleSizes(minimum = ModuleSize(6, ModuleWidth.Half), default = ModuleSize(9))
     override val permissions = emptySet<String>()
-    override val setup = FavoritesSetup(apps, favorites)
+    override val setup = FavoritesSetup(AppPicker(apps, icons), favorites)
 
     private val entries = LastKnown(favorites.entries)
 

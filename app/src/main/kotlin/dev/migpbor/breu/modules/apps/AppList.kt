@@ -154,8 +154,7 @@ internal fun AppColumn(
     val menu = rememberAppMenu(source, favorites, change)
     Column(modifier) {
         if (change.failed) QuietLine(stringResource(R.string.save_failed))
-        val key = { app: App -> "${app.packageName}/${app.activityName}" }
-        val row = @Composable { index: Int, app: App, place: RowPlace ->
+        AppLines(apps, scroll, groups, focus, endSpace) { app, place, inFocus ->
             AppRow(
                 app = app,
                 icons = icons,
@@ -166,31 +165,45 @@ internal fun AppColumn(
                 onClick = { source.open(app) },
                 onLongClick = { menu.open(app) },
                 modifier = Modifier.fillMaxWidth(),
-                inFocus = focus?.closenessTo(index)
+                inFocus = inFocus
             )
         }
-        LazyColumn(
-            state = scroll,
-            contentPadding = PaddingValues(bottom = endSpace),
-            modifier = if (focus == null) Modifier else Modifier.followsScroll(focus)
-        ) {
-            if (groups == null) {
-                itemsIndexed(apps, { _, app -> key(app) }) { index, app -> row(index, app, RowPlace.List) }
-            }
-            var before = 0
-            groups?.forEach { group ->
-                val first = before
-                if (first > 0) {
-                    item(key = group.initial, contentType = AppGroup::class) {
-                        InitialHeading(group.initial, large = false)
-                    }
-                }
-                itemsIndexed(group.apps, { _, app -> key(app) }) { index, app ->
-                    row(first + index, app, RowPlace.AllApps)
-                }
-                before += group.apps.size
-            }
+    }
+}
+
+/**
+ * The list of every place that shows apps one per line, whatever a touch on a [row] does. The other parameters are those
+ * of [AppColumn].
+ */
+@Composable
+internal fun AppLines(
+    apps: List<App>,
+    scroll: LazyListState,
+    groups: List<AppGroup>?,
+    focus: ScrollFocus?,
+    endSpace: Dp,
+    row: @Composable (App, RowPlace, inFocus: (() -> Float)?) -> Unit
+) = LazyColumn(
+    state = scroll,
+    contentPadding = PaddingValues(bottom = endSpace),
+    modifier = if (focus == null) Modifier else Modifier.followsScroll(focus)
+) {
+    val key = { app: App -> "${app.packageName}/${app.activityName}" }
+    if (groups == null) {
+        itemsIndexed(apps, { _, app -> key(app) }) { index, app ->
+            row(app, RowPlace.List, focus?.closenessTo(index))
         }
+    }
+    var before = 0
+    groups?.forEach { group ->
+        val first = before
+        if (first > 0) {
+            item(key = group.initial, contentType = AppGroup::class) { InitialHeading(group.initial, large = false) }
+        }
+        itemsIndexed(group.apps, { _, app -> key(app) }) { index, app ->
+            row(app, RowPlace.AllApps, focus?.closenessTo(first + index))
+        }
+        before += group.apps.size
     }
 }
 
@@ -306,26 +319,24 @@ internal fun AppRow(
     longClickLabel = stringResource(R.string.open_menu),
     onClick = onClick,
     onLongClick = onLongClick,
-    start = {
-        when (style) {
-            AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy, iconSize(place, named))
-            AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()), iconSize(place, named))
-            AppStyle.TextOnly -> Unit
-            AppStyle.Dots -> AppMarker(app, icons, BreuTheme.colorPolicy)
-            AppStyle.GrayDots -> AppMarker(app, icons, ColorPolicy(inColor = emptySet()))
-        }
-    },
+    start = { AppStart(app, icons, style, place, named) },
     mark = if (marked) ({ Mark(R.drawable.ic_pinned, stringResource(R.string.pinned)) }) else null,
     modifier = modifier,
     inFocus = inFocus
 )
 
-/**
- * One item of a list of apps. Without its name on screen, screen readers still read it.
- *
- * @param detail a quiet line below the name, which tells it apart from another one with the same name.
- * @param inFocus how close the row is to the focus of its list, from 0 to 1, or null in a list without one.
- */
+/** What the [style] has before the name of an app. */
+@Composable
+internal fun AppStart(app: App, icons: AppIconSource, style: AppStyle, place: RowPlace, named: Boolean = true) =
+    when (style) {
+        AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy, iconSize(place, named))
+        AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()), iconSize(place, named))
+        AppStyle.TextOnly -> Unit
+        AppStyle.Dots -> AppMarker(app, icons, BreuTheme.colorPolicy)
+        AppStyle.GrayDots -> AppMarker(app, icons, ColorPolicy(inColor = emptySet()))
+    }
+
+/** One item of a list of apps, which a tap opens and a long press does more with. */
 @Composable
 internal fun ListRow(
     name: String,
@@ -340,16 +351,44 @@ internal fun ListRow(
     place: RowPlace = RowPlace.List,
     detail: String? = null,
     inFocus: (() -> Float)? = null
+) = ListRow(
+    name = name,
+    named = named,
+    start = start,
+    mark = mark,
+    place = place,
+    detail = detail,
+    inFocus = inFocus,
+    modifier =
+        modifier.combinedClickable(
+            role = Role.Button,
+            onClickLabel = clickLabel,
+            onLongClickLabel = longClickLabel,
+            onLongClick = onLongClick,
+            onClick = onClick
+        )
+)
+
+/**
+ * One item of a list of apps. Without its name on screen, screen readers still read it.
+ *
+ * @param modifier also has what a touch on the row does.
+ * @param detail a quiet line below the name, which tells it apart from another one with the same name.
+ * @param inFocus how close the row is to the focus of its list, from 0 to 1, or null in a list without one.
+ */
+@Composable
+internal fun ListRow(
+    name: String,
+    named: Boolean,
+    start: @Composable () -> Unit,
+    mark: (@Composable () -> Unit)?,
+    modifier: Modifier,
+    place: RowPlace = RowPlace.List,
+    detail: String? = null,
+    inFocus: (() -> Float)? = null
 ) = Row(
     modifier =
         modifier
-            .combinedClickable(
-                role = Role.Button,
-                onClickLabel = clickLabel,
-                onLongClickLabel = longClickLabel,
-                onLongClick = onLongClick,
-                onClick = onClick
-            )
             .then(
                 if (named) {
                     Modifier

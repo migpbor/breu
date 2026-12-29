@@ -10,13 +10,16 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -293,6 +296,12 @@ class FavoriteFoldersTest {
     @Test
     fun organizingLight() = captureOrganizing(ThemeStyle.Light)
 
+    private fun inPicker(label: String): SemanticsNodeInteraction {
+        waitFor(hasScrollToIndexAction())
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(label))
+        return compose.onNodeWithText(label)
+    }
+
     /** The row above another one on screen, without the text of the page or the buttons. */
     private fun top(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().positionInRoot.y
 
@@ -305,11 +314,12 @@ class FavoriteFoldersTest {
         compose.onNodeWithContentDescription("Folder name").assertIsFocused().performTextInput("Leitura")
         tap("Choose apps")
         for (label in listOf("Moodle", "Biblioteca")) {
-            tap(label)
+            inPicker(label).performClick()
             waitFor(hasText(label) and isOn())
             compose.onNodeWithText(label).assertIsOn()
         }
-        pressBack()
+        // The picker has the only button to finish, which goes back to the folder.
+        tap("Done")
         waitFor(hasContentDescription("Move Biblioteca up"))
         assertTrue(top("Moodle") < top("Biblioteca"))
         compose.onNodeWithContentDescription("Move Biblioteca up").performClick()
@@ -339,6 +349,38 @@ class FavoriteFoldersTest {
         tap("Done")
         waitFor(hasText("Biblioteca"))
         compose.onNodeWithText("New folder").assertDoesNotExist()
+    }
+
+    @Test
+    fun choosesTheFavoritesWithTheSamePicker() {
+        show()
+        organize()
+        tap("Choose apps")
+        waitFor(hasText("Favorites"))
+        inPicker("Agenda").assertIsOn().performClick()
+        waitFor(hasText("Agenda") and isOff())
+        compose.activityRule.scenario.recreate()
+        waitFor(hasText("Biblioteca"))
+        inPicker("Biblioteca").assertIsOff().performClick()
+        waitFor(hasText("Biblioteca") and isOn())
+        pressBack()
+        waitFor(hasText("Vazia"))
+        compose.onNodeWithText("Agenda").assertDoesNotExist()
+        assertTrue(top("Vazia") < top("Biblioteca"))
+    }
+
+    @Test
+    fun aChoiceThatCannotBeSavedShowsOneLineInThePickerToo() {
+        show()
+        organize()
+        tap("Choose apps")
+        waitFor(hasText("Agenda"))
+        File(app.filesDir, "favorites.json.tmp/blocker").apply { parentFile?.mkdirs() }.writeText("")
+        inPicker("Agenda").performClick()
+        waitFor(hasText("The change could not be saved."))
+        tap("Done")
+        waitFor(hasText("New folder"))
+        compose.onNodeWithText("The change could not be saved.").assertExists()
     }
 
     @Test

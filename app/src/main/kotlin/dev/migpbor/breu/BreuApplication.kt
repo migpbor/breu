@@ -24,6 +24,7 @@ import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AlphabetIndex
+import dev.migpbor.breu.modules.apps.AppPicker
 import dev.migpbor.breu.modules.apps.AppSearch
 import dev.migpbor.breu.platform.wasUsedBeforeUpdate
 import java.io.File
@@ -86,6 +87,9 @@ open class BreuApplication : Application() {
 
     /** Lives here so that turning the phone keeps the same module open, and the end of the process does not. */
     val openModules = OpenModules()
+
+    /** For the choices outside the modules. */
+    val appPicker by lazy { AppPicker(appsSource, appIconSource) }
 
     val alphabetIndex by lazy { AlphabetIndex(appsSource, appIconSource, favoritesSource) }
 

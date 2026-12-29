@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +36,9 @@ fun SetupScreen(placed: PlacedModule, state: SetupState, saveFailures: Int, modi
     val session = remember(state, placed.instance) { state.session(placed.instance) }
     BackHandler(onBack = state::cancel)
     LaunchedEffect(state.current?.screens, state.current?.result) { state.deliverResult(setup, session) }
+    // Stays the same when a step fills the screen and when it no longer does.
+    val content = remember(setup, session) { movableContentOf<Modifier> { setup.Content(session, it) } }
+    if (setup.fillsScreen(session)) return content(modifier.fillMaxSize())
     ScreenFrame(saveFailures, modifier) {
         Column(
             modifier = Modifier.padding(BreuTheme.spacing.large),
@@ -49,7 +54,7 @@ fun SetupScreen(placed: PlacedModule, state: SetupState, saveFailures: Int, modi
                     Text(stringResource(if (setup.savesAtOnce) R.string.done else R.string.cancel))
                 }
             }
-            Box(modifier = Modifier.weight(1f)) { setup.Content(session, Modifier.fillMaxWidth()) }
+            Box(modifier = Modifier.weight(1f)) { content(Modifier.fillMaxWidth()) }
         }
     }
 }

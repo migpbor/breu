@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -120,7 +122,9 @@ class ShortcutButtonTest {
         click("Tap")
         click("Breu settings")
         click("Swipe up")
-        click("Search apps")
+        // Not the field with the same words, which searches the apps to choose from.
+        compose.onNode(hasText("Search apps") and isSelectable()).performClick()
+        compose.waitForIdle()
         pressBack()
         compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
 
