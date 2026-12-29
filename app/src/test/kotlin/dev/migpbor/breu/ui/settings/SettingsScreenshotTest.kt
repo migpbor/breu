@@ -1,136 +1,379 @@
 package dev.migpbor.breu.ui.settings
 
+import android.app.Application
+import android.net.Uri
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.BreuApplication
+import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.edit.PagesScreen
 import dev.migpbor.breu.core.module.IndexEdge
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.NavigationStyle
+import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.ButtonSide
+import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.apps.QuickAction
+import dev.migpbor.breu.data.apps.ShortcutButton
+import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.motion.Motion
+import dev.migpbor.breu.modules.apps.AppStyle
+import dev.migpbor.breu.modules.apps.AppsScreen
+import dev.migpbor.breu.modules.apps.SearchChoices
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** Every screen of the settings of Breu, apart from the ones of the theme and of the shortcut button. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "en-w360dp-h780dp-xhdpi")
 class SettingsScreenshotTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val temporary = TemporaryFolder()
+
+    @get:Rule(order = 1)
     val compose = createComposeRule()
 
-    @Test
-    fun dark() = capture(darkTheme = true, name = "settings_dark")
+    private val registry = ApplicationProvider.getApplicationContext<BreuApplication>().modules
 
-    @Test
-    fun light() = capture(darkTheme = false, name = "settings_light")
+    private val marked = ModuleSettings().with(AppStyle.setting, AppStyle.Dots.id)
 
-    @Test
-    fun problemsDark() = capture(darkTheme = true, problems = true, name = "settings_problems_dark")
+    /** The pages of the drawings, with a second module of a kind. */
+    private var layout by mutableStateOf(
+        Layout(
+            start = "reading",
+            pages = listOf(
+                Page("library", name = "Biblioteca", modules = listOf(ModuleInstance("library_1", "library"))),
+                Page(
+                    "reading",
+                    modules = listOf(
+                        ModuleInstance("clock_1", "clock"),
+                        ModuleInstance("current_book_1", "current_book"),
+                        ModuleInstance("recent_books_1", "recent_books"),
+                        ModuleInstance("favorites_1", "favorites", marked)
+                    )
+                ),
+                Page(
+                    "everyday",
+                    modules = listOf(
+                        ModuleInstance("favorites_2", "favorites"),
+                        ModuleInstance("app_list_1", "app_list", marked),
+                        ModuleInstance("widget_1", "widget")
+                    )
+                )
+            )
+        )
+    )
 
-    @Test
-    fun problemsLight() = capture(darkTheme = false, problems = true, name = "settings_problems_light")
-
-    @Test
-    fun resetDark() = capture(darkTheme = true, layoutWasReset = true, name = "settings_layout_reset_dark")
-
-    @Test
-    fun resetLight() = capture(darkTheme = false, layoutWasReset = true, name = "settings_layout_reset_light")
-
-    @Test
-    @Config(qualifiers = "+pt", fontScale = 2f)
-    fun largeTextDark() = capture(darkTheme = true, problems = true, name = "settings_large_text_pt_dark")
-
-    @Test
-    @Config(qualifiers = "+pt", fontScale = 2f)
-    fun largeTextLight() = capture(darkTheme = false, problems = true, name = "settings_large_text_pt_light")
-
+    private val apps = listOf("Agenda", "Mapas", "Mensagens").map { App("com.$it", "com.$it.Main", it) }
+    private val button =
+        ShortcutButton(ButtonSide.Right, tap = QuickAction.OpenApp(apps[0]), swipeUp = QuickAction.OpenApp(apps[1]))
+    private val folders = DataResult.Ok(Folders(Uri.EMPTY, listOf(Uri.EMPTY, Uri.EMPTY)))
     private var restores = 0
     private var undos = 0
 
-    private fun captureLayout(theme: String, name: String = theme) {
-        val portuguese = "pt" in name
+    private fun show(theme: String, screen: @Composable () -> Unit) {
+        layout = layout.copy(theme = if (theme == "dark") ThemeStyle.Dark else ThemeStyle.Light)
+        compose.setContent { BreuTheme(darkTheme = theme == "dark") { screen() } }
+    }
+
+    private fun capture(name: String, theme: String, marksOne: Boolean = false) {
+        compose.captureScreen("${name}_$theme")
+        compose.assertHasTheFrame(darkTheme = theme == "dark", marksOne)
+        if ("large_text" in name) assertNothingIsCut()
+    }
+
+    /** The screen is tall enough for all of it, and no text ends before its last word. */
+    private fun assertNothingIsCut() {
+        val scrolls = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        for (node in scrolls.fetchSemanticsNodes()) {
+            assertEquals("It scrolls", 0f, node.config[SemanticsProperties.VerticalScrollAxisRange].maxValue(), 0f)
+        }
+        val texts = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), true)
+            .fetchSemanticsNodes()
+        assertTrue(texts.isNotEmpty())
+        for (node in texts) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.runOnUiThread { node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) }
+            val cut = layouts.filter { it.isCut() }.map { it.layoutInput.text.text }
+            assertEquals(emptyList<String>(), cut)
+        }
+    }
+
+    /** Not by a part of a pixel, which only comes from rounding. */
+    private fun TextLayoutResult.isCut() = multiParagraph.didExceedMaxLines ||
+        (0 until lineCount).any { isLineEllipsized(it) || getLineRight(it) > size.width + 1 }
+
+    private fun click(text: String) {
+        compose.onNodeWithText(text).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    /** [problems]: the last change was not saved, Breu is not the Home app and nothing is set up. */
+    private fun captureHome(name: String, theme: String, problems: Boolean = false, wasReset: Boolean = false) {
+        show(theme) {
+            SettingsScreen(
+                layout = layout,
+                registry = registry,
+                button = if (problems) ShortcutButton() else button,
+                folders = if (problems) DataResult.Missing else folders,
+                saveFailures = if (problems) 1 else 0,
+                layoutWasReset = wasReset,
+                onDismissReset = {},
+                isHomeApp = !problems,
+                onSetAsHomeApp = {},
+                onOpen = {},
+                onOpenFolders = {},
+                onClose = {}
+            )
+        }
+        capture(name, theme, marksOne = true)
+    }
+
+    @Test fun homeDark() = captureHome("settings", "dark")
+
+    @Test fun homeLight() = captureHome("settings", "light")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun homeInPortuguese() = captureHome("settings_pt", "dark")
+
+    @Test fun problemsDark() = captureHome("settings_problems", "dark", problems = true)
+
+    @Test fun problemsLight() = captureHome("settings_problems", "light", problems = true)
+
+    @Test fun resetDark() = captureHome("settings_layout_reset", "dark", wasReset = true)
+
+    @Test fun resetLight() = captureHome("settings_layout_reset", "light", wasReset = true)
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun homeInLargeTextDark() = captureHome("settings_large_text_pt", "dark", problems = true)
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun homeInLargeTextLight() = captureHome("settings_large_text_pt", "light", problems = true)
+
+    private fun capturePages(name: String, theme: String) {
+        show(theme) { PagesScreen(layout, registry, saveFailures = 0, onChange = { _, _ -> }, onClose = {}) }
+        capture(name, theme, marksOne = true)
+    }
+
+    @Test fun pagesDark() = capturePages("settings_pages", "dark")
+
+    @Test fun pagesLight() = capturePages("settings_pages", "light")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun pagesInPortuguese() = capturePages("settings_pages_pt", "dark")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun pagesInLargeTextDark() = capturePages("settings_pages_large_text_pt", "dark")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun pagesInLargeTextLight() = capturePages("settings_pages_large_text_pt", "light")
+
+    /** The screen, the choice of the motion, and then with everything gray. */
+    private fun captureAppearance(theme: String, language: String = "", removed: Boolean = false) {
+        show(theme) {
+            AppearanceScreen(
+                layout = layout,
+                registry = registry,
+                motion = Motion.Subtle,
+                motionRemoved = removed,
+                onMotionChange = {},
+                onOpenThemes = {},
+                onChange = { change, _ -> layout = change(layout) },
+                saveFailures = 0,
+                onClose = {}
+            )
+        }
+        val portuguese = language.isNotEmpty()
+        capture("settings_appearance$language", theme, marksOne = true)
+        click(if (portuguese) "Movimento" else "Motion")
+        capture("settings_motion$language", theme)
+        click(if (portuguese) "Aparência" else "Appearance")
+        click(if (portuguese) "Deixar tudo em cinza" else "Make everything gray")
+        // The last thing on the screen.
+        compose.onNodeWithText(if (portuguese) "Desfazer" else "Undo").performScrollTo()
+        compose.captureScreen("settings_appearance_gray${language}_$theme")
+    }
+
+    @Test fun appearanceDark() = captureAppearance("dark")
+
+    @Test fun appearanceLight() = captureAppearance("light")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun appearanceInPortuguese() = captureAppearance("dark", "_pt")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun appearanceInLargeTextDark() = captureAppearance("dark", LARGE_TEXT_PT, removed = true)
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun appearanceInLargeTextLight() = captureAppearance("light", LARGE_TEXT_PT, removed = true)
+
+    /** The screen and each of its choices. Large text also has a phone that cannot search the web. */
+    private fun captureApps(theme: String, language: String = "") {
+        val large = language == LARGE_TEXT_PT
+        apps.forEach(::installApp)
+        val source = AppsSource(ApplicationProvider.getApplicationContext<Application>(), UiTestSources.scope())
+        val favorites = FavoritesSource(source, temporary.root.resolve("favorites.json"), UiTestSources.scope())
+        apps.forEach(favorites::pin)
+        show(theme) {
+            AppsScreen(
+                layout = layout,
+                favorites = favorites,
+                search = SearchChoices(suggestsApps = true, searchesWeb = !large, canSearchWeb = !large),
+                onChange = {},
+                onOpenFavorites = {},
+                onSuggestAppsChange = {},
+                onSearchWebChange = {},
+                onOpenSearch = {},
+                saveFailures = 0,
+                onClose = {}
+            )
+        }
+        val portuguese = language.isNotEmpty()
+        val count = if (portuguese) "3 favoritos" else "3 favorites"
+        compose.waitUntil("The favorites are read", timeoutMillis = 5_000) {
+            compose.onAllNodesWithText(count).fetchSemanticsNodes().isNotEmpty()
+        }
+        capture("settings_apps$language", theme, marksOne = true)
+        val steps = if (portuguese) {
+            listOf("Estilo da lista e da busca" to "style", "Marca" to "marker", "Letras na borda" to "letters")
+        } else {
+            listOf(
+                "Style of the list and the search" to "style",
+                "Marker" to "marker",
+                "Letters on the edge" to "letters"
+            )
+        }
+        for ((entry, name) in steps) {
+            click(entry)
+            capture("settings_$name$language", theme)
+            click("Apps")
+        }
+    }
+
+    @Test fun appsDark() = captureApps("dark")
+
+    @Test fun appsLight() = captureApps("light")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun appsInPortuguese() = captureApps("dark", "_pt")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun appsInLargeTextDark() = captureApps("dark", LARGE_TEXT_PT)
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun appsInLargeTextLight() = captureApps("light", LARGE_TEXT_PT)
+
+    /** The screen and both of its questions. */
+    private fun captureRestore(theme: String, language: String = "") {
+        val portuguese = language.isNotEmpty()
         val restore = if (portuguese) "Restaurar layout padrão" else "Restore default layout"
         val undo = if (portuguese) "Trazer de volta o layout anterior" else "Bring back previous layout"
-        val cancel = if (portuguese) "Cancelar" else "Cancel"
-        show(darkTheme = theme == "dark", canUndo = true)
-        compose.onNodeWithText(undo).performScrollTo()
-        compose.captureScreen("settings_layout_$name")
-        compose.assertHasTheFrame(darkTheme = theme == "dark")
-        for ((button, question) in listOf(restore to "restore", undo to "undo_restore")) {
-            compose.onNodeWithText(button).performScrollTo().performClick()
-            compose.captureScreen("settings_${question}_$name")
-            compose.assertHasTheFrame(darkTheme = theme == "dark")
-            compose.onNodeWithText(cancel).performScrollTo().performClick()
+        show(theme) {
+            RestoreScreen(
+                isDefaultLayout = false,
+                onRestoreLayout = { restores++ },
+                canUndoRestore = true,
+                onUndoRestore = { undos++ },
+                saveFailures = 0,
+                onClose = {}
+            )
+        }
+        capture("settings_layout$language", theme)
+        for ((entry, question) in listOf(restore to "restore", undo to "undo_restore")) {
+            click(entry)
+            capture("settings_$question$language", theme)
+            click(if (portuguese) "Cancelar" else "Cancel")
         }
         assertEquals("Cancel changes nothing", 0, restores + undos)
     }
 
-    @Test
-    fun layoutDark() = captureLayout("dark")
+    @Test fun restoreDark() = captureRestore("dark")
+
+    @Test fun restoreLight() = captureRestore("light")
 
     @Test
-    fun layoutLight() = captureLayout("light")
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun restoreInLargeTextDark() = captureRestore("dark", LARGE_TEXT_PT)
 
     @Test
-    @Config(qualifiers = "+pt", fontScale = 2f)
-    fun layoutInLargeTextDark() = captureLayout("dark", "large_text_pt_dark")
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun restoreInLargeTextLight() = captureRestore("light", LARGE_TEXT_PT)
 
-    @Test
-    @Config(qualifiers = "+pt", fontScale = 2f)
-    fun layoutInLargeTextLight() = captureLayout("light", "large_text_pt_light")
-
-    /** [problems]: the last change was not saved, Breu is not the Home app, Android has animations off and no app can search the web. */
-    private fun capture(darkTheme: Boolean, name: String, problems: Boolean = false, layoutWasReset: Boolean = false) {
-        show(darkTheme, problems, layoutWasReset)
-        compose.captureScreen(name)
-        compose.assertHasTheFrame(darkTheme)
+    /** Taller than the phone, so that every gesture is in the picture. */
+    private fun captureHelp(name: String, theme: String, navigation: NavigationStyle, index: IndexEdge) {
+        show(theme) { HelpScreen(navigation, index, onClose = {}) }
+        capture(name, theme)
+        assertNothingIsCut()
     }
 
-    private fun show(
-        darkTheme: Boolean,
-        problems: Boolean = false,
-        layoutWasReset: Boolean = false,
-        canUndo: Boolean = false
-    ) {
-        compose.setContent {
-            BreuTheme(darkTheme = darkTheme) {
-                SettingsScreen(
-                    navigation = NavigationStyle.Pages,
-                    onNavigationChange = {},
-                    themeId = "fresta",
-                    style = if (darkTheme) ThemeStyle.Dark else ThemeStyle.Light,
-                    onOpenThemes = {},
-                    motion = Motion.Subtle,
-                    motionRemoved = problems,
-                    onMotionChange = {},
-                    index = IndexEdge.Right,
-                    onIndexChange = {},
-                    saveFailures = if (problems) 1 else 0,
-                    layoutWasReset = layoutWasReset,
-                    onDismissReset = {},
-                    isHomeApp = !problems,
-                    onSetAsHomeApp = {},
-                    suggestsApps = !problems,
-                    onSuggestAppsChange = {},
-                    searchesWeb = problems,
-                    canSearchWeb = !problems,
-                    onSearchWebChange = {},
-                    onOpenSearch = {},
-                    onOpenButtonSettings = {},
-                    isDefaultLayout = false,
-                    onRestoreLayout = { restores++ },
-                    canUndoRestore = canUndo,
-                    onUndoRestore = { undos++ }
-                )
-            }
-        }
+    @Test
+    @Config(qualifiers = "+h1100dp")
+    fun helpDark() = captureHelp("settings_help", "dark", NavigationStyle.Pages, IndexEdge.Right)
+
+    @Test
+    @Config(qualifiers = "+h1100dp")
+    fun helpLight() = captureHelp("settings_help", "light", NavigationStyle.Pages, IndexEdge.Right)
+
+    @Test
+    @Config(qualifiers = "+h1100dp")
+    fun helpWithTabsAndWithoutLetters() =
+        captureHelp("settings_help_other_choices", "dark", NavigationStyle.Tabs, IndexEdge.Off)
+
+    @Test
+    @Config(qualifiers = "+pt-h2800dp", fontScale = 2f)
+    fun helpInLargeTextDark() =
+        captureHelp("settings_help_large_text_pt", "dark", NavigationStyle.Pages, IndexEdge.Left)
+
+    @Test
+    @Config(qualifiers = "+pt-h2800dp", fontScale = 2f)
+    fun helpInLargeTextLight() =
+        captureHelp("settings_help_large_text_pt", "light", NavigationStyle.Pages, IndexEdge.Left)
+
+    private companion object {
+        /** In Portuguese, and as tall as the longest of these screens needs. On a phone it scrolls. */
+        const val LARGE = "+pt-h2200dp"
+        const val LARGE_TEXT_PT = "_large_text_pt"
     }
 }

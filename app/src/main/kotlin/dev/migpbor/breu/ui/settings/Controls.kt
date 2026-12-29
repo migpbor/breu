@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,10 +20,15 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.ui.theme.BreuCheckbox
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CheckboxKind
@@ -53,6 +61,36 @@ internal fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit
     onClick = { onChange(!checked) }
 )
 
+/**
+ * The options of a [setting], under a title of whoever calls it, with the notes that it has.
+ *
+ * @param noteOnPage what the module says about the choice on its page.
+ */
+@Composable
+internal fun SettingOptions(
+    setting: Setting.Choice,
+    selected: String,
+    noteOnPage: String? = null,
+    onSelect: (String) -> Unit
+) {
+    setting.note?.let { Note(stringResource(it)) }
+    noteOnPage?.let { Note(it) }
+    Column(modifier = Modifier.selectableGroup()) {
+        setting.options.forEach { option ->
+            Option(
+                label = stringResource(option.label),
+                selected = option.id == selected,
+                onSelect = { onSelect(option.id) }
+            )
+        }
+    }
+    if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
+}
+
+/** The name of the chosen option. */
+@Composable
+internal fun Setting.Choice.labelOf(id: String): String = stringResource(options.first { it.id == id }.label)
+
 /** A tap chooses the row, and screen readers say which [kind] of choice it is and whether it is [chosen]. */
 internal fun Modifier.choice(chosen: Boolean, kind: CheckboxKind, onClick: () -> Unit): Modifier = when (kind) {
     CheckboxKind.OneOfSeveral -> selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
@@ -62,6 +100,7 @@ internal fun Modifier.choice(chosen: Boolean, kind: CheckboxKind, onClick: () ->
 /**
  * Something to do or to open, in the size of the settings and at their left edge.
  *
+ * @param strong whether it is the main thing to do on its screen.
  * @param fillsWidth false when something else is beside this one.
  * @param note a quiet line below the label.
  * @param description what screen readers say in place of the label.
@@ -75,7 +114,8 @@ internal fun Entry(
     enabled: Boolean = true,
     note: String? = null,
     description: String? = null,
-    maxLines: Int = Int.MAX_VALUE
+    maxLines: Int = Int.MAX_VALUE,
+    strong: Boolean = false
 ) = Column(
     modifier =
         (if (fillsWidth) modifier.fillMaxWidth() else modifier)
@@ -89,7 +129,7 @@ internal fun Entry(
     val colors = MaterialTheme.colorScheme
     Text(
         text = label,
-        style = BreuTheme.typography.body,
+        style = if (strong) BreuTheme.typography.strongEntry else BreuTheme.typography.entry,
         color = if (enabled) colors.onBackground else colors.onSurfaceVariant,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
@@ -97,6 +137,36 @@ internal fun Entry(
     )
     if (note != null) Note(note)
 }
+
+/**
+ * Something with a screen of its own, with what is chosen there now.
+ *
+ * @param value empty while it is not known yet, which keeps the place of the line.
+ */
+@Composable
+internal fun OpenEntry(label: String, value: String?, onClick: () -> Unit, modifier: Modifier = Modifier) = Row(
+    modifier =
+        modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = OpenEntryHeight)
+            .padding(vertical = BreuTheme.spacing.small),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+    verticalAlignment = Alignment.CenterVertically
+) {
+    Column(Modifier.weight(1f)) {
+        Text(text = label, style = BreuTheme.typography.entry)
+        if (value != null) Note(value)
+    }
+    Icon(
+        painter = painterResource(R.drawable.ic_open),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+/** As in docs/design/settings. */
+private val OpenEntryHeight = 68.dp
 
 /** A quiet line that explains what is next to it. */
 @Composable
@@ -115,6 +185,7 @@ internal fun DismissibleNote(text: String, onDismiss: () -> Unit) = Box(
     Note(text)
 }
 
+/** What is on or off has its mark at the end of the line, and one of several values before its name. */
 @Composable
 private fun MarkedRow(label: String, marked: Boolean, kind: CheckboxKind, onClick: () -> Unit, note: String? = null) {
     Row(
@@ -122,15 +193,20 @@ private fun MarkedRow(label: String, marked: Boolean, kind: CheckboxKind, onClic
             Modifier
                 .fillMaxWidth()
                 .choice(marked, kind, onClick)
-                .minimumInteractiveComponentSize()
+                .heightIn(min = MarkedRowHeight)
                 .padding(vertical = BreuTheme.spacing.small),
         horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        BreuCheckbox(checked = marked, kind = kind)
-        Column {
-            Text(text = label, style = BreuTheme.typography.body)
+        val mark = @Composable { BreuCheckbox(checked = marked, kind = kind) }
+        if (kind == CheckboxKind.OneOfSeveral) mark()
+        Column(Modifier.weight(1f)) {
+            Text(text = label, style = BreuTheme.typography.entry)
             if (note != null) Note(note)
         }
+        if (kind == CheckboxKind.OnOff) mark()
     }
 }
+
+/** As in docs/design/settings. */
+private val MarkedRowHeight = 50.dp

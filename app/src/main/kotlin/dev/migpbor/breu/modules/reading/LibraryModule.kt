@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.ContentColor
 import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.LocalChangeSettings
 import dev.migpbor.breu.core.module.LocalPressMenu
@@ -103,6 +104,8 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
             )
         }
     }
+
+    override fun colorOf(settings: ModuleSettings) = ContentColor(R.string.library_covers_color, coverColor, settings)
 
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(

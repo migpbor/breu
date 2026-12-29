@@ -10,7 +10,32 @@ import androidx.compose.ui.Modifier
 import dev.migpbor.breu.core.module.PlacedModule
 
 /** Which screen of the launcher it is, whatever its details are. */
-enum class ScreenKind { Pages, Search, Settings, ButtonSettings, Themes, Edit, Setup }
+enum class ScreenKind {
+    Pages,
+    Search,
+    Settings,
+    PageList,
+    Appearance,
+    Themes,
+    AppSettings,
+    ButtonSettings,
+    Restore,
+    Help,
+    Edit,
+    Setup
+}
+
+/** The screens of the settings of Breu. The names are saved while Android rebuilds the launcher. */
+enum class SettingsPage(internal val kind: ScreenKind) {
+    Home(ScreenKind.Settings),
+    Pages(ScreenKind.PageList),
+    Appearance(ScreenKind.Appearance),
+    Themes(ScreenKind.Themes),
+    Apps(ScreenKind.AppSettings),
+    Button(ScreenKind.ButtonSettings),
+    Restore(ScreenKind.Restore),
+    Help(ScreenKind.Help)
+}
 
 /** One of the screens of the launcher, with what it needs to stay drawn while another one fades in over it. */
 sealed class LauncherScreen(val kind: ScreenKind) {
@@ -19,11 +44,7 @@ sealed class LauncherScreen(val kind: ScreenKind) {
 
     data object Search : LauncherScreen(ScreenKind.Search)
 
-    data object Settings : LauncherScreen(ScreenKind.Settings)
-
-    data object ButtonSettings : LauncherScreen(ScreenKind.ButtonSettings)
-
-    data object Themes : LauncherScreen(ScreenKind.Themes)
+    data class Settings(val page: SettingsPage) : LauncherScreen(page.kind)
 
     data object Edit : LauncherScreen(ScreenKind.Edit)
 

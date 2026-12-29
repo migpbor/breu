@@ -3,7 +3,7 @@
     <string name="app_name" translatable="false">Breu</string>
     <string name="set_as_home_app">Set as Home app</string>
     <string name="settings">Settings</string>
-    <string name="navigation">Navigation</string>
+    <string name="navigation">Changing pages</string>
     <string name="navigation_pages">Swipeable pages</string>
     <string name="navigation_tabs">Bottom tabs</string>
     <string name="theme">Theme</string>
@@ -12,9 +12,6 @@
     <string name="theme_fresta" translatable="false">Fresta</string>
     <string name="theme_reticula">Reticula</string>
     <string name="theme_persiana" translatable="false">Persiana</string>
-    <string name="choose_theme">Choose theme</string>
-    <!-- The name of the theme, and its dark or paper version. -->
-    <string name="chosen_theme" translatable="false">%1$s · %2$s</string>
     <!-- What the small pages in the choice of a theme show. -->
     <string name="sample_time" translatable="false">21:47</string>
     <string name="sample_date">Mon, Dec 28</string>
@@ -226,15 +223,12 @@
     <string name="open_menu">Open menu</string>
     <string name="pages">Pages</string>
     <string name="new_page">New page</string>
-    <string name="pages_hint">Tap a page to rename it or to make it the start page, which Home opens.</string>
     <string name="rename_page">Rename page</string>
     <string name="page_name">Page name</string>
     <string name="page_name_hint">Leave it empty to use the automatic name.</string>
-    <string name="start_page">Start page</string>
     <string name="is_start_page">Home opens this page.</string>
     <string name="make_start_page">Make it the start page</string>
     <string name="delete_page">Delete page</string>
-    <string name="delete_page_named">Delete %1$s</string>
     <string name="delete_page_question">Delete %1$s?</string>
     <plurals name="delete_page_modules">
         <item quantity="one">%1$d module goes with it. This cannot be undone.</item>
@@ -321,7 +315,6 @@
     <string name="tip_index">Slide over the letters to reach any app.</string>
     <string name="tip_long_press">Touch and hold an app or the page for its menu.</string>
     <string name="dismiss_tip">Dismiss this tip</string>
-    <string name="layout">Layout</string>
     <string name="restore_layout">Restore default layout</string>
     <string name="restore_layout_question">Restore the default layout?</string>
     <string name="restore_layout_effect">Your pages and modules, with their sizes and settings, are replaced by the ones of a new install. Breu goes back to swipeable pages, with the letters on the right edge.</string>
@@ -332,4 +325,87 @@
     <string name="undo_restore_note">The one from before you restored the default.</string>
     <string name="undo_restore_question">Bring back the previous layout?</string>
     <string name="undo_restore_effect">The pages and modules from before come back, with their sizes and settings. What you changed on the pages since then is lost.</string>
+    <string name="back">Back</string>
+    <string name="go_back">Go back</string>
+    <string name="appearance">Appearance</string>
+    <string name="apps">Apps</string>
+    <string name="help">Help</string>
+    <string name="apps_subjects">Favorites, folders, letters and search</string>
+    <string name="restore_subject">Default pages</string>
+    <string name="help_subject">Every gesture</string>
+    <string name="theme_in_dark">%1$s, dark</string>
+    <string name="theme_in_paper">%1$s, paper</string>
+    <string name="theme_with_color">%1$s, in color</string>
+    <string name="theme_without_color">%1$s, in gray</string>
+    <string name="button_in_words">Tap: %1$s. Up: %2$s</string>
+    <string name="no_folders_chosen">Folders not chosen yet</string>
+    <string name="show_in_color">Show in color</string>
+    <string name="make_all_gray">Make everything gray</string>
+    <string name="current_book_cover">Cover of the current book</string>
+    <string name="recent_books_covers">Covers of the recent books</string>
+    <string name="library_covers_color">Covers of the library</string>
+    <string name="favorites_markers">Markers of the favorites</string>
+    <string name="favorites_icons">Icons of the favorites</string>
+    <string name="app_list_markers">Markers of the app list</string>
+    <string name="app_list_icons">Icons of the app list</string>
+    <!-- The page of a module, and which one it is there among the ones of its type. -->
+    <string name="module_on_page">%1$s, number %2$d</string>
+    <!-- The page of a module, and what is chosen for it. -->
+    <string name="place_and_value" translatable="false">%1$s · %2$s</string>
+    <string name="modules_and_start_page">%1$s, start page</string>
+    <string name="change_page">Change page</string>
+    <string name="favorites_and_folders">Favorites and folders</string>
+    <string name="no_favorites_yet">None yet</string>
+    <!-- How many favorites and how many folders. -->
+    <string name="favorites_and_folders_count" translatable="false">%1$s, %2$s</string>
+    <string name="style_of_favorites">Style of the favorites</string>
+    <string name="style_of_favorites_and_search">Style of the favorites and the search</string>
+    <string name="style_of_list">Style of the app list</string>
+    <string name="style_of_list_and_search">Style of the list and the search</string>
+    <string name="style_also_in_letters">%1$s, also in the letters</string>
+    <string name="style_decides">The search and the list that the letters open have this style too.</string>
+    <string name="letters_on_edge">Letters on the edge</string>
+    <string name="help_sideways">Swipe sideways</string>
+    <string name="help_sideways_pages">Goes to the next or the previous page.</string>
+    <string name="help_sideways_tabs">Does not change the page now. Tap a tab at the bottom.</string>
+    <string name="help_up">Swipe up on a page</string>
+    <string name="help_up_effect">Opens the app search. Swiping down closes it.</string>
+    <string name="help_letters">Slide or hold on the edge of the screen</string>
+    <string name="help_letters_right">The letters are on the right edge, hidden until you touch it. Each one leads to its apps.</string>
+    <string name="help_letters_left">The letters are on the left edge, hidden until you touch it. Each one leads to its apps.</string>
+    <string name="help_letters_off">The letters on the edge of the screen are off. Turn them on in Apps.</string>
+    <string name="help_hold_page">Hold a page or a module</string>
+    <string name="help_hold_page_effect">Opens a menu to edit the page, set up the module or open these settings.</string>
+    <string name="help_hold_app">Hold an app</string>
+    <string name="help_hold_app_effect">Opens its menu: shortcuts, favorites, folders, app info and uninstall.</string>
+    <string name="help_hold_folder">Hold a folder</string>
+    <string name="help_hold_folder_effect">Opens the screen that organizes the favorites and the folders.</string>
+    <string name="help_stack">Swipe sideways on a stack</string>
+    <string name="help_stack_effect">Shows the next or the previous module of the stack.</string>
+    <string name="help_button">Tap, swipe up or hold the shortcut button</string>
+    <string name="help_button_effect">The first two do what you chose. Holding it opens its settings.</string>
+    <string name="help_home">Home or Back on a page</string>
+    <string name="help_home_effect">Opens the start page.</string>
+    <string name="help_drag">Drag in edit mode</string>
+    <string name="help_drag_effect">The handle beside a module changes its place. In Resize modules, its bottom edge changes its height.</string>
+    <plurals name="page_modules">
+        <item quantity="one">%1$d module</item>
+        <item quantity="other">%1$d modules</item>
+    </plurals>
+    <plurals name="pages_and_start">
+        <item quantity="one">%1$d page, starts at %2$s</item>
+        <item quantity="other">%1$d pages, starts at %2$s</item>
+    </plurals>
+    <plurals name="books_folders_chosen">
+        <item quantity="one">%1$d books folder</item>
+        <item quantity="other">%1$d books folders</item>
+    </plurals>
+    <plurals name="favorites_count">
+        <item quantity="one">%1$d favorite</item>
+        <item quantity="other">%1$d favorites</item>
+    </plurals>
+    <plurals name="folders_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
 </resources>

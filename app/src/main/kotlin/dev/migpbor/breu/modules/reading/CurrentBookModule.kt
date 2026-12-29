@@ -42,9 +42,11 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.ContentColor
 import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalStartSetup
+import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.ModuleSize
@@ -71,7 +73,7 @@ import dev.migpbor.breu.ui.theme.textScale
 /** The book that KOReader opened last. A tap opens it there, where the reader left it. */
 class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, private val koreader: KoreaderApp) :
     BreuModule {
-    override val id = "current_book"
+    override val id = ModuleIds.CURRENT_BOOK
     override val name = R.string.current_book
     override val description = R.string.current_book_description
     override val settings = listOf(coverColor)
@@ -102,6 +104,8 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
             modifier = modifier
         )
     }
+
+    override fun colorOf(settings: ModuleSettings) = ContentColor(R.string.current_book_cover, coverColor, settings)
 
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(

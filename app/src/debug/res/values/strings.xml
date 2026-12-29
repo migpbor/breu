@@ -31,6 +31,8 @@
     <string name="preview_page_title_sample">Reading</string>
     <string name="preview_section_title">Section title</string>
     <string name="preview_section_title_sample">Recent books</string>
+    <string name="preview_entry">Option in the settings</string>
+    <string name="preview_strong_entry">Main action in the settings</string>
     <string name="preview_body">Body</string>
     <string name="preview_body_small">Small body</string>
     <string name="preview_text_sample" formatted="false">Chapter 12, 47% read. Next: call João at 9:30.</string>

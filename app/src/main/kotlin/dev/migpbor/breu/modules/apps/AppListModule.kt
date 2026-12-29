@@ -48,6 +48,9 @@ class AppListModule(
         )
     }
 
+    override fun colorOf(settings: ModuleSettings) =
+        AppStyle.colorIn(settings, icons = R.string.app_list_icons, markers = R.string.app_list_markers)
+
     /** Never shown, because the list never closes. */
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly

@@ -1,9 +1,7 @@
 package dev.migpbor.breu.core.edit
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import dev.migpbor.breu.R
@@ -13,10 +11,12 @@ import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.hasSettings
 import dev.migpbor.breu.ui.settings.Entry
 import dev.migpbor.breu.ui.settings.Note
-import dev.migpbor.breu.ui.settings.Option
+import dev.migpbor.breu.ui.settings.OpenEntry
 import dev.migpbor.breu.ui.settings.ScreenTitle
 import dev.migpbor.breu.ui.settings.SectionTitle
+import dev.migpbor.breu.ui.settings.SettingOptions
 import dev.migpbor.breu.ui.settings.Toggle
+import dev.migpbor.breu.ui.settings.labelOf
 
 /**
  * The settings of one placed module, drawn from its schema.
@@ -29,7 +29,8 @@ import dev.migpbor.breu.ui.settings.Toggle
  * @param onStack opens the choice of a module to share the place of this one.
  * @param onTakeOut gives the module a place of its own again.
  * @param place how large the module is on its page, in pixels.
- * @param shared the values that every module of the layout shares, which [onSharedChange] changes.
+ * @param shared the values that every module of the layout shares. Each one has a screen of its own, which
+ * [onOpenShared] opens, because it is not only about this module.
  */
 @Composable
 internal fun ModuleSettingsForm(
@@ -40,7 +41,7 @@ internal fun ModuleSettingsForm(
     onStack: (() -> Unit)? = null,
     onTakeOut: (() -> Unit)? = null,
     shared: ModuleSettings = ModuleSettings(),
-    onSharedChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit = {},
+    onOpenShared: (Setting.Choice) -> Unit = {},
     place: IntSize? = null,
     onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit
 ) {
@@ -53,7 +54,13 @@ internal fun ModuleSettingsForm(
             if (setting is Setting.Choice && place != null) module.noteOf(setting, instance.settings, place) else null
         }
     }
-    module.sharedSettings.forEach { SettingControl(it, shared, onSharedChange) }
+    if (module.sharedSettings.isNotEmpty()) {
+        Column {
+            module.sharedSettings.forEach {
+                OpenEntry(stringResource(it.label), it.labelOf(shared[it]), onClick = { onOpenShared(it) })
+            }
+        }
+    }
     val actions = listOfNotNull(
         module.setup?.let { it.name to onSetUp },
         onResize?.let { R.string.change_size to it },
@@ -69,46 +76,27 @@ internal fun ModuleSettingsForm(
     }
 }
 
-/**
- * @param values where the value of the [setting] is.
- * @param noteOnPage what the module says about the choice on its page.
- */
+/** @param noteOnPage what the module says about the choice on its page. */
 @Composable
 private fun SettingControl(
     setting: Setting<*>,
     values: ModuleSettings,
     onChange: (change: (ModuleSettings) -> ModuleSettings) -> Unit,
-    noteOnPage: @Composable () -> String? = { null }
+    noteOnPage: @Composable () -> String?
 ) = Column {
     when (setting) {
-        is Setting.Toggle -> Toggle(
-            label = stringResource(setting.label),
-            checked = values[setting],
-            onChange = { value -> onChange { it.with(setting, value) } }
-        )
-
-        is Setting.Choice -> Choice(
-            setting = setting,
-            selected = values[setting],
-            noteOnPage = noteOnPage(),
-            onSelect = { value -> onChange { it.with(setting, value) } }
-        )
-    }
-    if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
-}
-
-@Composable
-private fun Choice(setting: Setting.Choice, selected: String, noteOnPage: String?, onSelect: (String) -> Unit) {
-    SectionTitle(stringResource(setting.label))
-    setting.note?.let { Note(stringResource(it)) }
-    noteOnPage?.let { Note(it) }
-    Column(modifier = Modifier.selectableGroup()) {
-        setting.options.forEach { option ->
-            Option(
-                label = stringResource(option.label),
-                selected = option.id == selected,
-                onSelect = { onSelect(option.id) }
+        is Setting.Toggle -> {
+            Toggle(
+                label = stringResource(setting.label),
+                checked = values[setting],
+                onChange = { value -> onChange { it.with(setting, value) } }
             )
+            if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
+        }
+
+        is Setting.Choice -> {
+            SectionTitle(stringResource(setting.label))
+            SettingOptions(setting, values[setting], noteOnPage()) { value -> onChange { it.with(setting, value) } }
         }
     }
 }

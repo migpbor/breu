@@ -69,7 +69,14 @@ class LauncherMotionTest {
     private fun openSettings() {
         compose.onRoot().performTouchInput { longClick() }
         compose.chooseInMenu("Breu settings")
-        waitForText("Motion")
+        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithText("Motion").performClick()
+    }
+
+    /** From the choice of the motion: to Appearance, to the settings and to the page. */
+    private fun backToThePage() = repeat(3) {
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
     }
 
     @Test
@@ -80,8 +87,7 @@ class LauncherMotionTest {
         compose.waitUntil("It is chosen", timeoutMillis = 5_000) {
             compose.onAllNodes(hasText("None") and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.waitForIdle()
+        backToThePage()
         assertEquals(0f, movedByTheFinger())
     }
 
@@ -94,7 +100,7 @@ class LauncherMotionTest {
         compose.onNodeWithText("Android has animations turned off, so nothing moves.").assertExists()
         // What the user chose stays, for when they are on again.
         compose.onNode(hasText("Subtle") and isSelected()).assertExists()
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        backToThePage()
         setAndroidAnimations(1f)
         assertNotEquals(0f, movedByTheFinger())
     }

@@ -5,21 +5,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.nav.SettingsPage
 
 /** Where the user is in the launcher. */
 class HomeState {
     /** Null means the start page of the layout. */
     var pageId by mutableStateOf<String?>(null)
-    var settingsOpen by mutableStateOf(false)
+
+    /**
+     * The open screens of the settings of Breu, each opened from the one before. The last one is on screen, over the
+     * page or over edit mode. Empty while the settings are closed.
+     */
+    var settings by mutableStateOf<List<SettingsPage>>(emptyList())
         private set
 
-    /** Whether the settings of the shortcut button are open, over the page or over the settings of Breu. */
-    var buttonSettingsOpen by mutableStateOf(false)
-        private set
-
-    /** Whether the choice of a theme is open, over the settings of Breu. */
-    var themesOpen by mutableStateOf(false)
-        private set
+    val settingsOpen
+        get() = settings.isNotEmpty()
 
     var searchOpen by mutableStateOf(false)
         private set
@@ -28,39 +29,40 @@ class HomeState {
     var indexOpen by mutableStateOf(false)
         private set
 
-    /** Whether the page is in edit mode. */
+    /** Whether the page is in edit mode, which can have the settings of Breu over it. */
     var editing by mutableStateOf(false)
         private set
 
-    /** Over the page. Also ends edit mode and the search, so that leaving the settings goes back to the page. */
-    fun openSettings() {
-        close()
-        settingsOpen = true
+    /**
+     * Over the page or over edit mode, which is there again when the user leaves them. Also ends the search.
+     *
+     * @param page where they start. Leaving it leads back, and not to the other settings.
+     */
+    fun openSettings(page: SettingsPage = SettingsPage.Home) {
+        if (!editing) close()
+        searchOpen = false
+        settings = listOf(page)
     }
 
-    /** Leaving them goes back to where they were opened from. */
-    fun openButtonSettings() {
-        if (!settingsOpen) close()
-        buttonSettingsOpen = true
+    /** From another screen of the settings. */
+    fun openInSettings(page: SettingsPage) {
+        settings = settings + page
     }
 
-    fun closeButtonSettings() {
-        buttonSettingsOpen = false
+    /** Back to the screen from which this one was opened. */
+    fun leaveSettingsPage() {
+        settings = settings.dropLast(1)
     }
 
-    /** Leaving it goes back to the settings. */
-    fun openThemes() {
-        themesOpen = true
-    }
-
-    fun closeThemes() {
-        themesOpen = false
-    }
-
-    /** Over the page. Also ends the settings, which have a button for it. */
+    /** Over the page, or over the settings, which have a button for it. */
     fun openSearch() {
-        close()
+        if (!settingsOpen) close()
         searchOpen = true
+    }
+
+    /** Back to where it was opened from. */
+    fun leaveSearch() {
+        searchOpen = false
     }
 
     /** Over the page. */
@@ -89,9 +91,7 @@ class HomeState {
         searchOpen = false
         indexOpen = false
         editing = false
-        settingsOpen = false
-        buttonSettingsOpen = false
-        themesOpen = false
+        settings = emptyList()
     }
 
     /** What Back does on a page. On the start page it changes nothing. */
@@ -112,9 +112,7 @@ class HomeState {
 
     fun save(state: Bundle) {
         state.putString(PAGE_ID, pageId)
-        state.putBoolean(SETTINGS_OPEN_KEY, settingsOpen)
-        state.putBoolean(BUTTON_SETTINGS_OPEN_KEY, buttonSettingsOpen)
-        state.putBoolean(THEMES_OPEN_KEY, themesOpen)
+        state.putStringArrayList(SETTINGS_KEY, ArrayList(settings.map { it.name }))
         state.putBoolean(EDITING_KEY, editing)
         state.putBoolean(SEARCH_OPEN_KEY, searchOpen)
         state.putBoolean(INDEX_OPEN_KEY, indexOpen)
@@ -122,9 +120,8 @@ class HomeState {
 
     fun restore(state: Bundle) {
         pageId = state.getString(PAGE_ID)
-        settingsOpen = state.getBoolean(SETTINGS_OPEN_KEY)
-        buttonSettingsOpen = state.getBoolean(BUTTON_SETTINGS_OPEN_KEY)
-        themesOpen = state.getBoolean(THEMES_OPEN_KEY)
+        settings = state.getStringArrayList(SETTINGS_KEY).orEmpty()
+            .mapNotNull { name -> SettingsPage.entries.find { it.name == name } }
         editing = state.getBoolean(EDITING_KEY)
         searchOpen = state.getBoolean(SEARCH_OPEN_KEY)
         indexOpen = state.getBoolean(INDEX_OPEN_KEY)
@@ -132,9 +129,7 @@ class HomeState {
 
     private companion object {
         const val PAGE_ID = "page_id"
-        const val SETTINGS_OPEN_KEY = "settings_open"
-        const val BUTTON_SETTINGS_OPEN_KEY = "button_settings_open"
-        const val THEMES_OPEN_KEY = "themes_open"
+        const val SETTINGS_KEY = "settings"
         const val EDITING_KEY = "editing"
         const val SEARCH_OPEN_KEY = "search_open"
         const val INDEX_OPEN_KEY = "index_open"

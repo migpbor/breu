@@ -39,6 +39,7 @@ import dev.migpbor.breu.BreuApplication
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.chooseInMenu
+import dev.migpbor.breu.core.edit.EditScreen
 import dev.migpbor.breu.core.edit.ModuleSettingsForm
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleIds
@@ -299,26 +300,30 @@ class AppModulesTest {
     fun favoritesOfferBothDotsInPortuguese() =
         assertBothDotsOffered("favorites", "Texto com marca colorida", "Texto com marca cinza")
 
-    /** Both modules show and change the same value, which is not in the settings of either. */
-    private fun assertEveryMarkerOffered(moduleId: String, labels: List<String>) {
-        val module = checkNotNull(modules().modules.find { it.id == moduleId })
+    /** Both modules lead to the same value, which is not in the settings of either. */
+    private fun assertEveryMarkerOffered(moduleId: String, name: String, labels: List<String>) {
         val instance = ModuleInstance(moduleId, moduleId)
-        var layout by mutableStateOf(Layout(pages = listOf(Page("1", modules = listOf(instance)))))
+        val pages = listOf(Page("1", modules = listOf(instance)))
+        var layout by mutableStateOf(Layout(pages = pages))
         compose.setContent {
             BreuTheme(appMarker = AppMarkerChoice.chosenIn(layout)) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    ModuleSettingsForm(
-                        PlacedModule(instance, module),
-                        onSetUp = {},
-                        onResize = null,
-                        onMove = null,
-                        shared = layout.shared,
-                        onSharedChange = { layout = layout.copy(shared = it(layout.shared)) },
-                        onChange = { throw AssertionError("The marker is not in the settings of one module") }
-                    )
-                }
+                EditScreen(
+                    layout = layout,
+                    registry = modules(),
+                    pageId = "1",
+                    saveFailures = 0,
+                    layoutWasReset = false,
+                    onDismissReset = {},
+                    onChange = { change, _ -> layout = change(layout) },
+                    onRequestPermissions = {},
+                    onSetUp = {},
+                    onOpenSettings = {},
+                    onClose = {},
+                    openModuleId = moduleId
+                )
             }
         }
+        compose.onNodeWithText(name).performScrollTo().performClick()
         compose.onNodeWithText(labels.first()).assertIsSelected()
         val chosen = (labels.drop(1) + labels.first()).map { label ->
             compose.onNodeWithText(label).performScrollTo().performClick()
@@ -326,20 +331,22 @@ class AppModulesTest {
             compose.runOnIdle { AppMarkerChoice.chosenIn(layout) }
         }
         assertEquals(listOf("slit", "beam", "diamond", "square", "dot", null), chosen)
+        assertEquals("The marker is not in the settings of one module", pages, layout.pages)
     }
 
     private val markers = listOf("The one of the theme", "Slit", "Beam", "Diamond", "Square", "Dot")
 
     @Test
-    fun appListOffersEveryMarker() = assertEveryMarkerOffered(ModuleIds.APP_LIST, markers)
+    fun appListOffersEveryMarker() = assertEveryMarkerOffered(ModuleIds.APP_LIST, "Marker", markers)
 
     @Test
-    fun favoritesOfferEveryMarker() = assertEveryMarkerOffered(ModuleIds.FAVORITES, markers)
+    fun favoritesOfferEveryMarker() = assertEveryMarkerOffered(ModuleIds.FAVORITES, "Marker", markers)
 
     @Test
     @Config(qualifiers = "+pt")
     fun appListOffersEveryMarkerInPortuguese() = assertEveryMarkerOffered(
         ModuleIds.APP_LIST,
+        "Marca",
         listOf("A do tema", "Fresta", "Facho", "Losango", "Quadrado", "Ponto")
     )
 

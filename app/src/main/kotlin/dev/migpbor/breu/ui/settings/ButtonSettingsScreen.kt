@@ -30,6 +30,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 /**
  * Where the shortcut button is and what it does.
  *
+ * @param back the name of the screen that [onClose] goes to: the settings of Breu, or the page with the button.
  * @param picker chooses what a gesture does. It fills the screen, and gets the name of the gesture, what it does now and
  * what to call with the choice.
  */
@@ -39,6 +40,8 @@ fun ButtonSettingsScreen(
     onSideChange: (ButtonSide) -> Unit,
     onActionChange: (ButtonGesture, QuickAction) -> Unit,
     saveFailures: Int,
+    back: String,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
     picker: @Composable (String, QuickAction, onChoose: (QuickAction) -> Unit) -> Unit
 ) {
@@ -53,9 +56,10 @@ fun ButtonSettingsScreen(
         }
     }
     ScreenFrame(saveFailures, modifier) {
+        BackHandler(onBack = onClose)
         ScreenColumn(scroll) {
             Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small)) {
-                ScreenTitle(stringResource(R.string.shortcut_button))
+                ScreenHeader(stringResource(R.string.shortcut_button), back, onClose)
                 Note(stringResource(R.string.shortcut_button_note))
             }
             Column(Modifier.selectableGroup()) {

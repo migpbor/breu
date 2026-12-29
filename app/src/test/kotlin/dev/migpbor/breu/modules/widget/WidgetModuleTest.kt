@@ -541,7 +541,7 @@ class WidgetModuleTest {
         val center = centerOf("Forecast")
         compose.onRoot().performTouchInput { longClick(center) }
         compose.chooseInMenu("Breu settings")
-        compose.onNodeWithText("Navigation").assertIsDisplayed()
+        compose.onNodeWithText("Appearance").assertIsDisplayed()
         pressBack()
         waitUntil("The page is back") { shownTexts() == listOf("Inbox", "Forecast") }
 

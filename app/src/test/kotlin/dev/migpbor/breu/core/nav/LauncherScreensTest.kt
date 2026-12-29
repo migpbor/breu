@@ -225,7 +225,7 @@ class LauncherScreensTest {
         compose.waitForIdle()
         mounted.clear()
         val setup = LauncherScreen.Setup(PlacedModule(ModuleInstance("a", "slot"), SlotModule))
-        for (screen in listOf(setup, LauncherScreen.Edit, LauncherScreen.Settings)) {
+        for (screen in listOf(setup, LauncherScreen.Edit, LauncherScreen.Settings(SettingsPage.Home))) {
             goTo(screen)
             compose.waitForIdle()
         }
@@ -243,7 +243,7 @@ class LauncherScreensTest {
         goTo(LauncherScreen.Edit)
         compose.mainClock.advanceTimeBy(48)
         assertTrue(isThere("Pages") && isThere("Edit"))
-        goTo(LauncherScreen.Settings)
+        goTo(LauncherScreen.Settings(SettingsPage.Home))
         compose.mainClock.advanceTimeBy(48)
         assertTrue(isThere("Settings"))
         assertFalse(isThere("Pages"))
@@ -266,7 +266,7 @@ class LauncherScreensTest {
     fun thePagesStayReadyBelowTheSettings() {
         show(Motion.Subtle)
         val pages = lifecycles["Pages"]
-        goTo(LauncherScreen.Settings)
+        goTo(LauncherScreen.Settings(SettingsPage.Home))
         compose.waitForIdle()
         assertEquals("Ready, and at rest", Lifecycle.State.CREATED, lifecycles["Pages"]?.currentState)
         goTo(LauncherScreen.Pages(indexOpen = false))

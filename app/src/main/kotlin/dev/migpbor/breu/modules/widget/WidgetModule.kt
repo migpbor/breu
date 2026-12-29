@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.ContentColor
 import dev.migpbor.breu.core.module.LastKnownByKey
 import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.LocalOnScreen
@@ -120,6 +121,14 @@ class WidgetModule(private val widgets: WidgetSource) : BreuModule {
 
             DataResult.Invalid -> QuietLine(stringResource(R.string.widget_unreadable), modifier)
         }
+    }
+
+    override fun colorOf(settings: ModuleSettings) = ContentColor(R.string.widget, color, settings)
+
+    @Composable
+    override fun nameOf(settings: ModuleSettings): String? {
+        val widget = WidgetSetup.widgetIn(settings) ?: return null
+        return key(widget) { (names[widget].value() as? DataResult.Ok)?.value }
     }
 
     @Composable

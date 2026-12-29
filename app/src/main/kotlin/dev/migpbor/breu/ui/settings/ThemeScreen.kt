@@ -1,5 +1,6 @@
 package dev.migpbor.breu.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,13 +39,15 @@ fun ThemeScreen(
     style: ThemeStyle,
     onStyleChange: (ThemeStyle) -> Unit,
     saveFailures: Int,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val shown = themeWithId(themeId)
     ScreenFrame(saveFailures, modifier) { size ->
         val besidePreview = size.width / LocalDensity.current.fontScale >= RoomForTextBeside
+        BackHandler(onBack = onClose)
         ScreenColumn {
-            ScreenTitle(stringResource(R.string.theme))
+            ScreenHeader(stringResource(R.string.theme), back = stringResource(R.string.appearance), onClose)
             Column(Modifier.selectableGroup()) {
                 ThemeStyle.entries.forEach {
                     Option(

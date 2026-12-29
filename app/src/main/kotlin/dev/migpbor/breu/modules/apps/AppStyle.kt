@@ -2,8 +2,10 @@ package dev.migpbor.breu.modules.apps
 
 import androidx.annotation.StringRes
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.ContentColor
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleIds
+import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.Setting
 
@@ -33,11 +35,28 @@ enum class AppStyle(val id: String, @get:StringRes val label: Int) {
 
         fun of(id: String): AppStyle = entries.first { it.id == id }
 
-        /** For apps that show outside a module: the style of the first app list, or else of the first favorites. */
-        fun chosenIn(layout: Layout): AppStyle {
-            val module = listOf(ModuleIds.APP_LIST, ModuleIds.FAVORITES)
-                .firstNotNullOfOrNull { id -> layout.instances.find { it.moduleId == id } }
-            return of((module?.settings ?: ModuleSettings())[setting])
+        fun of(settings: ModuleSettings): AppStyle = of(settings[setting])
+
+        /**
+         * The module whose style the apps outside a module have, as in the search and the list of the letters: the first
+         * app list, or else the first favorites.
+         */
+        fun deciderIn(layout: Layout): ModuleInstance? = listOf(ModuleIds.APP_LIST, ModuleIds.FAVORITES)
+            .firstNotNullOfOrNull { id -> layout.instances.find { it.moduleId == id } }
+
+        fun chosenIn(layout: Layout): AppStyle = of(deciderIn(layout)?.settings ?: ModuleSettings())
+
+        /** @param icons what has the color in a style with icons, and [markers] in one with markers. */
+        fun colorIn(settings: ModuleSettings, @StringRes icons: Int, @StringRes markers: Int): ContentColor? {
+            fun color(label: Int, inColor: AppStyle, inGray: AppStyle) =
+                ContentColor(label, isOn = of(settings) == inColor) { on ->
+                    settings.with(setting, (if (on) inColor else inGray).id)
+                }
+            return when (of(settings)) {
+                ColorIcons, GrayIcons -> color(icons, ColorIcons, GrayIcons)
+                Dots, GrayDots -> color(markers, Dots, GrayDots)
+                TextOnly -> null
+            }
         }
     }
 }

@@ -138,7 +138,7 @@ class NewInstallTest {
         compose.onRoot().performTouchInput { longClick() }
         compose.chooseInMenu("Edit page")
         compose.onNodeWithText("Pages").performClick()
-        compose.onNodeWithText("Start page", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("start page", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Everyday").performClick()
         compose.onNodeWithText("Make it the start page").performClick()
         waitFor("Saved") { savedLayout().start == "everyday" }
@@ -193,9 +193,10 @@ class NewInstallTest {
         val mine = savedLayout()
         waitForText("Everyday")
         openSettings()
+        compose.onNodeWithText("Restore").performScrollTo().performClick()
         compose.onNodeWithText(UNDO).assertDoesNotExist()
         compose.onNodeWithText(RESTORE).performScrollTo().performClick()
-        // Back answers no, and leads to the settings.
+        // Back answers no, and leads to where the question was asked.
         pressBack()
         compose.onNodeWithText(RESTORE).assertIsDisplayed().performClick()
         assertEquals(mine, savedLayout())

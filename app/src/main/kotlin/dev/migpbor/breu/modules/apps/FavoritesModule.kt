@@ -66,6 +66,9 @@ class FavoritesModule(
         }
     }
 
+    override fun colorOf(settings: ModuleSettings) =
+        AppStyle.colorIn(settings, icons = R.string.favorites_icons, markers = R.string.favorites_markers)
+
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = when (val current = entries.value()) {
         null -> ModuleSummary.NameOnly

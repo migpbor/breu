@@ -124,13 +124,25 @@ class MainActivityTest {
         compose.onNodeWithText(settings).assertIsDisplayed()
     }
 
+    /** One screen of the settings of Breu, from their list. */
+    private fun openSettings(subject: String) {
+        openSettings()
+        compose.onNodeWithText(subject).performScrollTo().performClick()
+    }
+
+    /** From a screen of the settings opened from edit mode: to the settings, to edit mode and to the page. */
+    private fun backToThePage() = repeat(3) {
+        pressBack()
+        compose.waitForIdle()
+    }
+
     private fun waitForText(text: String) = compose.waitUntil(timeoutMillis = 5_000) {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
 
     /** The option shows as selected only after the layout is saved. */
     private fun choose(option: String) {
-        compose.onNodeWithText(option).performClick()
+        compose.onNodeWithText(option).performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(hasText(option) and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
@@ -168,7 +180,7 @@ class MainActivityTest {
         ).fitted((compose.activity.application as BreuApplication).modules)
         runWithMainThread { store.update { before } }
         openThirdPage()
-        openSettings()
+        openSettings("Pages")
 
         choose("Bottom tabs")
         assertEquals(before.copy(navigation = NavigationStyle.Tabs), savedLayout())
@@ -179,9 +191,11 @@ class MainActivityTest {
 
     @Test
     @Config(qualifiers = "en")
-    fun backClosesTheSettings() {
+    fun backFromTheSettingsReturnsToThePageEditorAndThenToThePage() {
         openThirdPage()
         openSettings()
+        pressBack()
+        compose.onNodeWithText("Edit: Day").assertIsDisplayed()
         pressBack()
         compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
     }
@@ -379,11 +393,13 @@ class MainActivityTest {
         assertTrue(left() > 360)
 
         for ((option, edge) in listOf("Left edge" to IndexEdge.Left, "Off" to IndexEdge.Off)) {
-            openSettings()
-            compose.onNodeWithText(option).performScrollTo()
+            openSettings("Apps")
+            compose.onNodeWithText("Letters on the edge").performClick()
             choose(option)
             assertEquals(edge, savedLayout().index)
             pressBack()
+            compose.onNodeWithText("Letters on the edge").assertIsDisplayed()
+            backToThePage()
             if (edge == IndexEdge.Left) assertTrue(left() < 360)
         }
         compose.onNodeWithContentDescription(INDEX).assertDoesNotExist()
@@ -393,7 +409,7 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun settingsOpenTheSearchAndTurnItsSuggestionsOff() {
         openThirdPage()
-        openSettings()
+        openSettings("Apps")
         val suggest = compose.onNodeWithText("Suggest apps before typing")
         suggest.performScrollTo().assertIsOn().performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
@@ -401,7 +417,11 @@ class MainActivityTest {
         }
         compose.onNodeWithText(SEARCH).performScrollTo().performClick()
         searchField.assertIsFocused()
+        // Back to where it was opened from.
         pressBack()
+        searchField.assertDoesNotExist()
+        suggest.assertIsOff()
+        backToThePage()
         compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
     }
 
@@ -410,7 +430,7 @@ class MainActivityTest {
     fun webSearchStartsOffAndTheSettingsTurnItOn() {
         installWebSearch()
         openThirdPage()
-        openSettings()
+        openSettings("Apps")
         compose.onNodeWithText("Search the web too").performScrollTo().assertIsOff().performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(hasText("Search the web too") and isOn()).fetchSemanticsNodes().isNotEmpty()
@@ -424,7 +444,7 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun settingsSayWhenNoAppCanSearchTheWeb() {
         openThirdPage()
-        openSettings()
+        openSettings("Apps")
         waitForText("No app on this phone can search the web.")
     }
 
@@ -531,12 +551,14 @@ class MainActivityTest {
         }
         waitForPage("Page 1 of 2")
         openSettingsOf("Favorites")
-        compose.onNodeWithText("Diamond").performScrollTo()
+        compose.onNodeWithText("Marker").performScrollTo().performClick()
         choose("Diamond")
         waitForSaved("Marker") { AppMarkerChoice.chosenIn(it) == "diamond" && it.pages == pages }
 
         compose.activityRule.scenario.recreate()
         waitForText("Diamond")
+        pressBack()
+        waitForText("Color icons")
         pressBack()
         waitForText("Resize modules")
         pressBack()
@@ -544,8 +566,9 @@ class MainActivityTest {
         compose.onRoot().performTouchInput { swipeLeft() }
         waitForPage("Page 2 of 2")
         openSettingsOf("App list")
-        compose.onNodeWithText("Diamond").assertIsSelected()
         compose.onNodeWithText("Color icons").assertIsSelected()
+        compose.onNodeWithText("Marker").performScrollTo().performClick()
+        compose.onNodeWithText("Diamond").assertIsSelected()
     }
 
     @Test
@@ -584,7 +607,9 @@ class MainActivityTest {
         compose.onNodeWithText("Pages").performClick()
         compose.onNodeWithContentDescription("Move Apps up").performClick()
         waitForSaved("Move") { it.pageIds() == listOf("apps", "reading", "day") }
-        compose.onNodeWithContentDescription("Delete Day").performClick()
+        compose.onNodeWithText("Day").performClick()
+        compose.onNodeWithText("Delete page").performClick()
+        // The question, whose button has the same words.
         compose.onNodeWithText("Delete page").performClick()
         waitForSaved("Delete") { it.pageIds() == listOf("apps", "reading") }
 
@@ -640,7 +665,8 @@ class MainActivityTest {
         compose.onNodeWithText("Edit: Travel").assertIsDisplayed()
 
         compose.onNodeWithText("Pages").performClick()
-        compose.onNodeWithContentDescription("Delete Travel").performClick()
+        compose.onNodeWithText("Travel").performClick()
+        compose.onNodeWithText("Delete page").performClick()
         waitForSaved("Delete") { it.pageIds() == EarlierDefaultLayout.pageIds() }
         // The new page gets the id of the deleted one, and must not open in its place.
         compose.onNodeWithText("New page").performClick()

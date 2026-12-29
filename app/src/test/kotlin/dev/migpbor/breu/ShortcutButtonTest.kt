@@ -86,7 +86,7 @@ class ShortcutButtonTest {
         button.assertDoesNotExist()
         compose.onRoot().performTouchInput { longClick() }
         compose.chooseInMenu("Breu settings")
-        compose.onNodeWithText("Set up the button").performScrollTo().performClick()
+        compose.onNodeWithText("Shortcut button").performScrollTo().performClick()
         click("Left side")
         compose.onNodeWithText("Left side").assertIsSelected()
         click("Tap")
@@ -95,7 +95,7 @@ class ShortcutButtonTest {
         click("Mapas")
         // Back to the settings of Breu, where they were, and then to the page.
         pressBack()
-        compose.onNodeWithText("Set up the button").assertIsDisplayed()
+        compose.onNodeWithText("Tap: Agenda. Up: Mapas").assertIsDisplayed()
         pressBack()
         waitFor("Shortcut button. Tap: Agenda. Swipe up: Mapas.")
     }
@@ -132,7 +132,7 @@ class ShortcutButtonTest {
         waitFor("Search apps")
         pressBack()
         button.performClick()
-        compose.onNodeWithText("Navigation").assertIsDisplayed()
+        compose.onNodeWithText("Appearance").assertIsDisplayed()
         assertNull(openedApp())
     }
 
