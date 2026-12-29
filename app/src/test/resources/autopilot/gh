@@ -4,6 +4,9 @@
 # Each request takes the next line, and the last one repeats. Changes are written to $FAKE/calls.
 # The fake claude opens PR 9 by writing its branch to $FAKE/repair.
 # CI on a PR passes, or fails until Claude was resumed as many times as $FAKE/red-<pr> says.
+# Everything is of the owner, "owner", except the comments of a stranger. $FAKE/issue-author and $FAKE/pr-8-author name
+# another author, and $FAKE/pr-8-fork is the owner of a fork. $FAKE/after-review-8 names one of these two files, and the
+# review of PR 8 creates it.
 # The main run is 99 at first, and the next number after each merged repair.
 set -euo pipefail
 
@@ -16,17 +19,45 @@ answer() { # <json> <gh args...>: print the JSON through the --jq filter, like g
   printf '%s\n' "$json"
 }
 
+of() { cat "$FAKE/$1" 2> /dev/null || echo owner; }
+
+# Written by the owner and by a stranger, who may have any other login.
+said='[{"author":{"login":"owner"},"body":"owner says","createdAt":"now","state":"COMMENTED"},
+  {"author":{"login":"stranger"},"body":"stranger says","createdAt":"now","state":"APPROVED"},
+  {"author":null,"body":"stranger says","createdAt":"now","state":"APPROVED"}]'
+
+pr() { # <number>: the JSON of a PR
+  local author=owner from=owner fork=false branch=issue-7-test commit=abc title="feat: test"
+  if [ "$1" = 8 ]; then
+    author="$(of pr-8-author)"
+    from="$(of pr-8-fork)"
+    [ "$from" = owner ] || fork=true
+  else
+    branch="$(cat "$FAKE/repair")" commit=def title="fix: main"
+  fi
+  printf '{"number":%s,"author":{"login":"%s"},"headRepositoryOwner":{"login":"%s"},"isCrossRepository":%s,' \
+    "$1" "$author" "$from" "$fork"
+  printf '"headRefName":"%s","headRefOid":"%s","title":"%s","state":"OPEN","body":"PR text of %s",' \
+    "$branch" "$commit" "$title" "$author"
+  printf '"comments":%s,"reviews":%s}' "$said" "$said"
+}
+
 case "$1 $2 ${3:-}" in
-  "issue view "*) answer '{"state":"OPEN","title":"Test","body":"Text"}' "$@" ;;
+  "repo view "*) answer '{"owner":{"login":"owner"}}' "$@" ;;
+  "issue view "*)
+    answer "{\"author\":{\"login\":\"$(of issue-author)\"},\"state\":\"OPEN\",\"title\":\"Test\",\"body\":\"Text\",\
+\"comments\":$said}" "$@"
+    ;;
+  "issue list "*)
+    answer '[{"number":7,"state":"OPEN","title":"Test","author":{"login":"owner"}},
+      {"number":6,"state":"OPEN","title":"stranger says","author":{"login":"stranger"}}]' "$@"
+    ;;
   "pr list "*)
-    prs='{"number":8,"headRefName":"issue-7-test"}'
-    [ ! -f "$FAKE/repair" ] || prs="$prs,{\"number\":9,\"headRefName\":\"$(cat "$FAKE/repair")\"}"
+    prs="$(pr 8)"
+    [ ! -f "$FAKE/repair" ] || prs="$prs,$(pr 9)"
     answer "[$prs]" "$@"
     ;;
-  "pr view 8") answer '{"headRefOid":"abc","title":"feat: test","headRefName":"issue-7-test"}' "$@" ;;
-  "pr view 9")
-    answer "{\"headRefOid\":\"def\",\"title\":\"fix: main\",\"headRefName\":\"$(cat "$FAKE/repair")\"}" "$@"
-    ;;
+  "pr view "*) answer "$(pr "$3")" "$@" ;;
   "pr checks "*)
     fixes="$(grep -c "^claude resumed" "$FAKE/calls" 2> /dev/null || true)"
     needed="$(cat "$FAKE/red-$3" 2> /dev/null || echo 0)"
@@ -34,7 +65,10 @@ case "$1 $2 ${3:-}" in
     echo "check pass"
     ;;
   "pr diff "*) echo "a diff" ;;
-  "pr comment "*) cat > /dev/null ;;
+  "pr comment "*)
+    cat > /dev/null
+    [ "$3" != 8 ] || [ ! -f "$FAKE/after-review-8" ] || echo stranger > "$FAKE/$(cat "$FAKE/after-review-8")"
+    ;;
   "pr merge "*)
     commit=abc
     if [ "$3" = 9 ]; then
@@ -49,10 +83,14 @@ case "$1 $2 ${3:-}" in
     ;;
   "run rerun "*) echo "$*" >> "$FAKE/calls" ;;
   "api graphql "*)
-    # Only PR 8 closes an issue.
+    # PR 8 closes an issue, and PR 9 too when it is not a repair.
     issue=""
-    [[ "$*" != *"pr=8 "* ]] || issue='{"number":7}'
+    [[ "$*" == *"pr=9 "* && "$(cat "$FAKE/repair")" == repair-* ]] || issue='{"number":7}'
     answer "{\"data\":{\"repository\":{\"pullRequest\":{\"closingIssuesReferences\":{\"nodes\":[$issue]}}}}}" "$@"
+    ;;
+  "api --paginate repos/{owner}/{repo}/pulls/"*"/comments")
+    answer '[{"user":{"login":"owner"},"path":"a.kt","line":1,"body":"owner says"},
+      {"user":{"login":"stranger"},"path":"a.kt","line":1,"body":"stranger says"}]' "$@"
     ;;
   "api repos/{owner}/{repo}/actions/workflows/ci.yml/runs?"*)
     sha="$(git ls-remote origin refs/heads/main | cut -f 1)"
