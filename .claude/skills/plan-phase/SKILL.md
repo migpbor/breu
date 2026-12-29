@@ -8,7 +8,7 @@ disable-model-invocation: true
 Plan phase $ARGUMENTS of Breu.
 
 1. Read AGENTS.md, docs/PRD.md, docs/ARCHITECTURE.md and docs/VERIFICATION.md.
-2. List the PRD features marked for phase $ARGUMENTS. Run `gh issue list --state all` so you do not repeat work that already has an issue.
+2. List the PRD features marked for phase $ARGUMENTS. Run `scripts/read-github.sh issues`, which lists only the issues of the owner, so you do not repeat work that already has an issue.
 3. Split the features into issues that one agent session can finish in one PR. Prefer more small issues over fewer large ones.
 4. Order them so that dependencies come first.
 5. Write plans/phase-$ARGUMENTS.md in exactly this format:

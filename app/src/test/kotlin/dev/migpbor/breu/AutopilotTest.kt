@@ -24,8 +24,9 @@ class AutopilotTest {
         for (tool in listOf("gh", "claude", "agy")) {
             script(File(fake, tool), File("src/test/resources/autopilot/$tool").readText())
         }
-        script(File(repo, "scripts/autopilot.sh"), File("../scripts/autopilot.sh").readText())
-        script(File(repo, "scripts/review-pr.sh"), File("../scripts/review-pr.sh").readText())
+        for (name in listOf("autopilot.sh", "review-pr.sh", "read-github.sh")) {
+            script(File(repo, "scripts/$name"), File("../scripts/$name").readText())
+        }
         val setup =
             """
             git init -q --bare -b main ../origin.git
@@ -235,6 +236,75 @@ class AutopilotTest {
         assertStopped("no CI run found for commit")
     }
 
+    /** Claude writes the PR of the issue, as if the other one did not exist. */
+    @Test
+    fun pullRequestOfAForkIsNeverUsed() = assertPullRequestIsNeverUsed("pr-8-fork")
+
+    @Test
+    fun pullRequestOfAnotherAuthorIsNeverUsed() = assertPullRequestIsNeverUsed("pr-8-author")
+
+    @Test
+    fun pullRequestThatIsOfAForkAfterItsReviewIsNotMerged() = assertCheckedAgainBeforeTheMerge("pr-8-fork")
+
+    @Test
+    fun pullRequestThatIsOfAnotherAuthorAfterItsReviewIsNotMerged() = assertCheckedAgainBeforeTheMerge("pr-8-author")
+
+    @Test
+    fun issueOfAnotherAuthorIsNeverUsed() {
+        ofAStranger("issue-author")
+        assertEquals(1, autopilot("1 completed success"))
+        assertEquals(emptyList<String>(), calls())
+        assertTrue("No agent ran", !File(fake, "claude-args").exists() && !File(fake, "review-8").exists())
+        assertStopped("#7: the issue is not known to be of the owner")
+    }
+
+    @Test
+    fun reviewerIsNotStartedForTextOfAnotherAuthor() {
+        for (what in listOf("pr-8-fork", "pr-8-author", "issue-author")) {
+            ofAStranger(what)
+            assertEquals(what, 1, run("scripts/review-pr.sh", "8"))
+            assertTrue(output.readText(), output.readText().contains("Refused: "))
+            assertTrue(what, !File(fake, "review-8").exists())
+            File(fake, what).delete()
+        }
+        assertEquals(0, run("scripts/review-pr.sh", "8"))
+    }
+
+    @Test
+    fun commentOfAnotherAuthorDoesNotReachTheReviewer() {
+        assertEquals(0, autopilot("1 completed success"))
+        assertOnlyOwner(File(fake, "review-8").readText())
+    }
+
+    /** The first step of the skill names the command that gives the issue to Claude, so that command runs here. */
+    @Test
+    fun commentOfAnotherAuthorDoesNotReachClaude() {
+        val skill = File("../.claude/skills/work-issue/SKILL.md").readText()
+        val command = checkNotNull(Regex("1\\. Read it with `(.+?)`").find(skill)).groupValues[1]
+        assertEquals(0, run("bash", "-c", command.replace("\$ARGUMENTS", "7")))
+        assertOnlyOwner(output.readText())
+        assertEquals(0, run("scripts/read-github.sh", "pr-comments", "8"))
+        assertOnlyOwner(output.readText())
+        assertEquals("Comment, review and line", 3, output.readText().split("owner says").size - 1)
+        assertEquals(0, run("scripts/read-github.sh", "issues"))
+        assertEquals("#7 OPEN Test", output.readText().trim())
+    }
+
+    @Test
+    fun agentsAreToldOnlyTheCommandsThatFilter() {
+        val unfiltered = listOf("gh issue view", "gh issue list", "gh pr view", "gh pr list")
+        val skills = File("../.claude/skills").walk().filter { it.isFile }.toList()
+        assertTrue("There are skills", skills.isNotEmpty())
+        for (file in skills) {
+            assertEquals(file.path, emptyList<String>(), unfiltered.filter { it in file.readText() })
+        }
+        val settings = File("../.claude/settings.json").readText()
+        for (command in unfiltered) assertTrue(command, settings.contains("\"Bash($command *)\""))
+        assertEquals(0, autopilot("2 completed failure", "1 completed success"))
+        val session = File(fake, "claude-args").readText()
+        assertTrue(session, session.contains("comments only with scripts/read-github.sh"))
+    }
+
     @Test
     fun onlyPullRequestRunsShareAConcurrencyGroup() {
         val group =
@@ -243,10 +313,35 @@ class AutopilotTest {
         assertEquals(expected, group)
     }
 
+    private fun ofAStranger(what: String) = File(fake, what).writeText("stranger\n")
+
+    private fun assertPullRequestIsNeverUsed(what: String) {
+        ofAStranger(what)
+        assertEquals(0, autopilot("1 completed success"))
+        // The fake gives PR 9 the same name in its calls, whatever it is for.
+        assertEquals(listOf("claude issue-7", "merge repair"), calls())
+        assertTrue("PR 8 was not reviewed", !File(fake, "review-8").exists())
+    }
+
+    private fun assertCheckedAgainBeforeTheMerge(what: String) {
+        File(fake, "after-review-8").writeText("$what\n")
+        assertEquals(1, autopilot("1 completed success"))
+        assertEquals(emptyList<String>(), calls())
+        assertTrue("PR 8 was reviewed", File(fake, "review-8").exists())
+        assertStopped("#7: PR #8 is not known to be of the owner, so it is not merged")
+    }
+
+    private fun assertOnlyOwner(text: String) {
+        assertTrue(text, text.contains("owner says"))
+        assertTrue(text, !text.contains("stranger"))
+    }
+
     private fun autopilot(vararg main: String, limit: Int = 60): Int {
         File(fake, "main").writeText(main.joinToString("\n", postfix = "\n"))
         return run("scripts/autopilot.sh", "7", limit = limit)
     }
+
+    private val ownVariables = listOf("GIT_", "AUTOPILOT_", "REVIEW_")
 
     /** Every fix that one PR can get, as the fake `claude` writes them. */
     private val allFixes = List(3) { "claude resumed" } + "claude resumed high"
@@ -282,7 +377,7 @@ class AutopilotTest {
                 .redirectOutput(output)
         builder.environment().apply {
             // The autopilot runs these tests too, with its own variables, which would change what the script does.
-            keys.removeAll { it.startsWith("GIT_") || it.startsWith("AUTOPILOT_") }
+            keys.removeAll { name -> ownVariables.any { name.startsWith(it) } }
             put("PATH", "${fake.path}:${get("PATH")}")
             put("FAKE", fake.path)
             put("GIT_CONFIG_GLOBAL", "/dev/null")

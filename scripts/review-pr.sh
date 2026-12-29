@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Review a pull request with Gemini through the Antigravity CLI.
 # Usage: scripts/review-pr.sh <pr-number> [--post]
+# The PR and its issue must be of the owner of the repository, and only text of the owner reaches the reviewer.
 # A PR must close an issue. For one without an issue, set REVIEW_TASK to the text it is reviewed against.
 set -euo pipefail
 
@@ -37,9 +38,9 @@ if [ -n "${REVIEW_TASK:-}" ]; then
   printf '%s\n' "$REVIEW_TASK" > "$work/issue.md"
 else
   subject="issue #$issue"
-  gh issue view "$issue" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$work/issue.md"
+  scripts/read-github.sh issue "$issue" > "$work/issue.md"
 fi
-gh pr view "$pr" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$work/pr.md"
+scripts/read-github.sh pr "$pr" > "$work/pr.md"
 # GitHub refuses diffs with more than 300 files, so build those locally.
 if ! gh pr diff "$pr" > "$work/pr.diff" 2> /dev/null; then
   base="$(gh pr view "$pr" --json baseRefName --jq .baseRefName)"

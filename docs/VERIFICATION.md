@@ -31,6 +31,8 @@ The last step of a run that passed everything keeps an artifact named after the 
 
 CI also runs on main after each merge. Before it merges a PR, and once at the end of a run, `scripts/autopilot.sh` waits for CI to pass on the latest commit of main. It reruns a failed run once, and stops if CI does not finish within a time limit. The next issue may be written while main is being checked.
 
+The repository may be public, so the scripts do not depend on GitHub to keep strangers from writing. `scripts/read-github.sh` is the one place with the rule: an issue counts only if the owner of the repository opened it, a PR only if it is also from a branch of this repository, and a comment or review only if the owner wrote it. The autopilot finds PRs through it, checks the issue before it starts and the PR again before it merges. The skills and `scripts/review-pr.sh` read through it, so no other text reaches Claude or Gemini, and `.claude/settings.json` denies Claude the `gh` commands that do not filter.
+
 If the rerun fails too, the autopilot repairs main:
 
 1. It starts one Claude session in its own worktree, with the link to the failed run. The session may never weaken, retry, skip or delete a test, raise a tolerance, or change a reference image unless the new picture is really correct.

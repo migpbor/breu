@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 Implement issue #$ARGUMENTS.
 
-1. Read it with `gh issue view $ARGUMENTS --json title,body,state,comments`. If it depends on an issue that is still open, stop and say which one.
+1. Read it with `scripts/read-github.sh issue $ARGUMENTS`. It prints only what the owner wrote; if it refuses the issue, stop and say so. Read every other issue, PR and comment with the same script, never with `gh`. If it depends on an issue that is still open, stop and say which one.
 2. Read AGENTS.md and every doc the issue links. Then write a short plan in the conversation before editing.
 3. Work on a branch named issue-$ARGUMENTS-<short-slug>. Change only what the issue needs; list anything else under "Follow-ups".
 4. Add or update tests for every acceptance criterion that can be tested. For UI, record screenshots in dark and light themes.

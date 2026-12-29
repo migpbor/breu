@@ -92,6 +92,10 @@ tasks.withType<Test>().configureEach {
         .dir("src/main/kotlin")
         .withPropertyName("architectureSources")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs
+        .dir(rootProject.file(".claude/skills"))
+        .withPropertyName("skills")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     // ApkSizeTest, AutopilotTest, PrepareEmulatorTest and TestedTreeTest run or read these files.
     inputs
         .files(
@@ -99,6 +103,9 @@ tasks.withType<Test>().configureEach {
             rootProject.file("scripts/autopilot.sh"),
             rootProject.file("scripts/find-tested-tree.sh"),
             rootProject.file("scripts/prepare-emulator.sh"),
+            rootProject.file("scripts/read-github.sh"),
+            rootProject.file("scripts/review-pr.sh"),
+            rootProject.file(".claude/settings.json"),
             rootProject.file(".github/workflows/ci.yml")
         ).withPropertyName("testedScripts")
         .withPathSensitivity(PathSensitivity.RELATIVE)
