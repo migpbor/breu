@@ -11,7 +11,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -415,6 +418,33 @@ class LayoutStoreTest {
             assertEquals(damaged, expected, withStore { it.layout.first() })
             assertFalse(damaged, wasReset())
             assertFalse(damaged, corruptCopy.exists())
+        }
+    }
+
+    @Test
+    fun aWholeReplacementShowsAtOnceAndAFailedOneChangesNothing() {
+        withStore { store ->
+            val seen = Channel<Layout>(Channel.UNLIMITED)
+            val screen = CoroutineScope(Dispatchers.IO).launch {
+                store.layout.distinctUntilChanged().collect(seen::send)
+            }
+            assertEquals(DefaultLayout, seen.receive())
+            assertTrue(store.update { layout })
+            assertEquals(layout, seen.receive())
+
+            val text = file.readText()
+            val blocker = File(folder.root, "layout.json.tmp/blocker").apply { parentFile?.mkdirs() }
+            blocker.writeText("")
+            assertFalse(store.update { DefaultLayout })
+            assertEquals(text, file.readText())
+            assertEquals(layout, store.saved())
+
+            // The next one that the screen gets is this one, so it was told nothing of the one that failed.
+            assertTrue(blocker.parentFile?.deleteRecursively() == true)
+            val next = layout.copy(navigation = NavigationStyle.entries.first { it != layout.navigation })
+            assertTrue(store.update { next })
+            assertEquals(next, seen.receive())
+            screen.cancel()
         }
     }
 

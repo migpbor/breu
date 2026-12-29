@@ -66,6 +66,19 @@ class ArchitectureTest {
         assertEquals(expected, ArchitectureRule.entries.associateWith { it.violations(fixtures) })
     }
 
+    /** The two caches are made again from the books when they are damaged, so they have nothing of the user to keep. */
+    @Test
+    fun smallFilesShareOneWayToReadAndSave() {
+        val ownCode = Regex("DataStoreFactory|AtomicFile|decodeFromString|encodeToString\\(|keepCorruptCopy\\(")
+        assertEquals(
+            listOf("BookCache", "CorruptCopy", "JsonFile", "LibraryCache"),
+            app.files.filter { it.packagee?.name.orEmpty().startsWith("dev.migpbor.breu.data") }
+                .filter { ownCode.containsMatchIn(it.text) }
+                .map { it.name }
+                .sorted()
+        )
+    }
+
     /** The rule above says what a screen must not draw, and this one that it has the frame. */
     @Test
     fun everyScreenOfSettingsHasTheFrame() {

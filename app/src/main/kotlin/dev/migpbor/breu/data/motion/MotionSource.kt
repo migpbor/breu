@@ -6,12 +6,11 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
-import androidx.datastore.core.DataStoreFactory
-import androidx.datastore.core.Serializer
+import dev.migpbor.breu.data.ChoicesJson
+import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.JsonFile
+import dev.migpbor.breu.data.SavedChoices
 import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -36,18 +35,11 @@ enum class Motion {
 /**
  * How much the user wants to see move, saved in [file]. Reads and writes in [scope]. Create only one per file.
  */
-class MotionSource(private val context: Context, file: File, scope: CoroutineScope) {
-    private val dataStore =
-        DataStoreFactory.create(serializer = MotionSerializer, scope = scope, produceFile = { file })
+class MotionSource(private val context: Context, file: File, scope: CoroutineScope) : SavedChoices {
+    private val file = JsonFile(file, scope, SavedMotion.serializer(), default = SavedMotion(), json = MotionJson)
 
     /** What the user chose in Breu. */
-    val chosen: Flow<Motion> = dataStore.data
-        .catch {
-            Log.w("Breu", "The choice about motion could not be read", it)
-            emit(SavedMotion())
-        }
-        .map { it.motion }
-        .distinctUntilChanged()
+    val chosen: Flow<Motion> = this.file.values.map { it.motion }.distinctUntilChanged()
 
     /**
      * Whether animations are off in Android, which comes before what the user chose here. The system is only listened
@@ -72,13 +64,11 @@ class MotionSource(private val context: Context, file: File, scope: CoroutineSco
         .distinctUntilChanged()
 
     /** Returns false when it could not be saved. */
-    suspend fun choose(motion: Motion): Boolean = try {
-        dataStore.updateData { it.copy(motion = motion) }
-        true
-    } catch (e: IOException) {
-        Log.w("Breu", "The choice about motion could not be saved", e)
-        false
-    }
+    suspend fun choose(motion: Motion): Boolean = file.update { it.copy(motion = motion) }
+
+    override suspend fun saved(): DataResult<String> = file.saved()
+
+    override suspend fun replace(saved: String): Boolean = file.replace(saved)
 
     /** "Remove animations" sets this scale to zero, and so does the one in the developer options. */
     private fun areRemoved() = Settings.Global.getFloat(context.contentResolver, SCALE, 1f) == 0f
@@ -91,22 +81,7 @@ class MotionSource(private val context: Context, file: File, scope: CoroutineSco
 @Serializable
 private data class SavedMotion(val motion: Motion = Motion.Subtle)
 
-private val MotionJson = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
+/** A motion that this version does not know counts as the default. */
+private val MotionJson = Json(ChoicesJson) {
     coerceInputValues = true
-}
-
-private object MotionSerializer : Serializer<SavedMotion> {
-    override val defaultValue = SavedMotion()
-
-    override suspend fun readFrom(input: InputStream): SavedMotion = try {
-        MotionJson.decodeFromString(input.readBytes().decodeToString())
-    } catch (e: IllegalArgumentException) {
-        Log.w("Breu", "The saved choice about motion is not valid", e)
-        defaultValue
-    }
-
-    override suspend fun writeTo(t: SavedMotion, output: OutputStream) =
-        output.write(MotionJson.encodeToString(t).encodeToByteArray())
 }

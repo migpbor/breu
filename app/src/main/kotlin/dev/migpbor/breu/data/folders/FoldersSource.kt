@@ -10,16 +10,12 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.util.Log
 import androidx.core.net.toUri
-import androidx.datastore.core.DataStoreFactory
-import androidx.datastore.core.Serializer
 import dev.migpbor.breu.data.DataResult
+import dev.migpbor.breu.data.JsonFile
+import dev.migpbor.breu.data.SavedChoices
 import dev.migpbor.breu.data.SystemScreen
 import dev.migpbor.breu.data.books.FileVersion
-import dev.migpbor.breu.data.keepCorruptCopy
 import java.io.File
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
@@ -29,7 +25,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 
 /**
@@ -37,20 +32,22 @@ import kotlinx.serialization.json.Json
  * in the internal storage, whose path is [storage]. No other source may keep access to documents, because this one
  * gives up what it does not know. Works in [scope]. Create only one per file.
  */
-class FoldersSource(context: Context, file: File, private val storage: File, private val scope: CoroutineScope) {
+class FoldersSource(context: Context, file: File, private val storage: File, private val scope: CoroutineScope) :
+    SavedChoices {
     private val resolver = context.contentResolver
-    private val dataStore =
-        DataStoreFactory.create(serializer = FoldersSerializer(file), scope = scope, produceFile = { file })
+    private val file = JsonFile(file, scope, SavedFolders.serializer(), default = SavedFolders(), json = FoldersJson)
 
     /** Saving and giving up access never overlap, so that a saved folder always keeps its access. */
     private val saving = Mutex()
 
     /** What the user picked so far, also while a folder is missing. Invalid as [chosen]. */
-    val choice: Flow<DataResult<FolderChoice>> =
-        dataStore.data.map { it.toResult() }.catch {
-            Log.w("Breu", "The chosen folders could not be read", it)
-            emit(DataResult.Invalid)
+    val choice: Flow<DataResult<FolderChoice>> = this.file.results.map { saved ->
+        when (saved) {
+            is DataResult.Ok -> DataResult.Ok(saved.value.toChoice())
+            DataResult.Missing -> DataResult.Missing
+            DataResult.Invalid -> DataResult.Invalid
         }
+    }
 
     /** Missing until the user chooses all of them. Invalid when the saved choice is damaged, until the next one. */
     val chosen: Flow<DataResult<Folders>> = choice.map { choice ->
@@ -109,16 +106,20 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
             val readable = resolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
             // The setup was cancelled in the meantime. A folder saved earlier may have lost its access.
             if (after.all.any { it !in before.all && it !in readable }) return@withLock DataResult.Invalid
-            try {
-                dataStore.updateData { SavedFolders(after.koreader?.toString(), after.books.map(Uri::toString)) }
-                releaseAllExcept(after.all)
-                DataResult.Ok(Unit)
-            } catch (e: IOException) {
-                Log.w("Breu", "The chosen folders could not be saved", e)
-                DataResult.Invalid
-            }
+            val saved = SavedFolders(after.koreader?.toString(), after.books.map(Uri::toString))
+            if (!file.update { saved }) return@withLock DataResult.Invalid
+            releaseAllExcept(after.all)
+            DataResult.Ok(Unit)
         }
     }
+
+    override suspend fun saved(): DataResult<String> = file.saved()
+
+    /**
+     * Also saves a folder without access, which then shows as one that lost it. Gives up no access, so that the folders
+     * from before can be put back. The next [change] or [releaseUnused] does it.
+     */
+    override suspend fun replace(saved: String): Boolean = inScope { saving.withLock { file.replace(saved) } }
 
     /** Gives up access to the folders that were kept but not saved. */
     suspend fun releaseUnused(): Unit = inScope {
@@ -311,36 +312,9 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
 }
 
 @Serializable
-private data class SavedFolders(
-    val koreader: String? = null,
-    val books: List<String> = emptyList(),
-    /** Whether the file is not valid. It stays as it is until the next choice replaces it. */
-    @Transient val damaged: Boolean = false
-) {
-    fun toResult(): DataResult<FolderChoice> = if (damaged) {
-        DataResult.Invalid
-    } else {
-        DataResult.Ok(FolderChoice(koreader?.toUri(), books.map(String::toUri)))
-    }
+private data class SavedFolders(val koreader: String? = null, val books: List<String> = emptyList()) {
+    fun toChoice() = FolderChoice(koreader?.toUri(), books.map(String::toUri))
 }
 
+/** Without the defaults, as this file always was. */
 private val FoldersJson = Json { ignoreUnknownKeys = true }
-
-private class FoldersSerializer(private val file: File) : Serializer<SavedFolders> {
-    override val defaultValue = SavedFolders()
-
-    /** A file that is not valid is copied and counts as empty, so the user can choose again. */
-    override suspend fun readFrom(input: InputStream): SavedFolders {
-        val content = input.readBytes()
-        return try {
-            FoldersJson.decodeFromString(content.decodeToString())
-        } catch (e: IllegalArgumentException) {
-            Log.w("Breu", "The saved folders are not valid", e)
-            file.keepCorruptCopy(content)
-            SavedFolders(damaged = true)
-        }
-    }
-
-    override suspend fun writeTo(t: SavedFolders, output: OutputStream) =
-        output.write(FoldersJson.encodeToString(t).encodeToByteArray())
-}
