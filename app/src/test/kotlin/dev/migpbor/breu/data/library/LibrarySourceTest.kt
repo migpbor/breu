@@ -385,4 +385,92 @@ class LibrarySourceTest {
         assertEquals(DataResult.Ok(books.size), runBlocking { source.count.first() })
         assertEquals(emptyList<String>(), phone.opened)
     }
+
+    private fun tags(source: LibrarySource = this.source) = read(source).associate { it.title to it.tags }
+
+    @Test
+    fun theTagsOfKoreaderWinOverTheOnesInTheBook() {
+        phone.add(MadeUpBook("Lucíola", tags = listOf("Clássicos", "Romance")))
+        phone.add(MadeUpBook("Ubirajara", tags = listOf("Clássicos"), editedTags = "Meus\nIndianista, meus"))
+        phone.add(MadeUpBook("Til", tags = listOf("Clássicos"), editedTags = ""))
+        // Only its title was edited, and the other file is damaged.
+        val titled = MadeUpBook("Diva", tags = listOf("Clássicos"))
+        phone.add(titled)
+        phone.write(titled.editedPath, """return { ["custom_props"] = { ["title"] = "x" } }""".encodeToByteArray())
+        val damaged = MadeUpBook("Encarnação", tags = listOf("Clássicos"))
+        phone.add(damaged)
+        phone.write(damaged.editedPath, "return {".encodeToByteArray())
+        // Not an EPUB, so only KOReader knows its tags.
+        phone.write("Books/Mapa.pdf", "A map".encodeToByteArray())
+        phone.write("Books/Mapa.sdr/custom_metadata.lua", edited("Mapas").encodeToByteArray())
+        choose()
+        val expected = mapOf(
+            "Lucíola" to listOf("Clássicos", "Romance"),
+            "Ubirajara" to listOf("Meus", "Indianista"),
+            "Til" to emptyList(),
+            "Diva" to listOf("Clássicos"),
+            "Encarnação" to listOf("Clássicos"),
+            "Mapa.pdf" to listOf("Mapas"),
+            "Helena" to emptyList()
+        )
+        assertEquals(expected, tags().filterKeys { it in expected })
+
+        phone.opened.clear()
+        val again = visit(newSource())
+        assertEquals("One list, and at once", 1, again.size)
+        val books = (again.single() as DataResult.Ok).value.books
+        assertEquals(expected, books.associate { it.title to it.tags }.filterKeys { it in expected })
+        assertEquals("No file twice", emptyList<String>(), phone.opened.filter { it.startsWith("Books/") })
+    }
+
+    /** Written by KOReader v2026.07.1 on an emulator, after an edit of the keywords of a made-up book. */
+    @Test
+    fun theTagsThatKoreaderSavedAreRead() {
+        val book = MadeUpBook("Livro 298", tags = listOf("ASSUNTO 18"))
+        phone.add(book)
+        val saved = checkNotNull(javaClass.getResourceAsStream("/lua/custom_metadata.lua")).use { it.readBytes() }
+        phone.write(book.editedPath, saved)
+        choose()
+        assertEquals(listOf("ASSUNTO 18AAA meus", "poesia"), tags()[book.title])
+    }
+
+    @Test
+    fun onlyTheChangedTagsAreReadAgain() {
+        val book = MadeUpBook("Lucíola", tags = listOf("Clássicos"), editedTags = "Meus")
+        phone.add(book)
+        choose()
+        read()
+        phone.opened.clear()
+        phone.write(book.editedPath, edited("Outros").encodeToByteArray())
+        assertEquals(listOf("Outros"), tags()["Lucíola"])
+        assertEquals(listOf(book.editedPath), phone.opened.filter { it.startsWith("Books/") })
+        // KOReader deletes the file with the last change of the user.
+        assertTrue(File(phone.root, book.editedPath).delete())
+        assertEquals(listOf("Clássicos"), tags()["Lucíola"])
+    }
+
+    /** The cache of a version of Breu without tags. The books stay on screen while they are read once more. */
+    @Test
+    fun anEarlierCacheIsReadOnceMoreForTheTags() {
+        phone.add(MadeUpBook("Lucíola", tags = listOf("Clássicos")))
+        choose()
+        read()
+        val index = cache.resolve("library.json")
+        val earlier = index.readText().replace(
+            Regex(""","tags":\[[^]]*]"""),
+            ""
+        ).replace(Regex(""","edited":\{\}"""), "")
+        assertTrue("tags" !in earlier && "edited" !in earlier)
+        index.writeText(earlier)
+
+        phone.opened.clear()
+        val restarted = newSource()
+        val first = (visit(restarted).first() as DataResult.Ok).value.books.single { it.title == "Lucíola" }
+        assertNull(first.tags)
+        assertTrue(first.cover is LibraryCover.Saved)
+        assertEquals(listOf("Clássicos"), tags(restarted)["Lucíola"])
+        val opened = phone.opened.filter { it.endsWith(".epub") }
+        assertEquals(books.size + 1, opened.size)
+        assertEquals("Each one once", opened.distinct(), opened)
+    }
 }

@@ -54,10 +54,10 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
     override val id = "library"
     override val name = R.string.library
     override val description = R.string.library_description
-    override val settings = listOf(view, coverColor)
+    override val settings = listOf(view, byTags, coverColor)
 
-    /** The title, the filters and a row of covers. */
-    override val sizes = ModuleSizes(minimum = ModuleSize(12), default = ModuleSize(PAGE_ROWS))
+    /** The title, the filters, the checkbox below them and the top of a row of covers. */
+    override val sizes = ModuleSizes(minimum = ModuleSize(15), default = ModuleSize(PAGE_ROWS))
 
     /** A list that fills its page, as the app list. */
     override val neverCloses = true
@@ -97,6 +97,8 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
             Books(
                 books = shown.books,
                 inList = inList,
+                byTags = settings[byTags],
+                onByTagsChange = { on -> change { it.with(byTags, on) } },
                 covers = Covers(library, coverPolicy(inColor = settings[coverColor])),
                 problem = problem,
                 onOpen = { book ->
@@ -138,6 +140,10 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
             note = R.string.library_view_note
         )
 
+        /** Only for the filter that shows every book. */
+        val byTags =
+            Setting.Toggle(key = "by_tags", label = R.string.library_by_tags, default = false, batteryImpact = false)
+
         /** Has battery impact because color costs more on an OLED screen. */
         val coverColor =
             Setting.Toggle(key = "cover_color", label = R.string.covers_color, default = true, batteryImpact = true)
@@ -162,11 +168,16 @@ internal val BookProgress.stage: ReadingStage
         BookProgress.NotSaved, BookProgress.InCentralFolder -> ReadingStage.NotRead
     }
 
-/** @param problem what went wrong with the last tap, or null. */
+/**
+ * @param byTags whether the books are separated by their tags when all of them are shown.
+ * @param problem what went wrong with the last tap, or null.
+ */
 @Composable
 private fun Books(
     books: List<LibraryBook>,
     inList: Boolean,
+    byTags: Boolean,
+    onByTagsChange: (Boolean) -> Unit,
     covers: Covers,
     @StringRes problem: Int?,
     onOpen: (LibraryBook) -> Unit
@@ -176,7 +187,15 @@ private fun Books(
 ) {
     // Null shows every book.
     var stage by rememberSaveable { mutableStateOf<ReadingStage?>(null) }
-    LibraryFilters(stage, onChoose = { stage = it })
+    Column {
+        LibraryFilters(stage, onChoose = { stage = it })
+        if (stage == null) TagsCheckbox(byTags, onByTagsChange)
+    }
+    val tagged = remember(books) { books.groupedByTag() }
+    // A book that was not read yet may still have some.
+    if (stage == null && byTags && tagged.isEmpty() && books.none { it.tags == null }) {
+        SmallText(stringResource(R.string.library_no_tags))
+    }
     // Once for the whole library, because the reason is the same for every book.
     if (books.any { it.progress == BookProgress.InCentralFolder }) {
         SmallText(stringResource(R.string.progress_in_central_folder))
@@ -187,15 +206,32 @@ private fun Books(
     }
     if (modulesAreSlats) Spacer(Modifier.fillMaxWidth().height(BreuTheme.spacing.small).toPageEdges().lineBelow())
     val shown = remember(books, stage) { if (stage == null) books else books.filter { it.progress.stage == stage } }
+    val slats = modulesAreSlats
+    val groups = remember(shown, tagged, stage, byTags, inList, slats) {
+        when {
+            stage != null -> shown.together()
+
+            byTags && tagged.isNotEmpty() -> tagged
+
+            !inList -> shown.together()
+
+            // The same order, but a heading would be a slat without a book.
+            slats -> shown.sortedBy { it.progress.stage }.together()
+
+            else -> shown.groupedByStage()
+        }
+    }
+    // Each of them starts at the top.
+    val view = "$stage $byTags"
     when {
         shown.isEmpty() ->
             SmallText(stringResource(R.string.library_none_here), Modifier.padding(vertical = BreuTheme.spacing.small))
 
-        inList && modulesAreSlats -> BookSlats(shown, stage, covers, onOpen)
+        inList && slats -> BookSlats(groups, view, covers, onOpen)
 
-        inList -> BookList(shown, headings = stage == null, stage, covers, onOpen)
+        inList -> BookList(groups, view, covers, onOpen)
 
-        else -> CoverGrid(shown, stage, covers, onOpen)
+        else -> CoverGrid(groups, view, covers, onOpen)
     }
 }
 

@@ -193,6 +193,11 @@
     <string name="library_reading">Reading</string>
     <string name="library_not_read">Not read</string>
     <string name="library_read">Read</string>
+    <string name="library_by_tags">Separate by tags</string>
+    <!-- Above the books without a tag. -->
+    <string name="library_no_tag">No tag</string>
+    <!-- “Embed metadata” is a command of calibre, with the name that it has in this language. -->
+    <string name="library_no_tags">No book has a tag. In calibre, save them inside the books with “Embed metadata”.</string>
     <string name="library_empty">No books in your folders. Tap to change them.</string>
     <string name="library_none_here">No books here.</string>
     <string name="library_unreadable">Books not readable. Tap to check folders.</string>

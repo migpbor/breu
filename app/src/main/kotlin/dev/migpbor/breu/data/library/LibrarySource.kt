@@ -13,6 +13,7 @@ import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
+import dev.migpbor.breu.data.koreader.editedFileOf
 import dev.migpbor.breu.data.koreader.progressFileOf
 import java.io.File
 import java.text.Collator
@@ -92,8 +93,11 @@ class LibrarySource(
     suspend fun cover(cover: LibraryCover.Saved): Bitmap? =
         coverInMemory(cover) ?: withContext(dispatcher) { cache.cover(cover.id) }
 
-    /** @param progress the file where KOReader keeps the progress of the book, or null when there is no folder for it. */
-    private class BookFile(val entry: FolderEntry, val path: File, val progress: Uri?) {
+    /**
+     * @param progress the file where KOReader keeps the progress of the book, or null when there is no folder for it.
+     * @param edited the same for what the user changed about the book.
+     */
+    private class BookFile(val entry: FolderEntry, val path: File, val progress: Uri?, val edited: Uri?) {
         val isEpub = entry.name.endsWith(".epub", ignoreCase = true)
     }
 
@@ -138,7 +142,15 @@ class LibrarySource(
 
                         entry.name.substringAfterLast('.', "").lowercase() in BOOK_TYPES -> {
                             val file = path.resolve(entry.name)
-                            if (file !in files) files[file] = BookFile(entry, file, progressOf(folder, entry, names))
+                            if (file !in files) {
+                                val beside = { inside: String -> besideBook(folder, inside, names) }
+                                files[file] = BookFile(
+                                    entry,
+                                    file,
+                                    progress = beside(progressFileOf(entry.inside)),
+                                    edited = beside(editedFileOf(entry.inside))
+                                )
+                            }
                         }
                     }
                 }
@@ -147,8 +159,8 @@ class LibrarySource(
         return Listing(files.values.toList(), complete)
     }
 
-    private fun progressOf(folder: Uri, book: FolderEntry, foldersBeside: Set<String>): Uri? {
-        val file = progressFileOf(book.inside)
+    /** The [file] of KOReader, or null when its folder is not among the [foldersBeside] the book. */
+    private fun besideBook(folder: Uri, file: String, foldersBeside: Set<String>): Uri? {
         val beside = file.substringBeforeLast('/').substringAfterLast('/')
         return if (beside in foldersBeside) folders.documentIn(folder, file) else null
     }
@@ -171,8 +183,9 @@ class LibrarySource(
         val books = files.associateWith { cache.book(it.entry.uri, it.entry.version) }.toMutableMap()
         // What was true on the last visit, until the files say what is true now.
         val progress = files.associateWith { it.progress?.let(cache::lastProgress) }.toMutableMap()
+        val edited = files.associateWith { it.edited?.let(cache::lastEdited)?.tags }.toMutableMap()
 
-        fun shown(file: BookFile) = file.toBook(books[file], progress[file].orWhenNotSaved(nothingSaved))
+        fun shown(file: BookFile) = file.toBook(books[file], progress[file].orWhenNotSaved(nothingSaved), edited[file])
         fun sorted() = files.map { it to shown(it) }.sortedWith(
             compareBy<Pair<BookFile, LibraryBook>> { (file, _) -> places[file.path] ?: Int.MAX_VALUE }
                 .thenBy(Collator.getInstance()) { (_, book) -> book.title }
@@ -183,10 +196,13 @@ class LibrarySource(
         suspend fun show(files: List<BookFile>) = emit(DataResult.Ok(Library(files.map(::shown))))
         try {
             show(inOrder)
-            inOrder.forEach { progress[it] = readProgress(it) }
+            inOrder.forEach {
+                progress[it] = readProgress(it)
+                edited[it] = readEditedTags(it)
+            }
             show(inOrder)
             var read = 0
-            for (file in inOrder.filter { it.isEpub && books[it] == null }) {
+            for (file in inOrder.filter { it.isEpub && books[it]?.tags == null }) {
                 books[file] = readBook(file)
                 if (++read % BOOKS_AT_ONCE == 0) {
                     cache.save()
@@ -194,7 +210,11 @@ class LibrarySource(
                 }
             }
             if (listing.complete) {
-                cache.keepOnly(files.map { it.entry.uri }.toSet(), files.mapNotNull { it.progress }.toSet())
+                cache.keepOnly(
+                    books = files.map { it.entry.uri }.toSet(),
+                    progress = files.mapNotNull { it.progress }.toSet(),
+                    edited = files.mapNotNull { it.edited }.toSet()
+                )
             }
         } finally {
             // Also when the user leaves before the end.
@@ -206,7 +226,7 @@ class LibrarySource(
     private fun BookProgress?.orWhenNotSaved(nothingSaved: BookProgress) =
         if (this == null || this == BookProgress.NotSaved) nothingSaved else this
 
-    private fun BookFile.toBook(read: SavedBook?, progress: BookProgress) = LibraryBook(
+    private fun BookFile.toBook(read: SavedBook?, progress: BookProgress, edited: List<String>?) = LibraryBook(
         uri = entry.uri,
         type = entry.type,
         title = read?.title ?: if (read == null && isEpub) entry.name.substringBeforeLast('.') else entry.name,
@@ -216,14 +236,15 @@ class LibrarySource(
             read == null && isEpub -> LibraryCover.NotRead
             else -> LibraryCover.None
         },
-        progress = progress
+        progress = progress,
+        tags = edited ?: if (isEpub) read?.tags else emptyList()
     )
 
     /** A book that cannot be opened now is shown as a damaged one, and the next visit tries again. */
     private suspend fun readBook(file: BookFile): SavedBook = reading.withLock {
         currentCoroutineContext().ensureActive()
         val (uri, version) = file.entry.uri to file.entry.version
-        cache.book(uri, version)?.let { return it }
+        cache.book(uri, version)?.takeIf { it.tags != null }?.let { return it }
         // Finished also when the user leaves, or the same file would be opened again on the next visit.
         withContext(NonCancellable) { read(uri, version) }
     }
@@ -231,22 +252,48 @@ class LibrarySource(
     private suspend fun read(uri: Uri, version: FileVersion): SavedBook =
         when (val book = epubs.bookForList(uri, COVER_WIDTH, COVER_HEIGHT)) {
             is DataResult.Ok -> cache.put(uri, version, book.value)
-            DataResult.Missing, DataResult.Invalid -> SavedBook(version, title = null, author = null, cover = null)
+
+            DataResult.Missing, DataResult.Invalid -> SavedBook(
+                version,
+                title = null,
+                author = null,
+                cover = null,
+                tags = emptyList()
+            )
         }
 
     /** Null when KOReader saved nothing. */
     private suspend fun readProgress(file: BookFile): BookProgress? = reading.withLock {
         currentCoroutineContext().ensureActive()
         val uri = file.progress ?: return null
-        val version = try {
-            withContext(dispatcher) { resolver.versionOf(uri) } ?: return null
-        } catch (e: RuntimeException) {
-            // Access was removed, or the app that owns the file failed.
-            Log.w("Breu", "A progress file could not be found", e)
-            return BookProgress.Unreadable
+        val version = when (val found = versionOf(uri)) {
+            is DataResult.Ok -> found.value
+            DataResult.Missing -> return null
+            DataResult.Invalid -> return BookProgress.Unreadable
         }
         cache.progress(uri, version)
             ?: withContext(NonCancellable) { koreader.savedProgress(uri).also { cache.put(uri, version, it) } }
+    }
+
+    /** Null when the user gave the book none in KOReader, and then the ones in the book count. */
+    private suspend fun readEditedTags(file: BookFile): List<String>? = reading.withLock {
+        currentCoroutineContext().ensureActive()
+        val uri = file.edited ?: return null
+        val version = (versionOf(uri) as? DataResult.Ok)?.value ?: return null
+        val saved = cache.edited(uri, version) ?: withContext(NonCancellable) {
+            SavedTags(version, koreader.editedTags(uri)).also { cache.put(uri, it) }
+        }
+        saved.tags
+    }
+
+    private suspend fun versionOf(uri: Uri): DataResult<FileVersion> = withContext(dispatcher) {
+        try {
+            resolver.versionOf(uri)?.let { DataResult.Ok(it) } ?: DataResult.Missing
+        } catch (e: RuntimeException) {
+            // Access was removed, or the app that owns the file failed.
+            Log.w("Breu", "A file of KOReader could not be found", e)
+            DataResult.Invalid
+        }
     }
 
     private companion object {

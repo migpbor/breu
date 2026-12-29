@@ -15,26 +15,36 @@ class MadeUpBook(
     val progress: String? = null,
     /** Null for a book without a cover. */
     val color: Int? = 0xFF1F5C99.toInt(),
-    val folder: String = "Books"
+    val folder: String = "Books",
+    /** In the book itself, each in an element of its own. */
+    val tags: List<String> = emptyList(),
+    /** What the user wrote in KOReader, or null when it was nothing. */
+    val editedTags: String? = null
 ) {
     val path = "$folder/$title.epub"
     val progressPath = "$folder/$title.sdr/metadata.epub.lua"
+    val editedPath = "$folder/$title.sdr/custom_metadata.lua"
 }
 
 /** As KOReader writes it. */
 fun progress(fraction: Double, status: String = "reading") =
     """return { ["percent_finished"] = $fraction, ["summary"] = { ["status"] = "$status" } }"""
 
+/** As KOReader writes it. The tags are lines. */
+fun edited(tags: String) = """return { ["custom_props"] = { ["keywords"] = "${tags.replace("\n", "\\\n")}" } }"""
+
 fun FakePhone.add(book: MadeUpBook) {
     val cover = book.color?.let { image(it, 200, 300, Bitmap.CompressFormat.PNG) }
     val meta = if (cover == null) "" else """<meta name="cover" content="c"/>"""
     val item = if (cover == null) "" else """<item id="c" href="cover.png" media-type="image/png"/>"""
+    val subjects = book.tags.joinToString("") { "<dc:subject>$it</dc:subject>" }
     val opf = """<package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata
         xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${book.title}</dc:title><dc:creator>${book.author}
-        </dc:creator>$meta</metadata><manifest>$item</manifest><spine/></package>"""
+        </dc:creator>$subjects$meta</metadata><manifest>$item</manifest><spine/></package>"""
     val files = if (cover == null) emptyArray() else arrayOf("OEBPS/cover.png" to cover)
     write(book.path, epub(opf.encodeToByteArray(), *files))
     book.progress?.let { write(book.progressPath, it.encodeToByteArray()) }
+    book.editedTags?.let { write(book.editedPath, edited(it).encodeToByteArray()) }
 }
 
 fun FakePhone.write(path: String, content: ByteArray) = File(root, path).run {

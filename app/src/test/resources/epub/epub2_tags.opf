@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="id">breu-test-tags-2</dc:identifier>
+    <dc:title>Iracema</dc:title>
+    <dc:subject>Clássicos</dc:subject>
+    <dc:subject>
+      Romance
+      indianista
+    </dc:subject>
+    <dc:subject>Ficção &amp; história, clássicos ,, Século XIX,</dc:subject>
+    <dc:subject>  </dc:subject>
+    <dc:subject/>
+    <dc:subject>ROMANCE INDIANISTA</dc:subject>
+    <dc:subject>Clássicos</dc:subject>
+    <dc:language>pt</dc:language>
+  </metadata>
+  <manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/></manifest>
+  <spine><itemref idref="chapter"/></spine>
+</package>

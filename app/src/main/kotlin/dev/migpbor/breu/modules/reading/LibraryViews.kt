@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -40,6 +42,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -61,11 +64,14 @@ import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.library.LibraryBook
 import dev.migpbor.breu.data.library.LibraryCover
 import dev.migpbor.breu.data.library.LibrarySource
+import dev.migpbor.breu.ui.settings.choice
+import dev.migpbor.breu.ui.theme.BreuCheckbox
 import dev.migpbor.breu.ui.theme.BreuDivider
 import dev.migpbor.breu.ui.theme.BreuFilter
 import dev.migpbor.breu.ui.theme.BreuPlainCover
 import dev.migpbor.breu.ui.theme.BreuSlatOfRow
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.CheckboxKind
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
@@ -121,18 +127,61 @@ internal fun LibraryFilters(chosen: ReadingStage?, onChoose: (ReadingStage?) -> 
     }
 }
 
-/** @param stage the filter, each of which starts at the top. */
+/** Below the filters, and as tall as they are. */
 @Composable
-internal fun CoverGrid(books: List<LibraryBook>, stage: ReadingStage?, covers: Covers, onOpen: (LibraryBook) -> Unit) =
+internal fun TagsCheckbox(checked: Boolean, onChange: (Boolean) -> Unit) = Row(
+    modifier =
+        Modifier
+            .fillMaxWidth()
+            .choice(checked, CheckboxKind.OnOff, onClick = { onChange(!checked) })
+            .heightIn(min = LocalMinimumInteractiveComponentSize.current),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+    verticalAlignment = Alignment.CenterVertically
+) {
+    Text(
+        text = stringResource(R.string.library_by_tags),
+        style = BreuTheme.typography.filter,
+        modifier = Modifier.weight(1f)
+    )
+    BreuCheckbox(checked, CheckboxKind.OnOff)
+}
+
+/** The name of a tag, and how many books are below it. */
+@Composable
+internal fun TagHeading(heading: BookHeading.Tag, modifier: Modifier = Modifier) = Row(
+    modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)
+) {
+    Text(
+        text = heading.tag ?: stringResource(R.string.library_no_tag),
+        style = BreuTheme.typography.sectionTitle,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f).alignByBaseline()
+    )
+    SmallText(
+        pluralStringResource(R.plurals.library_summary, heading.books, heading.books),
+        Modifier.alignByBaseline(),
+        maxLines = 1
+    )
+}
+
+/** @param view each one starts at the top. */
+@Composable
+internal fun CoverGrid(groups: List<BookGroup>, view: String, covers: Covers, onOpen: (LibraryBook) -> Unit) =
     BoxWithConstraints {
         val narrowest = if (LocalDensity.current.textScale() < LARGE_TEXT) NarrowestBook else NarrowestBookInLargeText
         val gap = BreuTheme.spacing.medium
         val columns = ((maxWidth + gap) / (narrowest + gap)).toInt().coerceAtLeast(2)
         val besideCover = with(LocalDensity.current) { BesideCover.toPx() }
-        key(stage) {
+        val rows = remember(groups, columns) { groups.lines(columns) }
+        val headings = remember(groups, rows) { rows.headingsOf(groups) }
+        key(view) {
             val scroll = rememberLazyGridState()
             // Beside the covers, without the texts below them.
-            val focus = rememberScrollFocus(scroll, columns) { ((it - besideCover) / COVER_RATIO).roundToInt() }
+            val focus = rememberScrollFocus(scroll, rows.last(), headings) {
+                ((it - besideCover) / COVER_RATIO).roundToInt()
+            }
             val slats = modulesAreSlats
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
@@ -143,19 +192,37 @@ internal fun CoverGrid(books: List<LibraryBook>, stage: ReadingStage?, covers: C
                 verticalArrangement = Arrangement.spacedBy(gap),
                 contentPadding = pageEdgesPadding(top = if (slats) gap else 0.dp, bottom = gap)
             ) {
-                itemsIndexed(books, key = { _, book -> book.uri.toString() }) { index, book ->
-                    val opens = Modifier.opensBook { onOpen(book) }
-                    if (!slats) return@itemsIndexed BookInGrid(book, covers, opens)
-                    BreuSlatOfRow(
-                        open = focus.isOn(index / columns),
-                        isFirst = index % columns == 0,
-                        space = gap / 2,
-                        height = { scroll.heightOfRow(index / columns) }
-                    ) { BookInGrid(book, covers, opens) }
+                groups.forEachIndexed { place, group ->
+                    val heading = group.heading as? BookHeading.Tag
+                    if (heading != null) {
+                        item(key = group.id, span = { GridItemSpan(maxLineSpan) }, contentType = BookHeading::class) {
+                            // With the gap above it.
+                            TagHeading(
+                                heading,
+                                Modifier.padding(top = if (place == 0) 0.dp else BreuTheme.spacing.extraSmall)
+                            )
+                        }
+                    }
+                    itemsIndexed(group.books, key = { _, book -> group.keyOf(book) }) { index, book ->
+                        val opens = Modifier.opensBook { onOpen(book) }
+                        if (!slats) return@itemsIndexed BookInGrid(book, covers, opens)
+                        val row = rows[place] + (if (heading == null) 0 else 1) + index / columns
+                        BreuSlatOfRow(
+                            // The headings up to this one are never in focus.
+                            open = focus.isOn(if (heading == null) row else row - place - 1),
+                            isFirst = index % columns == 0,
+                            space = gap / 2,
+                            height = { scroll.heightOfRow(row) }
+                        ) { BookInGrid(book, covers, opens) }
+                    }
                 }
             }
         }
     }
+
+/** The lines with a heading, among the lines where the [groups] begin. */
+internal fun List<Int>.headingsOf(groups: List<BookGroup>): List<Int> =
+    groups.indices.filter { groups[it].heading != null }.map(::get)
 
 /** The tallest item gives the height of a row. Read while drawing. */
 private fun LazyGridState.heightOfRow(row: Int): Int =
@@ -218,48 +285,37 @@ private fun Caption(text: String, spoken: String, align: TextAlign = TextAlign.S
     modifier = Modifier.clearAndSetSemantics { this.text = AnnotatedString(spoken) }
 )
 
-/**
- * @param headings whether to group the books by stage, each group in the order of [books].
- * @param stage the filter, each of which starts at the top.
- */
+/** @param view each one starts at the top. */
 @Composable
-internal fun BookList(
-    books: List<LibraryBook>,
-    headings: Boolean,
-    stage: ReadingStage?,
-    covers: Covers,
-    onOpen: (LibraryBook) -> Unit
-) {
-    val groups = remember(books, headings) {
-        if (headings) books.groupBy { it.progress.stage }.toSortedMap().toList() else listOf(null to books)
-    }
-    // Their places in the list, each of them after the headings and the books before it.
-    val places = remember(groups, headings) {
-        if (!headings) return@remember emptyList()
-        groups.runningFold(0) { place, (_, group) -> place + 1 + group.size }.dropLast(1)
-    }
-    key(stage) {
+internal fun BookList(groups: List<BookGroup>, view: String, covers: Covers, onOpen: (LibraryBook) -> Unit) {
+    val headings = remember(groups) { groups.lines().headingsOf(groups) }
+    key(view) {
         val scroll = rememberLazyListState()
         LazyColumn(
-            modifier = Modifier.followsScroll(rememberScrollFocus(scroll, places)),
+            modifier = Modifier.followsScroll(rememberScrollFocus(scroll, headings)),
             state = scroll,
             contentPadding = PaddingValues(bottom = BreuTheme.spacing.medium)
         ) {
-            groups.forEachIndexed { place, (heading, group) ->
-                if (heading != null) {
-                    item(key = heading.name, contentType = ReadingStage::class) {
-                        SmallText(
-                            stringResource(heading.label),
-                            Modifier
-                                .semantics { heading() }
-                                .padding(
-                                    top = if (place == 0) BreuTheme.spacing.small else BreuTheme.spacing.large,
-                                    bottom = BreuTheme.spacing.small
-                                )
-                        )
+            groups.forEachIndexed { place, group ->
+                group.heading?.let { heading ->
+                    item(key = group.id, contentType = BookHeading::class) {
+                        val space = BreuTheme.spacing
+                        when (heading) {
+                            is BookHeading.Stage -> SmallText(
+                                stringResource(heading.stage.label),
+                                Modifier
+                                    .semantics { heading() }
+                                    .padding(top = if (place == 0) space.small else space.large, bottom = space.small)
+                            )
+
+                            is BookHeading.Tag -> TagHeading(
+                                heading,
+                                Modifier.padding(top = if (place == 0) 0.dp else space.large, bottom = space.small)
+                            )
+                        }
                     }
                 }
-                items(group, key = { it.uri.toString() }) { book ->
+                items(group.books, key = group::keyOf) { book ->
                     Column {
                         BreuDivider()
                         BookInList(book, covers, Modifier.opensBook { onOpen(book) })

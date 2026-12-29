@@ -22,6 +22,9 @@ class EpubBook(
     val cover: Bitmap?
 )
 
+/** A book with its [tags], which only the list of every book needs. */
+internal class TaggedEpub(val book: EpubBook, val tags: List<String>)
+
 /**
  * Reads EPUB files that the user gave access to, on [dispatcher]. Each is read once and kept in [folder], a private
  * folder that only this source uses, until the file changes. Create only one.
@@ -52,16 +55,17 @@ class EpubSource(context: Context, private val folder: File, private val dispatc
     }
 
     /**
-     * The [book] in the document [uri] with a cover of at most [maxWidth] x [maxHeight], or null when the file is not an
+     * The [book] in the document [uri] with its tags and a cover of at most [maxWidth] x [maxHeight], or null when the file is not an
      * EPUB, is damaged or too large, which only another version of it can change. Invalid when it could not be opened
      * now. Reads the file each time and keeps nothing, because the list of every book has a cache of its own.
      */
-    internal suspend fun bookForList(uri: Uri, maxWidth: Int, maxHeight: Int): DataResult<EpubBook?> = safely {
+    internal suspend fun bookForList(uri: Uri, maxWidth: Int, maxHeight: Int): DataResult<TaggedEpub?> = safely {
         val version = resolver.versionOf(uri) ?: return@safely DataResult.Missing
         val contents = if (version.size > MAX_BOOK_BYTES) null else withCopy(uri, ::readEpub)
         DataResult.Ok(
             contents?.let {
-                EpubBook(it.title, it.author, it.cover?.let { image -> smallCover(image, maxWidth, maxHeight) })
+                val cover = it.cover?.let { image -> smallCover(image, maxWidth, maxHeight) }
+                TaggedEpub(EpubBook(it.title, it.author, cover), it.tags)
             }
         )
     }

@@ -275,23 +275,39 @@ internal fun rememberScrollFocus(scroll: LazyListState, headings: List<Int> = em
     }
 
 /**
- * The focus is a whole row of [columns].
+ * The focus is a whole row.
  *
+ * @param rows how many the whole list has, with the headings.
+ * @param headings the rows, in order, that never have the focus.
  * @param marked how much of the height of an item the theme marks, for its width in pixels.
  */
 @Composable
-internal fun rememberScrollFocus(scroll: LazyGridState, columns: Int, marked: (width: Int) -> Int): ScrollFocus =
-    rememberScrollFocus(scroll) {
-        val layout = scroll.layoutInfo
-        ListInView(
-            stops = layout.visibleItemsInfo.groupBy { it.row }.map { (row, items) ->
-                val item = items.first()
-                Stop(row, item.offset.y, items.maxOf { it.size.height }.coerceAtLeast(1), marked(item.size.width))
-            },
-            bottom = layout.viewportEndOffset,
-            count = (layout.totalItemsCount + columns - 1) / columns
-        )
-    }
+internal fun rememberScrollFocus(
+    scroll: LazyGridState,
+    rows: Int,
+    headings: List<Int> = emptyList(),
+    marked: (width: Int) -> Int
+): ScrollFocus = rememberScrollFocus(scroll) {
+    val layout = scroll.layoutInfo
+    ListInView(
+        stops = layout.visibleItemsInfo.groupBy { it.row }.mapNotNull { (row, items) ->
+            val item = items.first()
+            val place = headings.binarySearch(row)
+            // Not found, it is where the row would be, which is how many headings come before it.
+            if (place >= 0) return@mapNotNull null
+            Stop(
+                row + place + 1,
+                item.offset.y,
+                items.maxOf {
+                    it.size.height
+                }.coerceAtLeast(1),
+                marked(item.size.width)
+            )
+        },
+        bottom = layout.viewportEndOffset,
+        count = rows - headings.size
+    )
+}
 
 /** Goes on the list of [focus]. Moves the focus while the list is on screen, and gives it to the theme. */
 @Composable

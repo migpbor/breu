@@ -30,6 +30,7 @@ private const val MAX_ZIP_LIST_BYTES = 8L * 1024 * 1024
 internal class EpubContents(
     val title: String?,
     val author: String?,
+    val tags: List<String>,
     /** The image file as it is in the book, which may not be an image at all. */
     val cover: ByteArray?
 )
@@ -58,7 +59,7 @@ private fun ZipFile.readContents(): EpubContents? {
         ?: return null
     val document = readFile(packagePath, MAX_XML_BYTES)?.let(::readPackage) ?: return null
     val coverPath = document.coverLink?.let { pathInArchive(from = packagePath, Uri.decode(it)) ?: return null }
-    return EpubContents(document.title, document.author, coverPath?.let(::readCover))
+    return EpubContents(document.title, document.author, document.tags, coverPath?.let(::readCover))
 }
 
 /** A damaged or huge cover does not hide the title and the author. */
@@ -157,6 +158,7 @@ private fun packagePathIn(container: ByteArray): String? {
 private class PackageDocument(
     val title: String?,
     val author: String?,
+    val tags: List<String>,
     /** Relative to the package document, and URL-encoded. */
     val coverLink: String?
 )
@@ -167,6 +169,7 @@ private fun readPackage(xml: ByteArray): PackageDocument? {
     var text = StringBuilder()
     var title: String? = null
     var author: String? = null
+    val subjects = mutableListOf<String>()
     var epub2CoverId: String? = null
     var epub3Cover: String? = null
     val links = mutableMapOf<String, String>()
@@ -180,7 +183,7 @@ private fun readPackage(xml: ByteArray): PackageDocument? {
                 if (parser.depth > MAX_XML_DEPTH || (parser.depth == 1 && name != "package")) return null
                 if (parser.depth == 2) section = name
                 when {
-                    section == "metadata" && (name == "title" || name == "creator") -> text = StringBuilder()
+                    section == "metadata" && name in TEXTS -> text = StringBuilder()
 
                     section == "metadata" && name == "meta" && parser.attribute("name") == "cover" ->
                         epub2CoverId = epub2CoverId ?: parser.attribute("content")
@@ -199,18 +202,23 @@ private fun readPackage(xml: ByteArray): PackageDocument? {
             XmlPullParser.TEXT -> text.append(parser.text)
 
             XmlPullParser.END_TAG -> if (parser.depth == 1) {
-                return PackageDocument(title, author, epub3Cover ?: links[epub2CoverId])
+                return PackageDocument(title, author, tagsIn(subjects), epub3Cover ?: links[epub2CoverId])
             } else if (section == "metadata") {
                 when (parser.localName) {
                     "title" -> title = title ?: text.toLine()
                     "creator" -> author = author ?: text.toLine()
+                    "subject" -> subjects += text.toString()
                 }
             }
         }
     }
 }
 
+/** What is read of the metadata. */
+private val TEXTS = setOf("title", "creator", "subject")
+
 private val SPACES = Regex("\\s+")
 
-private fun StringBuilder.toLine(): String? =
+/** Null when there is nothing in it. */
+internal fun CharSequence.toLine(): String? =
     replace(SPACES, " ").trim().take(MAX_TEXT_LENGTH).takeIf { it.isNotEmpty() }
