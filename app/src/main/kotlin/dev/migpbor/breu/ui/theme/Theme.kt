@@ -5,6 +5,7 @@ package dev.migpbor.breu.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
@@ -65,10 +66,22 @@ sealed interface Corner {
     data class Radius(val size: Dp) : Corner
 }
 
-/** The only distances to use for padding, gaps and lines. */
+/**
+ * The only distances to use for padding, gaps and lines.
+ *
+ * @property favorite how tall the line of a favorite gets at most, in text of the usual size.
+ */
 @Immutable
 @Serializable
-data class Spacing(val line: Dp, val extraSmall: Dp, val small: Dp, val medium: Dp, val large: Dp, val extraLarge: Dp)
+data class Spacing(
+    val line: Dp,
+    val extraSmall: Dp,
+    val small: Dp,
+    val medium: Dp,
+    val large: Dp,
+    val extraLarge: Dp,
+    val favorite: Dp = 64.dp
+)
 
 /** The empty space beside the modules of a page. The [left] one is where a page background can draw. */
 @Immutable
@@ -118,5 +131,7 @@ data class SlotIds(
     val moduleFrame: String,
     val pageBackground: String,
     val pageArrangement: String,
-    val appMarker: String
+    val appMarker: String,
+    val numbers: String,
+    val cover: String
 )

@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -35,62 +36,73 @@ import kotlin.math.sin
 // The parts of Reticula. All the dots of a part are drawn together, and none is a composable of its own, except in the
 // page indicator, which has only a few.
 
-/** One dot per 1% in the full size, in rows of a quarter, and one per 10% in a row or beside a cover. */
+/**
+ * One dot per 1% in the full size, in rows of a fifth as wide as the module, and one per 10% in a row or beside a cover.
+ * What was not read is a small dot, as in docs/design/reticula/home.
+ */
 internal object DotsProgress : ProgressVariant {
     override val id = "dots"
+    override val isWide = true
 
     @Composable
     override fun Progress(fraction: Float, finished: Boolean, size: ProgressSize, modifier: Modifier) {
         val grid = gridOf(size)
         val filled = filledDots(fraction, finished, grid.count)
         val bright = MaterialTheme.colorScheme.onBackground
-        val faint = MaterialTheme.colorScheme.outlineVariant
-        val largest = BreuTheme.spacing.extraSmall * 2
+        val faint = MaterialTheme.colorScheme.outline
         Spacer(
             modifier
                 .layout { measurable, constraints ->
-                    val pitch = grid.pitch(constraints, largest.toPx())
+                    val pitch = grid.pitch(constraints, grid.largest.toPx())
                     val dots = measurable.measure(
-                        Constraints.fixed(grid.length(grid.columns, pitch), grid.length(grid.rows, pitch))
+                        Constraints.fixed((grid.columns * pitch).roundToInt(), (grid.rows * pitch).roundToInt())
                     )
                     layout(constraints.constrainWidth(dots.width), constraints.constrainHeight(dots.height)) {
                         dots.place(0, 0)
                     }
                 }.drawWithCache {
-                    val dot = this.size.height / (grid.rows * 2 - 1)
+                    val pitch = this.size.width / grid.columns
                     val centers = List(grid.count) {
-                        Offset(it % grid.columns * 2 * dot + dot / 2, it / grid.columns * 2 * dot + dot / 2)
+                        Offset(
+                            ((it % grid.columns + 0.5f) * pitch).inPixel(),
+                            ((it / grid.columns + 0.5f) * pitch).inPixel()
+                        )
                     }
                     onDrawBehind {
                         // Very large text may take all the room, and then it is what says the progress.
-                        if (dot == 0f) return@onDrawBehind
-                        drawDots(centers.take(filled), bright, dot)
-                        drawDots(centers.drop(filled), faint, dot)
+                        if (pitch == 0f) return@onDrawBehind
+                        drawDots(centers.take(filled), bright, pitch * FILLED_DOT)
+                        drawDots(centers.drop(filled), faint, maxOf(pitch * EMPTY_DOT, SmallestDot.toPx()))
                     }
                 }
         )
     }
 
+    /** The middle of the pixel, so that every small dot has the same shape and color. */
+    private fun Float.inPixel() = floor(this) + 0.5f
+
     internal fun gridOf(size: ProgressSize) = when (size) {
-        ProgressSize.Full -> DotGrid(columns = 25, rows = 4)
-        ProgressSize.Compact -> DotGrid(columns = 10, rows = 1)
-        ProgressSize.Beside -> DotGrid(columns = 1, rows = 10)
+        ProgressSize.Full -> DotGrid(columns = 20, rows = 5, largest = 20.dp)
+        ProgressSize.Compact -> DotGrid(columns = 10, rows = 1, largest = 10.dp)
+        ProgressSize.Beside -> DotGrid(columns = 1, rows = 10, largest = 8.dp)
     }
+
+    // How wide the dots are, compared with the distance between them.
+    private const val FILLED_DOT = 0.72f
+    private const val EMPTY_DOT = 0.2f
+    private val SmallestDot = 1.5.dp
 }
 
-/** The gaps are as wide as the dots. */
-internal data class DotGrid(val columns: Int, val rows: Int) {
+/** @param largest the most that there is from one dot to the next. */
+internal data class DotGrid(val columns: Int, val rows: Int, val largest: Dp) {
     val count = columns * rows
 
-    /** From one dot to the next, in whole and even pixels, so that all dots look the same. At most [largest]. */
-    fun pitch(constraints: Constraints, largest: Float): Int {
-        val inWidth = if (constraints.hasBoundedWidth) constraints.maxWidth / (columns - 0.5f) else largest
-        val inHeight = if (constraints.hasBoundedHeight) constraints.maxHeight / (rows - 0.5f) else largest
-        return floor(minOf(largest, inWidth, inHeight) / 2).toInt() * 2
+    /** From one dot to the next, where all of them fit. */
+    fun pitch(constraints: Constraints, largest: Float): Float {
+        val inWidth = if (constraints.hasBoundedWidth) constraints.maxWidth / columns.toFloat() else largest
+        val inHeight = if (constraints.hasBoundedHeight) constraints.maxHeight / rows.toFloat() else largest
+        return minOf(largest, inWidth, inHeight)
     }
-
-    /** Of [dots] in a line, without a gap after the last one. */
-    fun length(dots: Int, pitch: Int): Int = dots * pitch - pitch / 2
 }
 
 /**
@@ -106,7 +118,7 @@ internal fun filledDots(fraction: Float, finished: Boolean, count: Int): Int = w
     else -> floor(fraction * count + 0.001f).toInt().coerceIn(1, count - 1)
 }
 
-private fun DrawScope.drawDots(centers: List<Offset>, color: Color, size: Float) =
+internal fun DrawScope.drawDots(centers: List<Offset>, color: Color, size: Float) =
     drawPoints(centers, PointMode.Points, color, strokeWidth = size, cap = StrokeCap.Round)
 
 /** A round outline that is filled when on. For one of several values the outline is made of dots, around a larger one. */
@@ -202,35 +214,36 @@ private fun DrawScope.drawRow(dots: DividerDots, middle: Float) {
     drawDots(List(gaps + 1) { Offset(dot / 2 + it * pitch, middle) }, dots.color, dot)
 }
 
-/** Round dots, with the current one bright. */
+/** Small dots, with the current one large and bright. The ones of the pages begin at the left margin. */
 internal object DotsPageIndicator : PageIndicatorVariant {
     override val id = "dots"
 
     @Composable
     override fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier) {
-        // The gaps are as wide as the dots.
-        val dot = when (size) {
-            PageIndicatorSize.Page -> BreuTheme.spacing.small
-            PageIndicatorSize.Stack -> BreuTheme.spacing.extraSmall
+        val (large, small, gap) = when (size) {
+            PageIndicatorSize.Page -> Triple(14.dp, 5.dp, 12.dp)
+            PageIndicatorSize.Stack -> Triple(7.dp, 3.dp, 5.dp)
         }
+        val side = if (size == PageIndicatorSize.Page) Alignment.Start else Alignment.CenterHorizontally
         LayoutRow(
             modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(dot, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(gap, side),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val colors = MaterialTheme.colorScheme
-            repeat(count) { index -> Dot(dot, if (index == current) colors.onBackground else colors.outlineVariant) }
+            repeat(count) { index -> Dot(index == current, large, small) }
         }
     }
 
     @Composable
-    override fun Tab(current: Boolean, modifier: Modifier) = Dot(
-        size = BreuTheme.spacing.extraSmall,
-        color = if (current) MaterialTheme.colorScheme.onBackground else Color.Transparent,
-        modifier = modifier
-    )
+    override fun Tab(current: Boolean, modifier: Modifier) =
+        Box(modifier.size(BreuTheme.spacing.small), contentAlignment = Alignment.Center) {
+            Dot(current, large = BreuTheme.spacing.small, small = 3.dp)
+        }
 
     @Composable
-    private fun Dot(size: Dp, color: Color, modifier: Modifier = Modifier) =
-        Box(modifier.size(size).background(color, CircleShape))
+    private fun Dot(current: Boolean, large: Dp, small: Dp) {
+        val colors = MaterialTheme.colorScheme
+        val color = if (current) colors.onBackground else colors.outline
+        Box(Modifier.size(if (current) large else small).background(color, CircleShape))
+    }
 }

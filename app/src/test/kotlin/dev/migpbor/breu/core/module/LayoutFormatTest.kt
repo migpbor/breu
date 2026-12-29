@@ -247,6 +247,30 @@ class LayoutFormatTest {
         assertEquals(read, twelve.copy(version = 11, removed = null, previous = twelve.previous?.copy(version = 11)))
     }
 
+    /** No theme drew covers in dots, so whoever has Reticula gets its new look. */
+    @Test
+    fun versionTwelveOpensUnchangedWithCoversInDots() {
+        val read = Layout.fromJson(fixture(12))
+        assertTrue(read.coversInDots)
+        assertEquals(read, read.migrated().repaired().fitted(registry))
+        val thirteen = Layout.fromJson(fixture(13))
+        assertEquals(listOf(false, false), listOf(thirteen.coversInDots, thirteen.previous?.coversInDots))
+        fun Layout.inDots() = copy(version = 12, coversInDots = true)
+        assertEquals(read, thirteen.inDots().copy(previous = thirteen.previous?.inDots()))
+    }
+
+    @Test
+    fun aDamagedChoiceOfCoversInDotsOnlyGivesDots() =
+        listOf("null", "5", "\"false\"", "{}", "[false]").forEach { value ->
+            val saved = fixture(Layout.CURRENT_VERSION)
+            val whole = Layout.fromJson(saved)
+            assertEquals(
+                value,
+                whole.copy(coversInDots = true, previous = whole.previous?.copy(coversInDots = true)),
+                Layout.fromJson(saved.replace("\"coversInDots\": false", "\"coversInDots\": $value"))
+            )
+        }
+
     @Test
     fun everyOlderVersionOpensInFrestaAndKeepsDarkOrPaper() = (1..10).forEach { version ->
         val read = Layout.fromJson(fixture(version)).migrated().repaired().fitted(registry)

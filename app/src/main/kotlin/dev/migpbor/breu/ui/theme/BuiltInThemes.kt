@@ -63,26 +63,46 @@ private val Fresta =
                 moduleFrame = NoModuleFrame.id,
                 pageBackground = LinePageBackground.id,
                 pageArrangement = AllOpen.id,
-                appMarker = SlitMarker.id
+                appMarker = SlitMarker.id,
+                numbers = TextNumbers.id,
+                cover = PlainCover.id
             )
     )
 
-/** Made of dots, with the grays, the spacing and the type of Fresta. No line needs its left margin. */
+/** Everything is made of dots, as in docs/design/reticula. What a page shows is apart by its room, without a line. */
 internal val Reticula =
     Fresta.copy(
         id = "reticula",
+        dark =
+            Fresta.dark.copy(
+                text = Color(0xFFF2F2F2),
+                mutedText = Color(0xFFA9A9A9),
+                outline = Color(0xFF8A8A8A),
+                faintOutline = Color(0xFF6A6A6A)
+            ),
         corners = Corners(buttons = Corner.Full, other = Corner.Radius(12.dp)),
-        margins = PageMargins(left = 16.dp, right = 24.dp),
+        spacing = Fresta.spacing.copy(favorite = 42.dp),
+        margins = PageMargins(left = 24.dp, right = 24.dp),
+        type =
+            Fresta.type.copy(
+                bookTitle = TypeToken(size = 26f, lineHeight = 29f, weight = 400),
+                articleTitle = TypeToken(size = 20f, lineHeight = 24f, weight = 400),
+                bookProgress = TypeToken(size = 30f, lineHeight = 35f, weight = 300),
+                favoriteName = TypeToken(size = 16f, lineHeight = 21f, weight = 400),
+                label = TypeToken(size = 15f, lineHeight = 20f, weight = 600)
+            ),
         slots =
             SlotIds(
                 progress = DotsProgress.id,
                 checkbox = DotCheckbox.id,
                 divider = DotsDivider.id,
                 pageIndicator = DotsPageIndicator.id,
-                moduleFrame = DotsModuleFrame.id,
+                moduleFrame = NoModuleFrame.id,
                 pageBackground = PlainPageBackground.id,
                 pageArrangement = AllOpen.id,
-                appMarker = DotMarker.id
+                appMarker = LargeDotMarker.id,
+                numbers = DotNumbers.id,
+                cover = DotsCover.id
             )
     )
 
@@ -130,7 +150,9 @@ internal val Persiana =
                 moduleFrame = SlatModuleFrame.id,
                 pageBackground = PlainPageBackground.id,
                 pageArrangement = OneOpen.id,
-                appMarker = LyingSlitMarker.id
+                appMarker = LyingSlitMarker.id,
+                numbers = TextNumbers.id,
+                cover = PlainCover.id
             )
     )
 

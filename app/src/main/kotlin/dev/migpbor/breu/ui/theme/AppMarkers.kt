@@ -93,3 +93,14 @@ internal object DotMarker : AppMarkerVariant {
         drawCircle(color, radius, Offset(radius, size.height / 2))
     }
 }
+
+/** The dot of docs/design/reticula, larger than the one that the user can choose. Only a theme chooses it. */
+internal object LargeDotMarker : AppMarkerVariant {
+    override val id = "large_dot"
+
+    @Composable
+    override fun Marker(color: Color, modifier: Modifier) = InPlace(modifier, width = 20.dp) {
+        val radius = 7.dp.toPx()
+        drawCircle(color, radius, Offset(radius, size.height / 2))
+    }
+}

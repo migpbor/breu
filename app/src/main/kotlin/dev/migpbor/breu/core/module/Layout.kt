@@ -52,6 +52,12 @@ data class Layout(
      */
     @Serializable(with = ThemeIdSerializer::class)
     val themeId: String = DefaultTheme.id,
+    /**
+     * Whether a theme that draws covers in dots does so, or shows them as they are. The other themes ignore it. Not saved
+     * before version 13, when no theme did.
+     */
+    @Serializable(with = CoversInDotsSerializer::class)
+    val coversInDots: Boolean = true,
     /** Not saved before version 4. An older layout gets the index too. */
     val index: IndexEdge = IndexEdge.Right,
     val pages: List<Page> = emptyList(),
@@ -127,7 +133,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 12
+        const val CURRENT_VERSION = 13
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)
@@ -206,6 +212,12 @@ private object ThemeIdSerializer : TextOrDefault<String>(
     default = DefaultTheme.id,
     valid = String::isNotBlank
 )
+
+/** True in place of a value that is not one of the two. */
+private object CoversInDotsSerializer : JsonTransformingSerializer<Boolean>(Boolean.serializer()) {
+    override fun transformDeserialize(element: JsonElement): JsonElement =
+        JsonPrimitive(element != JsonPrimitive(false))
+}
 
 private val LayoutJson =
     Json {

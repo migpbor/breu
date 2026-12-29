@@ -1,5 +1,6 @@
 package dev.migpbor.breu.ui.theme
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
@@ -29,6 +30,13 @@ interface ProgressVariant : SlotVariant {
      */
     val drawnByBackground: String?
         get() = null
+
+    /**
+     * Whether the [ProgressSize.Full] size is as wide as its module, which then puts it below everything else, and the
+     * [ProgressSize.Compact] one takes the place of the percentage in a list. Screen readers still say it.
+     */
+    val isWide: Boolean
+        get() = false
 
     /**
      * @param fraction from 0 to 1, and always 1 for a finished book.
@@ -106,6 +114,38 @@ interface AppMarkerVariant : SlotVariant {
     fun Marker(color: Color, modifier: Modifier)
 }
 
+/** How the time and the large percentage are written. Screen readers get them as text from the function that is called. */
+interface NumbersVariant : SlotVariant {
+    /** Whether it draws them itself, in the place it gets. Without it they are text, which the module fits in its place. */
+    val areDrawn: Boolean
+        get() = false
+
+    /** How tall the time can get when it is this wide, in pixels. Only for one that is drawn. */
+    fun tallestTime(width: Float): Float = 0f
+
+    /** @param dayPeriod where [time] has its AM or PM; empty in the 24 hour format. */
+    @Composable
+    fun Time(time: String, dayPeriod: IntRange, modifier: Modifier)
+
+    /** @param text a percentage, or a word in its place. */
+    @Composable
+    fun Number(text: String, modifier: Modifier)
+}
+
+interface CoverVariant : SlotVariant {
+    /** Whether it makes another picture of a cover, which the user can turn off. */
+    val redraws: Boolean
+        get() = false
+
+    /**
+     * @param cover in its own colors, or null for the place of one that is missing.
+     * @param colorPolicy whether it may show them.
+     * @param modifier gives the size. The shape of the [cover] is kept inside it.
+     */
+    @Composable
+    fun Cover(cover: Bitmap?, colorPolicy: ColorPolicy, modifier: Modifier)
+}
+
 /** What a page arrangement knows about a module, or about the visible one of a stack. */
 @Immutable
 data class ArrangedModule(val id: String, val neverCloses: Boolean, val asksToStartOpen: Boolean)
@@ -135,7 +175,9 @@ data class SlotVariants(
     val moduleFrame: ModuleFrameVariant,
     val pageBackground: PageBackgroundVariant,
     val pageArrangement: PageArrangementVariant,
-    val appMarker: AppMarkerVariant
+    val appMarker: AppMarkerVariant,
+    val numbers: NumbersVariant,
+    val cover: CoverVariant
 ) {
     /** Whether no variant needs another one that is not here. */
     internal val workTogether: Boolean
@@ -152,7 +194,9 @@ data class SlotRegistry(
     val moduleFrame: List<ModuleFrameVariant>,
     val pageBackground: List<PageBackgroundVariant>,
     val pageArrangement: List<PageArrangementVariant>,
-    val appMarker: List<AppMarkerVariant>
+    val appMarker: List<AppMarkerVariant>,
+    val numbers: List<NumbersVariant>,
+    val cover: List<CoverVariant>
 ) {
     /** Null when any of [ids] is not registered in its slot. */
     fun find(ids: SlotIds): SlotVariants? {
@@ -164,7 +208,9 @@ data class SlotRegistry(
             moduleFrame = moduleFrame.withId(ids.moduleFrame) ?: return null,
             pageBackground = pageBackground.withId(ids.pageBackground) ?: return null,
             pageArrangement = pageArrangement.withId(ids.pageArrangement) ?: return null,
-            appMarker = appMarker.withId(ids.appMarker) ?: return null
+            appMarker = appMarker.withId(ids.appMarker) ?: return null,
+            numbers = numbers.withId(ids.numbers) ?: return null,
+            cover = cover.withId(ids.cover) ?: return null
         )
     }
 
@@ -181,5 +227,8 @@ val BuiltInSlots =
         moduleFrame = listOf(NoModuleFrame, DotsModuleFrame, SlatModuleFrame),
         pageBackground = listOf(PlainPageBackground, LinePageBackground),
         pageArrangement = listOf(AllOpen, OneOpen),
-        appMarker = listOf(SlitMarker, LyingSlitMarker, BeamMarker, DiamondMarker, SquareMarker, DotMarker)
+        appMarker =
+            listOf(SlitMarker, LyingSlitMarker, BeamMarker, DiamondMarker, SquareMarker, DotMarker, LargeDotMarker),
+        numbers = listOf(TextNumbers, DotNumbers),
+        cover = listOf(PlainCover, DotsCover)
     )

@@ -1,6 +1,7 @@
 package dev.migpbor.breu.modules
 
 import android.app.Application
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -8,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
@@ -17,6 +19,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -26,6 +29,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -87,6 +92,7 @@ import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.LinedReticula
 import dev.migpbor.breu.ui.theme.Persiana
 import dev.migpbor.breu.ui.theme.Reticula
 import dev.migpbor.breu.ui.theme.Theme
@@ -134,6 +140,8 @@ class ModuleSizesTest {
     private val inside = RecordedProgress()
     private var drawsProgressInside by mutableStateOf(false)
     private var inReticula by mutableStateOf(false)
+    private var coversInDots by mutableStateOf(true)
+    private var inLinedReticula by mutableStateOf(false)
     private var inPersiana by mutableStateOf(false)
 
     @Before
@@ -223,11 +231,13 @@ class ModuleSizesTest {
         settings.writeText(settings.readText().replace("/Memórias de um coração à toa.epub", "/Book 0.epub"))
     }
 
-    private fun write(file: String, title: String, index: Int) {
+    private fun write(file: String, title: String, index: Int, cover: ByteArray? = cover(index)) {
         val opf = epubResource("epub3.opf").decodeToString()
             .replace("As Farpas &amp; outros textos", title)
             .encodeToByteArray()
-        File(phone.root, "Books/$file.epub").writeBytes(epub(opf, "OEBPS/cover.png" to cover(index)))
+        File(phone.root, "Books/$file.epub").writeBytes(
+            if (cover == null) epub(opf) else epub(opf, "OEBPS/cover.png" to cover)
+        )
     }
 
     private fun cover(index: Int): ByteArray {
@@ -249,11 +259,13 @@ class ModuleSizesTest {
                 theme = when {
                     closed -> AllClosed.theme
                     drawsProgressInside -> inside.theme
+                    inLinedReticula -> LinedReticula
                     inReticula -> Reticula
                     inPersiana -> Persiana
                     else -> DefaultTheme
                 },
-                registry = if (drawsProgressInside) inside.registry else AllClosed.registry
+                registry = if (drawsProgressInside) inside.registry else AllClosed.registry,
+                coversInDots = coversInDots
             ) {
                 NavigationHost(Layout(pages = pages), registry, null, {}, {}, {}, {})
             }
@@ -614,6 +626,172 @@ class ModuleSizesTest {
     @Test
     fun defaultInReticulaLight() = captureDefaultInReticula("light")
 
+    /** The first page of the default layout, which docs/design/reticula/home draws. */
+    private fun showReadingInReticula(theme: String, hours: Int = 24) {
+        inReticula = true
+        show(theme, hours)
+        modules = DefaultLayout.pages.first { it.id == DefaultPages.READING }.modules
+        compose.waitForIdle()
+    }
+
+    private fun captureReadingInReticula(name: String, theme: String) {
+        compose.captureScreen("reticula_reading_${name}_$theme")
+        assertNoTextIsCut()
+        assertNothingOverlaps()
+    }
+
+    private fun captureTwelveHoursInReticula(theme: String) {
+        showReadingInReticula(theme, hours = 12)
+        assertEquals("9:41 PM", spokenTime())
+        captureReadingInReticula("12h", theme)
+        time = time.withHour(10)
+        app.sendBroadcast(Intent(Intent.ACTION_TIME_CHANGED))
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.waitForIdle()
+        assertEquals("10:41 AM", spokenTime())
+        captureReadingInReticula("12h_two_digits", theme)
+    }
+
+    /** Newer versions of Android put a narrow space before AM and PM. */
+    private fun spokenTime() = compose.onNodeWithText(":41", substring = true).assertIsDisplayed()
+        .fetchSemanticsNode().config[SemanticsProperties.Text].single().text.replace('\u202f', ' ')
+
+    @Test
+    fun twelveHoursInReticulaDark() = captureTwelveHoursInReticula("dark")
+
+    @Test
+    fun twelveHoursInReticulaLight() = captureTwelveHoursInReticula("light")
+
+    private fun captureLargeTextInReticula(theme: String) {
+        showReadingInReticula(theme)
+        assertEquals("21:41", spokenTime())
+        compose.onAllNodesWithText("47% lido").onFirst().assertIsDisplayed()
+        // A long title may end in an ellipsis here, as in every theme.
+        compose.captureScreen("reticula_reading_large_text_pt_$theme")
+        assertNothingOverlaps()
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 1.5f)
+    fun largeTextInReticulaDark() = captureLargeTextInReticula("dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 1.5f)
+    fun largeTextInReticulaLight() = captureLargeTextInReticula("light")
+
+    /** Two bands of nearly one lightness and a circle of the other, so that each part must still be seen. */
+    private fun plainCover(ground: Int, circle: Int): ByteArray {
+        val cover = Bitmap.createBitmap(480, 720, Bitmap.Config.ARGB_8888)
+        Canvas(cover).apply {
+            drawColor(ground)
+            drawCircle(240f, 270f, 130f, Paint().apply { color = circle })
+        }
+        return ByteArrayOutputStream().also { cover.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
+    private fun captureCoverInReticula(name: String, cover: ByteArray?, theme: String) {
+        write("Book 0", TITLES[0], 0, cover)
+        showReadingInReticula(theme)
+        compose.onAllNodesWithText("47% read").onFirst().assertIsDisplayed()
+        captureReadingInReticula("cover_$name", theme)
+    }
+
+    private val lightCover get() = plainCover(0xFFF5EFE0.toInt(), 0xFFB03A2E.toInt())
+    private val darkCover get() = plainCover(0xFF10131C.toInt(), 0xFF3E5C8A.toInt())
+
+    @Test
+    fun aLightCoverInReticulaDark() = captureCoverInReticula("light", lightCover, "dark")
+
+    @Test
+    fun aLightCoverInReticulaLight() = captureCoverInReticula("light", lightCover, "light")
+
+    @Test
+    fun aDarkCoverInReticulaDark() = captureCoverInReticula("dark", darkCover, "dark")
+
+    @Test
+    fun aDarkCoverInReticulaLight() = captureCoverInReticula("dark", darkCover, "light")
+
+    @Test
+    fun aMissingCoverInReticulaDark() = captureCoverInReticula("missing", null, "dark")
+
+    @Test
+    fun aMissingCoverInReticulaLight() = captureCoverInReticula("missing", null, "light")
+
+    /** Two ways to change how the cover looks: the one of the module and the one of the theme. */
+    private fun captureOtherCoversInReticula(theme: String) {
+        showReadingInReticula(theme)
+        val inColor = modules
+        modules = inColor.map {
+            if (it.moduleId == "current_book") {
+                it.copy(settings = it.settings.with(CurrentBookModule.coverColor, false))
+            } else {
+                it
+            }
+        }
+        compose.waitForIdle()
+        captureReadingInReticula("cover_in_gray", theme)
+        modules = inColor
+        coversInDots = false
+        compose.waitForIdle()
+        captureReadingInReticula("cover_not_in_dots", theme)
+    }
+
+    @Test
+    fun otherCoversInReticulaDark() = captureOtherCoversInReticula("dark")
+
+    @Test
+    fun otherCoversInReticulaLight() = captureOtherCoversInReticula("light")
+
+    /** The clock in half of the width beside another module, and one in a stack, whose marks are over its place. */
+    private fun captureSmallClocksInReticula(theme: String) {
+        inReticula = true
+        show(theme)
+        modules = listOf(
+            ModuleInstance("half", "clock", size = ModuleSize(6, ModuleWidth.Half)),
+            ModuleInstance("favorites", "favorites", size = ModuleSize(6, ModuleWidth.Half)),
+            ModuleInstance("low", "clock", size = ModuleSize(4), heightChosen = true),
+            ModuleInstance("first", "clock", size = ModuleSize(8), stack = "a", shown = true),
+            ModuleInstance("second", "current_book", size = ModuleSize(8), stack = "a")
+        )
+        compose.waitForIdle()
+        assertNoTextIsCut()
+        compose.captureScreen("reticula_small_clocks_$theme")
+    }
+
+    @Test
+    fun smallClocksInReticulaDark() = captureSmallClocksInReticula("dark")
+
+    @Test
+    fun smallClocksInReticulaLight() = captureSmallClocksInReticula("light")
+
+    /** The dots take the place of the percentage only on the screen. */
+    @Test
+    fun screenReadersSayThePercentageOfEveryRecentBookInReticula() {
+        inReticula = true
+        show()
+        place("recent_books" to ModuleSize(9))
+        val spoken = TITLES.slice(1..3).map { title ->
+            compose.onNodeWithText(title).fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        }
+        assertEquals(TITLES.slice(1..3).map { listOf(it, "47% read") }, spoken)
+    }
+
+    /** What it cannot use goes to the others, and it gets more only where the page has room and nobody chose its height. */
+    @Test
+    fun theClockInReticulaIsAsTallAsItsDotsAllow() {
+        inReticula = true
+        show(hours = 24)
+        fun heightOf(clock: ModuleInstance): Float {
+            modules = listOf(clock, ModuleInstance("text", "gesture_tips", size = ModuleSize(3)))
+            compose.waitForIdle()
+            return compose.onNodeWithText("21:41").fetchSemanticsNode().size.height / compose.density.density
+        }
+        val whole = 312 / 26 * 11f
+        assertEquals(whole, heightOf(ModuleInstance("clock", "clock", size = ModuleSize(4))), 1f)
+        assertEquals(whole, heightOf(ModuleInstance("clock", "clock", size = ModuleSize(12))), 1f)
+        assertTrue(heightOf(ModuleInstance("clock", "clock", size = ModuleSize(4), heightChosen = true)) < whole - 12)
+    }
+
     /** The first page of an install from before the default of now, whose book has only 9 rows and much room below it. */
     private fun captureEarlierDefault(theme: String) {
         show(theme, hours = 24)
@@ -904,20 +1082,39 @@ class ModuleSizesTest {
     fun aTallCurrentBookHasItsTextsBelowItsCover() {
         write("Book 0", "Dom Casmurro: memórias de Bentinho", 0)
         show()
-        for (reticula in listOf(false, true)) {
-            inReticula = reticula
-            for (rows in listOf(11, 12, 18, 30)) {
-                place("current_book" to ModuleSize(rows))
-                val texts = texts()
-                val expected = listOf("Continue", "Dom Casmurro", "memórias de Bentinho", "Ramalho Ortigão")
-                assertEquals("At $rows rows", expected, texts.map { it.text })
-                compose.onNodeWithText("47% read").assertIsDisplayed()
-                val (button, title, subtitle, author) = texts.map { it.bounds }
-                assertTrue(button.left > title.left && button.bottom < title.top)
-                assertTrue(title.bottom <= subtitle.top && subtitle.bottom <= author.top)
-                assertTrue(texts[1].layout.layoutInput.style.fontSize > texts[2].layout.layoutInput.style.fontSize)
-                assertNoTextIsCut()
-            }
+        for (rows in listOf(11, 12, 18, 30)) {
+            place("current_book" to ModuleSize(rows))
+            val texts = texts()
+            val expected = listOf("Continue", "Dom Casmurro", "memórias de Bentinho", "Ramalho Ortigão")
+            assertEquals("At $rows rows", expected, texts.map { it.text })
+            compose.onNodeWithText("47% read").assertIsDisplayed()
+            val (button, title, subtitle, author) = texts.map { it.bounds }
+            assertTrue(button.left > title.left && button.bottom < title.top)
+            assertTrue(title.bottom <= subtitle.top && subtitle.bottom <= author.top)
+            assertTrue(texts[1].layout.layoutInput.style.fontSize > texts[2].layout.layoutInput.style.fontSize)
+            assertNoTextIsCut()
+        }
+    }
+
+    /** As in its drawing, everything is beside the cover, and only the progress is below it. */
+    @Test
+    fun aTallCurrentBookInReticulaHasItsTextsBesideItsCover() {
+        write("Book 0", "Dom Casmurro: memórias de Bentinho", 0)
+        inReticula = true
+        show()
+        for (rows in listOf(12, 18, 30)) {
+            place("current_book" to ModuleSize(rows))
+            val texts = texts()
+            val expected = listOf("Dom Casmurro", "memórias de Bentinho", "Ramalho Ortigão", "Continue")
+            assertEquals("At $rows rows", expected, texts.map { it.text })
+            val percentage = compose.onNodeWithText("47% read", useUnmergedTree = true).assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            val (title, subtitle, author, button) = texts.map { it.bounds }
+            assertTrue("At $rows rows: $title", title.left > 100 * compose.density.density)
+            assertEquals("At $rows rows", title.left, percentage.left)
+            assertTrue(title.bottom <= subtitle.top && subtitle.bottom <= author.top)
+            assertTrue(author.bottom <= percentage.top && percentage.bottom <= button.top)
+            assertNoTextIsCut()
         }
     }
 
@@ -1061,11 +1258,14 @@ class ModuleSizesTest {
 
     /** The page is cut around its modules, but not in the gap that has the divider. */
     @Test
-    fun aPageInReticulaHasADottedDividerBetweenItsModules() {
+    fun aDottedDividerIsBetweenTheModulesOfAPageOnlyWhereTheThemeHasIt() {
         show()
         place("clock" to null, "current_book" to null, "recent_books" to null)
         assertEquals(0, compose.screenImage().dottedDividers())
         inReticula = true
+        compose.waitForIdle()
+        assertEquals("The drawing has none", 0, compose.screenImage().dottedDividers())
+        inLinedReticula = true
         compose.waitForIdle()
         assertEquals(2, compose.screenImage().dottedDividers())
         assertNoTextIsCut()
@@ -1082,6 +1282,8 @@ class ModuleSizesTest {
         modules = DefaultLayout.pages.first { it.id == DefaultPages.READING }.modules
         compose.waitForIdle()
         compose.captureScreen("default_reading_reticula_few_favorites_dark")
+        inLinedReticula = true
+        compose.waitForIdle()
         assertEquals(modules.size - 1, compose.screenImage().dottedDividers())
         place("favorites" to ModuleSize(27))
         assertEquals(0, compose.screenImage().dottedDividers())
@@ -1091,7 +1293,7 @@ class ModuleSizesTest {
     @Test
     fun theDividerIsInTheMiddleOfAGapThatGotWider() {
         keepFavorites(3)
-        inReticula = true
+        inLinedReticula = true
         show()
         modules = listOf("one", "two").map { ModuleInstance(it, "favorites", size = ModuleSize(9)) }
         compose.waitForIdle()

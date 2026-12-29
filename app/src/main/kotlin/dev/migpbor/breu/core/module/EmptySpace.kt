@@ -11,6 +11,9 @@ import androidx.compose.ui.layout.layout
  */
 val LocalContentHeight = staticCompositionLocalOf<((Int) -> Unit)?> { null }
 
+/** Whether the marks of a stack are over the top of the module, which then leaves `spacing.small` empty there. */
+val LocalMarksAbove = staticCompositionLocalOf { false }
+
 /**
  * Only as tall as its content on a page that spreads the rest between its modules, and tells it that height. Elsewhere as
  * tall as the place of the module, so that the empty part is still of the module, for a long press.

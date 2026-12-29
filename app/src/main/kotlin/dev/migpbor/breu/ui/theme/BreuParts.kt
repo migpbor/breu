@@ -1,5 +1,6 @@
 package dev.migpbor.breu.ui.theme
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
@@ -70,6 +72,47 @@ fun BreuProgress(
 val fullProgressIsOutside: Boolean
     @Composable @ReadOnlyComposable
     get() = BreuTheme.slots.progress.drawnByBackground != null
+
+/** Whether the full size of the progress goes below everything else of its module, and the compact one is enough in a list. */
+val progressIsWide: Boolean
+    @Composable @ReadOnlyComposable
+    get() = BreuTheme.slots.progress.isWide
+
+/** Whether the theme draws the time and the percentage in the place that they get, so that the module measures no text. */
+val numbersAreDrawn: Boolean
+    @Composable @ReadOnlyComposable
+    get() = BreuTheme.slots.numbers.areDrawn
+
+/** Whether [BreuCover] makes another picture of a cover. */
+val coversAreRedrawn: Boolean
+    @Composable @ReadOnlyComposable
+    get() = BreuTheme.slots.cover.redraws
+
+/** How tall a [BreuTime] can get when it is this wide, in pixels, in a theme where [numbersAreDrawn]. */
+@Composable
+fun tallestTime(): (width: Int) -> Float {
+    val numbers = BreuTheme.slots.numbers
+    return { numbers.tallestTime(it.toFloat()) }
+}
+
+/**
+ * The [time] in the largest numbers of the theme. Screen readers read it as text.
+ *
+ * @param dayPeriod where it has its AM or PM; empty in the 24 hour format.
+ */
+@Composable
+fun BreuTime(time: String, modifier: Modifier = Modifier, dayPeriod: IntRange = IntRange.EMPTY) =
+    BreuTheme.slots.numbers.Time(time, dayPeriod, modifier.clearAndSetSemantics { text = AnnotatedString(time) })
+
+/** A large percentage, or the word in its place, that screen readers read as [spoken]. */
+@Composable
+fun BreuNumber(number: String, spoken: String, modifier: Modifier = Modifier) =
+    BreuTheme.slots.numbers.Number(number, modifier.clearAndSetSemantics { text = AnnotatedString(spoken) })
+
+/** The [cover] of a book, or the place of one that is missing. Screen readers find the title beside it. */
+@Composable
+fun BreuCover(cover: Bitmap?, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) =
+    BreuTheme.slots.cover.Cover(cover, colorPolicy, modifier.clearAndSetSemantics {})
 
 /** The mark of a value. What the user taps is the row around it, which has the label. */
 @Composable

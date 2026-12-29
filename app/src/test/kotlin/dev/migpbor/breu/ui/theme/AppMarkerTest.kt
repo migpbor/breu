@@ -144,8 +144,12 @@ class AppMarkerTest {
         }
         for (variant in BuiltInSlots.appMarker) {
             marker = variant.id
-            // The one that only Persiana has is as wide as in its drawing.
-            val width = if (variant == LyingSlitMarker) 18.dp else 14.dp
+            // The ones that only Persiana and Reticula have are as wide as in their drawings.
+            val width = when (variant) {
+                LyingSlitMarker -> 18.dp
+                LargeDotMarker -> 20.dp
+                else -> 14.dp
+            }
             compose.onNodeWithTag("marker").assertWidthIsEqualTo(width).assertHeightIsEqualTo(20.dp)
             val colors = colors(Color.Black)
             assertEquals(variant.id, Color.Green, colors.first())
@@ -166,7 +170,7 @@ class AppMarkerTest {
         }
         assertDraws(SlitMarker)
         theme = Reticula
-        assertDraws(DotMarker)
+        assertDraws(LargeDotMarker)
         chosen = BeamMarker.id
         assertDraws(BeamMarker)
         theme = DefaultTheme

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
+import dev.migpbor.breu.core.module.LocalMarksAbove
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.ui.theme.BreuPageIndicator
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -110,7 +112,9 @@ internal fun Stack(
             }
         }
     ) {
-        states.SaveableStateProvider(shown.instance.id) { content(shown) }
+        states.SaveableStateProvider(shown.instance.id) {
+            CompositionLocalProvider(LocalMarksAbove provides true) { content(shown) }
+        }
         StackMarks(
             count = cell.modules.size,
             current = index,

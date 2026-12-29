@@ -41,4 +41,7 @@ internal fun Bitmap.dottedDividerTops(): List<Int> {
     return (1 until height).filter { dotted[it] && !dotted[it - 1] }
 }
 
+/** Reticula has no line between its modules, but a custom theme can have this one. */
+internal val LinedReticula = Reticula.copy(slots = Reticula.slots.copy(moduleFrame = DotsModuleFrame.id))
+
 private const val BLACK = 0xFF000000.toInt()

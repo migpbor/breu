@@ -293,9 +293,11 @@ internal fun FavoriteColumns(
     val shown = (maxHeight / lowest).toInt().coerceIn(1, lines.size.coerceAtLeast(1))
     // In whole pixels, because rounding up would leave no room for the last line.
     val share = with(LocalDensity.current) { (constraints.maxHeight / shown).toDp() }
+    val tallest = BreuTheme.spacing.favorite
     val height = share.coerceIn(
         lowest,
-        LocalMinimumInteractiveComponentSize.current.coerceAtLeast(lowest) + BreuTheme.spacing.medium
+        // Lines that got taller with their text get as much taller here.
+        maxOf(tallest, lowest + (tallest - LocalMinimumInteractiveComponentSize.current)).coerceAtLeast(lowest)
     )
     val ofHeight = if (named) Modifier.height(height) else Modifier
     WholeItems(if (named) lines.take(shown) else lines, key = { it.first().key }) { line ->

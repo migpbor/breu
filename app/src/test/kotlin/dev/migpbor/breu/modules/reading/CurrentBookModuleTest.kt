@@ -64,9 +64,14 @@ import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BuiltInSlots
 import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.HalftoneCover
+import dev.migpbor.breu.ui.theme.HalftoneLook
+import dev.migpbor.breu.ui.theme.Halftones
+import dev.migpbor.breu.ui.theme.PlainCover
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.Reticula
 import dev.migpbor.breu.ui.theme.brightParts
+import dev.migpbor.breu.ui.theme.halftoneOf
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.roundToInt
@@ -103,6 +108,10 @@ class CurrentBookModuleTest {
     private val otherProgress = RecordedProgress()
     private var drawsOtherProgress by mutableStateOf(false)
     private var inReticula by mutableStateOf(false)
+    private var halftones = Halftones()
+
+    /** The launcher then shows no page. */
+    private var inSettings by mutableStateOf(false)
     private var closed by mutableStateOf(false)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
@@ -154,9 +163,10 @@ class CurrentBookModuleTest {
                 registry = when {
                     closed -> AllClosed.registry
                     drawsOtherProgress -> otherProgress.registry
-                    else -> BuiltInSlots
+                    else -> BuiltInSlots.copy(cover = listOf(PlainCover, HalftoneCover(halftones)))
                 }
             ) {
+                if (inSettings) return@BreuTheme
                 NavigationHost(
                     layout = Layout(pages = pages),
                     registry = ModuleRegistry(listOf(module)),
@@ -527,12 +537,72 @@ class CurrentBookModuleTest {
         inReticula = true
         open("Last page.epub")
         show()
-        compose.onNodeWithText("Last page").assertSaysOnly("Read", "Continue", "Last page", "Ann Example")
+        compose.onNodeWithText("Last page").assertSaysOnly("Last page", "Ann Example", "Read", "Continue")
         leaveAndComeBack {
             progressFile("Last page").edit("[\"percent_finished\"] = 1", "[\"percent_finished\"] = 0.47")
         }
-        compose.onNodeWithText("Last page").assertSaysOnly("47% read", "Continue", "Last page", "Ann Example")
+        compose.onNodeWithText("Last page").assertSaysOnly("Last page", "Ann Example", "47% read", "Continue")
     }
+
+    /** Neither a new read of the book nor another setting and back draws the dots of its cover again. */
+    @Test
+    fun reticulaDrawsTheDotsOfACoverOnce() {
+        installKoreader()
+        chooseFolders()
+        openBookInColor("As Farpas")
+        inReticula = true
+        val drawn = mutableListOf<HalftoneLook>()
+        halftones = Halftones { cover, look ->
+            drawn += look
+            halftoneOf(cover, look)
+        }
+        show()
+        // Each picture draws the whole screen again.
+        assertTrue(showsColor())
+        assertEquals(1, drawn.size)
+        // Opened again after another page, after the settings, and after Breu was away while KOReader saved.
+        for ((page, hasCover) in listOf("2" to false, "1" to true)) {
+            pageId = page
+            compose.waitForIdle()
+            assertEquals(hasCover, showsColor())
+        }
+        inSettings = true
+        compose.onNodeWithText("47% read").assertDoesNotExist()
+        inSettings = false
+        assertTrue(showsColor())
+        assertEquals(1, drawn.size)
+        leaveAndComeBack { progressFile("Color").edit("] = 0.46666666666667", "] = 0.5") }
+        compose.onNodeWithText("50% read").assertIsDisplayed()
+        assertTrue(showsColor())
+        assertEquals(1, drawn.size)
+
+        settings = settings.with(CurrentBookModule.coverColor, false)
+        assertFalse(showsColor())
+        assertEquals(listOf(true, false), drawn.map { it.inColor })
+        settings = settings.with(CurrentBookModule.coverColor, true)
+        assertTrue(showsColor())
+        assertEquals(2, drawn.size)
+    }
+
+    private fun captureStatesInReticula(theme: String) {
+        inReticula = true
+        show(theme)
+        compose.captureScreen("reticula_current_book_no_koreader_$theme")
+        installKoreader()
+        leaveAndComeBack {}
+        compose.captureScreen("reticula_current_book_no_folders_$theme")
+        chooseFolders()
+        openBookInColor("As Farpas e outros textos: crônicas de um tempo que não volta mais")
+        progressFile("Color").writeText("return")
+        leaveAndComeBack {}
+        compose.captureScreen("reticula_current_book_unreadable_progress_$theme")
+    }
+
+    @Test
+    fun statesInReticulaDark() = captureStatesInReticula("dark")
+
+    @Test
+    fun statesInReticulaLight() = captureStatesInReticula("light")
 
     /** What the text beside the cover says at each progress, and how much of the line of the page is bright. */
     private fun captureProgress(theme: String) {

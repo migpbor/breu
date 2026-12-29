@@ -66,18 +66,19 @@ class ReticulaTest {
         Book(0.8, finished = true, full = 100, compact = 10)
     )
 
-    private fun show(theme: String = "dark", content: @Composable ColumnScope.() -> Unit) = compose.setContent {
-        BreuTheme(darkTheme = theme == "dark", theme = Reticula) {
-            BreuPageBackground(Modifier.fillMaxSize()) {
-                val margin = BreuTheme.spacing.medium
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(margin).pageContent(margin),
-                    verticalArrangement = Arrangement.spacedBy(margin),
-                    content = content
-                )
+    private fun show(theme: String = "dark", look: Theme = Reticula, content: @Composable ColumnScope.() -> Unit) =
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark", theme = look) {
+                BreuPageBackground(Modifier.fillMaxSize()) {
+                    val margin = BreuTheme.spacing.medium
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(margin).pageContent(margin),
+                        verticalArrangement = Arrangement.spacedBy(margin),
+                        content = content
+                    )
+                }
             }
         }
-    }
 
     @Test
     fun aDotIsFilledWhenItsWholeShareWasRead() {
@@ -199,7 +200,9 @@ class ReticulaTest {
     @Test
     fun aDottedDividerIsBetweenTheModulesOfAPage() {
         var modules by mutableStateOf(listOf(40, 0, 40, 40))
-        show { modules.forEach { height -> BreuModuleFrame { Box(Modifier.fillMaxWidth().height(height.dp)) } } }
+        show(look = LinedReticula) {
+            modules.forEach { height -> BreuModuleFrame { Box(Modifier.fillMaxWidth().height(height.dp)) } }
+        }
         for ((heights, dividers) in listOf(listOf(40, 0, 40, 40) to 2, listOf(40) to 0, listOf(40, 0) to 0)) {
             modules = heights
             compose.waitForIdle()
@@ -273,7 +276,7 @@ class ReticulaTest {
     @Test fun dividerLight() = captureDivider("light")
 
     private fun captureModuleFrame(theme: String) {
-        show(theme) {
+        show(theme, LinedReticula) {
             BreuModuleFrame { Text("A module", Modifier.fillMaxWidth(), style = BreuTheme.typography.body) }
             BreuModuleFrame { Text("The next module", Modifier.fillMaxWidth(), style = BreuTheme.typography.body) }
             Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {

@@ -1,5 +1,6 @@
 package dev.migpbor.breu.ui.theme
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -78,7 +80,9 @@ class SlotsTest {
         ModuleFrameVariant,
         PageBackgroundVariant,
         PageArrangementVariant,
-        AppMarkerVariant {
+        AppMarkerVariant,
+        NumbersVariant,
+        CoverVariant {
         override val id = "written"
 
         @Composable
@@ -115,6 +119,15 @@ class SlotsTest {
 
         @Composable
         override fun Marker(color: Color, modifier: Modifier) = Text("marker", modifier)
+
+        @Composable
+        override fun Time(time: String, dayPeriod: IntRange, modifier: Modifier) = Text("time $time", modifier)
+
+        @Composable
+        override fun Number(text: String, modifier: Modifier) = Text("number $text", modifier)
+
+        @Composable
+        override fun Cover(cover: Bitmap?, colorPolicy: ColorPolicy, modifier: Modifier) = Text("cover", modifier)
     }
 
     private object Sample : BreuModule {
@@ -141,13 +154,15 @@ class SlotsTest {
             moduleFrame = BuiltInSlots.moduleFrame + Written,
             pageBackground = BuiltInSlots.pageBackground + Written,
             pageArrangement = BuiltInSlots.pageArrangement + Written,
-            appMarker = BuiltInSlots.appMarker + Written
+            appMarker = BuiltInSlots.appMarker + Written,
+            numbers = BuiltInSlots.numbers + Written,
+            cover = BuiltInSlots.cover + Written
         )
 
     private val written =
         DefaultTheme.copy(
             id = "written",
-            slots = Written.id.let { SlotIds(it, it, it, it, it, it, it, it) }
+            slots = Written.id.let { SlotIds(it, it, it, it, it, it, it, it, it, it) }
         )
 
     /** Each slot of [this] with another id. */
@@ -159,7 +174,9 @@ class SlotsTest {
         copy(moduleFrame = id),
         copy(pageBackground = id),
         copy(pageArrangement = id),
-        copy(appMarker = id)
+        copy(appMarker = id),
+        copy(numbers = id),
+        copy(cover = id)
     )
 
     private fun show(
@@ -233,7 +250,9 @@ class SlotsTest {
             moduleFrame,
             pageBackground,
             pageArrangement,
-            appMarker
+            appMarker,
+            numbers,
+            cover
         ).forEach { variants ->
             assertEquals(variants.map { it.id }.distinct(), variants.map { it.id })
         }
@@ -266,6 +285,9 @@ class SlotsTest {
         BreuPageIndicator(3, current = 1, "Page 2 of 3", PageIndicatorSize.Page)
         BreuTabMark(current = true, Modifier.testTag("tab"))
         BreuAppMarker(Color.Red, Modifier.testTag("marker"))
+        BreuTime("21:47", Modifier.heightIn(max = 48.dp))
+        BreuNumber("47%", spoken = "47% read")
+        BreuCover(null, Modifier.testTag("cover").size(24.dp))
         BreuModuleFrame { Text("module") }
     }
 
@@ -280,7 +302,8 @@ class SlotsTest {
         compose.onNodeWithTag("off").assertRole(Role.Checkbox).assertIsOff()
         compose.onNodeWithTag("one").assertRole(Role.RadioButton).assertIsSelected()
         compose.onNodeWithContentDescription("Page 2 of 3").assertExists()
-        listOf("divider", "tab", "marker").forEach { tag ->
+        listOf("21:47", "47% read").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("divider", "tab", "marker", "cover").forEach { tag ->
             val spoken = compose.onNodeWithTag(tag).fetchSemanticsNode().config.map { it.key }
             assertEquals(tag, listOf(SemanticsProperties.TestTag), spoken)
         }
@@ -298,7 +321,7 @@ class SlotsTest {
         show(theme = written, content = everyPart)
         assertEveryPartDescribesItself()
         // Its own text never reaches a screen reader.
-        listOf("progress", "checkbox", "divider", "pages", "tab", "marker").forEach {
+        listOf("progress", "checkbox", "divider", "pages", "tab", "marker", "time", "number", "cover").forEach {
             compose.onAllNodesWithText(it, substring = true, useUnmergedTree = true).assertCountEquals(0)
         }
         // These two only surround what the module and the page say.

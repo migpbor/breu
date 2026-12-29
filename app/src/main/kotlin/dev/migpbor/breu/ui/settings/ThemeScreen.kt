@@ -24,6 +24,7 @@ import dev.migpbor.breu.ui.theme.CheckboxKind
 import dev.migpbor.breu.ui.theme.Persiana
 import dev.migpbor.breu.ui.theme.Reticula
 import dev.migpbor.breu.ui.theme.Theme
+import dev.migpbor.breu.ui.theme.redrawsCovers
 import dev.migpbor.breu.ui.theme.themeWithId
 
 /**
@@ -31,11 +32,14 @@ import dev.migpbor.breu.ui.theme.themeWithId
  *
  * @param themeId as it is saved. One that this version does not know is shown as the default theme, which is what the
  * launcher then draws.
+ * @param coversInDots is only shown for a theme that draws covers in dots.
  */
 @Composable
 fun ThemeScreen(
     themeId: String,
     onThemeChange: (themeId: String) -> Unit,
+    coversInDots: Boolean,
+    onCoversInDotsChange: (Boolean) -> Unit,
     style: ThemeStyle,
     onStyleChange: (ThemeStyle) -> Unit,
     saveFailures: Int,
@@ -65,9 +69,13 @@ fun ThemeScreen(
                         theme = theme,
                         style = style,
                         chosen = theme.id == shown.id,
+                        coversInDots = coversInDots,
                         textBeside = besidePreview,
                         onChoose = { onThemeChange(theme.id) }
                     )
+                    if (theme.id == shown.id && theme.redrawsCovers) {
+                        Toggle(stringResource(R.string.covers_in_dots), coversInDots, onCoversInDotsChange)
+                    }
                 }
             }
         }
@@ -76,9 +84,18 @@ fun ThemeScreen(
 
 /** @param textBeside whether the name goes beside the preview, or else above it. */
 @Composable
-private fun ThemeChoice(theme: Theme, style: ThemeStyle, chosen: Boolean, textBeside: Boolean, onChoose: () -> Unit) {
+private fun ThemeChoice(
+    theme: Theme,
+    style: ThemeStyle,
+    chosen: Boolean,
+    coversInDots: Boolean,
+    textBeside: Boolean,
+    onChoose: () -> Unit
+) {
     val space = BreuTheme.spacing
-    val preview = @Composable { BreuThemePreview(theme, darkTheme = style == ThemeStyle.Dark) }
+    val preview = @Composable {
+        BreuThemePreview(theme, darkTheme = style == ThemeStyle.Dark, coversInDots = coversInDots)
+    }
     Column(
         modifier =
             Modifier
