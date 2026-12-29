@@ -7,11 +7,16 @@ on:
 
 permissions:
   contents: read
+  # To find the run that tested the same files.
+  actions: read
 
 concurrency:
   # A new push replaces the older run of its PR. Every main run has its own group, so none is cancelled or queued.
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
+
+env:
+  GH_TOKEN: ${{ github.token }}
 
 jobs:
   check:
@@ -22,32 +27,76 @@ jobs:
         with:
           # A PR is checked out as its merge into main, so the commit before it is main.
           fetch-depth: 2
+      - name: Name the Gradle cache
+        run: echo "GRADLE_CACHE=gradle-${{ hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/**') }}" >> "$GITHUB_ENV"
+      # PRs can only read the Gradle cache that a run of main saved, so main runs everything when it has none.
+      - name: Look for the Gradle cache of main
+        id: main-cache
+        if: github.event_name == 'push'
+        uses: actions/cache/restore@v6
+        with:
+          # Without the build cache, so that every gate really runs. Leaving it out only works with the star before it.
+          # The last folder has the Android versions that the tests run on.
+          path: &gradle-files |
+            ~/.gradle/caches/*
+            !~/.gradle/caches/build-cache-1
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: ${{ env.GRADLE_CACHE }}
+          lookup-only: true
+      # Main often has exactly the files that a PR passed with. Then there is nothing left to check, and the steps below
+      # are skipped. A PR never skips anything.
+      - name: Look for a run that passed with the same files
+        id: tested
+        if: github.event_name == 'push' && steps.main-cache.outputs.cache-hit == 'true'
+        run: |
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          if found="$(scripts/find-tested-tree.sh "$tree")"; then
+            echo "Every gate already passed on the tree $tree in ${found% *}" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "run=${found% *}" >> "$GITHUB_OUTPUT"
+          else
+            echo "No run passed on the tree $tree, so every gate runs."
+          fi
       - uses: actions/setup-java@v6
+        if: steps.tested.outputs.run == ''
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
-      - name: Build
-        run: ./gradlew assembleDebug
-      - name: Format
-        run: ./gradlew spotlessCheck
-      - name: Lint
-        run: ./gradlew lintDebug
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest
-      - name: Screenshots
-        run: ./gradlew verifyRoborazziDebug
+      - name: Gradle cache
+        if: steps.tested.outputs.run == ''
+        uses: actions/cache@v6
+        with:
+          path: *gradle-files
+          key: ${{ env.GRADLE_CACHE }}
+      # The Gradle process lives for one run, so it compiles its own code lightly instead of optimizing it. That mode has a
+      # small code cache, so its normal size is set. The runner has 8 GB, and the tests need half of it: with more memory
+      # for Gradle, or with a process of its own for Kotlin, GitHub stops the runner.
+      - name: Set up Gradle for one run
+        if: steps.tested.outputs.run == ''
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8 -XX:+UseParallelGC \
+            -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=240m" >> ~/.gradle/gradle.properties
+          echo "kotlin.compiler.execution.strategy=in-process" >> ~/.gradle/gradle.properties
+      # Build, format, lint, unit tests, screenshots, architecture and the optimized build. One Gradle call, because every
+      # test runs again when the screenshots are compared in a call of their own.
       - name: All gates
-        run: ./gradlew check
+        if: steps.tested.outputs.run == ''
+        run: ./gradlew check --continue
       - name: Size
         if: github.event_name == 'pull_request'
         run: |
-          main="$RUNNER_TEMP/main"
-          git worktree add --detach "$main" HEAD^1
-          # The optimized build of this PR must succeed ("All gates"). Without one of main, the script shows a warning.
-          (cd "$main" && ./gradlew assembleOptimized) || echo "The optimized build of main failed."
           apk=app/build/outputs/apk/optimized/app-optimized.apk
-          scripts/check-apk-size.sh "$main/$apk" "$apk"
+          if found="$(scripts/find-tested-tree.sh "$(git rev-parse 'HEAD^1^{tree}')")"; then
+            echo "The size of main comes from ${found% *}"
+            scripts/check-apk-size.sh "${found##* }" "$apk"
+          else
+            main="$RUNNER_TEMP/main"
+            git worktree add --detach "$main" HEAD^1
+            # The optimized build of this PR must succeed ("All gates"). Without one of main, the script shows a warning.
+            (cd "$main" && ./gradlew assembleOptimized) || echo "The optimized build of main failed."
+            scripts/check-apk-size.sh "$main/$apk" "$apk"
+          fi
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@v7
@@ -56,3 +105,18 @@ jobs:
           path: |
             app/build/reports/
             app/build/outputs/roborazzi/
+      # Always the last steps: they say that everything above passed on this tree. See scripts/find-tested-tree.sh.
+      - name: Write down the tested files
+        id: passed
+        if: steps.tested.outputs.run == ''
+        run: |
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          echo "$tree $(wc -c < app/build/outputs/apk/optimized/app-optimized.apk)" > "$RUNNER_TEMP/tested.txt"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - name: Keep the tested files
+        if: steps.tested.outputs.run == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: tested-${{ steps.passed.outputs.tree }}
+          path: ${{ runner.temp }}/tested.txt
+          overwrite: true

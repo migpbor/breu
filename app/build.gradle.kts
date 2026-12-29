@@ -82,15 +82,22 @@ dependencies {
 
 // The architecture tests read the source files, so a source change must rerun them even when the bytecode is the same.
 tasks.withType<Test>().configureEach {
+    // With the 512 MB that Gradle gives, the screenshots fill the memory and it collects garbage all the time.
+    maxHeapSize = "1g"
+    maxParallelForks = 2
+    // This JVM lives for one run, and most of its time went to optimizing code that runs only a few times.
+    // This mode has a small code cache, and tests fail when it is full, so it gets the normal size.
+    jvmArgs("-XX:TieredStopAtLevel=1", "-XX:ReservedCodeCacheSize=240m", "-XX:+UseParallelGC")
     inputs
         .dir("src/main/kotlin")
         .withPropertyName("architectureSources")
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    // ApkSizeTest, AutopilotTest and PrepareEmulatorTest run or read these files.
+    // ApkSizeTest, AutopilotTest, PrepareEmulatorTest and TestedTreeTest run or read these files.
     inputs
         .files(
             rootProject.file("scripts/check-apk-size.sh"),
             rootProject.file("scripts/autopilot.sh"),
+            rootProject.file("scripts/find-tested-tree.sh"),
             rootProject.file("scripts/prepare-emulator.sh"),
             rootProject.file(".github/workflows/ci.yml")
         ).withPropertyName("testedScripts")

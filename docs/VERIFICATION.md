@@ -18,6 +18,13 @@ The text check reports every string literal with a letter, unless its name or fu
 
 GitHub may not enforce these gates on a private repository, so treat a red or missing check as a hard stop: do not merge.
 
+CI runs all gates in one call of `./gradlew check --continue`, so every test runs once, and one failed gate does not hide another. The screenshots are compared while the tests run: a second call would run every test again.
+
+The last step of a run that passed everything keeps an artifact named after the git tree that it tested, with the size of its optimized APK. It is used twice, through `scripts/find-tested-tree.sh`:
+
+- When a run of main has exactly the tree of a run that passed, it finishes at once, and its log and summary name that run. It compares trees, never names or numbers. If the artifact, the run or the Gradle cache of main is missing or not sure, every gate runs. A PR never skips a gate.
+- The size gate of a PR reads the size of main from it, and builds main only when there is none.
+
 CI also runs on main after each merge. Before it merges a PR, and once at the end of a run, `scripts/autopilot.sh` waits for CI to pass on the latest commit of main. It reruns a failed run once, and stops if CI does not finish within a time limit. The next issue may be written while main is being checked.
 
 If the rerun fails too, the autopilot repairs main:
