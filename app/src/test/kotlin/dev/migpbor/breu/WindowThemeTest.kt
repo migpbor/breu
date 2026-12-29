@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.core.view.WindowCompat
@@ -53,17 +54,18 @@ class WindowThemeTest {
     }
 
     /** Opens them from the Everyday page, which is still without favorites. */
-    private fun openSettings() {
+    private fun openThemes() {
         waitForFirstPage()
         compose.onRoot().performTouchInput { swipeLeft() }
         compose.onRoot().performTouchInput { longClick() }
         compose.chooseInMenu("Edit page")
         compose.onNodeWithText("Breu settings").performClick()
+        compose.onNodeWithText("Choose theme").performClick()
     }
 
     /** The option shows as selected only after the layout is saved. */
     private fun choose(option: String) {
-        compose.onNodeWithText(option).performClick()
+        compose.onNodeWithText(option).performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodes(hasText(option) and isSelected()).fetchSemanticsNodes().isNotEmpty()
         }
@@ -80,11 +82,11 @@ class WindowThemeTest {
     @Test
     fun theChoiceIsSavedAndTheWindowFollowsIt() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            openSettings()
+            openThemes()
             compose.onNodeWithText("Dark").assertIsSelected()
             scenario.onActivity { assertWindowIs(ThemeStyle.Dark, it) }
 
-            choose("Light")
+            choose("Paper")
             scenario.onActivity { assertWindowIs(ThemeStyle.Light, it) }
             assertEquals(
                 DefaultLayout.fitted(application.modules).copy(theme = ThemeStyle.Light),
@@ -98,6 +100,30 @@ class WindowThemeTest {
             choose("Dark")
             scenario.onActivity { assertWindowIs(ThemeStyle.Dark, it) }
             assertEquals(DefaultLayout.fitted(application.modules), Layout.fromJson(file.readText()))
+        }
+    }
+
+    @Test
+    fun everyThemeIsSavedInBothVersionsAndChangesNothingElse() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openThemes()
+            val before = DefaultLayout.fitted(application.modules)
+            for ((name, id) in listOf("Reticula" to "reticula", "Persiana" to "persiana", "Fresta" to "fresta")) {
+                for ((version, style) in listOf("Paper" to ThemeStyle.Light, "Dark" to ThemeStyle.Dark)) {
+                    choose(name)
+                    choose(version)
+                    scenario.onActivity { assertWindowIs(style, it) }
+                    assertEquals(before.copy(themeId = id, theme = style), Layout.fromJson(file.readText()))
+                }
+            }
+            choose("Persiana")
+            scenario.recreate()
+            waitForText("Persiana")
+            compose.onNodeWithText("Persiana").assertIsSelected()
+
+            // Back goes to the settings, which say what was chosen.
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            waitForText("Persiana · Dark")
         }
     }
 

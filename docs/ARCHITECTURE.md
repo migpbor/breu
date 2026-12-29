@@ -144,7 +144,7 @@ Issues #80 to #92 build this section, in the order of `plans/themes.md`. No them
 - **One drawing.** All dots of a progress, checkbox or divider are drawn by one node (`DotVariants.kt`), so a list of books composes nothing per dot and a screen reader never finds them.
 - **Between modules.** The module frame draws the dotted divider in the middle of the gap above its module, but not above the first line of a page. `PageContent` cuts each module inside its frame, so a frame can draw in the gap.
 - **Checkbox.** On or off is a round outline that is filled when on. One of several values has an outline made of dots, with a larger dot inside when on.
-- **Preview.** Until the theme picker exists, only debug builds show it: `ThemePreviewActivity` has a button for `ReticulaActivity`, the whole launcher in this theme.
+- **Preview.** Debug builds can also open the launcher in this theme without saving it: `ThemePreviewActivity` has a button for `ReticulaActivity`.
 
 **Open and closed.** A module gives its full content and a one-line text summary; the theme draws the line, so the summary is text only. A closed module does not run its full content: a closed widget does not listen, and closed books decode no cover. A module may say that it never closes; the app list, the favorites and the library do. A module may also ask to start open; only the current book does for now. An arrangement that shows every module open ignores the request. A module that hides itself leaves no frame, line or gap, open or closed.
 
@@ -154,7 +154,7 @@ Issues #80 to #92 build this section, in the order of `plans/themes.md`. No them
 - **Size.** The open module has the size it has on its page, or more when it says `growsWhenOpen` in a theme of slats, so it is always whole on the screen and nothing has to scroll or move to show it. A page is divided into screens as if every module were open. The rows that the closed ones leave stay empty at the bottom.
 - **Stacks.** The place is what is open or closed. Swiping to another module of a stack changes neither its place nor the rest of the page, whatever that module asks for.
 - **Screen readers.** Every module says its name and whether it is open or closed, and a closed one has the action to open it. An arrangement that closes nothing says nothing about it (`closesModules`).
-- **Preview.** Until the theme picker exists, only debug builds show it: `ThemePreviewActivity` has a button for `OneOpenActivity`, the whole launcher with this arrangement.
+- **Preview.** Debug builds can also show it with the parts of Fresta: `ThemePreviewActivity` has a button for `OneOpenActivity`.
 
 **Inverted colors.** The open slat uses the grays of the other version of the same theme: paper grays on a dark page, dark grays on a paper page. They pass the same contrast checks.
 
@@ -166,7 +166,7 @@ Issues #80 to #92 build this section, in the order of `plans/themes.md`. No them
 - **Parts.** `SlatVariants.kt` has the progress, the checkbox and the page indicator, all made of bars. A state is always a thickness and never only a gray, and a thick bar is at least twice as thick as a thin one. The bars take their colors from the slat around them. The progress follows the rule of the dots: a started book has at least one thick line, and only a finished one has all. The full stack is 62 dp tall and gets lower, with thinner lines, where a module has less room. The bars of a stack of modules are short and in the middle, so that they do not look like a progress.
 - **Letters.** The letters over the open slat have its colors, also when its edge is in the middle of a letter (`OverSlats`).
 - **Lines.** `Grays.separator` is the color of the lines between slats and of the dividers. It is fainter than the 3:1 of the marks, because it says nothing that the text does not. A theme that does not set it uses `outline`.
-- **Preview.** Until the theme picker exists, only debug builds show it: `ThemePreviewActivity` has a button for `PersianaActivity`.
+- **Preview.** Debug builds can also open the launcher in this theme without saving it: `ThemePreviewActivity` has a button for `PersianaActivity`.
 
 **Vertical line in Fresta.** On a page with the current book the whole line is the progress: bright from the top of the page down to the percentage, with a small minimum so that a started book is always visible, and down to the end when the book is finished. Of two books, the first from the top counts. It is plain when the book was not started or its progress is unknown. It always shows the progress, because a plain line beside a started book would read as 0%. Apart from that, a page has at most one bright segment: beside the field being typed in, or else beside the item in focus of a list, or else beside the first thing from the top that matters now, such as the next event in the calendar. With none of these, the line stays plain.
 
@@ -176,6 +176,8 @@ Issues #80 to #92 build this section, in the order of `plans/themes.md`. No them
 - **Together.** A progress variant that leaves its full size to a page background names it in `drawnByBackground`, and a theme with another background is not valid. `fullProgressIsOutside` tells the module that only the text needs room. In the preview of the resize screen, which is not a page, only the text shows the progress.
 
 **Settings screens.** `ScreenFrame` (`ui.settings`) is around every screen of settings, of edit mode and of a setup. It has the page background and the margins of the theme, and gives its content the size that a page would have there. A screen only puts parts in it, all from the same left edge: `ScreenTitle`, `SectionTitle`, the controls, and `Entry` for whatever can be done or opened, always in the same size. Titles get smaller before a word is broken, and with large text “Done” goes below the title. The preview of the resize screen is in `BreuPreview`, so the line shows nothing of it. The settings of a module end with its actions, in a group of their own. A screen that draws its own frame breaks the rule `SettingsShareOneFrame`. Only the app picker fills the screen by itself, as the list of all apps does.
+
+**Theme picker.** `ThemeScreen` (`ui.settings`) opens from the launcher settings, and Back returns there. It has the choice between dark and paper, and one row per theme with `BreuThemePreview` (`ui.theme`): a page of 360 x 500 dp made small, drawn with the real variants of that theme in the chosen version. Its content is fixed sample text, its app markers are gray, and it has the marker of the theme even when the user chose another one. It keeps its size with large text, when the name goes above it. Screen readers skip the preview and read the name, whether it is chosen and the battery note as one. A tap saves the choice in the layout, and the whole launcher follows the saved layout.
 
 **Fonts and battery.** The fonts are Literata, also for the titles of screens and of groups, and Inter in every theme; a theme chooses only sizes and weights. The theme is not a module setting, so the theme picker itself shows the battery note, for Persiana and for paper.
 

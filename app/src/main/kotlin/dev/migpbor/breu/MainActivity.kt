@@ -60,6 +60,7 @@ import dev.migpbor.breu.modules.apps.LocalAppListLook
 import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.ButtonSettingsScreen
 import dev.migpbor.breu.ui.settings.SettingsScreen
+import dev.migpbor.breu.ui.settings.ThemeScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.themeWithId
@@ -177,6 +178,7 @@ open class MainActivity : ComponentActivity() {
         val current = when {
             inSetup != null -> LauncherScreen.Setup(inSetup)
             home.buttonSettingsOpen -> LauncherScreen.ButtonSettings
+            home.themesOpen -> LauncherScreen.Themes
             home.settingsOpen -> LauncherScreen.Settings
             home.editing -> LauncherScreen.Edit
             home.searchOpen -> LauncherScreen.Search
@@ -199,14 +201,26 @@ open class MainActivity : ComponentActivity() {
                     ) { gesture, action, onChoose -> ActionPicker(appPicker, gesture, action, onChoose) }
                 }
 
-                // Keeps its place while the settings of the button are over it.
+                LauncherScreen.Themes -> {
+                    BackHandler(onBack = home::closeThemes)
+                    ThemeScreen(
+                        themeId = layout.themeId,
+                        onThemeChange = { id -> change({ it.copy(themeId = id) }) },
+                        style = layout.theme,
+                        onStyleChange = { style -> change({ it.copy(theme = style) }) },
+                        saveFailures = saveFailures
+                    )
+                }
+
+                // Keeps its place while the settings of the button or the themes are over it.
                 LauncherScreen.Settings -> states.SaveableStateProvider(SETTINGS_KEY) {
                     BackHandler(onBack = home::close)
                     SettingsScreen(
                         navigation = layout.navigation,
                         onNavigationChange = { style -> change({ it.copy(navigation = style) }) },
-                        theme = layout.theme,
-                        onThemeChange = { style -> change({ it.copy(theme = style) }) },
+                        themeId = layout.themeId,
+                        style = layout.theme,
+                        onOpenThemes = ::openThemes,
                         motion = chosenMotion ?: Motion.Subtle,
                         motionRemoved = motionRemoved,
                         onMotionChange = { motion -> saveChoice { motionSource.choose(motion) } },
@@ -404,6 +418,11 @@ open class MainActivity : ComponentActivity() {
     private fun openButtonSettings() {
         saveFailures = 0
         home.openButtonSettings()
+    }
+
+    private fun openThemes() {
+        saveFailures = 0
+        home.openThemes()
     }
 
     /** Does what the user chose for a gesture. */

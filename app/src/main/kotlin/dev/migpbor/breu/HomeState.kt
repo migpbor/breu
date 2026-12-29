@@ -17,6 +17,10 @@ class HomeState {
     var buttonSettingsOpen by mutableStateOf(false)
         private set
 
+    /** Whether the choice of a theme is open, over the settings of Breu. */
+    var themesOpen by mutableStateOf(false)
+        private set
+
     var searchOpen by mutableStateOf(false)
         private set
 
@@ -42,6 +46,15 @@ class HomeState {
 
     fun closeButtonSettings() {
         buttonSettingsOpen = false
+    }
+
+    /** Leaving it goes back to the settings. */
+    fun openThemes() {
+        themesOpen = true
+    }
+
+    fun closeThemes() {
+        themesOpen = false
     }
 
     /** Over the page. Also ends the settings, which have a button for it. */
@@ -78,6 +91,7 @@ class HomeState {
         editing = false
         settingsOpen = false
         buttonSettingsOpen = false
+        themesOpen = false
     }
 
     /** What Back does on a page. On the start page it changes nothing. */
@@ -100,6 +114,7 @@ class HomeState {
         state.putString(PAGE_ID, pageId)
         state.putBoolean(SETTINGS_OPEN_KEY, settingsOpen)
         state.putBoolean(BUTTON_SETTINGS_OPEN_KEY, buttonSettingsOpen)
+        state.putBoolean(THEMES_OPEN_KEY, themesOpen)
         state.putBoolean(EDITING_KEY, editing)
         state.putBoolean(SEARCH_OPEN_KEY, searchOpen)
         state.putBoolean(INDEX_OPEN_KEY, indexOpen)
@@ -109,6 +124,7 @@ class HomeState {
         pageId = state.getString(PAGE_ID)
         settingsOpen = state.getBoolean(SETTINGS_OPEN_KEY)
         buttonSettingsOpen = state.getBoolean(BUTTON_SETTINGS_OPEN_KEY)
+        themesOpen = state.getBoolean(THEMES_OPEN_KEY)
         editing = state.getBoolean(EDITING_KEY)
         searchOpen = state.getBoolean(SEARCH_OPEN_KEY)
         indexOpen = state.getBoolean(INDEX_OPEN_KEY)
@@ -118,6 +134,7 @@ class HomeState {
         const val PAGE_ID = "page_id"
         const val SETTINGS_OPEN_KEY = "settings_open"
         const val BUTTON_SETTINGS_OPEN_KEY = "button_settings_open"
+        const val THEMES_OPEN_KEY = "themes_open"
         const val EDITING_KEY = "editing"
         const val SEARCH_OPEN_KEY = "search_open"
         const val INDEX_OPEN_KEY = "index_open"

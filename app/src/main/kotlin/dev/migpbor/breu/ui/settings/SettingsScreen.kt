@@ -22,14 +22,16 @@ import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.ui.theme.BreuButton
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.themeWithId
 
 /** The settings of the whole launcher. Each module has its own in edit mode. */
 @Composable
 fun SettingsScreen(
     navigation: NavigationStyle,
     onNavigationChange: (NavigationStyle) -> Unit,
-    theme: ThemeStyle,
-    onThemeChange: (ThemeStyle) -> Unit,
+    themeId: String,
+    style: ThemeStyle,
+    onOpenThemes: () -> Unit,
     motion: Motion,
     motionRemoved: Boolean,
     onMotionChange: (Motion) -> Unit,
@@ -85,16 +87,14 @@ fun SettingsScreen(
                     )
                 }
             }
-            Section(R.string.theme) {
-                ThemeStyle.entries.forEach { style ->
-                    Option(
-                        label = stringResource(style.label),
-                        selected = style == theme,
-                        onSelect = { onThemeChange(style) },
-                        // Light pixels cost battery on an OLED screen.
-                        note = if (style == ThemeStyle.Light) stringResource(R.string.battery_note) else null
-                    )
-                }
+            Column {
+                SectionTitle(stringResource(R.string.theme))
+                val chosen = stringResource(themeWithId(themeId).label)
+                Entry(
+                    label = stringResource(R.string.choose_theme),
+                    onClick = onOpenThemes,
+                    note = stringResource(R.string.chosen_theme, chosen, stringResource(style.label))
+                )
             }
             Section(R.string.motion, note = if (motionRemoved) R.string.motion_removed else null) {
                 Motion.entries.forEach { choice ->
@@ -192,12 +192,6 @@ private val NavigationStyle.label: Int
     get() = when (this) {
         NavigationStyle.Pages -> R.string.navigation_pages
         NavigationStyle.Tabs -> R.string.navigation_tabs
-    }
-
-private val ThemeStyle.label: Int
-    get() = when (this) {
-        ThemeStyle.Dark -> R.string.theme_dark
-        ThemeStyle.Light -> R.string.theme_light
     }
 
 private val Motion.label: Int
