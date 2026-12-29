@@ -57,7 +57,9 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.WideLine
 import dev.migpbor.breu.ui.theme.coverOutline
+import dev.migpbor.breu.ui.theme.modulesAreSlats
 import kotlin.math.ceil
 
 /** The last books opened in KOReader, without the current one. A tap opens one there, where the reader left it. */
@@ -72,6 +74,7 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     /** Android asks for the folders during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
     override val setup: ModuleSetup = FoldersSetup(folders)
+    override val growsWhenOpen = true
 
     /** A cover needs more height than a line. */
     override fun minimumRows(settings: ModuleSettings): Int = when {
@@ -95,6 +98,8 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         // The page says every other problem.
         if (state == ReadingState.NoBook) return stringResource(R.string.no_recent_books)
         val books = (state as? ReadingState.Ready)?.value ?: return null
+        // An open slat is not limited to the height of the module.
+        if (modulesAreSlats) return null
         val fitting = rememberBookRoom().fittingIn(place.height - heightAbove(books, place.width), settings.hasCovers)
         return when {
             minOf(fitting, books.size) >= settings.books -> null
@@ -123,7 +128,11 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
             modifier = modifier
         ) { recent, onOpen ->
             val covers = coverPolicy(inColor = settings[coverColor]).takeIf { settings.hasCovers }
-            Books(recent, covers, onOpen, modifier)
+            if (modulesAreSlats) {
+                RecentBooksSlat(recent, covers, onOpen, modifier)
+            } else {
+                Books(recent, covers, onOpen, modifier)
+            }
         }
     }
 
@@ -133,7 +142,18 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         nothingText = R.string.no_recent_books,
         unreadableText = R.string.recent_books_unreadable
     ) { recent ->
-        pluralStringResource(R.plurals.recent_books_summary, recent.count, recent.count, recent.latestTitle)
+        ModuleSummary.Line(
+            text = pluralStringResource(
+                R.plurals.recent_books_summary,
+                recent.count,
+                recent.count,
+                recent.latestTitle
+            ),
+            wide = WideLine(
+                main = stringResource(name),
+                aside = pluralStringResource(R.plurals.library_summary, recent.count, recent.count)
+            )
+        )
     }
 
     companion object {
@@ -215,7 +235,7 @@ private fun Books(
     }
 }
 
-private fun List<KoreaderBook>.haveProgressElsewhere() = any { it.progress == BookProgress.InCentralFolder }
+internal fun List<KoreaderBook>.haveProgressElsewhere() = any { it.progress == BookProgress.InCentralFolder }
 
 /** How much of the module the line about the progress of these [books] takes, in pixels. */
 @Composable
@@ -326,7 +346,7 @@ private fun lineStyles(styles: BreuTypography): Sequence<TextStyle> =
         .map { styles.listTitle.copy(fontSize = it.sp, lineHeight = LowLines) }
 
 @Composable
-private fun Modifier.opens(onOpen: () -> Unit) = combinedClickable(
+internal fun Modifier.opens(onOpen: () -> Unit) = combinedClickable(
     onClickLabel = stringResource(R.string.open_in_koreader),
     role = Role.Button,
     onLongClickLabel = stringResource(R.string.open_menu),

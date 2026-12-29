@@ -42,6 +42,7 @@ import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.clock.ClockTime
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
+import dev.migpbor.breu.ui.theme.WideLine
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -80,8 +81,11 @@ class ClockModule(clock: ClockSource) : BreuModule {
         return when (val current = result) {
             null -> ModuleSummary.NameOnly
 
-            is DataResult.Ok ->
-                ModuleSummary.Line(remember(current.value, locale) { current.value.toText(locale).time })
+            is DataResult.Ok -> {
+                val text = remember(current.value, locale) { current.value.toText(locale) }
+                val date = text.shortDate.takeIf { settings[showDate] }
+                ModuleSummary.Line(text.time, wide = WideLine(text.time, date, large = true))
+            }
 
             DataResult.Missing, DataResult.Invalid -> ModuleSummary.Line(stringResource(R.string.clock_unreadable))
         }

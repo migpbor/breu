@@ -32,6 +32,7 @@ data class Theme(
  * The colors of one version of a theme. Each must have equal red, green and blue.
  *
  * @property faintOutline the faintest gray a shape may have, which must still reach 3:1 on [background].
+ * @property separator the line between two things. It says nothing that their places do not, so it may be fainter.
  */
 @Immutable
 @Serializable
@@ -42,7 +43,8 @@ data class Grays(
     val raised: Color,
     val raisedMore: Color,
     val outline: Color,
-    val faintOutline: Color
+    val faintOutline: Color,
+    val separator: Color = outline
 )
 
 @Immutable

@@ -65,13 +65,23 @@ interface PageIndicatorVariant : SlotVariant {
     fun Tab(current: Boolean, modifier: Modifier)
 }
 
+/** What the frame of a module knows about it. One that [NeverCloses] is not the open one of its page. */
+enum class ModuleState { Open, Closed, NeverCloses }
+
 interface ModuleFrameVariant : SlotVariant {
+    /**
+     * Whether it makes each module a slat as wide as the page with its margins, right below the one before. The item in
+     * focus of a list of apps or books is then an open slat too.
+     */
+    val makesSlats: Boolean
+        get() = false
+
     /**
      * Draws nothing around a [content] without height, which is a module that hides itself. The content is cut at its own
      * edges, but the frame may also draw in the gap around it.
      */
     @Composable
-    fun Frame(content: @Composable () -> Unit)
+    fun Frame(state: ModuleState, content: @Composable () -> Unit)
 }
 
 interface PageBackgroundVariant : SlotVariant {
@@ -166,7 +176,7 @@ val BuiltInSlots =
         checkbox = listOf(SquareCheckbox, DotCheckbox),
         divider = listOf(LineDivider, DotsDivider),
         pageIndicator = listOf(LinesPageIndicator, DotsPageIndicator),
-        moduleFrame = listOf(NoModuleFrame, DotsModuleFrame),
+        moduleFrame = listOf(NoModuleFrame, DotsModuleFrame, SlatModuleFrame),
         pageBackground = listOf(PlainPageBackground, LinePageBackground),
         pageArrangement = listOf(AllOpen, OneOpen),
         appMarker = listOf(SlitMarker, LyingSlitMarker, BeamMarker, DiamondMarker, SquareMarker, DotMarker)

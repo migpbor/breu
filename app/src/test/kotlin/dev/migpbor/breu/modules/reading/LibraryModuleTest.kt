@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -22,6 +24,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeWithVelocity
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,6 +34,7 @@ import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.edit.ModuleSettingsForm
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.DefaultPages
+import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -38,6 +43,7 @@ import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.nav.IndexStrip
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.books.EpubSource
@@ -64,10 +70,13 @@ import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BuiltInSlots
 import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Persiana
 import dev.migpbor.breu.ui.theme.brightParts
+import dev.migpbor.breu.ui.theme.thatCanClose
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -97,6 +106,8 @@ class LibraryModuleTest {
 
     private var settings by mutableStateOf(ModuleSettings())
     private var closed by mutableStateOf(false)
+    private var inPersiana by mutableStateOf(false)
+    private var strip by mutableStateOf(IndexStrip.None)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
 
@@ -154,18 +165,23 @@ class LibraryModuleTest {
             val instance = ModuleInstance("library", module.id, settings, ModuleSize(PAGE_ROWS))
             BreuTheme(
                 darkTheme = theme == "dark",
-                theme = if (closed) AllClosed.theme else DefaultTheme,
+                theme = when {
+                    closed -> AllClosed.theme
+                    inPersiana -> Persiana
+                    else -> DefaultTheme
+                },
                 registry = if (closed) AllClosed.registry else BuiltInSlots
             ) {
                 NavigationHost(
                     layout = Layout(pages = listOf(Page("1", modules = listOf(instance)), Page("2"))),
-                    registry = ModuleRegistry(listOf(module)),
+                    registry = ModuleRegistry(listOf(if (closed) module.thatCanClose() else module)),
                     pageId = pageId,
                     onPageChange = { pageId = it },
                     onEdit = {},
                     onSetUp = { setups++ },
                     onSearch = {},
-                    onSettingsChange = { _, change -> settings = change(settings) }
+                    onSettingsChange = { _, change -> settings = change(settings) },
+                    strip = strip
                 )
             }
         }
@@ -322,6 +338,77 @@ class LibraryModuleTest {
 
     @Test
     fun closedDark() = captureClosed("dark")
+
+    private fun capturePersiana(theme: String) {
+        inPersiana = true
+        showLibrary(theme)
+        compose.captureScreen("persiana_library_covers_$theme")
+        compose.onNodeWithContentDescription("Show as a list").performClick()
+        compose.waitForIdle()
+        // The book in focus is the only one with its author.
+        assertTrue(shown("Machado de Assis"))
+        assertFalse(shown("Álvares de Azevedo"))
+        compose.captureScreen("persiana_library_list_$theme")
+        compose.onNode(hasScrollToIndexAction()).performTouchInput {
+            swipeWithVelocity(center, center - Offset(0f, 60.dp.toPx()), endVelocity = 0f)
+        }
+        compose.waitForIdle()
+        compose.captureScreen("persiana_library_list_scrolled_$theme")
+        choose("Read")
+        compose.captureScreen("persiana_library_filter_$theme")
+    }
+
+    @Test
+    fun persianaDark() = capturePersiana("dark")
+
+    @Test
+    fun persianaLight() = capturePersiana("light")
+
+    /** The letters at the left, beside the back gesture, make the page leave more room there than a list draws in. */
+    private fun captureBesideLetters(theme: String) {
+        inPersiana = true
+        strip = IndexStrip(IndexEdge.Left, backGesture = 30.dp, reach = 24.dp, left = 54.dp)
+        showLibrary(theme)
+        val slat = (if (theme == "dark") Persiana.paper else Persiana.dark).background.toArgb()
+        for (view in listOf("covers", "list")) {
+            settings = settings.with(LibraryModule.view, view)
+            compose.waitForIdle()
+            val book = compose.onNodeWithText(books.first().title, substring = true).fetchSemanticsNode().boundsInRoot
+            val image = compose.screenImage()
+            for (x in listOf(0, image.width - 1)) {
+                assertEquals("$view at $x", slat, image.getPixel(x, book.center.y.toInt()))
+            }
+            compose.captureScreen("persiana_library_${view}_beside_letters_$theme")
+        }
+    }
+
+    @Test
+    fun persianaBesideLettersDark() = captureBesideLetters("dark")
+
+    @Test
+    fun persianaBesideLettersLight() = captureBesideLetters("light")
+
+    /** In Persiana, the book that was touched opens and not the one in focus. */
+    @Test
+    fun aTapOnAClosedSlatOpensItsBook() {
+        inPersiana = true
+        showLibrary()
+        settings = settings.with(LibraryModule.view, "list")
+        compose.waitForIdle()
+        compose.onNodeWithText("Noite na Taverna, 62% read").performClick()
+        assertEquals(inKoreaderProvider("Books/Noite na Taverna.epub"), shadowOf(app).nextStartedActivity.data)
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun persianaInLargeText() {
+        inPersiana = true
+        showLibrary()
+        compose.captureScreen("persiana_library_covers_large_text_pt_dark")
+        compose.onNodeWithContentDescription("Ver em lista").performClick()
+        compose.waitForIdle()
+        compose.captureScreen("persiana_library_list_large_text_pt_dark")
+    }
 
     @Test
     fun closedLight() = captureClosed("light")

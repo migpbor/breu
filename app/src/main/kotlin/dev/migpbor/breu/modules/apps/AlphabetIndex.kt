@@ -3,6 +3,7 @@ package dev.migpbor.breu.modules.apps
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.absolutePadding
@@ -23,10 +24,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
@@ -58,9 +65,15 @@ import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.byInitial
 import dev.migpbor.breu.ui.theme.BreuPageBackground
+import dev.migpbor.breu.ui.theme.BreuPageEdges
+import dev.migpbor.breu.ui.theme.BreuSlat
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.IndexLetter
+import dev.migpbor.breu.ui.theme.OverSlats
+import dev.migpbor.breu.ui.theme.PageMargins
+import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.pageContent
+import dev.migpbor.breu.ui.theme.toPageEdges
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -103,7 +116,7 @@ class AlphabetIndex(
             apps.goTo(index)
             onOpen()
         }
-        LettersAtTheEdge(apps.initials, strip, barHeight(navigation), onLetter, modifier) {
+        LettersAtTheEdge(apps.initials, strip, barHeight(navigation), onLetter, modifier, apps::openSlat) {
             // The page stays whole below the list, so that it is there at once when the list closes.
             ScreenLayer(onScreen = !open, visible = { !open || fade.isRunning }) { page(strip) }
             if (open) AllApps(installed, apps, strip, style, Modifier.fadesIn(fade))
@@ -119,7 +132,7 @@ class AlphabetIndex(
         modifier: Modifier
     ) = BreuPageBackground(modifier.fillMaxSize()) {
         val pinned = pinnedApps.value()
-        Column(Modifier.safeArea().besideLetters(strip)) {
+        BesideLetters(strip, Modifier.safeArea()) {
             when (installed) {
                 null -> Unit
 
@@ -161,6 +174,17 @@ internal class AppsByLetter(
 ) {
     val initials = groups.map { it.initial }
 
+    /** Where the list is on screen. */
+    internal var place by mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy())
+
+    /** Where the app in focus is inside [other], from top to bottom in pixels, or null without a list. */
+    internal fun openSlat(other: LayoutCoordinates): ClosedFloatingPointRange<Float>? {
+        val list = place?.takeIf { it.isAttached && other.isAttached } ?: return null
+        val mark = focus.mark ?: return null
+        val top = other.localPositionOf(list, Offset.Zero).y
+        return top + mark.start..top + mark.endInclusive
+    }
+
     /** Of the app in focus, or null without apps. */
     val letter by derivedStateOf { initials.getOrNull(groups.indices.indexOfLast { firstApps[it] <= focus.index }) }
 
@@ -186,7 +210,7 @@ internal fun rememberAppsByLetter(installed: DataResult<List<App>>?): AppsByLett
 @Composable
 internal fun BelowLetter(apps: AppsByLetter, style: AppStyle, list: @Composable (endSpace: Dp) -> Unit) = Column {
     LetterInFocus(apps)
-    BoxWithConstraints {
+    BoxWithConstraints(Modifier.onGloballyPositioned { apps.place = it }) {
         // Lets the last app reach the top too.
         list((maxHeight - lowestRow(style)).coerceAtLeast(BreuTheme.spacing.large))
     }
@@ -195,7 +219,14 @@ internal fun BelowLetter(apps: AppsByLetter, style: AppStyle, list: @Composable 
 /** Only this is composed again when the focus goes to another letter. */
 @Composable
 private fun LetterInFocus(apps: AppsByLetter) {
-    apps.letter?.let { InitialHeading(it, large = true) }
+    val letter = apps.letter ?: return
+    if (modulesAreSlats) {
+        Box(Modifier.toPageEdges()) {
+            BreuSlat(open = false) { InitialHeading(letter, large = true) }
+        }
+    } else {
+        InitialHeading(letter, large = true)
+    }
 }
 
 /**
@@ -203,6 +234,8 @@ private fun LetterInFocus(apps: AppsByLetter) {
  *
  * @param bar what is at the bottom of the screen and has no letters beside it.
  * @param onLetter the finger, or a screen reader, is on another of the [initials].
+ * @param openSlat where the item in focus of the list is, in pixels from the top of what it gets. In a theme of slats the
+ * letters over it have its colors.
  */
 @Composable
 internal fun LettersAtTheEdge(
@@ -211,6 +244,7 @@ internal fun LettersAtTheEdge(
     bar: Dp,
     onLetter: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
+    openSlat: (LayoutCoordinates) -> ClosedFloatingPointRange<Float>? = { null },
     content: @Composable () -> Unit
 ) {
     val viewConfiguration = LocalViewConfiguration.current
@@ -219,23 +253,32 @@ internal fun LettersAtTheEdge(
     Box(modifier = modifier.fillMaxSize().opensLetters(touch, initials, strip, bar, spacing, onLetter)) {
         CompositionLocalProvider(LocalViewConfiguration provides touch, content = content)
         if (initials.isNotEmpty()) {
-            Letters(initials, strip, touch, onLetter, Modifier.safeArea().padding(bottom = bar))
+            Letters(initials, strip, touch, onLetter, openSlat, Modifier.safeArea().padding(bottom = bar))
         }
     }
 }
 
-/** The margins of a list with the letters, which would show over the names, and of a page when there are no letters. */
+/**
+ * With the margins of a list with the letters, which would show over the names, and of a page when there are no letters.
+ */
 @Composable
-internal fun Modifier.besideLetters(strip: IndexStrip): Modifier {
-    val margins = BreuTheme.margins
+internal fun BesideLetters(strip: IndexStrip, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val ofPage = BreuTheme.margins
     val letters = BreuTheme.spacing.extraLarge * 2
     val left = strip.edge == IndexEdge.Left
-    return absolutePadding(
-        left = if (left) maxOf(margins.left + strip.left, letters) else margins.left,
-        right = if (strip.edge == IndexEdge.Right) maxOf(margins.right, letters) else margins.right
+    val margins = PageMargins(
+        left = if (left) maxOf(ofPage.left + strip.left, letters) else ofPage.left,
+        right = if (strip.edge == IndexEdge.Right) maxOf(ofPage.right, letters) else ofPage.right
     )
-        // On the left the letters would be over the line, so there is none.
-        .then(if (left) Modifier else Modifier.pageContent(margins.left))
+    BreuPageEdges(margins) {
+        Column(
+            modifier = modifier
+                .absolutePadding(left = margins.left, right = margins.right)
+                // On the left the letters would be over the line, so there is none.
+                .then(if (left) Modifier else Modifier.pageContent(ofPage.left)),
+            content = content
+        )
+    }
 }
 
 /**
@@ -251,6 +294,7 @@ private fun Letters(
     strip: IndexStrip,
     touch: LettersTouch,
     onLetter: (index: Int) -> Unit,
+    openSlat: (LayoutCoordinates) -> ClosedFloatingPointRange<Float>?,
     modifier: Modifier = Modifier
 ) = BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val currentOnLetter by rememberUpdatedState(onLetter)
@@ -277,7 +321,9 @@ private fun Letters(
     val chosen = initials.indexOf(touch.letter)
     if (chosen < 0) return@BoxWithConstraints
     val top = (maxHeight - height) / 2
-    LetterColumn(initials, chosen, spacing, right, Modifier.absoluteOffset(y = top).fillMaxWidth())
+    OverSlats(openSlat) {
+        LetterColumn(initials, chosen, spacing, right, Modifier.absoluteOffset(y = top).fillMaxWidth())
+    }
     val size =
         with(LocalDensity.current) { BreuTheme.typography.indexLetter.lineHeight.toDp() } + BreuTheme.spacing.medium
     val beside = BreuTheme.spacing.small

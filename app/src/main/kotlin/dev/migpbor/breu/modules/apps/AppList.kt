@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -67,10 +69,13 @@ import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.OTHER_INITIALS
 import dev.migpbor.breu.ui.theme.BreuAppMarker
+import dev.migpbor.breu.ui.theme.BreuSlat
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.textScale
+import dev.migpbor.breu.ui.theme.toPageEdges
 import kotlinx.coroutines.Job
 
 /**
@@ -116,7 +121,10 @@ internal enum class RowPlace {
 
     /** As tall as its caller says, with the name in one line. */
     Favorites,
-    AllApps;
+    AllApps,
+
+    /** The app in focus in a theme whose lists are made of slats. */
+    OpenSlat;
 
     val nameStyle: TextStyle
         @Composable
@@ -124,6 +132,7 @@ internal enum class RowPlace {
             List -> BreuTheme.typography.body
             Favorites -> BreuTheme.typography.favoriteName
             AllApps -> BreuTheme.typography.appName
+            OpenSlat -> BreuTheme.typography.firstAppName
         }
 }
 
@@ -183,10 +192,23 @@ internal fun AppLines(
     focus: ScrollFocus?,
     endSpace: Dp,
     row: @Composable (App, RowPlace, inFocus: (() -> Float)?) -> Unit
-) = LazyColumn(
-    state = scroll,
-    contentPadding = PaddingValues(bottom = endSpace),
-    modifier = if (focus == null) Modifier else Modifier.followsScroll(focus)
+) {
+    // The app list on a page stays as its page: it never closes, and slats are for a list that has the whole screen.
+    val slats = modulesAreSlats && groups != null
+    val follows = if (focus == null) Modifier else Modifier.followsScroll(focus)
+    LazyColumn(
+        state = scroll,
+        contentPadding = PaddingValues(bottom = endSpace),
+        modifier = if (slats) follows.toPageEdges() else follows
+    ) { lines(apps, groups, focus, slats, row) }
+}
+
+private fun LazyListScope.lines(
+    apps: List<App>,
+    groups: List<AppGroup>?,
+    focus: ScrollFocus?,
+    slats: Boolean,
+    row: @Composable (App, RowPlace, inFocus: (() -> Float)?) -> Unit
 ) {
     val key = { app: App -> "${app.packageName}/${app.activityName}" }
     if (groups == null) {
@@ -198,10 +220,21 @@ internal fun AppLines(
     groups?.forEach { group ->
         val first = before
         if (first > 0) {
-            item(key = group.initial, contentType = AppGroup::class) { InitialHeading(group.initial, large = false) }
+            item(key = group.initial, contentType = AppGroup::class) {
+                if (slats) {
+                    BreuSlat(open = false) { InitialHeading(group.initial, large = false) }
+                } else {
+                    InitialHeading(group.initial, large = false)
+                }
+            }
         }
         itemsIndexed(group.apps, { _, app -> key(app) }) { index, app ->
-            row(app, RowPlace.AllApps, focus?.closenessTo(first + index))
+            if (slats) {
+                val open = focus?.isOn(first + index) == true
+                BreuSlat(open) { row(app, if (open) RowPlace.OpenSlat else RowPlace.AllApps, null) }
+            } else {
+                row(app, RowPlace.AllApps, focus?.closenessTo(first + index))
+            }
         }
         before += group.apps.size
     }
@@ -404,10 +437,13 @@ internal fun ListRow(
                 }
             )
             .then(
-                if (named && place == RowPlace.Favorites) {
-                    Modifier
-                } else {
-                    Modifier.minimumInteractiveComponentSize().padding(vertical = BreuTheme.spacing.small)
+                when {
+                    named && place == RowPlace.Favorites -> Modifier
+
+                    place == RowPlace.OpenSlat ->
+                        Modifier.heightIn(min = OpenSlatRow).padding(vertical = BreuTheme.spacing.small)
+
+                    else -> Modifier.minimumInteractiveComponentSize().padding(vertical = BreuTheme.spacing.small)
                 }
             ),
     horizontalArrangement = Arrangement.spacedBy(
@@ -523,8 +559,13 @@ private val rowHeight: Dp
 internal fun lowestRow(style: AppStyle): Dp {
     val name = with(LocalDensity.current) { BreuTheme.typography.appName.lineHeight.toDp() }
     val content = if (style.hasIcon) maxOf(name, iconSize) else name
-    return maxOf(content + BreuTheme.spacing.small * 2, LocalMinimumInteractiveComponentSize.current)
+    // The app in focus is the last one that reaches the top.
+    val lowest = if (modulesAreSlats) OpenSlatRow else LocalMinimumInteractiveComponentSize.current
+    return maxOf(content + BreuTheme.spacing.small * 2, lowest)
 }
+
+/** The app in focus among slats, as in docs/design/persiana/letters. */
+private val OpenSlatRow = 68.dp
 
 /** Of the favorites with a name, in text of the usual size. */
 private val LowestRow = 40.dp

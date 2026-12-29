@@ -62,8 +62,10 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.WideLine
 import dev.migpbor.breu.ui.theme.coverOutline
 import dev.migpbor.breu.ui.theme.fullProgressIsOutside
+import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.textScale
 
 /** The book that KOReader opened last. A tap opens it there, where the reader left it. */
@@ -75,6 +77,7 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override val settings = listOf(coverColor)
     override val sizes = ModuleSizes(minimum = ModuleSize(6), default = ModuleSize(12))
     override val asksToStartOpen = true
+    override val growsWhenOpen = true
 
     /** Android asks for the folders during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
@@ -106,17 +109,18 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         nothingText = R.string.no_current_book,
         unreadableText = R.string.current_book_unreadable
     ) { book ->
-        when (val progress = book.progress) {
+        val progress = book.progress
+        val problem = problemOf(progress)
+        val text = when {
+            problem != null -> joined(book.title, problem)
+
             // Before the title, because the end of a line that is too long is not shown.
-            is BookProgress.Known -> progressText(progress)?.let { joined(it, book.title) } ?: book.title
+            progress is BookProgress.Known -> progressText(progress)?.let { joined(it, book.title) } ?: book.title
 
-            BookProgress.NotSaved -> book.title
-
-            BookProgress.InCentralFolder ->
-                joined(book.title, stringResource(R.string.progress_in_central_folder))
-
-            BookProgress.Unreadable -> joined(book.title, stringResource(R.string.progress_unreadable))
+            else -> book.title
         }
+        val aside = problem ?: (progress as? BookProgress.Known)?.let { shortProgressText(it) }
+        ModuleSummary.Line(text, wide = WideLine(book.title.splitTitle().first, aside))
     }
 
     companion object {
@@ -143,7 +147,11 @@ private fun Book(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> Uni
                 onClick = onOpen
             ).padding(vertical = BreuTheme.spacing.small)
     ) {
-        if (hasRoomForFullForm()) FullBook(book, colorPolicy) else CompactBook(book, colorPolicy)
+        when {
+            hasRoomForSlat() -> BookSlat(book, colorPolicy)
+            !modulesAreSlats && hasRoomForFullForm() -> FullBook(book, colorPolicy)
+            else -> CompactBook(book, colorPolicy)
+        }
     }
 
 @Composable
@@ -154,11 +162,7 @@ private fun BoxWithConstraintsScope.hasRoomForFullForm() =
 @Composable
 private fun BoxWithConstraintsScope.FullBook(book: KoreaderBook, colorPolicy: ColorPolicy) {
     val (title, subtitle) = remember(book.title) { book.title.splitTitle() }
-    val problem = when (book.progress) {
-        BookProgress.InCentralFolder -> stringResource(R.string.progress_in_central_folder)
-        BookProgress.Unreadable -> stringResource(R.string.progress_unreadable)
-        else -> null
-    }
+    val problem = problemOf(book.progress)
     FullForm(
         title = title,
         details = listOfNotNull(
@@ -346,13 +350,19 @@ private fun BoxWithConstraintsScope.CompactBook(book: KoreaderBook, colorPolicy:
     }
 }
 
+/** Why there is no progress to show, or null when nothing is wrong. */
+@Composable
+internal fun problemOf(progress: BookProgress): String? = when (progress) {
+    BookProgress.InCentralFolder -> stringResource(R.string.progress_in_central_folder)
+    BookProgress.Unreadable -> stringResource(R.string.progress_unreadable)
+    is BookProgress.Known, BookProgress.NotSaved -> null
+}
+
 /** What is written below the author, or null when nothing is. */
 @Composable
 private fun progressLine(progress: BookProgress): String? = when (progress) {
     is BookProgress.Known -> progressText(progress)
-    BookProgress.NotSaved -> null
-    BookProgress.InCentralFolder -> stringResource(R.string.progress_in_central_folder)
-    BookProgress.Unreadable -> stringResource(R.string.progress_unreadable)
+    else -> problemOf(progress)
 }
 
 /** Whether the whole [subtitle] fits in the compact form without taking anything from the other texts. */
@@ -405,7 +415,11 @@ private fun NoBookYet(koreaderInstalled: Boolean, modifier: Modifier = Modifier)
         modifier
     }.padding(vertical = BreuTheme.spacing.small)
 ) {
-    if (hasRoomForFullForm()) {
+    if (hasRoomForSlat()) {
+        NoBookSlat(koreaderInstalled)
+        return@BoxWithConstraints
+    }
+    if (!modulesAreSlats && hasRoomForFullForm()) {
         FullForm(
             title = stringResource(R.string.no_book_yet),
             details = if (koreaderInstalled) {
@@ -448,7 +462,7 @@ private fun BoxWithConstraintsScope.coverSize(widthToHeight: Float): DpSize {
 }
 
 @Composable
-private fun Title(title: String, modifier: Modifier) {
+internal fun Title(title: String, modifier: Modifier) {
     val large = BreuTheme.typography.bookTitle
     val small = BreuTheme.typography.articleTitle
     Text(
@@ -531,7 +545,7 @@ private val HighestDrawing = 24.dp
 private val FullHeight = 216.dp
 private val FullWidth = 260.dp
 private const val SUBTITLE_LINES = 2
-private const val PROBLEM_LINES = 3
+internal const val PROBLEM_LINES = 3
 
 /** On a phone with three pixels per dp, exactly the largest size that the book cache keeps. */
 private val CoverWidth = 160.dp
@@ -542,4 +556,4 @@ private val TextWidth = 120.dp
 
 /** Below this height, in text of the usual size, there is one line for the author, or none. */
 private val CompactHeight = 120.dp
-private const val TITLE_LINES = 4
+internal const val TITLE_LINES = 4

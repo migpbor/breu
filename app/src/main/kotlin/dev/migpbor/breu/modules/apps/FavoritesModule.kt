@@ -46,6 +46,9 @@ class FavoritesModule(
     override val sharedSettings = listOf(AppMarkerChoice.setting)
     override val sizes = ModuleSizes(minimum = ModuleSize(6, ModuleWidth.Half), default = ModuleSize(9))
     override val permissions = emptySet<String>()
+
+    /** The apps of every day are always in reach, as the app list is. */
+    override val neverCloses = true
     override val setup = FavoritesSetup(AppPicker(apps, icons), favorites)
 
     private val entries = LastKnown(favorites.entries)

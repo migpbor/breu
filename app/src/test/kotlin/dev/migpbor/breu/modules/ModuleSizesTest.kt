@@ -15,11 +15,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -79,7 +84,9 @@ import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Persiana
 import dev.migpbor.breu.ui.theme.Reticula
+import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.dottedDividerTops
 import dev.migpbor.breu.ui.theme.dottedDividers
 import java.io.ByteArrayOutputStream
@@ -124,6 +131,7 @@ class ModuleSizesTest {
     private val inside = RecordedProgress()
     private var drawsProgressInside by mutableStateOf(false)
     private var inReticula by mutableStateOf(false)
+    private var inPersiana by mutableStateOf(false)
 
     @Before
     fun setUp() {
@@ -239,6 +247,7 @@ class ModuleSizesTest {
                     closed -> AllClosed.theme
                     drawsProgressInside -> inside.theme
                     inReticula -> Reticula
+                    inPersiana -> Persiana
                     else -> DefaultTheme
                 },
                 registry = if (drawsProgressInside) inside.registry else AllClosed.registry
@@ -351,10 +360,15 @@ class ModuleSizesTest {
         assertNoTextIsCut()
     }
 
-    private fun showDefault(registry: ModuleRegistry, pageId: String, theme: String = "dark") {
+    private fun showDefault(
+        registry: ModuleRegistry,
+        pageId: String,
+        theme: String = "dark",
+        look: Theme = DefaultTheme
+    ) {
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
         compose.setContent {
-            BreuTheme(darkTheme = theme == "dark") {
+            BreuTheme(darkTheme = theme == "dark", theme = look) {
                 NavigationHost(DefaultLayout, registry, pageId, {}, {}, { setups += it.moduleId }, {})
             }
         }
@@ -518,6 +532,162 @@ class ModuleSizesTest {
         compose.onNodeWithText("Escolher pastas").assertIsDisplayed()
         assertNoTextIsCut()
     }
+
+    /** From the top of the capitals to the bottom of the letters, without the empty space that the font has around them. */
+    private fun ShownText.letters(): Rect {
+        val size = with(layout.layoutInput.density) { layout.layoutInput.style.fontSize.toPx() }
+        return bounds.copy(
+            top = bounds.top + layout.firstBaseline - size * 0.75f,
+            // The digits of the time end at their baseline.
+            bottom = bounds.top + layout.lastBaseline + if (':' in text) 0f else size * 0.25f
+        )
+    }
+
+    /** In an open slat a title has only the height of its lines, and the empty space goes over what is around it. */
+    private fun assertNoLettersOverlap() {
+        val texts = texts()
+        texts.forEachIndexed { index, one ->
+            texts.drop(index + 1).forEach { other ->
+                assertTrue("${one.text} over ${other.text}", !one.letters().overlaps(other.letters()))
+            }
+        }
+    }
+
+    /** The first acceptance criterion of issue 89: the clock is closed and the current book is open. */
+    private fun captureReadingInPersiana(state: String, registry: ModuleRegistry, theme: String) {
+        showDefault(registry, "reading", theme, Persiana)
+        compose.captureScreen("persiana_default_reading_${state}_$theme")
+        compose.onNode(hasText("Clock") and hasStateDescription("Closed")).assertIsDisplayed()
+        compose.onNode(hasContentDescription("Current book") and hasStateDescription("Open")).assertIsDisplayed()
+        assertNoLettersOverlap()
+    }
+
+    @Test
+    fun readingInPersianaDark() = captureReadingInPersiana("folders", registry, "dark")
+
+    @Test
+    fun readingInPersianaLight() = captureReadingInPersiana("folders", registry, "light")
+
+    @Test
+    fun readingInPersianaWithoutFoldersDark() = captureReadingInPersiana("no_folders", newInstall, "dark")
+
+    @Test
+    fun readingInPersianaWithoutFoldersLight() = captureReadingInPersiana("no_folders", newInstall, "light")
+
+    @Test
+    fun readingInPersianaWithoutKoreaderDark() {
+        removeKoreader()
+        captureReadingInPersiana("no_koreader", newInstall, "dark")
+    }
+
+    @Test
+    fun readingInPersianaWithoutKoreaderLight() {
+        removeKoreader()
+        captureReadingInPersiana("no_koreader", newInstall, "light")
+    }
+
+    private fun captureEverydayInPersiana(theme: String) {
+        showDefault(registry, "everyday", theme, Persiana)
+        compose.captureScreen("persiana_default_everyday_$theme")
+    }
+
+    @Test
+    fun everydayInPersianaDark() = captureEverydayInPersiana("dark")
+
+    @Test
+    fun everydayInPersianaLight() = captureEverydayInPersiana("light")
+
+    /** Each one of a page takes its turn, and the others are one line each. */
+    private fun captureEachOpenInPersiana(theme: String) {
+        showDefault(registry, "reading", theme, Persiana)
+        for (name in listOf("Recent books", "Clock", "Current book")) {
+            compose.onNode(hasText(name) and hasStateDescription("Closed")).performClick()
+            compose.waitForIdle()
+            compose.onNode(hasContentDescription(name) and hasStateDescription("Open")).assertIsDisplayed()
+            compose.onAllNodes(hasStateDescription("Closed")).assertCountEquals(2)
+            assertNoLettersOverlap()
+            if (name != "Current book") {
+                compose.captureScreen("persiana_${name.lowercase().replace(' ', '_')}_open_$theme")
+            }
+        }
+    }
+
+    @Test
+    fun eachModuleOpenInPersianaDark() = captureEachOpenInPersiana("dark")
+
+    @Test
+    fun eachModuleOpenInPersianaLight() = captureEachOpenInPersiana("light")
+
+    /** With covers, as in the drawing, and alone, so that it takes the room for its three books. */
+    private fun captureRecentCoversInPersiana(theme: String) {
+        inPersiana = true
+        show(theme)
+        val covers = ModuleSettings().with(RecentBooksModule.style, "covers").with(RecentBooksModule.count, "3")
+        modules = listOf(ModuleInstance("recent_books", "recent_books", covers, ModuleSize(6)))
+        compose.waitForIdle()
+        TITLES.slice(1..3).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.captureScreen("persiana_recent_books_covers_$theme")
+    }
+
+    @Test
+    fun recentCoversInPersianaDark() = captureRecentCoversInPersiana("dark")
+
+    @Test
+    fun recentCoversInPersianaLight() = captureRecentCoversInPersiana("light")
+
+    private fun captureTipsInPersiana(theme: String) {
+        inPersiana = true
+        show(theme)
+        place("clock" to null, "gesture_tips" to null)
+        compose.captureScreen("persiana_gesture_tips_closed_$theme")
+        compose.onNodeWithText("Swipe up", substring = true).performClick()
+        compose.waitForIdle()
+        compose.captureScreen("persiana_gesture_tips_open_$theme")
+        Gesture.entries.forEach(tips::done)
+        compose.waitForIdle()
+        // Hidden for good, without a line or a band in its place.
+        compose.captureScreen("persiana_gesture_tips_hidden_$theme")
+    }
+
+    @Test
+    fun gestureTipsInPersianaDark() = captureTipsInPersiana("dark")
+
+    @Test
+    fun gestureTipsInPersianaLight() = captureTipsInPersiana("light")
+
+    /** From one edge of the screen to the other, one right below the other, and with every text inside its own. */
+    @Test
+    fun theSlatsAreAsWideAsTheScreenAndTouch() {
+        showDefault(registry, "reading", look = Persiana)
+        val clock = compose.onNode(hasText("Clock") and hasStateDescription("Closed")).fetchSemanticsNode()
+        val recent = compose.onNode(hasText("Recent books") and hasStateDescription("Closed")).fetchSemanticsNode()
+        val screen = compose.screenImage()
+        val white = Persiana.paper.background.toArgb()
+        fun bright(y: Int) = screen.getPixel(0, y) == white && screen.getPixel(screen.width - 1, y) == white
+        val band = (0 until screen.height).filter(::bright)
+        assertEquals("One band", band.size, band.last() - band.first() + 1)
+        assertEquals("Below the clock", clock.boundsInRoot.bottom, band.first().toFloat(), 1f)
+        assertEquals("Above the recent books", recent.boundsInRoot.top, band.last() + 1f, 1f)
+        val margin = 24 * compose.density.density
+        texts().filterNot { it.text in installedApps.map(App::label) }.forEach { (text, bounds) ->
+            assertTrue("$text is between the margins", bounds.left >= margin - 1)
+            assertTrue("$text is between the margins", bounds.right <= screen.width - margin + 1)
+        }
+    }
+
+    private fun captureLargeTextInPersiana(theme: String) {
+        showDefault(registry, "reading", theme, Persiana)
+        compose.captureScreen("persiana_default_reading_large_text_pt_$theme")
+        assertNoLettersOverlap()
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun readingInPersianaInLargeTextDark() = captureLargeTextInPersiana("dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun readingInPersianaInLargeTextLight() = captureLargeTextInPersiana("light")
 
     private fun captureTips(theme: String) {
         show(theme)

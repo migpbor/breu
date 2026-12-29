@@ -162,7 +162,7 @@ internal fun <T> readingSummary(
     states: LastKnown<ReadingState<T>>,
     @StringRes nothingText: Int,
     @StringRes unreadableText: Int,
-    ready: @Composable (T) -> String
+    ready: @Composable (T) -> ModuleSummary.Line
 ): ModuleSummary {
     // Null until the books are read. Reads again each time the module comes back on screen.
     val state = states.value()
@@ -180,7 +180,7 @@ internal fun <T> readingSummary(
 
         ReadingState.Unreadable -> ModuleSummary.Line(stringResource(unreadableText))
 
-        is ReadingState.Ready -> ModuleSummary.Line(ready(current.value))
+        is ReadingState.Ready -> ready(current.value)
     }
 }
 

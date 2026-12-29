@@ -16,12 +16,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
@@ -42,6 +45,9 @@ import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.showing
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Persiana
+import dev.migpbor.breu.ui.theme.Theme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -122,9 +128,13 @@ class StackTest {
     /** Whether what the user shows reaches the layout, as when it is saved. */
     private var saves = true
 
-    private fun show(darkTheme: Boolean = true, direction: LayoutDirection = LayoutDirection.Ltr) = compose.setContent {
+    private fun show(
+        darkTheme: Boolean = true,
+        direction: LayoutDirection = LayoutDirection.Ltr,
+        theme: Theme = DefaultTheme
+    ) = compose.setContent {
         CompositionLocalProvider(LocalLayoutDirection provides direction) {
-            BreuTheme(darkTheme = darkTheme) {
+            BreuTheme(darkTheme = darkTheme, theme = theme) {
                 NavigationHost(
                     layout,
                     registry,
@@ -289,6 +299,22 @@ class StackTest {
         show(darkTheme = theme == "dark")
         compose.captureScreen("stack_${shown}_$theme")
     }
+
+    /** The dots of an open stack are inside its slat, and a stack that is closed is one line. */
+    private fun capturePersiana(theme: String) {
+        layout = layout.showing("clock")
+        show(darkTheme = theme == "dark", theme = Persiana)
+        compose.captureScreen("persiana_stack_$theme")
+        compose.onNode(hasText("Current book") and hasStateDescription("Closed")).performClick()
+        compose.waitForIdle()
+        compose.captureScreen("persiana_stack_closed_$theme")
+    }
+
+    @Test
+    fun persianaDark() = capturePersiana("dark")
+
+    @Test
+    fun persianaLight() = capturePersiana("light")
 
     @Test
     fun firstDark() = capture("dark", "clock")

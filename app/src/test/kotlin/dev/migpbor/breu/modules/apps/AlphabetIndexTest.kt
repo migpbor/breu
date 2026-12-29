@@ -46,6 +46,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.R
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.BreuModule
@@ -70,6 +71,9 @@ import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.modules.clock.ClockModule
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Persiana
+import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.brightParts
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -106,7 +110,7 @@ class AlphabetIndexTest {
     /** Fills the page, so that its bounds are those of the page. */
     private object Block : BreuModule {
         override val id = "block"
-        override val name = 0
+        override val name = R.string.app_list
         override val description = 0
         override val settings = emptyList<Setting<*>>()
         override val sizes = ModuleSizes(ModuleSize(3), default = ModuleSize(3), fillsPage = true)
@@ -132,7 +136,8 @@ class AlphabetIndexTest {
         darkTheme: Boolean = true,
         apps: List<String> = someApps,
         navigation: NavigationStyle = NavigationStyle.Pages,
-        context: Context = this.context
+        context: Context = this.context,
+        theme: Theme = DefaultTheme
     ) {
         val installed = apps.map { App("com.$it", "com.$it.Main", it) }
         installed.forEach { installApp(it, ColorDrawable(0xFF1E88E5.toInt())) }
@@ -146,7 +151,7 @@ class AlphabetIndexTest {
         shownEdge = edge
         compose.setContent {
             view = LocalView.current
-            BreuTheme(darkTheme = darkTheme) {
+            BreuTheme(darkTheme = darkTheme, theme = theme) {
                 index.Around(shownEdge, navigation, AppStyle.ColorIcons, open, onOpen = { open = true }) { strip ->
                     NavigationHost(
                         layout = Layout(pages = pages, navigation = navigation),
@@ -313,6 +318,42 @@ class AlphabetIndexTest {
             val letter = compose.onAllNodes(hasContentDescription(app.take(1).replace('É', 'E')) and isHeading())
             assertEquals(0f, letter.onFirst().getUnclippedBoundsInRoot().top.value, 0f)
             if (app != seen.last()) seen += app
+        }
+        assertEquals(someApps.dropWhile { it != "Horas" }, seen)
+    }
+
+    private fun capturePersiana(theme: String) {
+        show(darkTheme = theme == "dark", theme = Persiana)
+        touch("M")
+        compose.waitForIdle()
+        compose.captureScreen("persiana_letters_touched_$theme")
+        lift()
+        compose.waitForIdle()
+        compose.captureScreen("persiana_letters_$theme")
+        assertEquals("Mapas", appInFocus())
+        scrollBy(90f)
+        assertEquals("Notas", appInFocus())
+        compose.captureScreen("persiana_letters_scrolled_$theme")
+    }
+
+    @Test
+    fun theOpenAppInPersianaDark() = capturePersiana("dark")
+
+    @Test
+    fun theOpenAppInPersianaLight() = capturePersiana("light")
+
+    /** One app after the other, although a slat that opens moves the ones below it. */
+    @Test
+    fun inPersianaTheOpenSlatFollowsTheScroll() {
+        show(theme = Persiana)
+        touch("H")
+        lift()
+        val seen = mutableListOf(appInFocus())
+        while (seen.last() != "Zoom" && seen.size < 50) {
+            repeat(40) { if (appInFocus() == seen.last()) scrollBy(40f) }
+            val app = appInFocus()
+            assertTrue("The scroll goes on after ${seen.last()}", app != seen.last())
+            seen += app
         }
         assertEquals(someApps.dropWhile { it != "Horas" }, seen)
     }

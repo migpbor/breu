@@ -27,6 +27,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import dev.migpbor.breu.data.motion.Motion
+import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.scrollFocus
 import kotlin.math.abs
 import kotlin.math.floor
@@ -162,6 +163,13 @@ internal class ScrollFocus(
         return closeness::value
     }
 
+    /** Whether the focus is on the stop [index]. For a theme that changes the whole item at once, and not on the way. */
+    @Composable
+    fun isOn(index: Int): Boolean {
+        val isOn by remember(this, index) { derivedStateOf { this.index == index } }
+        return isOn
+    }
+
     private fun closeness(index: Int): Float {
         val shown = shown ?: return 0f
         val stop = inView.stops.find { it.index == index } ?: return 0f
@@ -288,7 +296,8 @@ internal fun rememberScrollFocus(scroll: LazyGridState, columns: Int, marked: (w
 /** Goes on the list of [focus]. Moves the focus while the list is on screen, and gives it to the theme. */
 @Composable
 internal fun Modifier.followsScroll(focus: ScrollFocus): Modifier {
-    val motion = LocalMotion.current
+    // An item becomes a slat at once, so there is nothing to move.
+    val motion = if (modulesAreSlats) Motion.None else LocalMotion.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(focus, motion, lifecycle) {
         // Nothing goes on moving when Breu comes back.

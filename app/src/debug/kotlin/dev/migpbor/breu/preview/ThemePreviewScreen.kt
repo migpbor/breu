@@ -55,9 +55,10 @@ internal fun BreuTypography.samples() = listOf(
  *
  * @param onOpenOneAtATime opens the launcher with one open module at a time.
  * @param onOpenReticula opens the launcher in that theme.
+ * @param onOpenPersiana the same.
  */
 @Composable
-fun ThemePreviewScreen(onOpenOneAtATime: () -> Unit, onOpenReticula: () -> Unit) {
+fun ThemePreviewScreen(onOpenOneAtATime: () -> Unit, onOpenReticula: () -> Unit, onOpenPersiana: () -> Unit) {
     BreuTheme(darkTheme = true) {
         Column(
             modifier =
@@ -69,6 +70,7 @@ fun ThemePreviewScreen(onOpenOneAtATime: () -> Unit, onOpenReticula: () -> Unit)
         ) {
             OpenLauncher(R.string.preview_one_open, onOpenOneAtATime)
             OpenLauncher(R.string.preview_reticula, onOpenReticula)
+            OpenLauncher(R.string.preview_persiana, onOpenPersiana)
             TextStyles(R.string.preview_dark_theme)
             BreuTheme(darkTheme = false) { TextStyles(R.string.preview_light_theme) }
         }

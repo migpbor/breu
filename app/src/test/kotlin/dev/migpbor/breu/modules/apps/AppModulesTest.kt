@@ -68,6 +68,7 @@ import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.brightParts
+import dev.migpbor.breu.ui.theme.thatCanClose
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -164,7 +165,24 @@ class AppModulesTest {
         val settings = ModuleSettings().with(AppStyle.setting, style.id)
         val first = Page("1", modules = moduleIds.map { ModuleInstance(it, it, settings) })
         val layout = Layout(pages = listOf(first) + (2..pages).map { Page("$it") })
-        val registry = modules(context)
+        val registry = modules(context).let { all ->
+            // Only the app list stays as it is.
+            if (closed) {
+                ModuleRegistry(
+                    all.modules.map {
+                        if (it.id ==
+                            ModuleIds.APP_LIST
+                        ) {
+                            it
+                        } else {
+                            it.thatCanClose()
+                        }
+                    }
+                )
+            } else {
+                all
+            }
+        }
         compose.setContent {
             BreuTheme(
                 darkTheme = darkTheme,
@@ -674,9 +692,12 @@ class AppModulesTest {
         captureClosedFavorites("_large_text_pt", "Toque e segure um app e escolha “Adicionar aos favoritos”.", "light")
 
     @Test
-    fun onlyTheAppListNeverClosesAndOnlyTheCurrentBookAsksToStartOpen() {
+    fun theListsNeverCloseAndOnlyTheCurrentBookAsksToStartOpen() {
         val modules = modules().modules
-        assertEquals(listOf(ModuleIds.APP_LIST), modules.filter { it.neverCloses }.map { it.id })
+        assertEquals(
+            setOf(ModuleIds.APP_LIST, ModuleIds.FAVORITES, "library"),
+            modules.filter { it.neverCloses }.map { it.id }.toSet()
+        )
         assertEquals(listOf("current_book"), modules.filter { it.asksToStartOpen }.map { it.id })
     }
 

@@ -52,6 +52,9 @@ import dev.migpbor.breu.data.search.installWebSearch
 import dev.migpbor.breu.data.search.uninstallWebSearch
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Persiana
+import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.brightParts
 import java.io.File
 import kotlin.math.roundToInt
@@ -119,6 +122,7 @@ class AppSearchTest {
         darkTheme: Boolean = true,
         context: Context = this.context,
         searchesWeb: Boolean = false,
+        theme: Theme = DefaultTheme,
         prepare: suspend (SuggestedAppsSource) -> Unit = {}
     ): AppSearch {
         val scope = UiTestSources.scope()
@@ -133,7 +137,7 @@ class AppSearchTest {
         val search = AppSearch(apps, icons, favorites, suggested, web)
         compose.setContent {
             focus = LocalFocusManager.current
-            BreuTheme(darkTheme = darkTheme) {
+            BreuTheme(darkTheme = darkTheme, theme = theme) {
                 PressMenuHost(onEditPage = {}, onOpenSettings = { settings++ }) {
                     search.Screen(style, onClose = { closes++ }, onOpenSettings = { settings++ })
                 }
@@ -182,6 +186,21 @@ class AppSearchTest {
         compose.onNodeWithText("No app with this name.").assertIsDisplayed()
         capture("no_match", darkTheme)
     }
+
+    /** The search is no module and no list of slats, so it stays in the colors of the page. */
+    private fun capturePersiana(darkTheme: Boolean) {
+        installApps()
+        show(darkTheme = darkTheme, theme = Persiana)
+        field.performTextInput("ag")
+        waitFor("Google Agenda")
+        capture("persiana", darkTheme)
+    }
+
+    @Test
+    fun persianaDark() = capturePersiana(darkTheme = true)
+
+    @Test
+    fun persianaLight() = capturePersiana(darkTheme = false)
 
     @Test
     fun statesDark() = captureStates(darkTheme = true)

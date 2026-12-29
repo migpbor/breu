@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
 
@@ -140,13 +142,18 @@ fun BreuAppMarker(color: Color?, modifier: Modifier = Modifier, colorPolicy: Col
 /**
  * What is around the place of a module, or of a stack. It says nothing to screen readers, unlike its [content].
  *
+ * @param state whether the module is the open one, for a theme that closes the others.
  * @param gapAbove gives the pixels up to the line above it, or null in the first line of its page. Read only while
  * drawing. Without it, the gap is the usual one below the top of the page.
  */
 @Composable
-fun BreuModuleFrame(gapAbove: (() -> Int?)? = null, content: @Composable () -> Unit) = ModulePlace { place ->
+fun BreuModuleFrame(
+    state: ModuleState = ModuleState.NeverCloses,
+    gapAbove: (() -> Int?)? = null,
+    content: @Composable () -> Unit
+) = ModulePlace { place ->
     place.gapAbove = gapAbove
-    CompositionLocalProvider(LocalModulePlace provides place) { BreuTheme.slots.moduleFrame.Frame(content) }
+    CompositionLocalProvider(LocalModulePlace provides place) { BreuTheme.slots.moduleFrame.Frame(state, content) }
 }
 
 /**
@@ -203,11 +210,25 @@ fun BreuOpenState(name: String, modifier: Modifier = Modifier) {
  * A closed module, always in one line. Its top stays empty, as in every module, for the marks of a stack. Screen readers
  * read it as one, with the whole [summary] also when it is cut, and say that it is closed.
  *
+ * @param wide the same in two parts, for a theme whose line has the width of the screen. Null shows the name and the
+ * summary there too. Screen readers say the name and the summary in every theme, and then what only this one shows, such as
+ * the date of the clock.
  * @param modifier also has what a tap on the line does.
  */
 @Composable
-fun BreuClosedLine(name: String, summary: String?, modifier: Modifier = Modifier) {
+fun BreuClosedLine(name: String, summary: String?, modifier: Modifier = Modifier, wide: WideLine? = null) {
     val closed = stringResource(R.string.module_closed)
+    if (modulesAreSlats) {
+        val onlyHere = wide?.aside?.takeIf { it !in summary.orEmpty() }
+        ClosedSlatText(
+            line = wide ?: WideLine(name, summary),
+            modifier = modifier.semantics(mergeDescendants = true) {
+                stateDescription = closed
+                this[SemanticsProperties.Text] = listOfNotNull(name, summary, onlyHere).map(::AnnotatedString)
+            }
+        )
+        return
+    }
     Box(
         modifier =
             modifier

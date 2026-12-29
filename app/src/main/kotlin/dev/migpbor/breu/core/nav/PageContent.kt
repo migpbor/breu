@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.LINE_ROWS
 import dev.migpbor.breu.core.module.LocalChangeSettings
 import dev.migpbor.breu.core.module.LocalContentHeight
+import dev.migpbor.breu.core.module.LocalPlaceHeight
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalSetupAsked
 import dev.migpbor.breu.core.module.LocalStartSetup
@@ -58,9 +60,12 @@ import dev.migpbor.breu.ui.theme.ArrangedModule
 import dev.migpbor.breu.ui.theme.BreuClosedLine
 import dev.migpbor.breu.ui.theme.BreuModuleFrame
 import dev.migpbor.breu.ui.theme.BreuOpenState
+import dev.migpbor.breu.ui.theme.BreuPageEdges
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.ModuleState
 import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.closesModules
+import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.openModules
 import dev.migpbor.breu.ui.theme.pageContent
 import dev.migpbor.breu.ui.theme.textScale
@@ -71,6 +76,7 @@ import kotlin.math.roundToInt
  *
  * @param spaceBelow how much of the window, without the system bars, is below this in pixels. The keyboard covers that
  * first.
+ * @param roomOnLeft what the page leaves empty there besides its margin.
  * @param menuOf the menu of a long press on a module.
  * @param changeOf saves a change that a module makes to its own settings.
  * @param opened the id of the place that the user opened, or null while the page is as it starts.
@@ -86,12 +92,16 @@ internal fun PageContent(
     menuOf: (ModuleInstance) -> PressMenu,
     changeOf: (ModuleInstance) -> ((ModuleSettings) -> ModuleSettings) -> Unit,
     modifier: Modifier = Modifier,
+    roomOnLeft: Dp = 0.dp,
     opened: String? = null,
     onOpen: (placeId: String) -> Unit = {}
 ) {
     val gap = BreuTheme.spacing.medium
-    val margins = BreuTheme.margins
-    val page = modifier.absolutePadding(left = margins.left, right = margins.right).pageContent(margins.left)
+    val slats = modulesAreSlats
+    val margins = BreuTheme.margins.let { it.copy(left = it.left + roomOnLeft) }
+    val inside = modifier.absolutePadding(left = margins.left, right = margins.right)
+    // The margins are inside the slats, which reach the edges of the screen.
+    val page = (if (slats && cells.isNotEmpty()) modifier else inside).pageContent(BreuTheme.margins.left)
     if (cells.isEmpty()) {
         val space = BreuTheme.spacing.large
         Box(
@@ -122,6 +132,20 @@ internal fun PageContent(
     val openPlace = cells.find { isOpen(it) && !stacks.shownIn(it).module.neverCloses }?.id
     // With every module open there is nothing to say about it.
     val tellsState = closesModules
+    val stateOf = { cell: GridCell ->
+        when {
+            stacks.shownIn(cell).module.neverCloses -> ModuleState.NeverCloses
+            isOpen(cell) -> ModuleState.Open
+            else -> ModuleState.Closed
+        }
+    }
+    val slatPlaces = if (!slats) {
+        emptyList()
+    } else {
+        cells.map {
+            SlatPlace(it.id, it.size.rows, stateOf(it), grows = !it.isStack && it.shown.module.growsWhenOpen)
+        }
+    }
     val lines = cells.lines().map { line ->
         GridLine(
             rowsOf = line.map { it.id to it.size.rows },
@@ -137,6 +161,8 @@ internal fun PageContent(
     val spreading = lines.filter { it.spreads }.flatMap { line -> line.rowsOf.map { (id, _) -> id } }
     // The space above each place, and none for the first line. The frames read it when they draw.
     val gapsAbove = remember { mutableStateMapOf<String, Int>() }
+    // The height of the place of the open slat, which may be taller than that.
+    val openHeight = remember { mutableIntStateOf(0) }
     Layout(
         modifier = page.clipToBounds(),
         content = {
@@ -186,21 +212,32 @@ internal fun PageContent(
                                 }
                             }
                         }
-                        BreuModuleFrame(gapAbove = { gapsAbove[cell.id] }) {
-                            // Inside the frame, which may draw in the gap between the modules.
-                            Box(Modifier.clipToBounds()) {
+                        val framed = @Composable {
+                            // Inside the frame, which may draw in the gap between the modules. A slat cuts at its own
+                            // edges, so that a list inside can reach them.
+                            Box(if (slats) Modifier else Modifier.clipToBounds()) {
                                 if (cell.isStack) {
                                     Stack(
                                         cell = cell,
                                         stacks = stacks,
                                         open = isOpen(cell),
-                                        state = if (tellsState) stateOf(isOpen(cell)) else null,
+                                        state = if (tellsState) spokenState(isOpen(cell)) else null,
                                         onStep = { openPlace?.let(onOpen) },
                                         content = content
                                     )
                                 } else {
                                     content(cell.shown)
                                 }
+                            }
+                        }
+                        val state = stateOf(cell)
+                        BreuPageEdges(margins) {
+                            CompositionLocalProvider(
+                                LocalPlaceHeight provides openHeight::intValue.takeIf {
+                                    slats && state == ModuleState.Open
+                                }
+                            ) {
+                                BreuModuleFrame(state, gapAbove = { gapsAbove[cell.id] }, framed)
                             }
                         }
                     }
@@ -213,7 +250,12 @@ internal fun PageContent(
             if (focused == null) 0 else keyboard.getBottom(this) - systemBars.getBottom(this) - spaceBelow()
         val visible = constraints.maxHeight - covered.coerceIn(0, constraints.maxHeight)
         val grid = Grid(constraints.maxWidth, constraints.maxHeight, rows, gap = gap.roundToPx())
-        val placed = grid.measure(lines, measurables, contents)
+        val placed = if (slats) {
+            slatPlaces.find { it.state == ModuleState.Open }?.let { openHeight.intValue = grid.heightOf(it.rows) }
+            grid.measureSlats(slatPlaces, measurables)
+        } else {
+            grid.measure(lines, measurables, contents)
+        }
         placed.forEach { cell ->
             val above = cell.gapAbove
             when {
@@ -241,6 +283,7 @@ private fun Closed(module: BreuModule, settings: ModuleSettings, onOpen: () -> U
     BreuClosedLine(
         name = stringResource(module.name),
         summary = (summary as? ModuleSummary.Line)?.text,
+        wide = (summary as? ModuleSummary.Line)?.wide,
         modifier = Modifier.combinedClickable(
             onClickLabel = stringResource(R.string.open_module),
             role = Role.Button,
@@ -253,7 +296,7 @@ private fun Closed(module: BreuModule, settings: ModuleSettings, onOpen: () -> U
 }
 
 @Composable
-private fun stateOf(open: Boolean) = stringResource(if (open) R.string.module_open else R.string.module_closed)
+private fun spokenState(open: Boolean) = stringResource(if (open) R.string.module_open else R.string.module_closed)
 
 /** The [content] of an open module, as if it were alone, and its state for screen readers unless it hides itself. */
 @Composable
@@ -283,6 +326,9 @@ private data class GridLine(
     val closed: Boolean,
     val spreads: Boolean
 )
+
+/** @param grows whether the open module may be taller than its [rows], as [BreuModule.growsWhenOpen] says. */
+private data class SlatPlace(val id: String, val rows: Int, val state: ModuleState, val grows: Boolean)
 
 /** @param gapAbove up to the line above, or null in the first line. */
 private class PlacedCell(
@@ -358,6 +404,37 @@ private fun Grid.measure(
     return placed.flatMapIndexed { index, cells ->
         val gapAbove = if (index == 0) null else gap + share
         cells.map { PlacedCell(it.id, it.placeable, it.left, top = it.top + share * (index + 1), gapAbove) }
+    }
+}
+
+/**
+ * One slat right below the other, each only as tall as what it shows. The closed ones and the ones that never close come
+ * first, and the open one gets its place, or for one that grows all that they leave. The rest of the page stays empty
+ * at the bottom.
+ */
+private fun Grid.measureSlats(slats: List<SlatPlace>, measurables: List<Measurable>): List<PlacedCell> {
+    val byId = measurables.associateBy { it.parentData }
+    fun measure(slat: SlatPlace, tallest: Int): Placeable = byId.getValue(slat.id)
+        .measure(Constraints(minWidth = width, maxWidth = width, maxHeight = tallest.coerceAtLeast(0)))
+
+    val (open, others) = slats.partition { it.state == ModuleState.Open }
+    val placeables = others.associateTo(mutableMapOf()) { it.id to measure(it, heightOf(it.rows)) }
+    // Above what is in the colors of the page, as in the other themes, as long as the open slat has its place.
+    val gaps = slats.withIndex().count { (index, slat) -> index > 0 && slat.state == ModuleState.NeverCloses }
+    var room = height - placeables.values.sumOf { it.height }
+    open.forEach {
+        // The gap below the place of a module is inside its slat.
+        val own = heightOf(it.rows) + gap
+        val slat = measure(it, if (it.grows) maxOf(room - gaps * gap, minOf(own, room)) else minOf(own, room))
+        placeables[it.id] = slat
+        room -= slat.height
+    }
+    val gapBetween = if (gaps == 0) 0 else (room / gaps).coerceIn(0, gap)
+    var top = 0
+    return slats.mapIndexed { index, slat ->
+        val placeable = placeables.getValue(slat.id)
+        if (index > 0 && slat.state == ModuleState.NeverCloses && placeable.height > 0) top += gapBetween
+        PlacedCell(slat.id, placeable, left = 0, top = top).also { top += placeable.height }
     }
 }
 

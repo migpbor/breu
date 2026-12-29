@@ -88,6 +88,16 @@ class OneOpenActivityTest {
     }
 
     @Test
+    fun theThemePreviewOpensPersiana() {
+        ActivityScenario.launch(ThemePreviewActivity::class.java).use {
+            compose.onNodeWithText("Launcher in Persiana").performClick()
+            val started = shadowOf(app as Application).nextStartedActivity
+            assertEquals(PersianaActivity::class.java.name, started.component?.className)
+        }
+        ActivityScenario.launch(PersianaActivity::class.java).use { openTheClock() }
+    }
+
+    @Test
     fun theThemePreviewOpensReticula() {
         ActivityScenario.launch(ThemePreviewActivity::class.java).use {
             compose.onNodeWithText("Launcher in Reticula").performClick()

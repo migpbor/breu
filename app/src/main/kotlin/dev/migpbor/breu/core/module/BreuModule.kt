@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
+import dev.migpbor.breu.ui.theme.WideLine
 
 /** One feature on screen. The user places it on a page, as many times as they want. */
 interface BreuModule {
@@ -37,6 +38,13 @@ interface BreuModule {
 
     /** Asks to be open when its page is first shown. A page arrangement that shows every module open ignores it. */
     val asksToStartOpen: Boolean
+        get() = false
+
+    /**
+     * Whether the open module can be taller than its place, up to the room that the closed ones leave, in a theme of
+     * slats. It is then only as tall as its [Content], which must not fill the height it gets.
+     */
+    val growsWhenOpen: Boolean
         get() = false
 
     /** How small the module can be on its page, and how large it starts. */
@@ -129,7 +137,8 @@ sealed interface ModuleSummary {
     /** There is nothing to add to the name, also while the module still reads its data. */
     data object NameOnly : ModuleSummary
 
-    data class Line(val text: String) : ModuleSummary
+    /** @param wide the same in two parts, for a theme whose closed line has the width of the screen. */
+    data class Line(val text: String, val wide: WideLine? = null) : ModuleSummary
 }
 
 /** Whether the user can change more than the size and the place of the module. */
