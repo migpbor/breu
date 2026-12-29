@@ -121,13 +121,12 @@ internal val Persiana =
                 label = TypeToken(size = 15f, lineHeight = 20f, weight = 600),
                 caption = TypeToken(size = 13f, lineHeight = 17f, weight = 400)
             ),
-        // The progress, the checkbox and the page indicator are those of the other themes until Persiana has its own.
         slots =
             SlotIds(
-                progress = DotsProgress.id,
-                checkbox = SquareCheckbox.id,
+                progress = SlatsProgress.id,
+                checkbox = BarCheckbox.id,
                 divider = LineDivider.id,
-                pageIndicator = LinesPageIndicator.id,
+                pageIndicator = BarsPageIndicator.id,
                 moduleFrame = SlatModuleFrame.id,
                 pageBackground = PlainPageBackground.id,
                 pageArrangement = OneOpen.id,

@@ -13,15 +13,16 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// The marks beside the name of an app, with the sizes of docs/design/fresta/app-markers.html. All take the same place,
-// so the names line up the same with any of them, and start at its left edge, as the other content of a page does.
+// The marks beside the name of an app, with the sizes of docs/design/fresta/app-markers.html. All that the user can
+// choose take the same place, so the names line up the same with any of them. They start at its left edge, as the other
+// content of a page does.
 
 private val PlaceWidth = 14.dp
 private val PlaceHeight = 20.dp
 
 @Composable
-private fun InPlace(modifier: Modifier, draw: DrawScope.() -> Unit) =
-    Spacer(modifier.size(PlaceWidth, PlaceHeight).drawBehind(draw))
+private fun InPlace(modifier: Modifier, width: Dp = PlaceWidth, draw: DrawScope.() -> Unit) =
+    Spacer(modifier.size(width, PlaceHeight).drawBehind(draw))
 
 /** At the left edge and in the middle of the height. */
 private fun DrawScope.drawBlock(color: Color, width: Dp, height: Dp) =
@@ -47,13 +48,15 @@ internal object SlitMarker : AppMarkerVariant {
         InPlace(modifier) { drawBlock(color, width = 4.dp, height = PlaceHeight) }
 }
 
-/** The slit lying down, for the slats of Persiana. Only a theme chooses it. */
+/** The slit lying down, as in docs/design/persiana, which is wider than the others. Only a theme chooses it. */
 internal object LyingSlitMarker : AppMarkerVariant {
     override val id = "lying_slit"
 
     @Composable
     override fun Marker(color: Color, modifier: Modifier) =
-        InPlace(modifier) { drawBlock(color, width = PlaceWidth, height = 4.dp) }
+        InPlace(modifier, Length) { drawBlock(color, width = Length, height = 4.dp) }
+
+    private val Length = 18.dp
 }
 
 /** Light that opens over the floor. */

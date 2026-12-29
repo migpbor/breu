@@ -133,7 +133,7 @@ class AppMarkerTest {
 
     /** A border would be a second color. Only the smooth edges of the shapes that are not upright have more. */
     @Test
-    fun noMarkerHasABorderAndAllTakeTheSamePlace() {
+    fun noMarkerHasABorderAndAllThatCanBeChosenTakeTheSamePlace() {
         var marker by mutableStateOf(SlitMarker.id)
         compose.setContent {
             BreuTheme(appMarker = marker) {
@@ -144,7 +144,9 @@ class AppMarkerTest {
         }
         for (variant in BuiltInSlots.appMarker) {
             marker = variant.id
-            compose.onNodeWithTag("marker").assertWidthIsEqualTo(14.dp).assertHeightIsEqualTo(20.dp)
+            // The one that only Persiana has is as wide as in its drawing.
+            val width = if (variant == LyingSlitMarker) 18.dp else 14.dp
+            compose.onNodeWithTag("marker").assertWidthIsEqualTo(width).assertHeightIsEqualTo(20.dp)
             val colors = colors(Color.Black)
             assertEquals(variant.id, Color.Green, colors.first())
             colors.forEach { assertTrue("${variant.id}: $it", it.red == 0f && it.blue == 0f) }

@@ -172,10 +172,10 @@ data class SlotRegistry(
 /** Every variant of the app. A new one only has to be added here. */
 val BuiltInSlots =
     SlotRegistry(
-        progress = listOf(LineProgress, DotsProgress),
-        checkbox = listOf(SquareCheckbox, DotCheckbox),
+        progress = listOf(LineProgress, DotsProgress, SlatsProgress),
+        checkbox = listOf(SquareCheckbox, DotCheckbox, BarCheckbox),
         divider = listOf(LineDivider, DotsDivider),
-        pageIndicator = listOf(LinesPageIndicator, DotsPageIndicator),
+        pageIndicator = listOf(LinesPageIndicator, DotsPageIndicator, BarsPageIndicator),
         moduleFrame = listOf(NoModuleFrame, DotsModuleFrame, SlatModuleFrame),
         pageBackground = listOf(PlainPageBackground, LinePageBackground),
         pageArrangement = listOf(AllOpen, OneOpen),
