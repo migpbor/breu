@@ -10,9 +10,12 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -21,21 +24,28 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.R
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.chooseInMenu
+import dev.migpbor.breu.core.edit.EditScreen
 import dev.migpbor.breu.core.edit.ModuleSettingsForm
+import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.DefaultPages
 import dev.migpbor.breu.core.module.Layout
@@ -43,9 +53,13 @@ import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.books.CoverDecodes
@@ -650,12 +664,272 @@ class RecentBooksModuleTest {
             BreuTheme { Column { ModuleSettingsForm(PlacedModule(instance, module), {}, {}, null, onChange = {}) } }
         }
         compose.onNodeWithText("5 books").assertIsSelected()
-        listOf("3 books", "10 books").forEach { compose.onNodeWithText(it).assertIsNotSelected() }
+        listOf("1 book", "2 books", "3 books", "10 books").forEach { compose.onNodeWithText(it).assertIsNotSelected() }
         compose.onNodeWithText("Titles in one line").assertIsSelected()
         compose.onNodeWithText("Show the covers in color").assertIsOn()
         // Of the style with covers and of their color.
         compose.onAllNodesWithText("Can use more battery.").assertCountEquals(2)
     }
+
+    /** A module of another kind, whose place shows what the recent books leave. */
+    private class Other(override val id: String, override val name: Int) : BreuModule {
+        override val description = name
+        override val settings = emptyList<Setting<*>>()
+        override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(3))
+        override val permissions = emptySet<String>()
+
+        @Composable
+        override fun Content(settings: ModuleSettings, modifier: Modifier) =
+            Text("Below", modifier, style = BreuTheme.typography.body)
+
+        @Composable
+        override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
+    }
+
+    private val editRegistry by lazy { ModuleRegistry(listOf(module, Other("clock", R.string.clock))) }
+    private var edited by mutableStateOf(Layout())
+    private var onPage by mutableStateOf(false)
+    private val books
+        get() = compose.runOnIdle { edited.instances.first { it.id == "books" } }
+
+    /** The settings of the recent books, and the page as the launcher shows it. */
+    private fun showSettings(vararg modules: ModuleInstance, theme: String = "dark") {
+        edited = Layout(pages = listOf(Page("1", modules = modules.toList()), Page("2")))
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark") {
+                if (onPage) {
+                    NavigationHost(edited, editRegistry, "1", {}, {}, {}, {})
+                } else {
+                    EditScreen(
+                        layout = edited,
+                        registry = editRegistry,
+                        pageId = "1",
+                        saveFailures = 0,
+                        layoutWasReset = false,
+                        onDismissReset = {},
+                        // As the store does.
+                        onChange = { change, _ -> edited = change(edited).fitted(editRegistry) },
+                        onRequestPermissions = {},
+                        onSetUp = {},
+                        onOpenSettings = {},
+                        onClose = {},
+                        openModuleId = "books"
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun recentBooks(style: String, count: String, rows: Int) = ModuleInstance(
+        "books",
+        module.id,
+        ModuleSettings().with(RecentBooksModule.style, style).with(RecentBooksModule.count, count),
+        ModuleSize(rows)
+    )
+
+    private val below = ModuleInstance("below", "clock", size = ModuleSize(3))
+
+    private fun choose(option: String) {
+        compose.onNodeWithText(option).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun <T> onThePage(look: () -> T): T {
+        onPage = true
+        compose.waitForIdle()
+        return look().also {
+            onPage = false
+            compose.waitForIdle()
+        }
+    }
+
+    private fun shownBooks() = onThePage { TITLES.count { compose.onNodeWithText(it).isDisplayed() } }
+
+    private fun topOfBelow() = onThePage { compose.onNodeWithText("Below").getUnclippedBoundsInRoot().top }
+
+    private fun assertNumberOnThePage(style: String, whole: Map<Int, Int>) {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        // Starts with another number, so that every choice is a change.
+        showSettings(recentBooks(style, "5", rows = 3))
+        whole.forEach { (chosen, shown) ->
+            choose(if (chosen == 1) "1 book" else "$chosen books")
+            assertEquals("$chosen books, $style, in ${books.size}", shown, shownBooks())
+            compose.onAllNodesWithText("fit in the height", substring = true)
+                .assertCountEquals(if (shown < chosen) 1 else 0)
+        }
+    }
+
+    @Test
+    fun theNumberOfBooksIsWhatThePageShowsInOneLine() =
+        assertNumberOnThePage("compact", listOf(1, 2, 3, 10, 5).associateWith { it })
+
+    /** A whole page has room for seven covers. */
+    @Test
+    fun theNumberOfBooksIsWhatThePageShowsWithCovers() =
+        assertNumberOnThePage("covers", mapOf(1 to 1, 2 to 2, 3 to 3, 10 to 7, 5 to 5))
+
+    @Test
+    @Config(qualifiers = "w384dp-h832dp-450dpi", fontScale = 1.3f)
+    fun theNumberOfBooksIsWhatThePageShowsInLargerText() =
+        assertNumberOnThePage("covers", mapOf(1 to 1, 2 to 2, 3 to 3, 5 to 5))
+
+    @Test
+    @Config(qualifiers = "w384dp-h832dp-450dpi", fontScale = 1.3f)
+    fun theNumberOfLinesIsWhatThePageShowsInLargerText() =
+        assertNumberOnThePage("compact", listOf(1, 2, 3, 10, 5).associateWith { it })
+
+    /** The author does not fit beside the progress, and the title needs two lines. */
+    @Test
+    fun aLongAuthorMakesNoBookTaller() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        val opf = epubResource("epub3.opf").decodeToString()
+        val author = checkNotNull(Regex("<dc:creator[^>]*>([^<]+)<").find(opf)).groupValues[1]
+        (0..2).forEach { index ->
+            val long = opf.replace(author, "Someone With A Very Long Name And Another One")
+                .replace("As Farpas &amp; outros textos", "$index ${TITLES[1]}")
+            File(phone.root, "Books/Book $index.epub")
+                .writeBytes(epub(long.encodeToByteArray(), "OEBPS/cover.png" to colorCover(index)))
+        }
+        showSettings(recentBooks("covers", "5", rows = 3))
+        choose("3 books")
+        onThePage {
+            (0..2).forEach { assertLine("$it ${TITLES[1]}") }
+            compose.onAllNodesWithText("Someone With A Very Long Name And Another One", useUnmergedTree = true)
+                .assertCountEquals(3)
+            compose.captureScreen("recent_books_long_authors_dark")
+        }
+    }
+
+    @Test
+    fun oneLineFreesTheSpaceAndCoversTakeItBack() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        showSettings(recentBooks("covers", "3", rows = 13), below)
+        val withCovers = topOfBelow()
+        choose("Titles in one line")
+        assertEquals(ModuleSize(5), books.size)
+        assertTrue("Moved up", topOfBelow() < withCovers - 150.dp)
+        assertEquals(3, shownBooks())
+        choose("With covers")
+        assertEquals(ModuleSize(13), books.size)
+        assertEquals(withCovers, topOfBelow())
+        choose("Show the covers in color")
+        assertEquals("The color needs no other height", ModuleSize(13), books.size)
+    }
+
+    /** As in a layout from before, which showed two of the three books. */
+    @Test
+    fun withoutRoomTheUserIsAskedAndCancelChangesNothing() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        val full = below.copy(size = ModuleSize(21))
+        showSettings(recentBooks("covers", "3", rows = 9), full)
+        compose.onNodeWithText("Only 2 books fit in the height of the module.").assertExists()
+        val before = books
+        choose("5 books")
+        assertLine("No room on this page")
+        choose("Cancel")
+        assertEquals(before, books)
+
+        choose("5 books")
+        compose.onNodeWithText("Clock").performClick()
+        assertEquals(21, books.size?.rows)
+        assertFalse(books.heightChosen)
+        assertEquals(9, compose.runOnIdle { edited.instances.first { it.id == "below" }.size?.rows })
+        assertEquals(5, shownBooks())
+    }
+
+    @Test
+    fun aHeightThatTheUserChoseStaysAndTheLineSaysHowManyFit() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        showSettings(recentBooks("covers", "3", rows = 14), below)
+        choose("Change size")
+        listOf("Smaller", "Done").forEach { compose.onNodeWithText(it).performClick() }
+        compose.waitForIdle()
+        val chosen = books
+        assertEquals(ModuleSize(12), chosen.size)
+        assertTrue(chosen.heightChosen)
+
+        listOf("5 books", "10 books", "1 book", "Titles in one line", "2 books", "With covers", "3 books").forEach {
+            choose(it)
+            assertEquals(it, chosen.size, books.size)
+        }
+        compose.onNodeWithText("Only 2 books fit in the height of the module.").assertExists()
+        assertEquals(2, shownBooks())
+    }
+
+    @Test
+    fun theHeightOfAStackStays() {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        showSettings(
+            recentBooks("covers", "3", rows = 14).copy(stack = "stack_1", shown = true),
+            below.copy(size = ModuleSize(14), stack = "stack_1")
+        )
+        choose("Titles in one line")
+        choose("1 book")
+        assertEquals(ModuleSize(14), books.size)
+    }
+
+    /** The fixtures have six books that are not the current one. */
+    @Test
+    fun aLineSaysWhenKoreaderHasFewerBooks() {
+        installKoreader()
+        chooseFolders()
+        showSettings(recentBooks("compact", "5", rows = 9))
+        compose.onAllNodesWithText("KOReader has only", substring = true).assertCountEquals(0)
+        choose("10 books")
+        compose.onNodeWithText("KOReader has only 6 other recent books.").assertExists()
+        history.delete()
+        choose("3 books")
+        compose.onNodeWithText(NO_BOOKS).assertExists()
+    }
+
+    /** The line about the progress is above the books, and the place has room for both. */
+    @Test
+    fun theLineAboutTheProgressTakesNoPlaceOfABook() {
+        installKoreader()
+        val reader = File(phone.root, "koreader/settings.reader.lua")
+        reader.writeText(reader.readText().replace("""_folder"] = "doc"""", """_folder"] = "dir""""))
+        chooseFolders()
+        openTwelveBooks()
+        TITLES.indices.forEach { progressFile("Book $it").delete() }
+        showSettings(recentBooks("covers", "2", rows = 9))
+        choose("3 books")
+        assertEquals(3, shownBooks())
+        choose("Titles in one line")
+        assertEquals(3, shownBooks())
+    }
+
+    private fun captureSettings(theme: String) {
+        installKoreader()
+        chooseFolders()
+        openTwelveBooks()
+        showSettings(recentBooks("covers", "3", rows = 9), theme = theme)
+        compose.captureScreen("recent_books_settings_fit_$theme")
+        choose("10 books")
+        compose.onNodeWithText("Only 7 books fit in the height of the module.").assertExists()
+        history.writeText(history.readLines().filterNot { "Book" in it && "Book 0" !in it }.joinToString("\n"))
+        choose("5 books")
+        compose.onNodeWithText("KOReader has only 1 other recent book.").assertExists()
+        compose.captureScreen("recent_books_settings_exist_$theme")
+    }
+
+    @Test
+    fun settingsDark() = captureSettings("dark")
+
+    @Test
+    fun settingsLight() = captureSettings("light")
 
     private companion object {
         const val CURRENT = "Memórias de um coração à toa"

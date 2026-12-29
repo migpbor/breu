@@ -263,6 +263,9 @@ internal data class Grid(val width: Int, val height: Int, val rows: Int, val gap
 
     fun heightOf(rows: Int) = (rows * row).roundToInt() - gap
 
+    /** The fewest rows that are [height] tall, or all of them when none is. */
+    fun rowsFor(height: Int): Int = (1..rows).find { heightOf(it) >= height } ?: rows
+
     fun widthOf(width: ModuleWidth) = if (width == ModuleWidth.Half) (this.width - gap) / 2 else this.width
 }
 
@@ -309,6 +312,17 @@ internal fun savedGrid(width: Dp, height: Dp, navigation: NavigationStyle?, inde
             gap = spacing.medium.roundToPx()
         )
     }
+}
+
+/**
+ * The grid that the pages are drawn with, which has fewer rows than [savedGrid] with large text or on a small screen.
+ *
+ * @param hasBar whether there are dots, tabs or the shortcut button below the page.
+ */
+@Composable
+internal fun drawnGrid(width: Dp, height: Dp, navigation: NavigationStyle, index: IndexEdge, hasBar: Boolean): Grid {
+    val rows = LocalDensity.current.readableRows(height - barHeight(navigation), BreuTheme.spacing)
+    return savedGrid(width, height, navigation.takeIf { hasBar }, index).copy(rows = rows)
 }
 
 /** What the margins of the page and the [strip] leave of the [width] of the screen for the modules. */

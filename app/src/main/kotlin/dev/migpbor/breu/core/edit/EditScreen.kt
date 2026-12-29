@@ -14,18 +14,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.Placement
 import dev.migpbor.breu.core.module.STACK_MODULES
 import dev.migpbor.breu.core.module.SetupEntry
 import dev.migpbor.breu.core.module.Shrink
 import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.cells
-import dev.migpbor.breu.core.module.configuring
+import dev.migpbor.breu.core.module.configuration
 import dev.migpbor.breu.core.module.deletingPage
 import dev.migpbor.breu.core.module.lacksRoomFor
 import dev.migpbor.breu.core.module.pageOf
@@ -42,10 +46,14 @@ import dev.migpbor.breu.core.module.showing
 import dev.migpbor.breu.core.module.shrinks
 import dev.migpbor.breu.core.module.startingAt
 import dev.migpbor.breu.core.module.subjectOf
+import dev.migpbor.breu.core.nav.drawnGrid
+import dev.migpbor.breu.core.nav.halvesAreReadable
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.core.nav.savedGrid
+import dev.migpbor.breu.core.nav.screens
 import dev.migpbor.breu.ui.settings.ScreenColumn
 import dev.migpbor.breu.ui.settings.ScreenFrame
+import dev.migpbor.breu.ui.theme.BreuTheme
 
 /**
  * Changes the modules of one page, and the list of pages. Every change is saved at once.
@@ -57,6 +65,7 @@ import dev.migpbor.breu.ui.settings.ScreenFrame
  * @param onRequestPermissions asks for what a module needs, right after the user adds it.
  * @param onSetUp starts a module's setup again, from its settings.
  * @param onSetupEntry starts it at an entry that the row of the module has.
+ * @param hasButton whether the shortcut button is below the page, also when there is only one.
  * @param openModuleId starts on the settings of this module instead of the page. Back then closes edit mode.
  */
 @Composable
@@ -74,7 +83,8 @@ fun EditScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onSetupEntry: (ModuleInstance, SetupEntry) -> Unit = { _, _ -> },
-    openModuleId: String? = null
+    openModuleId: String? = null,
+    hasButton: Boolean = false
 ) {
     val index = layout.indexOfPage(pageId)
     val page = layout.pages.getOrNull(index) ?: return
@@ -210,8 +220,8 @@ fun EditScreen(
 
             configured != null -> {
                 BackHandler { if (cameFromPage) onClose() else configuredId = null }
-                EditColumn(screenId = "configure") {
-                    val id = configured.instance.id
+                val id = configured.instance.id
+                WithPlace(layout, registry, configured, hasButton) { place, rowsFor ->
                     // The size and the page of a stack belong to all of it, so they are on its own screen.
                     val stacked = cells.any { it.isStack && id in it }
                     ModuleSettingsForm(
@@ -230,7 +240,20 @@ fun EditScreen(
                         },
                         shared = layout.shared,
                         onSharedChange = { change -> onChange({ it.copy(shared = change(it.shared)) }, {}) },
-                        onChange = { change -> onChange({ it.configuring(configured.instance.id, change) }, {}) }
+                        place = place,
+                        onChange = { change ->
+                            val placement = layout.configuration(id, rowsFor, change)
+                            if (placement != null && layout.lacksRoomFor(placement, registry)) {
+                                pending = PendingPlacement(placement)
+                            } else {
+                                // Again from the saved layout, which another change may have just reached.
+                                val configuring = { saved: Layout ->
+                                    saved.configuration(id, rowsFor, change)?.let { saved.placing(it, registry) }
+                                        ?: saved
+                                }
+                                onChange(configuring) {}
+                            }
+                        }
                     )
                 }
             }
@@ -329,6 +352,43 @@ fun EditScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * The settings of [placed], with the size of its place on the page in pixels, and with the rows that new settings need,
+ * or null when they need the same height as the old ones.
+ */
+@Composable
+private fun WithPlace(
+    layout: Layout,
+    registry: ModuleRegistry,
+    placed: PlacedModule,
+    hasButton: Boolean,
+    form: @Composable ColumnScope.(
+        place: IntSize?,
+        rowsFor: (before: ModuleSettings, after: ModuleSettings) -> Int?
+    ) -> Unit
+) = BoxWithConstraints {
+    val (instance, module) = placed
+    val grid = drawnGrid(
+        maxWidth,
+        maxHeight,
+        layout.navigation,
+        layout.index,
+        hasBar = layout.pages.size > 1 || hasButton
+    )
+    val density = LocalDensity.current
+    val halves = density.halvesAreReadable(with(density) { grid.width.toDp() }, BreuTheme.spacing)
+    val size = remember(layout, registry, grid, halves) {
+        layout.screens(registry, grid.rows, halves).flatMap { it.cells }.find { instance.id in it }?.size
+    }
+    val width = grid.widthOf(size?.width ?: ModuleWidth.Full)
+    val needed = module.neededHeight(instance.settings, width)
+    EditColumn(screenId = "configure") {
+        form(size?.let { IntSize(width, grid.heightOf(it.rows)) }) { before, after ->
+            needed?.takeIf { it(before) != it(after) }?.let { grid.rowsFor(it(after)) }
         }
     }
 }

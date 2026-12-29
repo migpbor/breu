@@ -1,5 +1,7 @@
 package dev.migpbor.breu.core.module
 
+import kotlinx.serialization.json.JsonPrimitive
+
 /** The ids of the pages of the default layouts. They have no saved name, so their labels follow the phone's language. */
 object DefaultPages {
     const val LIBRARY = "library"
@@ -25,7 +27,7 @@ val DefaultLayout = Layout(
             modules = listOf(
                 first("clock", rows = 6),
                 first("current_book", rows = 12),
-                first("recent_books", rows = 4),
+                first("recent_books", rows = 4, settings = RecentBooks),
                 first(ModuleIds.FAVORITES, rows = 8)
             )
         ),
@@ -48,18 +50,32 @@ val EarlierDefaultLayout = Layout(
     )
 )
 
-private fun first(moduleId: String, number: String = "1", rows: Int? = null) =
-    ModuleInstance(id = "${moduleId}_$number", moduleId = moduleId, size = rows?.let(::ModuleSize))
+/** As many as there is room for. A module that the user adds starts with five. */
+private val RecentBooks
+    get() = ModuleSettings(mapOf("count" to JsonPrimitive("2")))
+
+private fun first(
+    moduleId: String,
+    number: String = "1",
+    rows: Int? = null,
+    settings: ModuleSettings = ModuleSettings()
+) = ModuleInstance(
+    id = "${moduleId}_$number",
+    moduleId = moduleId,
+    settings = settings,
+    size = rows?.let(::ModuleSize)
+)
 
 /**
  * Whether the pages, the start page, the navigation, the index and the shared settings are the ones of [DefaultLayout],
- * whatever ids its modules have.
+ * whatever ids its modules have and whoever chose their heights.
  */
 fun Layout.isDefault(): Boolean = navigation == DefaultLayout.navigation && index == DefaultLayout.index &&
     shared == DefaultLayout.shared && startIndex == DefaultLayout.startIndex &&
     pages.withoutModuleIds() == DefaultLayout.pages.withoutModuleIds()
 
-private fun List<Page>.withoutModuleIds() = map { page -> page.copy(modules = page.modules.map { it.copy(id = "") }) }
+private fun List<Page>.withoutModuleIds() =
+    map { page -> page.copy(modules = page.modules.map { it.copy(id = "", heightChosen = false) }) }
 
 /**
  * The default layout, with this one kept in [Layout.previous] in place of an older one. The theme is not part of it.

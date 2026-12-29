@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 
 /** One feature on screen. The user places it on a page, as many times as they want. */
 interface BreuModule {
@@ -64,6 +65,26 @@ interface BreuModule {
      * chosen, as with a widget. The user cannot make the instance smaller than this nor than its [sizes].
      */
     fun smallestContent(settings: ModuleSettings): DpSize = DpSize.Zero
+
+    /**
+     * For a module whose settings decide how tall it must be: how many pixels it needs for some settings. A change to
+     * one that needs another height then also changes the size of the instance, unless the user set it by hand. Null
+     * when the height does not follow the settings.
+     *
+     * @param settings the ones of now.
+     * @param width of the place, in pixels.
+     */
+    @Composable
+    fun neededHeight(settings: ModuleSettings, width: Int): ((settings: ModuleSettings) -> Int)? = null
+
+    /**
+     * One quiet line below the title of a choice in the settings screen, when the page cannot show what it asks for, or
+     * null.
+     *
+     * @param place how large the module is on its page, in pixels.
+     */
+    @Composable
+    fun noteOf(setting: Setting.Choice, settings: ModuleSettings, place: IntSize): String? = null
 
     /**
      * An instance with these [settings] was removed, alone or with its page, and the removal is saved. Frees what only

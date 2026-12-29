@@ -2,6 +2,7 @@ package dev.migpbor.breu.core.module
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -143,5 +144,43 @@ class PlacementTest {
 
         val moved = layout.adding("2", "small").placingOnNewPage(Placement.Move("small_1", "1"), registry)
         assertEquals(listOf(mapOf("a" to 5, "b" to 5), mapOf("small_1" to 3), emptyMap()), moved.sizes())
+    }
+
+    private fun Layout.configured(id: String, rows: Int?) = configuration(id, { _, _ -> rows }) {
+        ModuleSettings(mapOf("count" to JsonPrimitive("3")))
+    }
+
+    @Test
+    fun newSettingsChangeTheHeightOnlyWhenNobodyChoseIt() {
+        val layout = layout(small("a", 4), small("b", 3))
+        fun Layout.rows() = pages.first().modules.map { it.size?.rows }
+        assertEquals(listOf(5, 9), layout.placing(checkNotNull(layout.configured("a", 5)), registry).rows())
+        assertEquals(listOf(12, 9), layout.placing(checkNotNull(layout.configured("a", null)), registry).rows())
+
+        val sameHeight = layout.placing(resize("a", 4), registry)
+        assertEquals(listOf(false, false), sameHeight.instances.map { it.heightChosen })
+        val byHand = layout.placing(resize("a", 5), registry)
+        assertEquals(listOf(true, false), byHand.instances.map { it.heightChosen })
+        val configured = byHand.placing(checkNotNull(byHand.configured("a", 5)), registry)
+        assertEquals(listOf(15, 9), configured.rows())
+        assertEquals("3", configured.instances.first().settings[SetupAnswer("count")])
+        assertEquals(
+            "Another module keeps it too",
+            listOf(15, 5),
+            byHand.placing(checkNotNull(byHand.configured("b", 5)), registry).rows()
+        )
+        assertEquals(null, layout.configured("gone", 5))
+    }
+
+    @Test
+    fun aModuleThatJoinsAPlaceHasTheChoiceOfThatPlace() {
+        val byHand = layout(small("a", 4), small("b", 3)).placing(resize("a", 5), registry)
+        val onto = byHand.placing(Placement.Stack("b", onto = "a"), registry)
+        assertEquals(listOf(true, true), onto.instances.map { it.heightChosen })
+        assertEquals(null, onto.configured("b", 5)?.rows)
+        val away = byHand.placing(Placement.Stack("a", onto = "b"), registry)
+        assertEquals(listOf(false, false), away.instances.map { it.heightChosen })
+        val alone = byHand.placingOnNewPage(Placement.Stack("a", onto = "b"), registry)
+        assertTrue(alone.instances.first { it.id == "a" }.heightChosen)
     }
 }

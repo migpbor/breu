@@ -137,9 +137,22 @@
     <string name="recent_books_style_compact">Títulos em uma linha</string>
     <string name="recent_books_style_covers">Com capas</string>
     <string name="recent_books_count">Número de livros</string>
+    <string name="recent_books_count_1">1 livro</string>
+    <string name="recent_books_count_2">2 livros</string>
     <string name="recent_books_count_3">3 livros</string>
     <string name="recent_books_count_5">5 livros</string>
     <string name="recent_books_count_10">10 livros</string>
+    <!-- Below the number of books, when fewer are shown. -->
+    <plurals name="recent_books_that_exist">
+        <item quantity="one">O KOReader só tem %1$d outro livro recente.</item>
+        <item quantity="many">O KOReader só tem %1$d outros livros recentes.</item>
+        <item quantity="other">O KOReader só tem %1$d outros livros recentes.</item>
+    </plurals>
+    <plurals name="recent_books_that_fit">
+        <item quantity="one">Só %1$d livro cabe na altura do módulo.</item>
+        <item quantity="many">Só %1$d livros cabem na altura do módulo.</item>
+        <item quantity="other">Só %1$d livros cabem na altura do módulo.</item>
+    </plurals>
     <string name="covers_color">Mostrar as capas em cores</string>
     <string name="no_recent_books">Nenhum outro livro recente no KOReader.</string>
     <string name="recent_books_unreadable">Livros ilegíveis. Toque para ver as pastas.</string>
