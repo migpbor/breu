@@ -668,6 +668,9 @@ class MainActivityTest {
         compose.onNodeWithText("Travel").performClick()
         compose.onNodeWithText("Delete page").performClick()
         waitForSaved("Delete") { it.pageIds() == EarlierDefaultLayout.pageIds() }
+        // Until nobody can undo it, no other page gets its id.
+        shadowOf(Looper.getMainLooper()).idleFor(7, TimeUnit.SECONDS)
+        waitForSaved("The time to undo passed") { it.removed == null }
         // The new page gets the id of the deleted one, and must not open in its place.
         compose.onNodeWithText("New page").performClick()
         waitForSaved("New page") { it.pages == defaultPages + Page("page_1") }

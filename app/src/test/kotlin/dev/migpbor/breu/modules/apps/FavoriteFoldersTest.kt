@@ -369,6 +369,54 @@ class FavoriteFoldersTest {
         assertTrue(top("Vazia") < top("Biblioteca"))
     }
 
+    private fun file() = File(app.filesDir, "favorites.json").readText()
+
+    private fun undo(text: String, before: String) {
+        waitFor(hasText(text))
+        assertTrue("Something was saved", file() != before)
+        tap("Undo")
+        compose.waitUntil("It is back in its place", timeoutMillis = 5_000) {
+            compose.waitForIdle()
+            file() == before
+        }
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    /** With the button of the folder, and by unchecking it in the list of apps. */
+    @Test
+    fun anAppTakenOutOfAFolderComesBackToItsPlace() {
+        show()
+        organize()
+        // Any change, so that the file is as this version writes it.
+        compose.onNodeWithContentDescription("Move Vazia up").performClick()
+        waitFor(hasContentDescription("Move Vazia down"))
+        compose.waitUntil(timeoutMillis = 5_000) { top("Vazia") < top("Universidade") }
+        val before = file()
+        tap("Universidade")
+        waitFor(hasContentDescription("Take Calculadora out of the folder"))
+        compose.onNodeWithContentDescription("Take Calculadora out of the folder").performScrollTo().performClick()
+        undo("Taken out of the folder", before)
+
+        compose.onNodeWithText("Choose apps").performScrollTo()
+        tap("Choose apps")
+        inPicker("Calculadora").assertIsOn().performClick()
+        undo("Taken out of the folder", before)
+        inPicker("Calculadora").assertIsOn()
+    }
+
+    @Test
+    fun anUncheckedFavoriteComesBackToItsPlace() {
+        show()
+        organize()
+        compose.onNodeWithContentDescription("Move Vazia up").performClick()
+        compose.waitUntil(timeoutMillis = 5_000) { top("Vazia") < top("Universidade") }
+        val before = file()
+        tap("Choose apps")
+        inPicker("Notas").assertIsOn().performClick()
+        undo("Removed from favorites", before)
+        inPicker("Notas").assertIsOn()
+    }
+
     @Test
     fun aChoiceThatCannotBeSavedShowsOneLineInThePickerToo() {
         show()

@@ -33,7 +33,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 internal fun StackEditor(
     cell: GridCell,
     onReorder: (ids: List<String>, onFailed: () -> Unit) -> Unit,
-    onRemove: (instanceId: String) -> Unit,
+    onRemove: (instanceId: String, name: String) -> Unit,
     onConfigure: (instanceId: String) -> Unit,
     onSetupEntry: (ModuleInstance, SetupEntry) -> Unit,
     onShow: (instanceId: String) -> Unit,

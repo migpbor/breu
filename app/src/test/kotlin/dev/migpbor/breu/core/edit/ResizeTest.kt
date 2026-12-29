@@ -126,6 +126,8 @@ class ResizeTest {
             onDismissReset = {},
             // As the store does.
             onChange = { change, onFailed -> if (canSave) layout = change(layout).fitted(registry) else onFailed() },
+            onRemoveModule = { _, _ -> },
+            onDeletePage = {},
             onRequestPermissions = { asked = it },
             onSetUp = {},
             onOpenSettings = {},

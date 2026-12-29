@@ -36,6 +36,7 @@ import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.cells
 import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.core.module.placing
+import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -119,6 +120,8 @@ class StackEditorTest {
             onDismissReset = {},
             // As the store does.
             onChange = { change, _ -> layout = change(layout).saved() },
+            onRemoveModule = { id, _ -> layout = layout.removing(id).saved() },
+            onDeletePage = {},
             onRequestPermissions = { asked = it },
             onSetUp = {},
             onOpenSettings = {},

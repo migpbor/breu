@@ -32,7 +32,6 @@ import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.Placement
 import dev.migpbor.breu.core.module.SetupEntry
-import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.DismissibleNote
 import dev.migpbor.breu.ui.settings.Entry
@@ -47,7 +46,7 @@ internal fun PageEditor(
     cells: List<GridCell>,
     layoutWasReset: Boolean,
     onDismissReset: () -> Unit,
-    onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
+    onRemove: (instanceId: String, name: String) -> Unit,
     onPlace: (Placement, onFailed: () -> Unit) -> Unit,
     onResize: () -> Unit,
     onAdd: () -> Unit,
@@ -72,7 +71,7 @@ internal fun PageEditor(
                 OrderedRow(cell.id, cell.label(), note, removable = !cell.isStack, entries = entries)
             },
             onReorder = { id, ids, onFailed -> onPlace(Placement.Reorder(id, page.id, ids), onFailed) },
-            onRemove = { id -> onChange({ it.removing(id) }, {}) },
+            onRemove = onRemove,
             onOpen = { id -> cells.find { it.id == id }?.let(onConfigure) }
         )
     }
@@ -104,7 +103,7 @@ internal fun PlacedModule.entries(onOpen: (ModuleInstance, SetupEntry) -> Unit):
 internal fun OrderedRows(
     rows: List<OrderedRow>,
     onReorder: (movedId: String, ids: List<String>, onFailed: () -> Unit) -> Unit,
-    onRemove: (String) -> Unit,
+    onRemove: (id: String, name: String) -> Unit,
     onOpen: (String) -> Unit
 ) {
     val saved = rows.map { it.id }
@@ -131,7 +130,7 @@ internal fun OrderedRows(
                         state.move(id, it)
                         save(id)
                     },
-                    onRemove = { onRemove(id) },
+                    onRemove = { onRemove(id, row.name) },
                     onOpen = { onOpen(id) },
                     modifier = Modifier.onSizeChanged { heights[id] = it.height }
                 )

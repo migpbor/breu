@@ -749,6 +749,8 @@ class RecentBooksModuleTest {
                         onDismissReset = {},
                         // As the store does.
                         onChange = { change, _ -> edited = change(edited).fitted(editRegistry) },
+                        onRemoveModule = { _, _ -> },
+                        onDeletePage = {},
                         onRequestPermissions = {},
                         onSetUp = {},
                         onOpenSettings = {},

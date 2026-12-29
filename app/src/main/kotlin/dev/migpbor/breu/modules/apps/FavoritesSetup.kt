@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.edit.EditRow
 import dev.migpbor.breu.core.edit.NameField
+import dev.migpbor.breu.core.module.LocalUndoOffers
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.SetupAnswer
@@ -58,6 +59,10 @@ class FavoritesSetup(private val picker: AppPicker, private val favorites: Favor
         val result by favorites.entries.collectAsStateWithLifecycle(initialValue = null)
         val change = rememberFavoritesChange(favorites)
         val save = { job: Job -> change.last = job }
+        val undo = LocalUndoOffers.current
+        val takeOut = { folderId: String, app: App ->
+            undo.offer(R.string.taken_out_of_folder, favorites.removeFromFolder(folderId, app), change)
+        }
         val addFolder = {
             val id = UUID.randomUUID().toString()
             save(favorites.addFolder(id))
@@ -80,13 +85,12 @@ class FavoritesSetup(private val picker: AppPicker, private val favorites: Favor
                     ?: stringResource(R.string.favorites),
                 chosen = folder?.apps ?: pinned,
                 onToggle = { app ->
-                    save(
-                        when {
-                            folder != null -> favorites.toggleInFolder(folder.id, app)
-                            app in pinned -> favorites.unpin(app).job
-                            else -> favorites.pin(app)
-                        }
-                    )
+                    when {
+                        folder != null && app in folder.apps -> takeOut(folder.id, app)
+                        folder != null -> save(favorites.toggleInFolder(folder.id, app))
+                        app in pinned -> undo.offer(R.string.unpinned, favorites.unpin(app), change)
+                        else -> save(favorites.pin(app))
+                    }
                 },
                 onDone = leave,
                 modifier = modifier,
@@ -129,7 +133,7 @@ class FavoritesSetup(private val picker: AppPicker, private val favorites: Favor
                             folder = folder,
                             onRename = { save(favorites.renameFolder(folder.id, it)) },
                             onMove = { app, by -> save(favorites.moveInFolder(folder.id, app, by)) },
-                            onRemove = { save(favorites.toggleInFolder(folder.id, it)) },
+                            onRemove = { takeOut(folder.id, it) },
                             onChooseApps = { session.goTo(SetupStep.ChooseApps, folder.id) },
                             onDelete = { session.goTo(SetupStep.Delete, folder.id) },
                             onDone = { session.goTo(SetupStep.Edit) }

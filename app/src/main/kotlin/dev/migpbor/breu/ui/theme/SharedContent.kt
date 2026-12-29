@@ -3,6 +3,7 @@ package dev.migpbor.breu.ui.theme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +92,29 @@ fun BreuPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) = 
     border = BorderStroke(BreuTheme.spacing.line, MaterialTheme.colorScheme.outline),
     content = content
 )
+
+/** One line over whatever is open that says what was just done, in inverted colors so that it stands out. */
+@Composable
+fun BreuNotice(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Surface(
+    modifier = modifier,
+    shape = BreuTheme.shapes.other,
+    color = MaterialTheme.colorScheme.inverseSurface,
+    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+    content = content
+)
+
+/** What can be done about a [BreuNotice], at its end. */
+@Composable
+fun BreuNoticeButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
+    modifier =
+        modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .minimumInteractiveComponentSize()
+            .padding(horizontal = BreuTheme.spacing.medium),
+    contentAlignment = Alignment.Center
+) {
+    Text(text = text, style = BreuTheme.typography.chosenFilter)
+}
 
 /**
  * Looks like a button inside something that takes the tap as a whole.

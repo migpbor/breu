@@ -83,8 +83,9 @@ private fun List<Page>.withoutModuleIds() =
  */
 fun Layout.restoringDefault(): Layout {
     if (isDefault()) return this
-    // The modules that are kept still have their ids, and no two modules may share one.
-    val taken = instances.map { it.id }.toMutableList()
+    // The modules that are kept still have their ids, and no two modules may share one. A removed one ends here, and
+    // with its id in use again it would not be cleaned up.
+    val taken = (instances + removed?.instances.orEmpty()).map { it.id }.toMutableList()
     return copy(
         navigation = DefaultLayout.navigation,
         index = DefaultLayout.index,
@@ -93,7 +94,8 @@ fun Layout.restoringDefault(): Layout {
         pages = DefaultLayout.pages.map { page ->
             page.copy(modules = page.modules.map { it.copy(id = freeId(it.moduleId, taken).also(taken::add)) })
         },
-        previous = copy(previous = null)
+        previous = copy(previous = null, removed = null),
+        removed = null
     )
 }
 

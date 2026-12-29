@@ -5,9 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -67,7 +69,11 @@ internal fun EditRow(
         MoveButton(R.drawable.ic_move_up, stringResource(R.string.move_item_up, name), -1 in steps) { onMove(-1) }
         MoveButton(R.drawable.ic_move_down, stringResource(R.string.move_item_down, name), 1 in steps) { onMove(1) }
         if (removeLabel != null) {
-            IconButton(onClick = onRemove) { Icon(painterResource(R.drawable.ic_remove), removeLabel) }
+            // Keeps a tap that is meant for the arrow away from it.
+            Spacer(Modifier.width(BreuTheme.spacing.small))
+            IconButton(onClick = onRemove, modifier = Modifier.width(ButtonWidth)) {
+                Icon(painterResource(R.drawable.ic_remove), removeLabel)
+            }
         }
     }
     val buttonsBelow = LocalDensity.current.fontScale >= LARGE_TEXT
@@ -107,9 +113,13 @@ internal fun EditRow(
 @Composable
 private fun MoveButton(@DrawableRes icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) = IconButton(
     onClick = onClick,
+    modifier = Modifier.width(ButtonWidth),
     enabled = enabled,
     colors = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
 ) { Icon(painterResource(icon), description) }
+
+/** Leaves the name its room beside three buttons, as in docs/design/settings/edit-page. */
+private val ButtonWidth = 44.dp
 
 /** Of an item with a line below its name, as in docs/design/settings. */
 private val NotedHeight = 64.dp

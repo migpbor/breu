@@ -61,6 +61,8 @@ class SetupScreenshotTest {
                     layoutWasReset = false,
                     onDismissReset = {},
                     onChange = { _, _ -> },
+                    onRemoveModule = { _, _ -> },
+                    onDeletePage = {},
                     onRequestPermissions = {},
                     onSetUp = setup::start,
                     onOpenSettings = {},

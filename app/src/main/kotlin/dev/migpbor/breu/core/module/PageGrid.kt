@@ -140,7 +140,7 @@ private fun GridCell.withRows(rows: Int) = copy(size = size.copy(rows = rows))
  * when everything already fits. A module that fills its page and one that this version does not know stay without a size.
  */
 fun Layout.fitted(registry: ModuleRegistry): Layout {
-    val ids = pages.map { it.id }.toMutableList()
+    val ids = keptPageIds.toMutableList()
     val fitted = pages.flatMap { page ->
         page.fitted(registry).mapIndexed { index, modules ->
             if (index == 0) {

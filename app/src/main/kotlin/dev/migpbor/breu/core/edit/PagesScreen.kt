@@ -23,7 +23,6 @@ import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.canDelete
-import dev.migpbor.breu.core.module.deletingPage
 import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.core.module.reorderingPages
 import dev.migpbor.breu.core.module.startingAt
@@ -49,10 +48,11 @@ fun PagesScreen(
     registry: ModuleRegistry,
     saveFailures: Int,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
+    onDeletePage: (pageId: String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) = ScreenFrame(saveFailures, modifier) {
-    PageSteps(layout, registry, back = stringResource(R.string.settings), onChange, onClose)
+    PageSteps(layout, registry, back = stringResource(R.string.settings), onChange, onDeletePage, onClose)
 }
 
 /**
@@ -60,6 +60,7 @@ fun PagesScreen(
  *
  * @param back the name of the screen that [onBack] goes to.
  * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
+ * @param onDelete deletes a page and offers to undo it.
  */
 @Composable
 internal fun PageSteps(
@@ -67,6 +68,7 @@ internal fun PageSteps(
     registry: ModuleRegistry,
     back: String,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
+    onDelete: (pageId: String) -> Unit,
     onBack: () -> Unit
 ) {
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -78,7 +80,7 @@ internal fun PageSteps(
     val delete = { id: String ->
         openId = null
         deleting = false
-        onChange({ it.deletingPage(id) }, {})
+        onDelete(id)
     }
     when {
         page == null -> ScreenColumn(scroll) {
@@ -199,7 +201,7 @@ private val NavigationStyle.label: Int
     }
 
 /**
- * Asks before deleting a page with modules, since it cannot be undone.
+ * Asks before deleting a page with modules, which can be undone only for a few seconds.
  *
  * @param unknownModules how many of the modules this version does not have. The user never saw them on the page.
  */

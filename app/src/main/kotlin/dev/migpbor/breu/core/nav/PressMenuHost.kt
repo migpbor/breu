@@ -1,7 +1,6 @@
 package dev.migpbor.breu.core.nav
 
 import android.view.View
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -22,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -35,15 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -73,7 +67,6 @@ import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -88,9 +81,6 @@ internal class OpenMenu(
     val title: MenuItem? = null,
     val question: NameQuestion? = null
 )
-
-/** @param text what was done. */
-internal class UndoOffer(@param:StringRes val text: Int, val onUndo: () -> Unit)
 
 /**
  * The menus of one screen, of which at most one is open. Each one ends with the settings of Breu.
@@ -107,12 +97,8 @@ internal class PressMenus(
     private val settings = MenuItem(R.string.launcher_settings, onOpenSettings)
     private val ofPage = listOf(MenuItem(R.string.edit_page, onEditPage), settings)
     private var reading: Job? = null
-    private var offering: Job? = null
 
     var open by mutableStateOf<OpenMenu?>(null)
-        private set
-
-    var undo by mutableStateOf<UndoOffer?>(null)
         private set
 
     /** A menu with [items] above the settings of Breu. */
@@ -135,12 +121,6 @@ internal class PressMenus(
         }
     }
 
-    override fun offerUndo(text: Int, isDone: suspend () -> Boolean, onUndo: () -> Unit) {
-        // The line that is there ends now, so that its end does not take the new one with it.
-        endUndo()
-        offering = scope.launch { if (isDone()) undo = UndoOffer(text, onUndo) }
-    }
-
     fun choose(item: MenuItem) {
         val finger = open?.finger
         close()
@@ -154,12 +134,6 @@ internal class PressMenus(
     fun close() {
         reading?.cancel()
         open = null
-    }
-
-    /** Also the one that still waits for its change to be saved, so that none appears after Breu was left. */
-    fun endUndo() {
-        offering?.cancel()
-        undo = null
     }
 }
 
@@ -187,15 +161,11 @@ internal fun PressMenuHost(
     val onlySettings = remember(menus) { menus.menu() }
     // Home pauses the launcher before it brings it back.
     LifecycleResumeEffect(menus) {
-        onPauseOrDispose {
-            menus.close()
-            menus.endUndo()
-        }
+        onPauseOrDispose { menus.close() }
     }
     CompositionLocalProvider(LocalPressMenu provides onlySettings) {
         Box(Modifier.fillMaxSize().followsPress()) {
             content(menus)
-            menus.undo?.let { UndoWindow(it, menus::endUndo) }
             menus.open?.let { OpenMenuWindow(it, menus::choose, menus::close) }
         }
     }
@@ -301,58 +271,6 @@ private fun MenuLine(label: String, onClick: () -> Unit) = Text(
             .minimumInteractiveComponentSize()
             .padding(horizontal = BreuTheme.spacing.medium, vertical = BreuTheme.spacing.small)
 )
-
-/**
- * One line at the bottom of the screen, over whatever is open there. It leaves the focus and every other touch to what
- * is below, and goes away by itself, later for who asked Android for more time.
- */
-@Composable
-private fun UndoWindow(offer: UndoOffer, onEnd: () -> Unit) {
-    val area = popupArea()
-    val position = remember(area) { AtBottom(area) }
-    val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(offer) {
-        val time = accessibility?.calculateRecommendedTimeoutMillis(UNDO_MILLIS, containsControls = true)
-        delay(time ?: UNDO_MILLIS)
-        onEnd()
-    }
-    Popup(popupPositionProvider = position, properties = PopupProperties(focusable = false, clippingEnabled = false)) {
-        val width = with(LocalDensity.current) { area.width.toDp() }
-        BreuPanel(Modifier.widthIn(max = width).semantics { liveRegion = LiveRegionMode.Polite }) {
-            Row(
-                modifier = Modifier.padding(start = BreuTheme.spacing.medium),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(offer.text),
-                    style = BreuTheme.typography.body,
-                    modifier = Modifier.weight(1f, fill = false).padding(vertical = BreuTheme.spacing.small)
-                )
-                BreuTextButton(
-                    onClick = {
-                        onEnd()
-                        offer.onUndo()
-                    }
-                ) { Text(stringResource(R.string.undo)) }
-            }
-        }
-    }
-}
-
-/** Long enough to read the line and reach it. */
-private const val UNDO_MILLIS = 6_000L
-
-private data class AtBottom(private val area: IntRect) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize
-    ) = IntOffset(
-        x = area.left + (area.width - popupContentSize.width) / 2,
-        y = area.bottom - popupContentSize.height
-    )
-}
 
 /** Where the window of this view starts on the screen, which is not at the corner when two apps share it. */
 private fun View.windowOnScreen(): IntOffset {

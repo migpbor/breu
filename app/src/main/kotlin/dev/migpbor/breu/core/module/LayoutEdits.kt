@@ -50,7 +50,7 @@ fun Layout.moving(instanceId: String, pageId: String): Layout {
 }
 
 /** Puts an empty page, with a translated label, at the end. */
-fun Layout.addingPage(): Layout = copy(pages = pages + Page(id = freeId("page", taken = pages.map { it.id })))
+fun Layout.addingPage(): Layout = copy(pages = pages + Page(id = freeId("page", taken = keptPageIds)))
 
 /** A blank [name] brings the translated label back. */
 fun Layout.renaming(pageId: String, name: String): Layout =

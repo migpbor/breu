@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import dev.migpbor.breu.ui.theme.BreuTheme
 
@@ -59,15 +60,13 @@ class NameQuestion(
     internal val onName: (String) -> Unit
 )
 
-/** Draws the menus of one screen, and the line that offers to undo what was chosen in one. */
+/** Draws the menus of one screen. */
 internal interface PressMenuWindow {
     /** The menu of the part of the screen under the finger. */
     fun open(items: () -> List<MenuItem>)
 
     /** The menu of one thing there, whose [items] come before the ones of the page. */
     fun openFor(items: suspend () -> List<MenuItem>)
-
-    fun offerUndo(@StringRes text: Int, isDone: suspend () -> Boolean, onUndo: () -> Unit)
 }
 
 /** The menu that a long press opens near the finger, for the part of the screen being drawn. */
@@ -89,11 +88,6 @@ class PressMenu internal constructor(
     fun openFor(items: suspend () -> List<MenuItem>) {
         press.openedMenu = true
         window?.openFor(items)
-    }
-
-    /** Shows [text] with a button to undo it for a few seconds, once [isDone] returns true. */
-    fun offerUndo(@StringRes text: Int, isDone: suspend () -> Boolean, onUndo: () -> Unit) {
-        window?.offerUndo(text, isDone, onUndo)
     }
 }
 
@@ -136,9 +130,12 @@ internal fun Modifier.followsPress(): Modifier {
     }
 }
 
-/** Where a window over the page may be, in pixels: clear of the system bars and the keyboard, with a margin. */
+/**
+ * Where a window over the page may be, in pixels: clear of the system bars and the keyboard, with a margin that can be
+ * another one on the [left] and on the [right].
+ */
 @Composable
-internal fun popupArea(): IntRect {
+internal fun popupArea(left: Dp = BreuTheme.spacing.medium, right: Dp = BreuTheme.spacing.medium): IntRect {
     val density = LocalDensity.current
     val screen = LocalWindowInfo.current.containerSize
     val insets = WindowInsets.safeDrawing
@@ -146,9 +143,9 @@ internal fun popupArea(): IntRect {
     val space = BreuTheme.spacing.medium
     val margin = with(density) { space.roundToPx() }
     return IntRect(
-        left = insets.getLeft(density, direction) + margin,
+        left = insets.getLeft(density, direction) + with(density) { left.roundToPx() },
         top = insets.getTop(density) + margin,
-        right = screen.width - insets.getRight(density, direction) - margin,
+        right = screen.width - insets.getRight(density, direction) - with(density) { right.roundToPx() },
         bottom = screen.height - insets.getBottom(density) - margin
     )
 }
