@@ -211,18 +211,20 @@ fun BreuOpenState(name: String, modifier: Modifier = Modifier) {
  * read it as one, with the whole [summary] also when it is cut, and say that it is closed.
  *
  * @param wide the same in two parts, for a theme whose line has the width of the screen. Null shows the name and the
- * summary there too. Screen readers say the same in every theme.
+ * summary there too. Screen readers say the name and the summary in every theme, and then what only this one shows, such as
+ * the date of the clock.
  * @param modifier also has what a tap on the line does.
  */
 @Composable
 fun BreuClosedLine(name: String, summary: String?, modifier: Modifier = Modifier, wide: WideLine? = null) {
     val closed = stringResource(R.string.module_closed)
     if (modulesAreSlats) {
+        val onlyHere = wide?.aside?.takeIf { it !in summary.orEmpty() }
         ClosedSlatText(
             line = wide ?: WideLine(name, summary),
             modifier = modifier.semantics(mergeDescendants = true) {
                 stateDescription = closed
-                this[SemanticsProperties.Text] = listOfNotNull(name, summary).map(::AnnotatedString)
+                this[SemanticsProperties.Text] = listOfNotNull(name, summary, onlyHere).map(::AnnotatedString)
             }
         )
         return

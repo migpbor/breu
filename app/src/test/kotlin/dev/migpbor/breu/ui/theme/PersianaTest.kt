@@ -8,6 +8,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -91,6 +93,22 @@ class PersianaTest {
             }
         }
         compose.captureScreen("module_frame_slat_$theme")
+    }
+
+    @Test
+    fun screenReadersHearTheDateOfTheClosedClockAndNothingTwice() {
+        compose.setContent {
+            BreuTheme(theme = Persiana) {
+                Column {
+                    BreuClosedLine("Clock", "09:41", wide = WideLine("09:41", "Mon, Dec 28", large = true))
+                    BreuClosedLine("Current book", "47% read, Helena", wide = WideLine("Helena", "47%"))
+                }
+            }
+        }
+        val spoken = compose.onAllNodes(hasStateDescription("Closed")).fetchSemanticsNodes()
+            .map { node -> node.config[SemanticsProperties.Text].map { it.text } }
+        val expected = listOf(listOf("Clock", "09:41", "Mon, Dec 28"), listOf("Current book", "47% read, Helena"))
+        assertEquals(expected, spoken)
     }
 
     @Test
