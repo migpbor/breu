@@ -15,6 +15,7 @@ enum class ScreenKind {
     Search,
     Settings,
     PageList,
+    EditFromPages,
     Appearance,
     Themes,
     AppSettings,
@@ -29,6 +30,7 @@ enum class ScreenKind {
 enum class SettingsPage(internal val kind: ScreenKind) {
     Home(ScreenKind.Settings),
     Pages(ScreenKind.PageList),
+    EditPage(ScreenKind.EditFromPages),
     Appearance(ScreenKind.Appearance),
     Themes(ScreenKind.Themes),
     Apps(ScreenKind.AppSettings),
@@ -102,7 +104,7 @@ fun LauncherScreens(
 
 /** Whether it may show the same widgets as the pages. */
 private val LauncherScreen.replacesPages
-    get() = this is LauncherScreen.Edit || this is LauncherScreen.Setup
+    get() = this is LauncherScreen.Edit || this is LauncherScreen.Setup || kind == ScreenKind.EditFromPages
 
 /** Equal for every change that stays on the same screen. */
 private class ByKind(val screen: LauncherScreen) {

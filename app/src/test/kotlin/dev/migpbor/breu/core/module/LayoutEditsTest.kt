@@ -131,6 +131,28 @@ class LayoutEditsTest {
         assertEquals(layout, layout.startingAt("gone").repaired())
     }
 
+    /** Whatever happens to the pages, in any order, Home opens the page that the user chose while it exists. */
+    @Test
+    fun theStartPageIsCorrectAfterRenamingMovingAndDeletingPages() {
+        val pages = listOf("a", "b", "c", "d").map { Page(it) }
+        for (chosen in pages.map { it.id }) {
+            val started = Layout(pages = pages).startingAt(chosen)
+            fun Layout.startId() = this.pages[startIndex].id
+            for (other in pages.map { it.id } - chosen) {
+                val changed = started
+                    .renaming(chosen, "Start")
+                    .renaming(other, "Start")
+                    .reorderingPages(listOf("d", "c", "b", "a"))
+                    .deletingPage(other)
+                    .addingPage()
+                assertEquals(chosen, changed.startId())
+                assertEquals(chosen, changed.repaired().startId())
+                // Then the first one is, and not the new page or the one in the same place.
+                assertEquals(changed.pages.first { it.id != chosen }.id, changed.deletingPage(chosen).startId())
+            }
+        }
+    }
+
     @Test
     fun thePageWithTheOnlyAppListCanBeDeleted() {
         assertTrue(layout.canDelete("apps"))

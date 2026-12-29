@@ -109,7 +109,7 @@ internal fun PageContent(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = stringResource(R.string.empty_page),
+                text = stringResource(R.string.empty_page, stringResource(R.string.edit_page)),
                 style = BreuTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center

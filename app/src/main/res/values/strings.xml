@@ -26,7 +26,7 @@
     <string name="motion_removed">Android has animations turned off, so nothing moves.</string>
     <string name="save_failed">The change could not be saved.</string>
     <string name="layout_reset">The layout was reset. Tap to dismiss.</string>
-    <string name="empty_page">Nothing here yet. Touch and hold to add modules.</string>
+    <string name="empty_page">Nothing here yet. Touch and hold, then tap “%1$s”.</string>
     <string name="page_reading">Reading</string>
     <string name="page_everyday">Everyday</string>
     <string name="page_apps">Apps</string>
@@ -112,6 +112,8 @@
     <string name="clock">Clock</string>
     <string name="clock_description">The time and the date.</string>
     <string name="show_date">Show the date</string>
+    <string name="clock_with_date">With the date</string>
+    <string name="clock_without_date">Without the date</string>
     <string name="clock_unreadable">The time could not be read.</string>
     <string name="widget">Widget</string>
     <string name="widget_description">A widget from another app.</string>
@@ -127,6 +129,8 @@
     <string name="current_book">Current book</string>
     <string name="current_book_description">The book you are reading in KOReader.</string>
     <string name="cover_color">Show the cover in color</string>
+    <string name="cover_in_color">Cover in color</string>
+    <string name="cover_in_gray">Cover in gray</string>
     <string name="open_in_koreader">Open in KOReader</string>
     <string name="koreader_missing">KOReader is not installed.</string>
     <string name="no_reading_folders">Tap to choose your reading folders.</string>
@@ -210,10 +214,18 @@
     <string name="folder_unreadable">No access. Choose it again.</string>
     <string name="edit_page">Edit page</string>
     <string name="edit_page_title">Edit: %1$s</string>
-    <string name="edit_hint">Drag or use the arrows to reorder. Tap a module for its settings.</string>
+    <string name="edit_hint">Hold a module to drag it, or use the arrows. Tap it for its settings.</string>
     <string name="edit_empty_page">No modules on this page yet.</string>
     <string name="done">Done</string>
     <string name="add_module">Add module</string>
+    <plurals name="free_rows">
+        <item quantity="one">%1$d row free on this page</item>
+        <item quantity="other">%1$d rows free on this page</item>
+    </plurals>
+    <string name="page_full">This page is full</string>
+    <string name="page_full_hint">A new page has room for any module.</string>
+    <string name="add_here_anyway">Add here anyway</string>
+    <string name="add_here_anyway_note">You choose what gets smaller.</string>
     <string name="launcher_settings">Breu settings</string>
     <string name="settings_of_module">Settings of this module</string>
     <string name="menu">Menu</string>
@@ -224,12 +236,17 @@
     <string name="open_menu">Open menu</string>
     <string name="pages">Pages</string>
     <string name="new_page">New page</string>
-    <string name="rename_page">Rename page</string>
+    <string name="page">Page</string>
+    <string name="edit_modules">Edit modules</string>
+    <!-- The entry that changes the name of a page, with the name below it. -->
+    <string name="name_of_page">Name</string>
+    <string name="start_page">Start page</string>
+    <string name="start_page_note">Home and Back open this one</string>
     <string name="page_name">Page name</string>
     <string name="page_name_hint">Leave it empty to use the automatic name.</string>
-    <string name="is_start_page">Home opens this page.</string>
-    <string name="make_start_page">Make it the start page</string>
+    <string name="is_start_page">Home and Back open this page. To change it, choose another one.</string>
     <string name="delete_page">Delete page</string>
+    <string name="delete_page_note">You can undo it right after.</string>
     <string name="delete_page_question">Delete %1$s?</string>
     <plurals name="delete_page_modules">
         <item quantity="one">%1$d module goes with it.</item>
@@ -390,7 +407,7 @@
     <string name="help_home">Home or Back on a page</string>
     <string name="help_home_effect">Opens the start page.</string>
     <string name="help_drag">Drag in edit mode</string>
-    <string name="help_drag_effect">The handle beside a module changes its place. In Resize modules, its bottom edge changes its height.</string>
+    <string name="help_drag_effect">Hold a module and drag it to change its place. In Resize modules, its bottom edge changes its height.</string>
     <plurals name="page_modules">
         <item quantity="one">%1$d module</item>
         <item quantity="other">%1$d modules</item>

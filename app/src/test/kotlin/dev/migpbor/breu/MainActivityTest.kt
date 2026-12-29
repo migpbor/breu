@@ -140,6 +140,8 @@ class MainActivityTest {
         compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
 
+    private fun waitForEditor(page: String) = compose.waitUntil(timeoutMillis = 5_000) { compose.isEditorOpen(page) }
+
     /** The option shows as selected only after the layout is saved. */
     private fun choose(option: String) {
         compose.onNodeWithText(option).performScrollTo().performClick()
@@ -195,7 +197,7 @@ class MainActivityTest {
         openThirdPage()
         openSettings()
         pressBack()
-        compose.onNodeWithText("Edit: Day").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Day").assertIsDisplayed()
         pressBack()
         compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
     }
@@ -247,9 +249,9 @@ class MainActivityTest {
 
         for (screen in listOf("Add module", "Favorites")) {
             compose.onNodeWithText(screen).performClick()
-            compose.onNodeWithText("Edit: Day").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Edit: Day").assertDoesNotExist()
             pressBack()
-            compose.onNodeWithText("Edit: Day").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Edit: Day").assertIsDisplayed()
         }
         pressBack()
         compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
@@ -463,7 +465,7 @@ class MainActivityTest {
         // The free space below the clock.
         compose.onRoot().performTouchInput { longClick() }
         compose.chooseInMenu("Edit page")
-        compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Reading").assertIsDisplayed()
     }
 
     /** Reads the file as the next start of the app does. It is also the layout JSON to export. */
@@ -492,8 +494,10 @@ class MainActivityTest {
         }
         pressBack()
         for (module in listOf("App list", "Favorites")) {
-            compose.onNodeWithText("Add module").performClick()
-            compose.onNodeWithText(module).performClick()
+            compose.onNodeWithText("Add module").performScrollTo().performClick()
+            // The second time, no module has room even at its smallest size.
+            if (module == "Favorites") compose.onNodeWithText("Add here anyway").performScrollTo().performClick()
+            compose.onNodeWithText(module).performScrollTo().performClick()
             // The page is full, so the book gives its rows.
             compose.onNodeWithText("No room on this page").assertIsDisplayed()
             compose.onNodeWithText("Current book").performClick()
@@ -504,11 +508,7 @@ class MainActivityTest {
         waitForSaved("Add") { it.firstPage() == before + listOf("app_list_1", "favorites_2") }
 
         waitForText("Favorites")
-        compose.onNodeWithTag("drag Favorites").performTouchInput {
-            down(center)
-            repeat(20) { moveBy(Offset(0f, -height / 15f)) }
-            up()
-        }
+        compose.dragInEditor("Favorites", rows = -1.4f)
         waitForSaved("Reorder") { it.firstPage() == before + listOf("favorites_2", "app_list_1") }
 
         compose.onNodeWithText("App list").performClick()
@@ -531,7 +531,7 @@ class MainActivityTest {
         compose.activityRule.scenario.recreate()
         waitForText("9 of 30 rows, full width")
         pressBack()
-        compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Reading").assertIsDisplayed()
     }
 
     /** Chosen in the settings of the favorites, and the same in the ones of the app list. */
@@ -575,19 +575,23 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun newPageIsInBothNavigationStylesAfterARestart() {
         editFirstPage()
-        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithText("Pages").performScrollTo().performClick()
         compose.onNodeWithText("New page").performClick()
-        waitForText("Page 4")
+        waitForEditor("Page 4")
+        pressBack()
         compose.onNodeWithText("Page 4").performClick()
+        compose.onNodeWithText("Name").performClick()
         compose.onNodeWithContentDescription("Page name").performTextInput("Travel")
         waitForSaved("Name") { it.pages == defaultPages + Page("page_1", name = "Travel") }
 
         compose.activityRule.scenario.recreate()
-        waitForText("Rename page")
-        for (screen in listOf("New page", "Edit: Reading")) {
+        waitForText("Leave it empty to use the automatic name.")
+        for (screen in listOf("Edit modules", "New page")) {
             pressBack()
             waitForText(screen)
         }
+        pressBack()
+        waitForEditor("Reading")
         pressBack()
         waitForPage("Page 1 of 4")
         compose.onNodeWithContentDescription("Page 1 of 4").assertIsDisplayed()
@@ -604,7 +608,7 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun movedAndDeletedPagesAreTheSameAfterARestart() {
         editFirstPage()
-        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithText("Pages").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Move Apps up").performClick()
         waitForSaved("Move") { it.pageIds() == listOf("apps", "reading", "day") }
         compose.onNodeWithText("Day").performClick()
@@ -617,7 +621,7 @@ class MainActivityTest {
         waitForText("New page")
         pressBack()
         // Another page is the first now, but the one that was being edited is still open.
-        compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Reading").assertIsDisplayed()
         pressBack()
         compose.onNodeWithContentDescription("Page 2 of 2").assertIsDisplayed()
         pressHome()
@@ -648,7 +652,7 @@ class MainActivityTest {
         }
 
         compose.activityRule.scenario.recreate()
-        waitForText("Edit: Reading")
+        waitForEditor("Reading")
         compose.onNodeWithText("App list").assertDoesNotExist()
         compose.onNodeWithText("Favorites").assertIsDisplayed()
     }
@@ -662,9 +666,9 @@ class MainActivityTest {
         compose.onNodeWithContentDescription("Page 4 of 4").assertIsDisplayed()
         compose.onNodeWithText("Nothing here yet", substring = true).performTouchInput { longClick() }
         compose.chooseInMenu("Edit page")
-        compose.onNodeWithText("Edit: Travel").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Travel").assertIsDisplayed()
 
-        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithText("Pages").performScrollTo().performClick()
         compose.onNodeWithText("Travel").performClick()
         compose.onNodeWithText("Delete page").performClick()
         waitForSaved("Delete") { it.pageIds() == EarlierDefaultLayout.pageIds() }
@@ -675,8 +679,13 @@ class MainActivityTest {
         compose.onNodeWithText("New page").performClick()
         waitForSaved("New page") { it.pages == defaultPages + Page("page_1") }
 
-        pressBack()
-        compose.onNodeWithText("Edit: Reading").assertIsDisplayed()
+        // Its editor, the list, and the one that was open below.
+        waitForEditor("Page 4")
+        repeat(2) {
+            pressBack()
+            compose.waitForIdle()
+        }
+        compose.onNodeWithContentDescription("Edit: Reading").assertIsDisplayed()
         pressBack()
         compose.onNodeWithContentDescription("Page 1 of 4").assertIsDisplayed()
     }
@@ -722,7 +731,7 @@ class MainActivityTest {
     fun editModeSurvivesRecreationAndHomeClosesIt() {
         editFirstPage()
         compose.activityRule.scenario.recreate()
-        waitForText("Edit: Reading")
+        waitForEditor("Reading")
 
         pressHome()
         compose.onNodeWithContentDescription("Page 1 of 3").assertIsDisplayed()

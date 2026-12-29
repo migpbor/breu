@@ -1,6 +1,9 @@
 package dev.migpbor.breu.core.edit
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -9,12 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -23,6 +28,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,6 +39,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
 import dev.migpbor.breu.assertHasTheFrame
@@ -54,6 +64,7 @@ import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.deletingPage
 import dev.migpbor.breu.core.module.removing
 import dev.migpbor.breu.core.module.renaming
+import dev.migpbor.breu.dragInEditor
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -126,13 +137,34 @@ class EditScreenTest {
     private var canSave = true
     private var asked = emptySet<String>()
     private var closed = false
+    private var pagesOpen by mutableStateOf(false)
+    private var openPageId by mutableStateOf<String?>(null)
+    private var editedId by mutableStateOf<String?>(null)
     private lateinit var focus: FocusManager
+    private lateinit var backPresses: OnBackPressedDispatcher
 
     private val ids
         get() = compose.runOnIdle { layout.pages.first { it.id == "apps" }.modules.map { it.id } }
 
+    /** Waits with every change until [saveHeldChanges], as a slow file does. */
+    private var holdsChanges = false
+    private val held = mutableListOf<(Layout) -> Layout>()
+
+    /** Breu on the screen, until a test leaves it. */
+    private val screen = object : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        override val lifecycle: Lifecycle get() = registry
+    }
+
+    private fun saveHeldChanges() {
+        held.forEach { layout = it(layout) }
+        held.clear()
+    }
+
     private fun change(change: (Layout) -> Layout, onFailed: () -> Unit = {}) {
-        if (canSave) {
+        if (holdsChanges) {
+            held += change
+        } else if (canSave) {
             saveFailures = 0
             layout = change(layout)
         } else {
@@ -141,33 +173,59 @@ class EditScreenTest {
         }
     }
 
+    /** As the launcher does: the editor of [pageId], over which are the pages and the editor that they lead to. */
     private fun show(pageId: String = "apps", darkTheme: Boolean = true) = compose.setContent {
+        CompositionLocalProvider(LocalLifecycleOwner provides screen) { Launcher(pageId, darkTheme) }
+    }
+
+    @Composable
+    private fun Launcher(pageId: String, darkTheme: Boolean) {
         BreuTheme(darkTheme = darkTheme) {
             focus = LocalFocusManager.current
+            backPresses = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            val edit = { id: String ->
+                pagesOpen = true
+                if (openPageId != id) openPageId = null
+                editedId = id
+            }
+            if (pagesOpen && editedId == null) {
+                PagesScreen(
+                    layout = layout,
+                    registry = registry,
+                    back = "Edit page",
+                    openPageId = openPageId,
+                    onOpenPage = { openPageId = it },
+                    saveFailures = saveFailures,
+                    onChange = ::change,
+                    onDeletePage = { id -> change({ it.deletingPage(id) }) },
+                    onEditPage = edit,
+                    onClose = { pagesOpen = false }
+                )
+                return@BreuTheme
+            }
             EditScreen(
                 layout = layout,
                 registry = registry,
-                pageId = pageId,
+                pageId = editedId ?: pageId,
                 saveFailures = saveFailures,
                 layoutWasReset = layoutWasReset,
                 onDismissReset = { layoutWasReset = false },
                 onChange = ::change,
                 onRemoveModule = { id, _ -> change({ it.removing(id) }) },
-                onDeletePage = { id -> change({ it.deletingPage(id) }) },
                 onRequestPermissions = { asked = it },
                 onSetUp = {},
-                onOpenSettings = {},
-                onClose = { closed = true }
+                back = stringResource(if (editedId == null) R.string.back else R.string.pages),
+                onEditPage = edit,
+                onOpenPages = { pagesOpen = true }.takeIf { editedId == null },
+                onOpenSettings = {}.takeIf { editedId == null },
+                onClose = { if (editedId == null) closed = true else editedId = null }
             )
         }
     }
 
-    private fun drag(name: String, rows: Float) = compose.onNodeWithTag("drag $name").performTouchInput {
-        down(center)
-        // Small steps, as a finger moves: the row changes place under it.
-        repeat(20) { moveBy(Offset(0f, rows * height / 20)) }
-        up()
-    }
+    private fun pressBack() = compose.runOnIdle { backPresses.onBackPressed() }
+
+    private fun drag(name: String, rows: Float) = compose.dragInEditor(name, rows)
 
     private fun top(name: String) = compose.onNodeWithText(name).getUnclippedBoundsInRoot().top
 
@@ -280,7 +338,7 @@ class EditScreenTest {
         compose.onNodeWithText("Favorites").performClick()
         assertEquals(listOf("recent_books_1", "favorites_1", "app_list_1", "favorites_2"), ids)
         assertEquals(setOf("a.permission"), asked)
-        compose.onNodeWithText("Edit: Apps").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Apps").assertIsDisplayed()
     }
 
     @Test
@@ -331,10 +389,7 @@ class EditScreenTest {
     /** One module is being dragged. */
     private fun capturePage(theme: String) {
         show(darkTheme = theme == "dark")
-        compose.onNodeWithTag("drag Favorites").performTouchInput {
-            down(center)
-            repeat(10) { moveBy(Offset(0f, height / 10f)) }
-        }
+        compose.dragInEditor("Favorites", rows = 1f, drop = false)
         capture("page", theme)
     }
 
@@ -363,7 +418,7 @@ class EditScreenTest {
         show()
         compose.onNodeWithText("The layout was reset. Tap to dismiss.").performClick()
         compose.onNodeWithText("The layout was reset. Tap to dismiss.").assertDoesNotExist()
-        compose.onNodeWithText("Edit: Apps").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Apps").assertIsDisplayed()
     }
 
     private fun captureReset(theme: String) {
@@ -378,9 +433,9 @@ class EditScreenTest {
     @Test
     fun resetLight() = captureReset("light")
 
-    private fun captureEmpty(theme: String) {
+    private fun captureEmpty(theme: String, name: String = "empty_page") {
         show(pageId = "day", darkTheme = theme == "dark")
-        capture("empty_page", theme)
+        capture(name, theme)
     }
 
     @Test
@@ -462,16 +517,22 @@ class EditScreenTest {
         show()
         openPages()
         compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithContentDescription("Edit: Page 4").assertIsDisplayed()
+        // The way back, which is the list and not the screen of the page.
+        compose.onNodeWithText("Pages").performClick()
         compose.onNodeWithText("Page 4").performClick()
+        compose.onNodeWithText("Name").performClick()
         compose.onNodeWithContentDescription("Page name").performTextInput("Travel")
         // Saved before leaving the field.
         compose.runOnIdle { assertEquals(threeModules.pages + Page("page_1", name = "Travel"), layout.pages) }
 
         compose.onNodeWithContentDescription("Page name").performImeAction()
+        compose.onNodeWithText("Edit modules").assertIsDisplayed()
+        compose.onNodeWithText("Pages").performClick()
         compose.onNodeWithText("New page").assertIsDisplayed()
         assertTrue(top("Day") < top("Travel"))
         compose.onNodeWithText("Edit page").performClick()
-        compose.onNodeWithText("Edit: Apps").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Apps").assertIsDisplayed()
     }
 
     @Test
@@ -479,6 +540,7 @@ class EditScreenTest {
         show(pageId = "reading")
         openPages()
         compose.onNodeWithText("Reading").performClick()
+        compose.onNodeWithText("Name").performClick()
         compose.onNodeWithContentDescription("Page name").performTextInput("Books")
         compose.runOnIdle {
             assertEquals(threeModules.pages[0].copy(name = "Books"), layout.pages[0])
@@ -487,7 +549,7 @@ class EditScreenTest {
         // The hint of the field is the name the page goes back to.
         compose.onNodeWithText("Reading").assertExists()
         compose.onNodeWithText("Done").performClick()
-        compose.onNodeWithText("Reading").assertIsDisplayed()
+        compose.onNode(hasText("Name") and hasText("Reading")).assertIsDisplayed()
         compose.runOnIdle { assertEquals(threeModules, layout) }
     }
 
@@ -497,6 +559,7 @@ class EditScreenTest {
         show()
         openPages()
         compose.onNodeWithText("Day").performClick()
+        compose.onNodeWithText("Name").performClick()
         compose.onNodeWithContentDescription("Page name").performTextInput("Work")
         compose.onNodeWithText("Work").assertIsDisplayed()
         compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
@@ -556,8 +619,8 @@ class EditScreenTest {
 
         // Back to the page, from where the question came.
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithText("Rename page").assertIsDisplayed()
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Edit modules").assertIsDisplayed()
+        compose.onNodeWithText("Pages").performClick()
         compose.runOnIdle { assertEquals(threeModules, layout) }
 
         deletePage("Reading")
@@ -591,6 +654,224 @@ class EditScreenTest {
         compose.onNodeWithText("Delete page").assertDoesNotExist()
     }
 
+    /** What the page can do, and that the keyboard waits for a tap on the name. */
+    @Test
+    fun aPageOpensItsScreenAndLeadsToItsEditorAndBack() {
+        show()
+        openPages()
+        compose.onNodeWithText("Day").performClick()
+        compose.onNodeWithContentDescription("Page name").assertDoesNotExist()
+        compose.onNode(isFocused()).assertDoesNotExist()
+        compose.onNodeWithText("No modules on this page yet.").assertIsDisplayed()
+        compose.onNodeWithText("Edit modules").performClick()
+        compose.onNodeWithContentDescription("Edit: Day").assertIsDisplayed()
+        // They are the way back, so nothing else leads there.
+        compose.onNodeWithText("Breu settings").assertDoesNotExist()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Edit modules").assertIsDisplayed()
+
+        compose.onNodeWithText("Name").performClick()
+        compose.onNodeWithContentDescription("Page name").assertIsFocused()
+    }
+
+    @Test
+    fun theStartPageIsTurnedOnOnItsScreenAndOffOnlyByAnotherOne() {
+        show()
+        openPages()
+        compose.onNodeWithText("Reading").performClick()
+        compose.onNodeWithText("Start page").assertIsOn().assertIsNotEnabled()
+        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithText("Day").performClick()
+        compose.onNodeWithText("Start page").assertIsOff().performClick()
+        compose.onNodeWithText("Start page").assertIsOn().assertIsNotEnabled()
+        compose.runOnIdle { assertEquals("day", layout.start) }
+        compose.onNodeWithText("Pages").performClick()
+
+        // The same one after it moves, and the first one again once it is gone.
+        compose.onNodeWithContentDescription("Move Day up").performClick()
+        compose.onNodeWithText("Day").performClick()
+        compose.onNodeWithText("Name").performClick()
+        compose.onNodeWithContentDescription("Page name").performTextInput("Travel")
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Start page").assertIsOn()
+        compose.runOnIdle { assertEquals("Travel", layout.pages[layout.startIndex].name) }
+        repeat(2) { compose.onNodeWithText("Delete page").performClick() }
+        compose.runOnIdle { assertEquals("reading", layout.pages[layout.startIndex].id) }
+        compose.onNodeWithText("Reading").performClick()
+        compose.onNodeWithText("Start page").assertIsOn()
+    }
+
+    @Test
+    fun aNewPageThatCouldNotBeSavedOpensNothingAndCanBeTriedAgain() {
+        canSave = false
+        show()
+        openPages()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText(SAVE_FAILED).assertIsDisplayed()
+        compose.onNodeWithText("New page").assertIsDisplayed()
+        canSave = true
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithContentDescription("Edit: Page 4").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(4, layout.pages.size) }
+    }
+
+    /** The page is saved only after the user left the list, or never leaves it when they stay. */
+    @Test
+    fun aNewPageOpensOnlyOnceItIsSavedAndNotAfterTheListWasLeft() {
+        holdsChanges = true
+        show()
+        openPages()
+        // The second tap does not make a second page.
+        repeat(2) { compose.onNodeWithText("New page").performClick() }
+        compose.onNodeWithText("New page").assertIsDisplayed()
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithContentDescription("Edit: Page 4").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(4, layout.pages.size) }
+
+        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText("Edit page").performClick()
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithContentDescription("Edit: Apps").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(5, layout.pages.size) }
+    }
+
+    @Test
+    fun aNewPageDoesNotOpenOverThePageThatWasOpenedBeforeItWasSaved() {
+        holdsChanges = true
+        show()
+        openPages()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText("Reading").performClick()
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithText("Edit modules").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(4, layout.pages.size) }
+
+        // Nor once the list is there again.
+        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithText("New page").assertIsDisplayed()
+    }
+
+    @Test
+    fun aNewPageDoesNotOpenWhenBreuWasPausedBeforeItWasSaved() {
+        holdsChanges = true
+        show()
+        openPages()
+        compose.onNodeWithText("New page").performClick()
+        compose.runOnIdle { screen.registry.currentState = Lifecycle.State.STARTED }
+        compose.runOnIdle { screen.registry.currentState = Lifecycle.State.RESUMED }
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithText("New page").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(4, layout.pages.size) }
+    }
+
+    @Test
+    fun theFreeRowsOfThePageAreKnownBeforeTheList() {
+        show(pageId = "day")
+        compose.onNodeWithText("30 rows free on this page").assertIsDisplayed()
+        compose.onNodeWithText("Add module").performClick()
+        compose.onNodeWithText("Favorites").performClick()
+        compose.onNodeWithText("27 rows free on this page").assertIsDisplayed()
+    }
+
+    private val fullPage
+        get() = threeModules.copy(
+            pages = threeModules.pages.map { page ->
+                val module = ModuleInstance("favorites_9", "favorites", size = ModuleSize(29))
+                if (page.id == "day") page.copy(modules = listOf(module)) else page
+            }
+        )
+
+    @Test
+    fun aFullPageOffersANewPageBeforeTheList() {
+        layout = fullPage
+        show(pageId = "day")
+        compose.onNode(hasText("Add module") and hasText("This page is full")).performClick()
+        compose.onNodeWithText("Add here anyway").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertEquals(fullPage, layout) }
+
+        // One module can still give its rows.
+        compose.onNodeWithText("Add module").performClick()
+        compose.onNodeWithText("Add here anyway").performClick()
+        compose.onNodeWithText("Recent books").performClick()
+        compose.onNodeWithText("Recent books needs 2 more rows.").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+
+        compose.onNodeWithText("Add module").performClick()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithContentDescription("Edit: Page 4").assertIsDisplayed()
+        compose.onNodeWithText("30 rows free on this page").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(fullPage.pages + Page("page_1"), layout.pages) }
+    }
+
+    /** The question waits for the page. Leaving it, on to the list or back to the editor, opens nothing later. */
+    @Test
+    fun aNewPageOfAFullPageOpensOnlyWhileTheQuestionIsThere() {
+        layout = fullPage
+        holdsChanges = true
+        show(pageId = "day")
+        compose.onNodeWithText("Add module").performClick()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText("Add here anyway").performClick()
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithText("Recent books").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(4, layout.pages.size) }
+
+        pressBack()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Favorites").performClick()
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithContentDescription("Edit: Page 5").assertDoesNotExist()
+        compose.onNodeWithText("Change size").assertIsDisplayed()
+
+        pressBack()
+        compose.onNodeWithText("Add module").performClick()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText("Add here anyway").assertIsDisplayed()
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithContentDescription("Edit: Page 6").assertIsDisplayed()
+    }
+
+    @Test
+    fun holdingAModuleWithoutMovingItOpensNothing() {
+        show()
+        compose.dragInEditor("App list", rows = 0f)
+        compose.onNodeWithContentDescription("Edit: Apps").assertIsDisplayed()
+        assertEquals(listOf("recent_books_1", "favorites_1", "app_list_1"), ids)
+    }
+
+    private fun captureFull(theme: String, name: String, add: String) {
+        layout = fullPage
+        show(pageId = "day", darkTheme = theme == "dark")
+        capture("full_page$name", theme)
+        compose.onNodeWithText(add).performScrollTo().performClick()
+        capture("full_page_question$name", theme)
+    }
+
+    @Test
+    fun fullDark() = captureFull("dark", "", "Add module")
+
+    @Test
+    fun fullLight() = captureFull("light", "", "Add module")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextFullDark() = captureFull("dark", "_large_text_pt", "Adicionar módulo")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextFullLight() = captureFull("light", "_large_text_pt", "Adicionar módulo")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextEmptyDark() = captureEmpty("dark", "empty_page_large_text_pt")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun largeTextEmptyLight() = captureEmpty("light", "empty_page_large_text_pt")
+
     /** The page has one module this version has and two it does not. */
     private fun captureDelete(theme: String, name: String, pages: String, page: String, delete: String) {
         layout = layout.adding("reading", "favorites")
@@ -622,8 +903,7 @@ class EditScreenTest {
         show(darkTheme = theme == "dark")
         openPages()
         compose.onNodeWithText("Apps").performClick()
-        compose.runOnIdle { focus.clearFocus() }
-        capture("last_page", theme)
+        capture("last_page", theme, marksOne = true)
     }
 
     @Test
@@ -645,7 +925,7 @@ class EditScreenTest {
         compose.runOnIdle { assertEquals(before, layout) }
 
         compose.onNodeWithText("Day").performClick()
-        compose.onNodeWithText("Edit: Apps").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Apps").assertIsDisplayed()
         compose.onNodeWithText("App list").assertDoesNotExist()
         assertEquals(listOf("recent_books_1", "favorites_1"), ids)
         compose.runOnIdle {
@@ -739,6 +1019,7 @@ class EditScreenTest {
         show(darkTheme = theme == "dark")
         openPages()
         compose.onNodeWithText("Reading").performClick()
+        compose.onNodeWithText("Name").performClick()
         compose.runOnIdle { focus.clearFocus() }
         capture("rename_page", theme)
     }

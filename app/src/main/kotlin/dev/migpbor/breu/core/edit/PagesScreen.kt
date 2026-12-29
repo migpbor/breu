@@ -2,6 +2,7 @@ package dev.migpbor.breu.core.edit
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
@@ -21,7 +22,6 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
-import dev.migpbor.breu.core.module.addingPage
 import dev.migpbor.breu.core.module.canDelete
 import dev.migpbor.breu.core.module.renaming
 import dev.migpbor.breu.core.module.reorderingPages
@@ -31,104 +31,136 @@ import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.ui.settings.Entry
 import dev.migpbor.breu.ui.settings.GroupTitle
 import dev.migpbor.breu.ui.settings.Note
+import dev.migpbor.breu.ui.settings.OpenEntry
+import dev.migpbor.breu.ui.settings.OpenEntryHeight
 import dev.migpbor.breu.ui.settings.Option
 import dev.migpbor.breu.ui.settings.ScreenColumn
 import dev.migpbor.breu.ui.settings.ScreenFrame
 import dev.migpbor.breu.ui.settings.ScreenHeader
 import dev.migpbor.breu.ui.settings.ScreenTitle
+import dev.migpbor.breu.ui.settings.Toggle
 import dev.migpbor.breu.ui.theme.BreuButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.MattersNow
 import dev.migpbor.breu.ui.theme.mattersNow
 
-/** The pages of the layout, from the settings of Breu. Edit mode has the same [PageSteps]. */
+/**
+ * The pages of the layout: their list, the screen of one page with what can be done with it, and the question before
+ * deleting it.
+ *
+ * @param back the name of the screen that [onClose] goes to.
+ * @param openPageId the page whose screen is open, or null for the list.
+ * @param onOpenPage opens the screen of a page, or the list with null.
+ * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
+ * @param onDeletePage deletes a page and offers to undo it.
+ * @param onEditPage opens the editor of a page.
+ */
 @Composable
 fun PagesScreen(
     layout: Layout,
     registry: ModuleRegistry,
+    back: String,
+    openPageId: String?,
+    onOpenPage: (pageId: String?) -> Unit,
     saveFailures: Int,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
     onDeletePage: (pageId: String) -> Unit,
+    onEditPage: (pageId: String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) = ScreenFrame(saveFailures, modifier) {
-    PageSteps(layout, registry, back = stringResource(R.string.settings), onChange, onDeletePage, onClose)
-}
-
-/**
- * The list of pages, the form of one page and the question before deleting it, inside a [ScreenFrame].
- *
- * @param back the name of the screen that [onBack] goes to.
- * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
- * @param onDelete deletes a page and offers to undo it.
- */
-@Composable
-internal fun PageSteps(
-    layout: Layout,
-    registry: ModuleRegistry,
-    back: String,
-    onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
-    onDelete: (pageId: String) -> Unit,
-    onBack: () -> Unit
-) {
-    var openId by rememberSaveable { mutableStateOf<String?>(null) }
-    var deleting by rememberSaveable { mutableStateOf(false) }
     // Kept here, so that leaving a page returns to its row.
     val scroll = rememberScrollState()
-    val index = layout.pages.indexOfFirst { it.id == openId }
+    val index = layout.pages.indexOfFirst { it.id == openPageId }
     val page = layout.pages.getOrNull(index)
-    val delete = { id: String ->
-        openId = null
-        deleting = false
-        onDelete(id)
-    }
-    when {
-        page == null -> ScreenColumn(scroll) {
-            BackHandler(onBack = onBack)
+    if (page == null) {
+        // Only in the list: opening a page before the new one is saved cancels that it opens.
+        val newPage = rememberNewPage(layout, onChange, onEditPage)
+        ScreenColumn(scroll) {
+            BackHandler(onBack = onClose)
             PageList(
                 layout = layout,
                 back = back,
-                onBack = onBack,
+                onBack = onClose,
                 onReorder = { ids, onFailed -> onChange({ it.reorderingPages(ids) }, onFailed) },
-                onOpen = { openId = it },
-                onAdd = { onChange({ it.addingPage() }, {}) },
+                onOpen = onOpenPage,
+                onAdd = newPage,
                 onNavigationChange = { style -> onChange({ it.copy(navigation = style) }, {}) }
             )
         }
+    } else {
+        key(page.id) {
+            PageSteps(
+                layout = layout,
+                registry = registry,
+                index = index,
+                onChange = onChange,
+                onDelete = {
+                    onOpenPage(null)
+                    onDeletePage(page.id)
+                },
+                onEdit = { onEditPage(page.id) },
+                onBack = { onOpenPage(null) }
+            )
+        }
+    }
+}
 
-        deleting -> {
-            ScreenColumn {
-                BackHandler { deleting = false }
-                DeletePageQuestion(
-                    page = page,
-                    index = index,
-                    unknownModules = page.modules.count { registry.find(it.moduleId) == null },
-                    onDelete = { delete(page.id) },
-                    onCancel = { deleting = false }
-                )
-            }
+private enum class PageStep { Page, Name, Delete }
+
+/** The screen of one page, and the ones for its name and for the question before deleting it. */
+@Composable
+private fun PageSteps(
+    layout: Layout,
+    registry: ModuleRegistry,
+    index: Int,
+    onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
+    onDelete: () -> Unit,
+    onEdit: () -> Unit,
+    onBack: () -> Unit
+) {
+    val page = layout.pages[index]
+    var step by rememberSaveable { mutableStateOf(PageStep.Page) }
+    val toThePage = { step = PageStep.Page }
+    when (step) {
+        PageStep.Page -> ScreenColumn {
+            BackHandler(onBack = onBack)
+            PageOverview(
+                page = page,
+                index = index,
+                modules = registry.resolve(page).map { stringResource(it.module.name) },
+                isStart = index == layout.startIndex,
+                onEdit = onEdit,
+                onRename = { step = PageStep.Name },
+                onStart = { onChange({ it.startingAt(page.id) }, {}) },
+                onDelete = when {
+                    !layout.canDelete(page.id) -> null
+                    page.modules.isEmpty() -> onDelete
+                    else -> ({ step = PageStep.Delete })
+                },
+                onBack = onBack
+            )
         }
 
-        else -> {
-            ScreenColumn {
-                BackHandler { openId = null }
-                PageForm(
-                    page = page,
-                    index = index,
-                    onRename = { name -> onChange({ it.renaming(page.id, name) }, {}) },
-                    onStart = if (index == layout.startIndex) {
-                        null
-                    } else {
-                        { onChange({ it.startingAt(page.id) }, {}) }
-                    },
-                    onDelete = when {
-                        !layout.canDelete(page.id) -> null
-                        page.modules.isEmpty() -> ({ delete(page.id) })
-                        else -> ({ deleting = true })
-                    },
-                    onDone = { openId = null }
-                )
-            }
+        PageStep.Name -> ScreenColumn {
+            BackHandler(onBack = toThePage)
+            PageNameForm(
+                page = page,
+                index = index,
+                onRename = { name -> onChange({ it.renaming(page.id, name) }, {}) },
+                onDone = toThePage
+            )
+        }
+
+        PageStep.Delete -> ScreenColumn {
+            BackHandler(onBack = toThePage)
+            DeletePageQuestion(
+                page = page,
+                index = index,
+                unknownModules = page.modules.count { registry.find(it.moduleId) == null },
+                onDelete = onDelete,
+                onCancel = toThePage
+            )
         }
     }
 }
@@ -229,23 +261,62 @@ private fun DeletePageQuestion(
 }
 
 /**
- * The name of one page, whether Home opens it, and the way to delete it. As everywhere in edit mode, each change is
- * saved at once, so leaving in any way keeps it.
+ * What can be done with one page. Each change is saved at once.
  *
- * @param onRename receives the text as typed, which can be blank.
- * @param onStart makes this the start page, or null when it already is.
+ * @param modules the names of the ones on the page.
+ * @param onStart makes this the start page.
  * @param onDelete null for the only page, which has to stay.
  */
 @Composable
-private fun PageForm(
+private fun PageOverview(
     page: Page,
     index: Int,
-    onRename: (String) -> Unit,
-    onStart: (() -> Unit)?,
+    modules: List<String>,
+    isStart: Boolean,
+    onEdit: () -> Unit,
+    onRename: () -> Unit,
+    onStart: () -> Unit,
     onDelete: (() -> Unit)?,
-    onDone: () -> Unit
+    onBack: () -> Unit
 ) {
-    Title(stringResource(R.string.rename_page), onDone = onDone)
+    val name = page.label(index)
+    ScreenHeader(name, back = stringResource(R.string.pages), onBack, maxLines = 2)
+    Column {
+        OpenEntry(
+            label = stringResource(R.string.edit_modules),
+            value = modules.joinToString().ifEmpty { stringResource(R.string.edit_empty_page) },
+            onClick = onEdit,
+            modifier = Modifier.mattersNow(MattersNow.Focus)
+        )
+        OpenEntry(stringResource(R.string.name_of_page), name, onRename)
+        // There is always one, so it changes only by choosing another page.
+        Toggle(
+            label = stringResource(R.string.start_page),
+            checked = isStart,
+            onChange = { onStart() },
+            modifier = Modifier.heightIn(min = OpenEntryHeight),
+            note = stringResource(if (isStart) R.string.is_start_page else R.string.start_page_note),
+            enabled = !isStart
+        )
+    }
+    if (onDelete == null) {
+        Note(stringResource(R.string.last_page))
+    } else {
+        Column {
+            Entry(stringResource(R.string.delete_page), onDelete)
+            Note(stringResource(R.string.delete_page_note))
+        }
+    }
+}
+
+/**
+ * The name of one page, with the keyboard ready.
+ *
+ * @param onRename receives the text as typed, which can be blank.
+ */
+@Composable
+private fun PageNameForm(page: Page, index: Int, onRename: (String) -> Unit, onDone: () -> Unit) {
+    Title(stringResource(R.string.page_name), onDone = onDone)
     NameField(
         name = page.name.orEmpty(),
         automaticName = page.automaticLabel(index),
@@ -255,16 +326,6 @@ private fun PageForm(
         onDone = onDone
     )
     Note(stringResource(R.string.page_name_hint))
-    if (onStart == null) {
-        Note(stringResource(R.string.is_start_page))
-    } else {
-        Entry(stringResource(R.string.make_start_page), onStart)
-    }
-    if (onDelete == null) {
-        Note(stringResource(R.string.last_page))
-    } else {
-        Entry(stringResource(R.string.delete_page), onDelete)
-    }
 }
 
 @Composable

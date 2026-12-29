@@ -23,6 +23,7 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.configuring
 import dev.migpbor.breu.core.module.fitted
+import dev.migpbor.breu.isEditorOpen
 import dev.migpbor.breu.runWithMainThread
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -72,6 +73,8 @@ class ModuleSetupTest {
         compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
+    private fun waitForEditor(page: String) = waitUntil("The editor of $page") { compose.isEditorOpen(page) }
+
     private fun tap(text: String) {
         waitForText(text)
         compose.onNodeWithText(text).performClick()
@@ -108,7 +111,7 @@ class ModuleSetupTest {
         // The free space at the bottom of the page.
         compose.onRoot().performTouchInput { longClick(bottomCenter.copy(y = height * 0.8f)) }
         compose.chooseInMenu("Edit page")
-        waitForText("Edit: $page")
+        waitForEditor(page)
     }
 
     private fun removeButton(name: String = "Remove Pinned") = compose.onNodeWithContentDescription(name)
@@ -220,13 +223,13 @@ class ModuleSetupTest {
         compose.onNodeWithText("Leave it empty to use the automatic name.").performScrollTo().performClick()
         tap("Pick folder")
         answer(SlotModule.PICK, "content://books")
-        waitForText("Edit: Leitura")
+        waitForEditor("Leitura")
         assertEquals("content://books", app.shared.folder)
 
         tap("Add module")
         compose.onNodeWithText("Leave it empty to use the automatic name.").performScrollTo().performClick()
         waitUntil("The second one is added") { savedLayout().instances.count { it.moduleId == "shared" } == 2 }
-        waitForText("Edit: Leitura")
+        waitForEditor("Leitura")
         compose.onNodeWithText("Pick folder").assertDoesNotExist()
     }
 

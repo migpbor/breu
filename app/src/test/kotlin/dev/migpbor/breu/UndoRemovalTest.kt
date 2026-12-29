@@ -152,7 +152,7 @@ class UndoRemovalTest {
         val before = savedLayout()
         compose.onNodeWithContentDescription("Page 1 of 3").performTouchInput { longClick() }
         compose.chooseInMenu("Edit page")
-        waitForText("Edit: Page 1")
+        waitUntil("The editor") { compose.isEditorOpen("Page 1") }
         return before
     }
 
@@ -193,7 +193,7 @@ class UndoRemovalTest {
         tapButton("Remove Widget")
         waitForText("Removed: Widget")
         leave()
-        assertTrue(name, !isThere("Edit: Page 1"))
+        assertTrue(name, !compose.isEditorOpen("Page 1"))
         undo(before)
         waitForWidget("Inbox")
     }
@@ -224,7 +224,7 @@ class UndoRemovalTest {
         passTime(3)
         waitUntil("It is released") { widget !in FakeWidgetHost.ids && savedLayout().removed == null }
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        waitForText("Edit: Page 1")
+        waitUntil("The editor") { compose.isEditorOpen("Page 1") }
         assertTrue(!isThere("Undo"))
     }
 

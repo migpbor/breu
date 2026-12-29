@@ -70,6 +70,12 @@ class FavoritesModule(
         AppStyle.colorIn(settings, icons = R.string.favorites_icons, markers = R.string.favorites_markers)
 
     @Composable
+    override fun valueOf(settings: ModuleSettings): String = when (entries.value()) {
+        DataResult.Missing -> stringResource(R.string.no_favorites_yet)
+        else -> (summary(settings) as? ModuleSummary.Line)?.text.orEmpty()
+    }
+
+    @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = when (val current = entries.value()) {
         null -> ModuleSummary.NameOnly
 

@@ -46,9 +46,7 @@ internal fun StackEditor(
         Note(stringResource(R.string.stack_hint))
     }
     OrderedRows(
-        rows = cell.modules.map {
-            OrderedRow(it.instance.id, stringResource(it.module.name), entries = it.entries(onSetupEntry))
-        },
+        rows = cell.modules.map { it.row(onSetupEntry) },
         onReorder = { _, ids, onFailed -> onReorder(ids, onFailed) },
         onRemove = onRemove,
         onOpen = onConfigure

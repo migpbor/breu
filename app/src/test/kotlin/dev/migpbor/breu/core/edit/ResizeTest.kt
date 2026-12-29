@@ -127,7 +127,6 @@ class ResizeTest {
             // As the store does.
             onChange = { change, onFailed -> if (canSave) layout = change(layout).fitted(registry) else onFailed() },
             onRemoveModule = { _, _ -> },
-            onDeletePage = {},
             onRequestPermissions = { asked = it },
             onSetUp = {},
             onOpenSettings = {},
@@ -279,7 +278,7 @@ class ResizeTest {
         compose.onNodeWithText("From 12 to 10 rows").performClick()
         compose.onNodeWithText("The other modules are already as small as they can be.").assertIsDisplayed()
         click("Put Clock on a new page")
-        compose.onNodeWithText("Edit: Two").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Two").assertIsDisplayed()
         assertEquals(mapOf("w2" to 12), sizes(page = 1))
         assertEquals(mapOf("clock_2" to 21), sizes(page = 2))
     }
@@ -289,12 +288,14 @@ class ResizeTest {
         val before = layout
         show("2")
         click("Add module")
+        click("Add here anyway")
         click("Favorites")
         compose.onNodeWithText("Favorites needs 6 more rows.").assertIsDisplayed()
         click("Cancel")
         compose.runOnIdle { assertEquals(before to emptySet<String>(), layout to asked) }
 
         click("Add module")
+        click("Add here anyway")
         click("Favorites")
         // One module is not enough, so the question stays for the rest and nothing is saved yet.
         compose.onNodeWithText("From 15 to 10 rows").performClick()
@@ -322,6 +323,7 @@ class ResizeTest {
         val tester = StateRestorationTester(compose)
         tester.setContent { Screen("2", darkTheme = true) }
         click("Add module")
+        click("Add here anyway")
         click("Favorites")
         compose.onNodeWithText("From 15 to 10 rows").performClick()
         tester.emulateSavedInstanceStateRestore()
@@ -361,6 +363,7 @@ class ResizeTest {
     private fun captureNoRoom(name: String, theme: String, add: String, module: String) {
         show("2", darkTheme = theme == "dark")
         click(add)
+        click(if (add == "Add module") "Add here anyway" else "Adicionar aqui mesmo assim")
         click(module)
         compose.captureScreen("edit_${name}_$theme")
         compose.assertHasTheFrame(darkTheme = theme == "dark")

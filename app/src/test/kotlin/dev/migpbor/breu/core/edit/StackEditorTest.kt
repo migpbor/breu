@@ -121,7 +121,6 @@ class StackEditorTest {
             // As the store does.
             onChange = { change, _ -> layout = change(layout).saved() },
             onRemoveModule = { id, _ -> layout = layout.removing(id).saved() },
-            onDeletePage = {},
             onRequestPermissions = { asked = it },
             onSetUp = {},
             onOpenSettings = {},
@@ -203,7 +202,7 @@ class StackEditorTest {
         compose.onNodeWithText("Move to another page").assertDoesNotExist()
         click("Take out of the stack")
         assertEquals(listOf(listOf("favorites") to 4, listOf("clock") to 3, listOf("widget") to 3), places())
-        compose.onNodeWithText("Edit: One").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: One").assertIsDisplayed()
     }
 
     @Test
@@ -244,7 +243,7 @@ class StackEditorTest {
         click("Two")
         assertEquals(listOf(listOf("widget") to 3), places())
         assertEquals(listOf(listOf("clock", "favorites") to 4), places(page = 1))
-        compose.onNodeWithText("Edit: One").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: One").assertIsDisplayed()
     }
 
     @Test

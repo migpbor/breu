@@ -41,6 +41,13 @@ interface BreuModule {
     @Composable
     fun nameOf(settings: ModuleSettings): String? = null
 
+    /**
+     * What is chosen for an instance with these [settings], in a few words, for the line below its name in edit mode.
+     * Null when there is nothing to say, and empty while it is not known yet, which keeps the place of the line.
+     */
+    @Composable
+    fun valueOf(settings: ModuleSettings): String? = null
+
     /** Whether the user can add it. False for one that only comes with the default layout. */
     val canBeAdded: Boolean
         get() = true

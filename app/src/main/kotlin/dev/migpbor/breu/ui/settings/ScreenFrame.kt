@@ -28,10 +28,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -81,11 +83,18 @@ internal fun ScreenFrame(saveFailures: Int, modifier: Modifier = Modifier, conte
  *
  * @param action what is at the end of the line, such as an [Entry] that closes the screen. With large text it goes
  * below, because the title needs the whole width.
+ * @param description what screen readers say in place of the text.
  */
 @Composable
-internal fun ScreenTitle(text: String, maxLines: Int = Int.MAX_VALUE, action: (@Composable () -> Unit)? = null) {
+internal fun ScreenTitle(
+    text: String,
+    maxLines: Int = Int.MAX_VALUE,
+    description: String? = null,
+    action: (@Composable () -> Unit)? = null
+) {
     val title = @Composable { modifier: Modifier ->
-        Heading(text, BreuTheme.typography.pageTitle, BreuTheme.typography.articleTitle, modifier, maxLines)
+        val spoken = if (description == null) modifier else modifier.semantics { contentDescription = description }
+        Heading(text, BreuTheme.typography.pageTitle, BreuTheme.typography.articleTitle, spoken, maxLines)
     }
     when {
         action == null -> title(Modifier)
@@ -109,28 +118,43 @@ internal fun ScreenTitle(text: String, maxLines: Int = Int.MAX_VALUE, action: (@
  * The top of a screen of the settings of Breu: the way back, and the title below it.
  *
  * @param back the name of the screen that [onBack] goes to.
+ * @param description what screen readers say in place of the title.
+ * @param onDone ends what the screen is for, with a button at the end of the first line; null when it has none.
  */
 @Composable
-internal fun ScreenHeader(title: String, back: String, onBack: () -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
-        Box(
-            modifier =
-                Modifier
-                    .clickable(onClickLabel = stringResource(R.string.go_back), role = Role.Button, onClick = onBack)
-                    .sizeIn(
-                        minWidth = LocalMinimumInteractiveComponentSize.current,
-                        minHeight = LocalMinimumInteractiveComponentSize.current
-                    ),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Text(
-                text = back,
-                style = BreuTheme.typography.filter,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+internal fun ScreenHeader(
+    title: String,
+    back: String,
+    onBack: () -> Unit,
+    maxLines: Int = Int.MAX_VALUE,
+    description: String? = null,
+    onDone: (() -> Unit)? = null
+) = Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
+    val colors = MaterialTheme.colorScheme
+    val type = BreuTheme.typography
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        HeaderButton(back, type.filter, colors.onSurfaceVariant, stringResource(R.string.go_back), onBack)
+        if (onDone != null) {
+            HeaderButton(stringResource(R.string.done), type.chosenFilter, colors.onBackground, null, onDone)
         }
-        ScreenTitle(title)
     }
+    ScreenTitle(title, maxLines, description)
+}
+
+/** @param clickLabel what a tap does, for screen readers, or null when the text says it. */
+@Composable
+private fun HeaderButton(text: String, style: TextStyle, color: Color, clickLabel: String?, onClick: () -> Unit) = Box(
+    modifier =
+        Modifier
+            .clickable(onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
+            .sizeIn(
+                minWidth = LocalMinimumInteractiveComponentSize.current,
+                minHeight = LocalMinimumInteractiveComponentSize.current
+            ),
+    contentAlignment = Alignment.CenterStart
+) {
+    Text(text = text, style = style, color = color)
+}
 
 /**
  * The quiet name of a group inside a screen of the settings of Breu, whose entries have their value below them. A

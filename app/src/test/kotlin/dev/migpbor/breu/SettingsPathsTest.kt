@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,6 +32,7 @@ import dev.migpbor.breu.modules.reading.CurrentBookModule
 import java.io.File
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -191,6 +193,56 @@ class SettingsPathsTest {
         }
     }
 
+    /** From the settings of Breu, without leaving them, also when Android rebuilds Breu in the editor. */
+    @Test
+    fun aNewPageGetsAModuleANameAndBecomesTheStartPageInTheSettings() {
+        fromTheMenu("Breu settings")
+        click("Pages")
+        click("New page")
+        compose.waitUntil("The editor of the new page", 5_000) { compose.isEditorOpen("Page 3") }
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil("The editor after a restart", 5_000) { compose.isEditorOpen("Page 3") }
+        click("Add module")
+        click("Clock")
+        waitForText("With the date")
+        waitForSaved("The module") { it.pages.last().modules.map { module -> module.moduleId } == listOf("clock") }
+
+        // To the list, and not to a screen of the page that was never opened.
+        pressBack()
+        click("Page 3")
+        click("Name")
+        compose.onNodeWithContentDescription("Page name").performTextInput("Travel")
+        click("Done")
+        compose.onNodeWithText("Start page").performScrollTo().assertIsOff().performClick()
+        waitForSaved("The name and the start") { it.pages[it.startIndex].name == "Travel" }
+        compose.onNodeWithText("Start page").assertIsOn()
+
+        // The editor leads back to the screen of the page, and that one to the list.
+        click("Edit modules")
+        assertTrue(compose.isEditorOpen("Travel"))
+        compose.onNodeWithText("Page").assertIsDisplayed()
+        pressBack()
+        compose.onNodeWithText("Edit modules").assertIsDisplayed()
+        pressBack()
+        compose.onNodeWithText("New page").assertIsDisplayed()
+        pressBack(times = 3)
+        compose.onNodeWithContentDescription("Page 3 of 3").assertIsDisplayed()
+    }
+
+    /** Its setup starts as in edit mode, and its end leads back to the editor. */
+    @Test
+    fun aModuleAddedInTheSettingsStartsItsSetup() {
+        fromTheMenu("Breu settings")
+        click("Pages")
+        click("Tools")
+        click("Edit modules")
+        click("Add module")
+        click("Library")
+        waitForText("Reading folders")
+        pressBack()
+        assertTrue(compose.isEditorOpen("Tools"))
+    }
+
     /** No page has the favorites, and the first one has a module that reads the folders. */
     @Test
     fun theFoldersAndTheFavoritesAreReachedFromTheSettingsAlsoAfterARestart() {
@@ -247,7 +299,7 @@ class SettingsPathsTest {
         click("Settings")
         compose.onNodeWithText("Every gesture").assertExists()
         pressBack()
-        compose.onNodeWithText("Edit: Books").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit: Books").assertIsDisplayed()
         pressBack()
         assertIsOnThePage()
 

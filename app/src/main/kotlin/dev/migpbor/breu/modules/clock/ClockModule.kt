@@ -75,6 +75,10 @@ class ClockModule(clock: ClockSource) : BreuModule {
     }
 
     @Composable
+    override fun valueOf(settings: ModuleSettings): String =
+        stringResource(if (settings[showDate]) R.string.clock_with_date else R.string.clock_without_date)
+
+    @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary {
         val result = time.value()
         val locale = LocalConfiguration.current.locales[0]

@@ -40,6 +40,7 @@ import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.library.LibraryBook
 import dev.migpbor.breu.data.library.LibrarySource
+import dev.migpbor.breu.ui.settings.labelOf
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.isBookRead
 import dev.migpbor.breu.ui.theme.lineBelow
@@ -106,6 +107,9 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
     }
 
     override fun colorOf(settings: ModuleSettings) = ContentColor(R.string.library_covers_color, coverColor, settings)
+
+    @Composable
+    override fun valueOf(settings: ModuleSettings): String = view.labelOf(settings[view])
 
     @Composable
     override fun summary(settings: ModuleSettings): ModuleSummary = readingSummary(
