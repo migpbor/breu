@@ -100,7 +100,6 @@ fun EditScreen(
     // Whether the list of modules is open although none of them has room.
     var addingAnyway by rememberSaveable { mutableStateOf(false) }
     val full = remember(layout, page.id, registry) { layout.isFull(page.id, registry) }
-    val newPage = rememberNewPage(layout, onChange, onEditPage)
     var configuredId by rememberSaveable { mutableStateOf(openModuleId) }
     // Whether the settings of the module were opened from the page and not from here.
     var cameFromPage by rememberSaveable { mutableStateOf(openModuleId != null) }
@@ -190,12 +189,14 @@ fun EditScreen(
 
             adding && full && !addingAnyway -> {
                 BackHandler { adding = false }
+                // Only here: leaving the question before the page is saved cancels that it opens.
+                val newPage = rememberNewPage(layout, onChange) { id ->
+                    adding = false
+                    onEditPage(id)
+                }
                 EditColumn(screenId = "full") {
                     FullPageQuestion(
-                        onNewPage = {
-                            adding = false
-                            newPage()
-                        },
+                        onNewPage = newPage,
                         onChooseAnyway = { addingAnyway = true },
                         onCancel = { adding = false }
                     )

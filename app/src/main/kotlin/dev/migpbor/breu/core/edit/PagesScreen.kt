@@ -73,8 +73,9 @@ fun PagesScreen(
     val scroll = rememberScrollState()
     val index = layout.pages.indexOfFirst { it.id == openPageId }
     val page = layout.pages.getOrNull(index)
-    val newPage = rememberNewPage(layout, onChange, onEditPage)
     if (page == null) {
+        // Only in the list: opening a page before the new one is saved cancels that it opens.
+        val newPage = rememberNewPage(layout, onChange, onEditPage)
         ScreenColumn(scroll) {
             BackHandler(onBack = onClose)
             PageList(

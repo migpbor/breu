@@ -1,5 +1,7 @@
 package dev.migpbor.breu.core.edit
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -139,6 +141,7 @@ class EditScreenTest {
     private var openPageId by mutableStateOf<String?>(null)
     private var editedId by mutableStateOf<String?>(null)
     private lateinit var focus: FocusManager
+    private lateinit var backPresses: OnBackPressedDispatcher
 
     private val ids
         get() = compose.runOnIdle { layout.pages.first { it.id == "apps" }.modules.map { it.id } }
@@ -179,6 +182,7 @@ class EditScreenTest {
     private fun Launcher(pageId: String, darkTheme: Boolean) {
         BreuTheme(darkTheme = darkTheme) {
             focus = LocalFocusManager.current
+            backPresses = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             val edit = { id: String ->
                 pagesOpen = true
                 if (openPageId != id) openPageId = null
@@ -218,6 +222,8 @@ class EditScreenTest {
             )
         }
     }
+
+    private fun pressBack() = compose.runOnIdle { backPresses.onBackPressed() }
 
     private fun drag(name: String, rows: Float) = compose.dragInEditor(name, rows)
 
@@ -731,6 +737,22 @@ class EditScreenTest {
     }
 
     @Test
+    fun aNewPageDoesNotOpenOverThePageThatWasOpenedBeforeItWasSaved() {
+        holdsChanges = true
+        show()
+        openPages()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText("Reading").performClick()
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithText("Edit modules").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(4, layout.pages.size) }
+
+        // Nor once the list is there again.
+        compose.onNodeWithText("Pages").performClick()
+        compose.onNodeWithText("New page").assertIsDisplayed()
+    }
+
+    @Test
     fun aNewPageDoesNotOpenWhenBreuWasPausedBeforeItWasSaved() {
         holdsChanges = true
         show()
@@ -781,6 +803,35 @@ class EditScreenTest {
         compose.onNodeWithContentDescription("Edit: Page 4").assertIsDisplayed()
         compose.onNodeWithText("30 rows free on this page").assertIsDisplayed()
         compose.runOnIdle { assertEquals(fullPage.pages + Page("page_1"), layout.pages) }
+    }
+
+    /** The question waits for the page. Leaving it, on to the list or back to the editor, opens nothing later. */
+    @Test
+    fun aNewPageOfAFullPageOpensOnlyWhileTheQuestionIsThere() {
+        layout = fullPage
+        holdsChanges = true
+        show(pageId = "day")
+        compose.onNodeWithText("Add module").performClick()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText("Add here anyway").performClick()
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithText("Recent books").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(4, layout.pages.size) }
+
+        pressBack()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Favorites").performClick()
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithContentDescription("Edit: Page 5").assertDoesNotExist()
+        compose.onNodeWithText("Change size").assertIsDisplayed()
+
+        pressBack()
+        compose.onNodeWithText("Add module").performClick()
+        compose.onNodeWithText("New page").performClick()
+        compose.onNodeWithText("Add here anyway").assertIsDisplayed()
+        compose.runOnIdle { saveHeldChanges() }
+        compose.onNodeWithContentDescription("Edit: Page 6").assertIsDisplayed()
     }
 
     @Test
