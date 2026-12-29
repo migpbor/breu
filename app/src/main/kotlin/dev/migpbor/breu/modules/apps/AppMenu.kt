@@ -8,10 +8,12 @@ import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalUndoOffers
 import dev.migpbor.breu.core.module.MenuItem
 import dev.migpbor.breu.core.module.NameQuestion
+import dev.migpbor.breu.core.module.OwnMenu
 import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.core.module.UndoOffers
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
@@ -24,12 +26,14 @@ internal class AppMenu(
     private val apps: AppsSource,
     private val favorites: FavoritesSource,
     private val change: FavoritesChange,
+    private val icons: AppIconSource,
+    private val style: AppStyle,
     private val menu: PressMenu,
     private val undo: UndoOffers
 ) {
-    fun open(app: App) = menu.openFor { itemsFor(app) }
+    fun open(app: App) = menu.openFor { menuOf(app) }
 
-    private suspend fun itemsFor(app: App): List<MenuItem> {
+    private suspend fun menuOf(app: App): OwnMenu {
         val offers = apps.offers(app)
         val entries = when (val saved = favorites.entries.first()) {
             is DataResult.Ok -> saved.value
@@ -39,8 +43,8 @@ internal class AppMenu(
         val folders = entries.filterIsInstance<Favorite.Folder>().filter { folder ->
             folder.apps.none { it.isSameAs(app) }
         }
-        return buildList {
-            offers.shortcuts.forEach { add(MenuItem(it.label) { apps.openShortcut(app, it) }) }
+        val shortcuts = offers.shortcuts.map { MenuItem(it.label) { apps.openShortcut(app, it) } }
+        val items = buildList {
             if (isPinned) {
                 add(MenuItem(R.string.unpin_app) { unpin(app) })
             } else {
@@ -50,6 +54,7 @@ internal class AppMenu(
             add(MenuItem(R.string.app_info) { apps.openInfo(app) })
             if (offers.canUninstall) add(MenuItem(R.string.uninstall_app) { apps.uninstall(app) })
         }
+        return OwnMenu(app.label, mark = { AppMarker(app, icons, style.markerColors) }, shortcuts, items)
     }
 
     private fun unpin(app: App) = offerUndo(R.string.unpinned, favorites.unpin(app))
@@ -82,10 +87,21 @@ internal fun UndoOffers.offer(@StringRes text: Int, removal: Removal, change: Fa
 /** An update of the app changes the rest of it. */
 private fun App.isSameAs(other: App) = packageName == other.packageName && activityName == other.activityName
 
-/** @param change where the list says that a change made from this menu could not be saved. */
+/**
+ * @param change where the list says that a change made from this menu could not be saved.
+ * @param style of the list, which says whether the marker in the menu is in color.
+ */
 @Composable
-internal fun rememberAppMenu(apps: AppsSource, favorites: FavoritesSource, change: FavoritesChange): AppMenu {
+internal fun rememberAppMenu(
+    apps: AppsSource,
+    favorites: FavoritesSource,
+    change: FavoritesChange,
+    icons: AppIconSource,
+    style: AppStyle
+): AppMenu {
     val menu = LocalPressMenu.current
     val undo = LocalUndoOffers.current
-    return remember(apps, favorites, change, menu, undo) { AppMenu(apps, favorites, change, menu, undo) }
+    return remember(apps, favorites, change, icons, style, menu, undo) {
+        AppMenu(apps, favorites, change, icons, style, menu, undo)
+    }
 }

@@ -60,13 +60,27 @@ class NameQuestion(
     internal val onName: (String) -> Unit
 )
 
+/**
+ * The menu of one thing on the screen, such as an app, in groups. The host adds the last one, about the page and Breu.
+ *
+ * @param name of the thing, shown with its [mark] above what it offers by itself. Without [shortcuts] both are left out.
+ * @param shortcuts what the thing offers.
+ * @param items what Breu offers for it.
+ */
+class OwnMenu(
+    internal val name: String,
+    internal val mark: @Composable () -> Unit,
+    internal val shortcuts: List<MenuItem>,
+    internal val items: List<MenuItem>
+)
+
 /** Draws the menus of one screen. */
 internal interface PressMenuWindow {
     /** The menu of the part of the screen under the finger. */
     fun open(items: () -> List<MenuItem>)
 
-    /** The menu of one thing there, whose [items] come before the ones of the page. */
-    fun openFor(items: suspend () -> List<MenuItem>)
+    /** The [menu] of one thing there, which comes before the items of the page. */
+    fun openFor(menu: suspend () -> OwnMenu)
 }
 
 /** The menu that a long press opens near the finger, for the part of the screen being drawn. */
@@ -82,12 +96,12 @@ class PressMenu internal constructor(
     }
 
     /**
-     * Like [open], for something with a menu of its own, such as an app. The [items] come first, and the ones that lead
-     * to edit mode and to the settings of Breu are below them. The menu opens once they are read.
+     * Like [open], for something with a [menu] of its own, such as an app. The items that lead to edit mode and to the
+     * settings of Breu are below it. It opens once it is read.
      */
-    fun openFor(items: suspend () -> List<MenuItem>) {
+    fun openFor(menu: suspend () -> OwnMenu) {
         press.openedMenu = true
-        window?.openFor(items)
+        window?.openFor(menu)
     }
 }
 

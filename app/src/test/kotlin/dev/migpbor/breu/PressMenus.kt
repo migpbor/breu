@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
@@ -58,11 +59,22 @@ fun ComposeTestRule.chooseFolderInMenu(folder: String) {
     waitForIdle()
 }
 
-/** What the folders and "New folder" are listed as, once "Add to folder" is chosen. */
+/** The groups of the open menu, as screen readers find them. */
+fun ComposeTestRule.menuGroups(): List<String> {
+    waitForIdle()
+    return onAllNodes(isInMenu and isHeading()).fetchSemanticsNodes().map { node ->
+        node.config.getOrNull(SemanticsProperties.Text)?.single()?.text
+            ?: node.config[SemanticsProperties.ContentDescription].single()
+    }
+}
+
+/** What the folders and "New folder" are listed as, once "Add to folder" is chosen. The last group stays below them. */
 fun ComposeTestRule.foldersInMenu(): List<String> {
     waitForIdle()
     return onAllNodes(hasAnyAncestor(hasPaneTitle("Add to folder")) and hasClickAction()).fetchSemanticsNodes()
         .map { it.config[SemanticsProperties.Text].single().text }
+        .also { assertEquals(listOf("Edit page", "Settings"), it.takeLast(2)) }
+        .dropLast(2)
 }
 
 /** The menu has a window of its own, which gets the keys and the taps outside it. */

@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -40,14 +41,21 @@ import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.chooseInMenu
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.MenuItem
+import dev.migpbor.breu.core.module.OwnMenu
 import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.core.module.UndoOffers
 import dev.migpbor.breu.isMenuOpen
+import dev.migpbor.breu.menuGroups
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.menuPlaces
 import dev.migpbor.breu.pressBackOnMenu
 import dev.migpbor.breu.tapOutsideMenu
+import dev.migpbor.breu.ui.theme.BreuAppMarker
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Persiana
+import dev.migpbor.breu.ui.theme.Reticula
+import dev.migpbor.breu.ui.theme.Theme
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,15 +84,20 @@ class PressMenuTest {
     /** The menu of an app with everything it can have, which every press then opens. */
     private var ofApp by mutableStateOf(false)
 
-    private fun appItems() =
-        listOf("New message", "Scan a code", "Search", "Contacts").map { MenuItem(it) { chosen++ } } +
-            MenuItem(R.string.unpin_app) { chosen++ } +
+    private var shortcuts = listOf("New message", "Scan a code", "Search", "Contacts")
+
+    private fun appMenu() = OwnMenu(
+        name = "Mail",
+        mark = { BreuAppMarker(Color(0xFF3DDC6A)) },
+        shortcuts = shortcuts.map { MenuItem(it) { chosen++ } },
+        items = listOf(MenuItem(R.string.unpin_app) { chosen++ }) +
             MenuItem(R.string.add_to_folder, more = listOf("Work", "University").map { MenuItem(it) { chosen++ } }) +
             listOf(R.string.app_info, R.string.uninstall_app).map { MenuItem(it) { chosen++ } }
+    )
 
     /** The menu of a module, over a page with a row that goes away with its long press, as an unpinned app does. */
-    private fun show(darkTheme: Boolean = true) = compose.setContent {
-        BreuTheme(darkTheme = darkTheme) {
+    private fun show(darkTheme: Boolean = true, theme: Theme = DefaultTheme) = compose.setContent {
+        BreuTheme(darkTheme = darkTheme, theme = theme) {
             Surface(Modifier.fillMaxSize()) {
                 HostOnScreen { menus ->
                     val menu = menus.menu {
@@ -94,7 +107,7 @@ class PressMenuTest {
                     Column(
                         if (ofApp) {
                             Modifier.fillMaxSize().combinedClickable(
-                                onLongClick = { menu.openFor { appItems() } },
+                                onLongClick = { menu.openFor { appMenu() } },
                                 onClick = {}
                             )
                         } else {
@@ -140,9 +153,15 @@ class PressMenuTest {
         override val lifecycle: Lifecycle get() = registry
     }
 
-    private fun captureCorners(name: String, darkTheme: Boolean, menu: String = "press_menu", items: Int = 3) {
+    private fun captureCorners(
+        name: String,
+        darkTheme: Boolean,
+        menu: String = "press_menu",
+        items: Int = 3,
+        theme: Theme = DefaultTheme
+    ) {
         row = false
-        show(darkTheme)
+        show(darkTheme, theme)
         for ((corner, place) in corners) {
             compose.onRoot().performTouchInput {
                 longClick(Offset(place.x * (width - 1), place.y * (height - 1)))
@@ -177,10 +196,61 @@ class PressMenuTest {
         }
     }
 
-    private fun captureAppCorners(name: String, darkTheme: Boolean) {
+    private fun captureAppCorners(name: String, darkTheme: Boolean, theme: Theme = DefaultTheme) {
         ofApp = true
-        captureCorners(name, darkTheme, menu = "app_menu", items = 10)
+        val menu = if (theme == DefaultTheme) "app_menu" else "app_menu_${theme.id}"
+        captureCorners(name, darkTheme, menu, items = 10, theme)
     }
+
+    @Test
+    fun appCornersInReticula() = captureAppCorners("", darkTheme = true, Reticula)
+
+    @Test
+    fun appCornersInPersiana() = captureAppCorners("", darkTheme = true, Persiana)
+
+    @Test
+    fun appCornersInReticulaLight() = captureAppCorners("", darkTheme = false, Reticula)
+
+    @Test
+    fun appCornersInPersianaLight() = captureAppCorners("", darkTheme = false, Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun appCornersInReticulaWithLargeText() = captureAppCorners("_large_text_pt", darkTheme = true, Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun appCornersInPersianaWithLargeText() = captureAppCorners("_large_text_pt", darkTheme = true, Persiana)
+
+    /** It starts at what Breu offers, without the name of the app. */
+    private fun captureWithoutShortcuts(theme: Theme, darkTheme: Boolean) {
+        row = false
+        ofApp = true
+        shortcuts = emptyList()
+        show(darkTheme, theme)
+        compose.onRoot().performTouchInput { longClick() }
+        assertEquals(listOf("In Breu", "Page and Breu"), compose.menuGroups())
+        assertEquals(6, compose.menuItems().size)
+        compose.captureScreen("app_menu_no_shortcuts_${theme.id}_${if (darkTheme) "dark" else "light"}")
+    }
+
+    @Test
+    fun withoutShortcutsInFresta() = captureWithoutShortcuts(DefaultTheme, darkTheme = true)
+
+    @Test
+    fun withoutShortcutsInFrestaLight() = captureWithoutShortcuts(DefaultTheme, darkTheme = false)
+
+    @Test
+    fun withoutShortcutsInReticula() = captureWithoutShortcuts(Reticula, darkTheme = true)
+
+    @Test
+    fun withoutShortcutsInReticulaLight() = captureWithoutShortcuts(Reticula, darkTheme = false)
+
+    @Test
+    fun withoutShortcutsInPersiana() = captureWithoutShortcuts(Persiana, darkTheme = true)
+
+    @Test
+    fun withoutShortcutsInPersianaLight() = captureWithoutShortcuts(Persiana, darkTheme = false)
 
     @Test
     fun appCornersDark() = captureAppCorners("", darkTheme = true)
@@ -224,7 +294,7 @@ class PressMenuTest {
         compose.onRoot().performTouchInput { longClick() }
         compose.chooseInMenu("Edit page")
         compose.onRoot().performTouchInput { longClick() }
-        compose.chooseInMenu("Breu settings")
+        compose.chooseInMenu("Settings")
         assertEquals(listOf(1, 1, 0), listOf(edits, settings, chosen))
         assertFalse(compose.isMenuOpen())
     }

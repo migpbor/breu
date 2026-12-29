@@ -231,6 +231,9 @@
     <string name="launcher_settings">Configurações do Breu</string>
     <string name="settings_of_module">Configurações deste módulo</string>
     <string name="menu">Menu</string>
+    <!-- The groups of the menu of an app. The second one is only for screen readers. -->
+    <string name="menu_in_breu">No Breu</string>
+    <string name="menu_page_and_breu">Página e Breu</string>
     <!-- What screen readers say about a module on a page that shows only one in full. -->
     <string name="module_open">Aberto</string>
     <string name="module_closed">Fechado</string>

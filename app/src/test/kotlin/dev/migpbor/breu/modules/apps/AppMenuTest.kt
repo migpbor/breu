@@ -43,6 +43,7 @@ import dev.migpbor.breu.data.apps.launcherAppsShadow
 import dev.migpbor.breu.foldersInMenu
 import dev.migpbor.breu.isEditorOpen
 import dev.migpbor.breu.isMenuOpen
+import dev.migpbor.breu.menuGroups
 import dev.migpbor.breu.menuItems
 import dev.migpbor.breu.pressBackOnMenu
 import dev.migpbor.breu.runWithMainThread
@@ -205,24 +206,26 @@ class AppMenuTest {
                 "App info",
                 "Uninstall",
                 "Edit page",
-                "Breu settings"
+                "Settings"
             ),
             compose.menuItems()
         )
+        assertEquals(listOf("Mail", "In Breu", "Page and Breu"), compose.menuGroups())
         compose.pressBackOnMenu()
 
         // No shortcuts and part of the system.
         holdFavorite("Phone")
         assertEquals(
-            listOf("Remove from favorites", "Add to folder", "App info", "Edit page", "Breu settings"),
+            listOf("Remove from favorites", "Add to folder", "App info", "Edit page", "Settings"),
             compose.menuItems()
         )
+        assertEquals(listOf("In Breu", "Page and Breu"), compose.menuGroups())
         compose.pressBackOnMenu()
 
         // Not a favorite, and already in the only folder.
         holdInList("Notes")
         assertEquals(
-            listOf("Add to favorites", "Add to folder", "App info", "Uninstall", "Edit page", "Breu settings"),
+            listOf("Add to favorites", "Add to folder", "App info", "Uninstall", "Edit page", "Settings"),
             compose.menuItems()
         )
         compose.chooseInMenu("Add to folder")

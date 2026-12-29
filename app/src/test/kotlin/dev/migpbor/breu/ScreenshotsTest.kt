@@ -116,6 +116,10 @@ class ScreenshotsTest {
             // With large text a menu is as wide as the screen.
             setOf("app_menu_bottom_left_large_text_pt", "app_menu_bottom_right_large_text_pt"),
             setOf("app_menu_top_left_large_text_pt", "app_menu_top_right_large_text_pt"),
+            setOf("app_menu_persiana_bottom_left_large_text_pt", "app_menu_persiana_bottom_right_large_text_pt"),
+            setOf("app_menu_persiana_top_left_large_text_pt", "app_menu_persiana_top_right_large_text_pt"),
+            setOf("app_menu_reticula_bottom_left_large_text_pt", "app_menu_reticula_bottom_right_large_text_pt"),
+            setOf("app_menu_reticula_top_left_large_text_pt", "app_menu_reticula_top_right_large_text_pt"),
             setOf("press_menu_bottom_left_large_text_pt", "press_menu_bottom_right_large_text_pt"),
             setOf("press_menu_top_left_large_text_pt", "press_menu_top_right_large_text_pt"),
             // Without the date there is no word.

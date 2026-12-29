@@ -56,12 +56,12 @@ import dev.migpbor.breu.core.edit.NameField
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.MenuItem
 import dev.migpbor.breu.core.module.NameQuestion
+import dev.migpbor.breu.core.module.OwnMenu
 import dev.migpbor.breu.core.module.Press
 import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.core.module.PressMenuWindow
 import dev.migpbor.breu.core.module.followsPress
 import dev.migpbor.breu.core.module.popupArea
-import dev.migpbor.breu.ui.theme.BreuDivider
 import dev.migpbor.breu.ui.theme.BreuPanel
 import dev.migpbor.breu.ui.theme.BreuTextButton
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -71,16 +71,20 @@ import kotlinx.coroutines.launch
 
 /**
  * @param finger where the press was on the screen, or null when there was none.
- * @param groups the items from top to bottom, with a line between two groups.
- * @param title what the items or the question are about, or null for the menu itself.
- * @param question shown in place of the items.
+ * @param title what was chosen before, which the items or the question are about, or null for the menu itself.
+ * @param content what the menu shows.
  */
-internal class OpenMenu(
-    val finger: Offset?,
-    val groups: List<List<MenuItem>>,
-    val title: MenuItem? = null,
-    val question: NameQuestion? = null
-)
+internal class OpenMenu(val finger: Offset?, val content: MenuContent, val title: MenuItem? = null)
+
+internal sealed interface MenuContent {
+    /** From top to bottom. */
+    class Lines(val items: List<MenuItem>) : MenuContent
+
+    /** The menu of one thing, and below it what is [ofPage]. */
+    class Groups(val own: OwnMenu, val ofPage: List<MenuItem>) : MenuContent
+
+    class Question(val question: NameQuestion) : MenuContent
+}
 
 /**
  * The menus of one screen, of which at most one is open. Each one ends with the settings of Breu.
@@ -95,7 +99,7 @@ internal class PressMenus(
 ) : PressMenuWindow {
     private val press = Press()
     private val settings = MenuItem(R.string.launcher_settings, onOpenSettings)
-    private val ofPage = listOf(MenuItem(R.string.edit_page, onEditPage), settings)
+    private val ofPage = listOf(MenuItem(R.string.edit_page, onEditPage), MenuItem(R.string.settings, onOpenSettings))
     private var reading: Job? = null
 
     var open by mutableStateOf<OpenMenu?>(null)
@@ -107,28 +111,38 @@ internal class PressMenus(
     override fun open(items: () -> List<MenuItem>) {
         reading?.cancel()
         onOpen()
-        open = OpenMenu(press.place, listOf(items() + settings))
+        open = OpenMenu(press.place, MenuContent.Lines(items() + settings))
     }
 
-    override fun openFor(items: suspend () -> List<MenuItem>) {
+    override fun openFor(menu: suspend () -> OwnMenu) {
         reading?.cancel()
-        // The finger may be gone when the items are read.
+        // The finger may be gone when the menu is read.
         val finger = press.place
         reading = scope.launch {
-            val own = items()
+            val own = menu()
             onOpen()
-            open = OpenMenu(finger, listOf(own, ofPage))
+            open = OpenMenu(finger, MenuContent.Groups(own, ofPage))
         }
     }
 
     fun choose(item: MenuItem) {
-        val finger = open?.finger
+        val before = open
         close()
         when {
-            item.question != null -> open = OpenMenu(finger, emptyList(), title = item, question = item.question)
-            item.more.isNotEmpty() -> open = OpenMenu(finger, listOf(item.more), title = item)
+            item.question != null ->
+                open = OpenMenu(before?.finger, MenuContent.Question(item.question), title = item)
+
+            item.more.isNotEmpty() -> open = OpenMenu(before?.finger, before?.content.inPlace(item.more), title = item)
+
             else -> item.onClick()
         }
+    }
+
+    /** The [items] in the look of the menu that they take the place of. */
+    private fun MenuContent?.inPlace(items: List<MenuItem>) = if (this is MenuContent.Groups) {
+        MenuContent.Groups(OwnMenu(own.name, own.mark, shortcuts = emptyList(), items = items), ofPage)
+    } else {
+        MenuContent.Lines(items)
     }
 
     fun close() {
@@ -210,18 +224,20 @@ private fun OpenMenuWindow(menu: OpenMenu, onChoose: (MenuItem) -> Unit, onClose
         properties = PopupProperties(focusable = true, clippingEnabled = false)
     ) {
         val (width, height) = with(density) { area.width.toDp() to area.height.toDp() }
-        BreuPanel(Modifier.sizeIn(maxWidth = width, maxHeight = height).semantics { paneTitle = title }) {
+        val content = menu.content
+        BreuPanel(
+            modifier = Modifier.sizeIn(maxWidth = width, maxHeight = height).semantics { paneTitle = title },
+            strongBorder = content is MenuContent.Groups
+        ) {
             // The items that take the place of others start from the top.
-            val scroll = key(menu) { rememberScrollState() }
-            val question = menu.question
-            if (question != null) {
-                NameForm(title, question, onClose, Modifier.verticalScroll(scroll))
-                return@BreuPanel
-            }
-            Column(Modifier.width(IntrinsicSize.Max).verticalScroll(scroll)) {
-                menu.groups.filter { it.isNotEmpty() }.forEachIndexed { index, items ->
-                    if (index > 0) BreuDivider(Modifier.fillMaxWidth())
-                    items.forEach { MenuLine(it.label) { onChoose(it) } }
+            val scroll = Modifier.verticalScroll(key(menu) { rememberScrollState() })
+            when (content) {
+                is MenuContent.Question -> NameForm(title, content.question, onClose, scroll)
+
+                is MenuContent.Groups -> GroupedMenu(content, menu.title, onChoose, scroll)
+
+                is MenuContent.Lines -> Column(Modifier.width(IntrinsicSize.Max).then(scroll)) {
+                    content.items.forEach { MenuLine(it.label) { onChoose(it) } }
                 }
             }
         }

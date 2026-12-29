@@ -104,7 +104,7 @@ class FavoritesModule(
         }
         val startAt = LocalStartSetupEntry.current
         val edit = { folder: Favorite.Folder -> startAt(FavoritesSetup.entryOf(folder)) }
-        val menu = rememberAppMenu(apps, favorites, change)
+        val menu = rememberAppMenu(apps, favorites, change, icons, style)
         val pinned = entries.filterIsInstance<Favorite.Pinned>().map { it.app }
         Column(modifier) {
             if (change.failed) QuietLine(stringResource(R.string.save_failed))
