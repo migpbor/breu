@@ -102,6 +102,12 @@ class PageMarks internal constructor() {
 @Stable
 internal class Place {
     var onPage by mutableStateOf<Rect?>(null)
+
+    /**
+     * For a module, gives the pixels up to the line above it, or null in the first line of its page. It is null itself
+     * when nobody says it. Read it while drawing.
+     */
+    var gapAbove: (() -> Int?)? = null
 }
 
 private fun Modifier.keepsIn(place: Place, marks: PageMarks?) =

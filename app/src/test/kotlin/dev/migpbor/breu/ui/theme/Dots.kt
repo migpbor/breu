@@ -26,7 +26,10 @@ internal fun Bitmap.shapes(background: Int): List<Int> {
 }
 
 /** How many dotted dividers go from one side of a page to the other, on a true black background. */
-internal fun Bitmap.dottedDividers(): Int {
+internal fun Bitmap.dottedDividers(): Int = dottedDividerTops().size
+
+/** The first row of pixels of each dotted divider. */
+internal fun Bitmap.dottedDividerTops(): List<Int> {
     val row = IntArray(width)
     val dotted = (0 until height).map { y ->
         getPixels(row, 0, width, 0, y, width, 1)
@@ -35,7 +38,7 @@ internal fun Bitmap.dottedDividers(): Int {
         val distances = starts.zipWithNext { one, next -> next - one }
         starts.size >= 50 && distances.max() - distances.min() <= 1
     }
-    return dotted.zipWithNext().count { (above, here) -> here && !above }
+    return (1 until height).filter { dotted[it] && !dotted[it - 1] }
 }
 
 private const val BLACK = 0xFF000000.toInt()

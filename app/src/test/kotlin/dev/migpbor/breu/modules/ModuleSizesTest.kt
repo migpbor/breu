@@ -80,6 +80,7 @@ import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.Reticula
+import dev.migpbor.breu.ui.theme.dottedDividerTops
 import dev.migpbor.breu.ui.theme.dottedDividers
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -804,6 +805,34 @@ class ModuleSizesTest {
         assertNoTextIsCut()
         place("clock" to null)
         assertEquals(0, compose.screenImage().dottedDividers())
+    }
+
+    /** Between the modules only, also when the first one is not at the top of the page. */
+    @Test
+    fun thePageThatSharesItsRoomHasNoDividerAboveItsFirstModule() {
+        keepFavorites(3)
+        inReticula = true
+        show(hours = 24)
+        modules = DefaultLayout.pages.first { it.id == DefaultPages.READING }.modules
+        compose.waitForIdle()
+        compose.captureScreen("default_reading_reticula_few_favorites_dark")
+        assertEquals(modules.size - 1, compose.screenImage().dottedDividers())
+        place("favorites" to ModuleSize(27))
+        assertEquals(0, compose.screenImage().dottedDividers())
+    }
+
+    /** The rows of both modules are as tall, so the middle of the gap is the middle between their names. */
+    @Test
+    fun theDividerIsInTheMiddleOfAGapThatGotWider() {
+        keepFavorites(3)
+        inReticula = true
+        show()
+        modules = listOf("one", "two").map { ModuleInstance(it, "favorites", size = ModuleSize(9)) }
+        compose.waitForIdle()
+        val last = texts().filter { it.text == "Câmera" }.minOf { it.bounds.center.y }
+        val first = texts().filter { it.text == "Agenda" }.maxOf { it.bounds.center.y }
+        assertTrue("The gap is wider", first - last > 100 * compose.density.density)
+        assertEquals((last + first) / 2, compose.screenImage().dottedDividerTops().single().toFloat(), 4f)
     }
 
     @Test
