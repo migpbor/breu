@@ -330,7 +330,9 @@ class AlphabetIndexTest {
         lift()
         compose.waitForIdle()
         compose.captureScreen("persiana_letters_$theme")
-        scrollBy(30f)
+        assertEquals("Mapas", appInFocus())
+        scrollBy(90f)
+        assertEquals("Notas", appInFocus())
         compose.captureScreen("persiana_letters_scrolled_$theme")
     }
 

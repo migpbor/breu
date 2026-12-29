@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -33,6 +34,7 @@ import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.edit.ModuleSettingsForm
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.DefaultPages
+import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -41,6 +43,7 @@ import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.nav.IndexStrip
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.books.EpubSource
@@ -104,6 +107,7 @@ class LibraryModuleTest {
     private var settings by mutableStateOf(ModuleSettings())
     private var closed by mutableStateOf(false)
     private var inPersiana by mutableStateOf(false)
+    private var strip by mutableStateOf(IndexStrip.None)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
 
@@ -176,7 +180,8 @@ class LibraryModuleTest {
                     onEdit = {},
                     onSetUp = { setups++ },
                     onSearch = {},
-                    onSettingsChange = { _, change -> settings = change(settings) }
+                    onSettingsChange = { _, change -> settings = change(settings) },
+                    strip = strip
                 )
             }
         }
@@ -358,6 +363,30 @@ class LibraryModuleTest {
 
     @Test
     fun persianaLight() = capturePersiana("light")
+
+    /** The letters at the left, beside the back gesture, make the page leave more room there than a list draws in. */
+    private fun captureBesideLetters(theme: String) {
+        inPersiana = true
+        strip = IndexStrip(IndexEdge.Left, backGesture = 30.dp, reach = 24.dp, left = 54.dp)
+        showLibrary(theme)
+        val slat = (if (theme == "dark") Persiana.paper else Persiana.dark).background.toArgb()
+        for (view in listOf("covers", "list")) {
+            settings = settings.with(LibraryModule.view, view)
+            compose.waitForIdle()
+            val book = compose.onNodeWithText(books.first().title, substring = true).fetchSemanticsNode().boundsInRoot
+            val image = compose.screenImage()
+            for (x in listOf(0, image.width - 1)) {
+                assertEquals("$view at $x", slat, image.getPixel(x, book.center.y.toInt()))
+            }
+            compose.captureScreen("persiana_library_${view}_beside_letters_$theme")
+        }
+    }
+
+    @Test
+    fun persianaBesideLettersDark() = captureBesideLetters("dark")
+
+    @Test
+    fun persianaBesideLettersLight() = captureBesideLetters("light")
 
     /** In Persiana, the book that was touched opens and not the one in focus. */
     @Test

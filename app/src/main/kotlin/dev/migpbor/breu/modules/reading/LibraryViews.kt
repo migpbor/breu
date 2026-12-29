@@ -36,7 +36,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -71,8 +70,8 @@ import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.coverOutline
-import dev.migpbor.breu.ui.theme.insidePageEdges
 import dev.migpbor.breu.ui.theme.modulesAreSlats
+import dev.migpbor.breu.ui.theme.pageEdgesPadding
 import dev.migpbor.breu.ui.theme.textScale
 import dev.migpbor.breu.ui.theme.toPageEdges
 import kotlin.math.roundToInt
@@ -138,13 +137,11 @@ internal fun CoverGrid(books: List<LibraryBook>, stage: ReadingStage?, covers: C
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 // The band of the row in focus is as wide as the screen.
-                modifier = Modifier.followsScroll(focus).then(
-                    if (slats) Modifier.toPageEdges().clipToBounds().insidePageEdges() else Modifier
-                ),
+                modifier = Modifier.followsScroll(focus).toPageEdges(),
                 state = scroll,
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalArrangement = Arrangement.spacedBy(gap),
-                contentPadding = PaddingValues(top = if (slats) gap else 0.dp, bottom = gap)
+                contentPadding = pageEdgesPadding(top = if (slats) gap else 0.dp, bottom = gap)
             ) {
                 itemsIndexed(books, key = { _, book -> book.uri.toString() }) { index, book ->
                     val opens = Modifier.opensBook { onOpen(book) }

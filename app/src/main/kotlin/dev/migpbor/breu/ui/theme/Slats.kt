@@ -1,6 +1,7 @@
 package dev.migpbor.breu.ui.theme
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -89,6 +90,16 @@ internal fun Modifier.toPageEdges(): Modifier {
 internal fun Modifier.insidePageEdges(): Modifier {
     val edges = LocalPageEdges.current
     return if (modulesAreSlats) insideSlat(edges, space = 0.dp) else this
+}
+
+/**
+ * The same as [insidePageEdges] for the content of a list, with [top] and [bottom]. A list cuts what is drawn beside it,
+ * so one with bands must itself be as wide as the screen.
+ */
+@Composable
+internal fun pageEdgesPadding(top: Dp, bottom: Dp): PaddingValues {
+    val edges = if (modulesAreSlats) LocalPageEdges.current else PageMargins(0.dp, 0.dp)
+    return PaddingValues.Absolute(left = edges.left, top = top, right = edges.right, bottom = bottom)
 }
 
 /** Without [space] around a content that has no height, because that is a module that hides itself. */
