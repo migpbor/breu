@@ -78,6 +78,7 @@ import dev.migpbor.breu.data.koreader.KOREADER_ACTIVITY
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.koreader.installKoreader
+import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
@@ -88,6 +89,8 @@ import dev.migpbor.breu.modules.clock.ClockModule
 import dev.migpbor.breu.modules.reading.CurrentBookModule
 import dev.migpbor.breu.modules.reading.RecentBooksModule
 import dev.migpbor.breu.modules.reading.RecordedProgress
+import dev.migpbor.breu.modules.tasks.TasksModule
+import dev.migpbor.breu.modules.tasks.waitForTasks
 import dev.migpbor.breu.modules.tips.GestureTipsModule
 import dev.migpbor.breu.modules.widget.FakeWidgetHost
 import dev.migpbor.breu.modules.widget.WidgetModule
@@ -136,6 +139,7 @@ class ModuleSizesTest {
     private lateinit var phone: FakePhone
     private lateinit var registry: ModuleRegistry
     private lateinit var favorites: FavoritesSource
+    private lateinit var tasks: TasksSource
 
     /** Without folders and without favorites. */
     private lateinit var newInstall: ModuleRegistry
@@ -172,9 +176,18 @@ class ModuleSizesTest {
             UiTestSources.dispatcher
         )
         val koreader = KoreaderApp(app)
-        fun registryOf(folders: FoldersSource, books: KoreaderBooksSource, favorites: FavoritesSource) = ModuleRegistry(
+        val clock = ClockSource(app) { time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+        tasks = TasksSource(app, File(temporary.root, "tasks.db"), UiTestSources.scope())
+        val noTasks = TasksSource(app, File(temporary.root, "no_tasks.db"), UiTestSources.scope())
+        fun registryOf(
+            folders: FoldersSource,
+            books: KoreaderBooksSource,
+            favorites: FavoritesSource,
+            tasks: TasksSource
+        ) = ModuleRegistry(
             listOf(
-                ClockModule(ClockSource(app) { time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }),
+                ClockModule(clock),
+                TasksModule(tasks, clock),
                 CurrentBookModule(folders, books, koreader),
                 RecentBooksModule(folders, books, koreader),
                 FavoritesModule(apps, icons, favorites),
@@ -183,7 +196,7 @@ class ModuleSizesTest {
                 GestureTipsModule(tips)
             )
         )
-        registry = registryOf(folders, books, favorites)
+        registry = registryOf(folders, books, favorites, tasks)
         val noFolders = foldersIn("no_folders.json")
         newInstall = registryOf(
             noFolders,
@@ -193,7 +206,8 @@ class ModuleSizesTest {
                 EpubSource(app, File(temporary.root, "no_cache"), UiTestSources.dispatcher),
                 UiTestSources.dispatcher
             ),
-            FavoritesSource(apps, File(temporary.root, "no_favorites.json"), UiTestSources.scope())
+            FavoritesSource(apps, File(temporary.root, "no_favorites.json"), UiTestSources.scope()),
+            noTasks
         )
         installedApps.forEachIndexed { index, app -> installApp(app, icon(index)) }
         runBlocking {
@@ -389,15 +403,18 @@ class ModuleSizesTest {
         registry: ModuleRegistry,
         pageId: String,
         theme: String = "dark",
-        look: Theme = DefaultTheme
+        look: Theme = DefaultTheme,
+        layout: Layout = DefaultLayout
     ) {
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
         compose.setContent {
             BreuTheme(darkTheme = theme == "dark", theme = look) {
-                NavigationHost(DefaultLayout, registry, pageId, {}, {}, { setups += it.moduleId }, {})
+                NavigationHost(layout, registry, pageId, {}, {}, { setups += it.moduleId }, {})
             }
         }
         compose.waitForIdle()
+        val page = layout.pages.single { it.id == pageId }
+        if (page.modules.any { it.moduleId == "tasks" }) compose.waitForTasks()
     }
 
     private fun captureDefault(state: String, registry: ModuleRegistry, pageId: String, theme: String) {
@@ -624,6 +641,7 @@ class ModuleSizesTest {
         for (page in listOf("reading", "everyday")) {
             pageId = page
             compose.waitForIdle()
+            if (page == "everyday") compose.waitForTasks()
             compose.captureScreen("reticula_default_${page}_$theme")
             assertNoTextIsCut()
         }
@@ -1213,7 +1231,16 @@ class ModuleSizesTest {
     fun fewFavoritesAloneAreInTheMiddleOfTheirPage() {
         keepFavorites(4)
         Gesture.entries.forEach(tips::done)
-        showDefault(registry, "everyday")
+        // As the page was before the tasks.
+        val alone = DefaultLayout.pages.last()
+        val modules = alone.modules.filterNot { it.moduleId == "tasks" }.map {
+            if (it.moduleId == "favorites") it.copy(size = ModuleSize(27)) else it
+        }
+        showDefault(
+            registry,
+            "everyday",
+            layout = DefaultLayout.copy(pages = DefaultLayout.pages.dropLast(1) + alone.copy(modules = modules))
+        )
         val screen = compose.onRoot().fetchSemanticsNode().size.height
         val above = bounds("Agenda").top
         // The dots take 48 dp of the screen.

@@ -23,6 +23,7 @@
     <string name="preview_index_letter">Letra do índice alfabético</string>
     <string name="preview_page_title">Título de página</string>
     <string name="preview_page_title_sample">Leitura</string>
+    <string name="preview_shared_page_title">Título em uma página com outros módulos</string>
     <string name="preview_section_title">Título de seção</string>
     <string name="preview_section_title_sample">Livros recentes</string>
     <string name="preview_entry">Opção nas configurações</string>
@@ -30,6 +31,9 @@
     <string name="preview_body">Texto</string>
     <string name="preview_body_small">Texto pequeno</string>
     <string name="preview_text_sample" formatted="false">Capítulo 12, 47% lido. A seguir: ligação com João às 9:30.</string>
+    <string name="preview_detail">Detalhe</string>
+    <string name="preview_strong_detail">Detalhe que importa</string>
+    <string name="preview_detail_sample">atrasada, 26 dez</string>
     <string name="preview_label">Rótulo</string>
     <string name="preview_label_sample">Adicionar módulo</string>
     <string name="preview_caption">Legenda</string>

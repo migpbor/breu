@@ -37,7 +37,7 @@ Run all gates before saying a task is done.
 
 ## UI rules
 - All user-facing text in strings.xml with Portuguese and English. No hard-coded strings.
-- Interface colors are grayscale theme tokens only. Color may appear only in covers, app icons, app markers, news images and widgets, always through the color policy, each with a grayscale option.
+- Interface colors are grayscale theme tokens only. Color may appear only in covers, app icons, app markers, the list bar of tasks, news images and widgets, always through the color policy, each with a grayscale option.
 - Fonts, sizes, spacing and corners come from theme tokens only, also in debug previews. A `background` that is not a line has a shape of the theme.
 - Modules and screens never draw a part that has a slot in the theme, such as progress, checkbox or divider. See Themes in docs/ARCHITECTURE.md.
 - Motion is short and only an answer to a touch, with the times in Motion in docs/PRD.md: at most 200 ms to settle, and 120 ms for a fade or the focus of a list. Everything else changes at once. All motion goes through `LocalMotion` (`core.nav`), which is none when the user or Android turned it off.

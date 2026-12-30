@@ -78,6 +78,13 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** Without the tasks, so that the Day page has nothing to show yet, as with a module of a later version. */
+private val OldLayout = EarlierDefaultLayout.copy(
+    pages = EarlierDefaultLayout.pages.map { page ->
+        page.copy(modules = page.modules.filterNot { it.moduleId == "tasks" })
+    }
+)
+
 /** On an install from before the current default layout, with an empty third page. [NewInstallTest] has a new one. */
 @RunWith(AndroidJUnit4::class)
 class MainActivityTest {
@@ -97,7 +104,7 @@ class MainActivityTest {
         object : ExternalResource() {
             override fun before() {
                 val app = ApplicationProvider.getApplicationContext<Application>()
-                File(app.filesDir, "layout.json").writeText(EarlierDefaultLayout.toJson())
+                File(app.filesDir, "layout.json").writeText(OldLayout.toJson())
             }
         }
 
@@ -108,7 +115,7 @@ class MainActivityTest {
 
     /** As they are saved, with the sizes of their modules. */
     private val defaultPages
-        get() = EarlierDefaultLayout.fitted((compose.activity.application as BreuApplication).modules).pages
+        get() = OldLayout.fitted((compose.activity.application as BreuApplication).modules).pages
 
     private fun savedLayout() = runWithMainThread { store.layout.first() }
 
@@ -176,8 +183,8 @@ class MainActivityTest {
     @Config(qualifiers = "en")
     fun switchingTheNavigationKeepsEveryModuleAndItsSettings() {
         val grayscale = Setting.Toggle("grayscale", label = 0, default = false, batteryImpact = false)
-        val before = EarlierDefaultLayout.copy(
-            pages = EarlierDefaultLayout.pages.map { page ->
+        val before = OldLayout.copy(
+            pages = OldLayout.pages.map { page ->
                 page.copy(modules = page.modules.map { it.copy(settings = it.settings.with(grayscale, true)) })
             }
         ).fitted((compose.activity.application as BreuApplication).modules)
@@ -226,7 +233,7 @@ class MainActivityTest {
     @Test
     @Config(qualifiers = "en")
     fun backOpensTheFirstTab() {
-        runWithMainThread { store.update { EarlierDefaultLayout.copy(navigation = NavigationStyle.Tabs) } }
+        runWithMainThread { store.update { OldLayout.copy(navigation = NavigationStyle.Tabs) } }
         waitForText("Day")
         compose.onNodeWithText("Day").performClick()
         compose.onNode(hasText("Day") and isSelected()).assertIsDisplayed()
@@ -674,7 +681,7 @@ class MainActivityTest {
         compose.onNodeWithText("Pages").performScrollTo().performClick()
         compose.onNodeWithText("Travel").performClick()
         compose.onNodeWithText("Delete page").performClick()
-        waitForSaved("Delete") { it.pageIds() == EarlierDefaultLayout.pageIds() }
+        waitForSaved("Delete") { it.pageIds() == OldLayout.pageIds() }
         // Until nobody can undo it, no other page gets its id.
         shadowOf(Looper.getMainLooper()).idleFor(7, TimeUnit.SECONDS)
         waitForSaved("The time to undo passed") { it.removed == null }

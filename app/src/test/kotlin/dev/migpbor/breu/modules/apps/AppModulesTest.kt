@@ -154,7 +154,8 @@ class AppModulesTest {
             app.librarySource,
             app.ownOrderSource,
             KoreaderApp(context),
-            app.gestureTipsSource
+            app.gestureTipsSource,
+            app.tasksSource
         )
     }
 

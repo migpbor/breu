@@ -2,6 +2,7 @@ package dev.migpbor.breu.ui.settings
 
 import android.app.Application
 import android.net.Uri
+import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -363,7 +365,7 @@ class SettingsScreenshotTest {
     @Config(qualifiers = LARGE, fontScale = 2f)
     fun appearanceInLargeTextLight() = captureAppearance("light", LARGE_TEXT_PT, removed = true)
 
-    /** Everything as in the theme, and then the clock in the center of loose pages, which have too little room. */
+    /** Everything as in the theme, and then the clock in the center of loose pages. */
     private fun capturePosition(theme: String, language: String = "") {
         layout = DefaultLayout
         show(theme) {
@@ -381,6 +383,17 @@ class SettingsScreenshotTest {
         compose.onAllNodesWithText(if (portuguese) "Centro" else "Center").onFirst().performClick()
         val loose = compose.onAllNodesWithText(if (portuguese) "Solto" else "Loose")
         for (index in 0..1) loose[index].performScrollTo().performClick()
+        // Only once the tasks are read is it known that the page with them has the room.
+        val limited = if (portuguese) "Nem toda página" else "Not every page has room"
+        val lines = if (portuguese) "Espaço entre linhas" else "Space between lines"
+        compose.waitUntil("Every page has room between its modules", timeoutMillis = 5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.waitForIdle()
+            val belowModules = compose.onNodeWithText(lines).fetchSemanticsNode().positionInRoot.y
+            // The one about the lines stays where they have too little room.
+            compose.onAllNodesWithText(limited, substring = true).fetchSemanticsNodes()
+                .none { it.positionInRoot.y < belowModules }
+        }
         // The preview is at the top.
         compose.onNodeWithText(if (portuguese) "Posição e espaço" else "Position and space").performScrollTo()
         compose.waitForIdle()

@@ -400,7 +400,8 @@ class LayoutFormatTest {
                 mapOf(
                     "clock_1" to ModuleSize(6),
                     "current_book_1" to ModuleSize(9),
-                    "favorites_1" to ModuleSize(9)
+                    "favorites_1" to ModuleSize(9),
+                    "tasks_1" to ModuleSize(15)
                 )
             ),
             read.fitted(registry)
@@ -505,6 +506,7 @@ class LayoutFormatTest {
                 "cover_color" to emptyList()
             ),
             "gesture_tips" to emptyMap(),
+            "tasks" to mapOf("list_color" to emptyList()),
             "widget" to mapOf(
                 "color" to emptyList(),
                 "widget_id" to emptyList()
@@ -581,7 +583,7 @@ class LayoutFormatTest {
             listOf(
                 "library" to listOf("library"),
                 "reading" to listOf("clock", "current_book", "recent_books", "favorites"),
-                "everyday" to listOf("favorites", "gesture_tips")
+                "everyday" to listOf("tasks", "favorites", "gesture_tips")
             ),
             DefaultLayout.ids()
         )

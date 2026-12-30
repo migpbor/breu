@@ -17,6 +17,8 @@ data class BreuTypography(
     val clock: TextStyle,
     /** The name of a module that fills its page, at the top of it. */
     val moduleTitle: TextStyle,
+    /** The name of a module that shares its page and still has a title. */
+    val sharedPageTitle: TextStyle,
     val bookTitle: TextStyle,
     val articleTitle: TextStyle,
     /** A book in a list with one line for each. */
@@ -48,6 +50,10 @@ data class BreuTypography(
     val body: TextStyle,
     val bodySmall: TextStyle,
     val label: TextStyle,
+    /** At the end of a line, such as the date of a task. */
+    val detail: TextStyle,
+    /** The same when it must not be missed. */
+    val strongDetail: TextStyle,
     /** On the gray cover of a book that has none. */
     val coverTitle: TextStyle,
     val caption: TextStyle
@@ -56,6 +62,7 @@ data class BreuTypography(
 internal fun TypeScale.toTypography() = BreuTypography(
     clock = clock.style(R.font.literata).copy(fontFeatureSettings = "lnum, tnum"),
     moduleTitle = moduleTitle.style(R.font.literata),
+    sharedPageTitle = sharedPageTitle.style(R.font.literata),
     bookTitle = bookTitle.style(R.font.literata),
     articleTitle = articleTitle.style(R.font.literata),
     listTitle = listTitle.style(R.font.literata),
@@ -75,6 +82,8 @@ internal fun TypeScale.toTypography() = BreuTypography(
     body = body.style(R.font.inter),
     bodySmall = bodySmall.style(R.font.inter),
     label = label.style(R.font.inter),
+    detail = detail.style(R.font.inter),
+    strongDetail = strongDetail.style(R.font.inter),
     coverTitle = coverTitle.style(R.font.literata),
     caption = caption.style(R.font.inter)
 )
