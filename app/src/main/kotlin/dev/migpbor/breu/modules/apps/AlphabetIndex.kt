@@ -56,6 +56,7 @@ import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppGroup
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.byInitial
 import dev.migpbor.breu.ui.theme.BreuLetters
@@ -87,6 +88,7 @@ class AlphabetIndex(
      * same node, so that the finger that opens the list also moves it.
      *
      * @param navigation the letters end above its dots or tabs.
+     * @param button the size of the shortcut button there, or null while it is off.
      */
     @Composable
     fun Around(
@@ -96,6 +98,7 @@ class AlphabetIndex(
         open: Boolean,
         onOpen: () -> Unit,
         modifier: Modifier = Modifier,
+        button: ButtonSize? = null,
         page: @Composable (IndexStrip) -> Unit
     ) {
         if (edge == IndexEdge.Off) return page(IndexStrip.None)
@@ -108,7 +111,7 @@ class AlphabetIndex(
             apps.goTo(index)
             onOpen()
         }
-        LettersAtTheEdge(apps.initials, strip, barHeight(navigation), onLetter, modifier, apps::openSlat) {
+        LettersAtTheEdge(apps.initials, strip, barHeight(navigation, button), onLetter, modifier, apps::openSlat) {
             // The page stays whole below the list, so that it is there at once when the list closes.
             ScreenLayer(onScreen = !open, visible = { !open || fade.isRunning }) { page(strip) }
             if (open) AllApps(installed, apps, strip, style, Modifier.fadesIn(fade))

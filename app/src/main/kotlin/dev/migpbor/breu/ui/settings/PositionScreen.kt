@@ -14,6 +14,7 @@ import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.positionOf
 import dev.migpbor.breu.core.nav.leastSpaces
+import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.ui.theme.BreuPositionPreview
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ContentPosition
@@ -26,13 +27,13 @@ import dev.migpbor.breu.ui.theme.mattersNow
  * Where the modules have their content, and how much space is between them and between their lines, in every theme. The
  * position of a module is one of its shared settings, so its own settings change the same saved answer.
  *
- * @param hasButton whether the shortcut button is below the pages, which leaves them less room.
+ * @param button the size of the shortcut button below the pages, which leaves them less room, or null while it is off.
  */
 @Composable
 fun PositionScreen(
     layout: Layout,
     registry: ModuleRegistry,
-    hasButton: Boolean,
+    button: ButtonSize?,
     onChange: (change: (Layout) -> Layout) -> Unit,
     saveFailures: Int,
     onClose: () -> Unit,
@@ -40,7 +41,7 @@ fun PositionScreen(
 ) = ScreenFrame(saveFailures, modifier) { size ->
     BackHandler(onBack = onClose)
     val modules = registry.modulesThatMove()
-    val fitting = leastSpaces(layout, registry, size, hasButton)
+    val fitting = leastSpaces(layout, registry, size, button)
     ScreenColumn {
         ScreenHeader(
             stringResource(R.string.position_and_space),
@@ -78,8 +79,9 @@ fun PositionScreen(
     }
 }
 
+/** Some choices below their quiet [title]. */
 @Composable
-private fun Group(title: String, content: @Composable () -> Unit) =
+internal fun Group(title: String, content: @Composable () -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
         GroupTitle(title)
         content()

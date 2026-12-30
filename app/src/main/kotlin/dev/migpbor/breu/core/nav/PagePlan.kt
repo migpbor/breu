@@ -17,6 +17,7 @@ import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.lines
 import dev.migpbor.breu.core.module.rows
+import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.ui.theme.ArrangedModule
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ModuleState
@@ -173,10 +174,10 @@ internal fun planOf(
  * The least of the spaces that the pages of [layout] have, which are the chosen ones where every page has room for them.
  *
  * @param screen without the system bars.
- * @param hasButton whether the shortcut button is below the pages.
+ * @param button the size of the shortcut button below the pages, or null while it is off.
  */
 @Composable
-internal fun leastSpaces(layout: Layout, registry: ModuleRegistry, screen: DpSize, hasButton: Boolean): Spaces {
+internal fun leastSpaces(layout: Layout, registry: ModuleRegistry, screen: DpSize, button: ButtonSize?): Spaces {
     val wanted = layout.spaces
     if (!wanted.isLoose) return wanted
     val density = LocalDensity.current
@@ -186,7 +187,8 @@ internal fun leastSpaces(layout: Layout, registry: ModuleRegistry, screen: DpSiz
         screen.height,
         layout.navigation,
         layout.index,
-        hasBar = layout.pages.size > 1 || hasButton
+        hasMarks = layout.pages.size > 1,
+        button = button
     )
     val halves = !modulesAreSlats && density.halvesAreReadable(with(density) { grid.width.toDp() }, theme)
     val screens = remember(layout, registry, grid.rows, halves) { layout.screens(registry, grid.rows, halves) }

@@ -58,6 +58,7 @@ import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.core.module.SetupEntry
+import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.ui.theme.BreuClosedLine
 import dev.migpbor.breu.ui.theme.BreuModuleFrame
 import dev.migpbor.breu.ui.theme.BreuOpenState
@@ -617,11 +618,18 @@ private fun Grid.measureRooms(placed: List<PlacedCell>, measurables: List<Measur
  *
  * @param navigation the bar below the page, or null when there is none.
  * @param index the alphabet index beside the page.
+ * @param button the size of the shortcut button in that bar, or null while it is off.
  */
 @Composable
-internal fun savedGrid(width: Dp, height: Dp, navigation: NavigationStyle?, index: IndexEdge): Grid {
+internal fun savedGrid(
+    width: Dp,
+    height: Dp,
+    navigation: NavigationStyle?,
+    index: IndexEdge,
+    button: ButtonSize? = null
+): Grid {
     val strip = indexStrip(index)
-    val bar = if (navigation == null) 0.dp else barHeight(navigation)
+    val bar = if (navigation == null) 0.dp else barHeight(navigation, button)
     val spacing = BreuTheme.themeSpacing
     return with(LocalDensity.current) {
         Grid(
@@ -636,12 +644,21 @@ internal fun savedGrid(width: Dp, height: Dp, navigation: NavigationStyle?, inde
 /**
  * The grid that the pages are drawn with, which has fewer rows than [savedGrid] with large text or on a small screen.
  *
- * @param hasBar whether there are dots, tabs or the shortcut button below the page.
+ * @param hasMarks whether there are dots or tabs below the page.
+ * @param button the size of the shortcut button there, or null while it is off.
  */
 @Composable
-internal fun drawnGrid(width: Dp, height: Dp, navigation: NavigationStyle, index: IndexEdge, hasBar: Boolean): Grid {
-    val rows = LocalDensity.current.readableRows(height - barHeight(navigation), BreuTheme.themeSpacing)
-    return savedGrid(width, height, navigation.takeIf { hasBar }, index).copy(rows = rows)
+internal fun drawnGrid(
+    width: Dp,
+    height: Dp,
+    navigation: NavigationStyle,
+    index: IndexEdge,
+    hasMarks: Boolean,
+    button: ButtonSize?
+): Grid {
+    val rows = LocalDensity.current.readableRows(height - barHeight(navigation, button), BreuTheme.themeSpacing)
+    val bar = navigation.takeIf { hasMarks || button != null }
+    return savedGrid(width, height, bar, index, button).copy(rows = rows)
 }
 
 /** What the margins of the page and the [strip] leave of the [width] of the screen for the modules. */

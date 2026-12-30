@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,7 +42,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
@@ -57,6 +61,8 @@ import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.data.apps.ButtonSize
+import dev.migpbor.breu.data.apps.ButtonStyle
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.settings.Option
 import dev.migpbor.breu.ui.settings.Toggle
@@ -89,7 +95,8 @@ class SlotsTest {
         NumbersVariant,
         CoverVariant,
         LettersVariant,
-        FilterVariant {
+        FilterVariant,
+        ShortcutButtonVariant {
         override val id = "written"
 
         @Composable
@@ -104,7 +111,7 @@ class SlotsTest {
         override fun Divider(modifier: Modifier) = Text("divider", modifier)
 
         @Composable
-        override fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier) =
+        override fun Row(count: Int, current: Int, size: PageIndicatorSize, atLeft: Boolean, modifier: Modifier) =
             Text("pages $current of $count $size", modifier)
 
         @Composable
@@ -163,6 +170,12 @@ class SlotsTest {
 
         @Composable
         override fun Filter(label: String, chosen: Boolean) = Text(label)
+
+        override val size = DpSize(24.dp, 24.dp)
+
+        @Composable
+        override fun Button(tap: Color, swipeUp: Color, scale: Float, swiped: () -> Float, modifier: Modifier) =
+            Text("button", modifier)
     }
 
     private object Sample : BreuModule {
@@ -193,13 +206,14 @@ class SlotsTest {
             numbers = BuiltInSlots.numbers + Written,
             cover = BuiltInSlots.cover + Written,
             letters = BuiltInSlots.letters + Written,
-            filter = BuiltInSlots.filter + Written
+            filter = BuiltInSlots.filter + Written,
+            shortcutButton = BuiltInSlots.shortcutButton + Written
         )
 
     private val written =
         DefaultTheme.copy(
             id = "written",
-            slots = Written.id.let { SlotIds(it, it, it, it, it, it, it, it, it, it, it, it) }
+            slots = Written.id.let { SlotIds(it, it, it, it, it, it, it, it, it, it, it, it, it) }
         )
 
     /** Each slot of [this] with another id. */
@@ -215,7 +229,8 @@ class SlotsTest {
         copy(numbers = id),
         copy(cover = id),
         copy(letters = id),
-        copy(filter = id)
+        copy(filter = id),
+        copy(shortcutButton = id)
     )
 
     private fun show(
@@ -293,7 +308,8 @@ class SlotsTest {
             numbers,
             cover,
             letters,
-            filter
+            filter,
+            shortcutButton
         ).forEach { variants ->
             assertEquals(variants.map { it.id }.distinct(), variants.map { it.id })
         }
@@ -582,6 +598,63 @@ class SlotsTest {
     }
 
     private val pageIndicator = capture("page_indicator_lines") { PageIndicators() }
+
+    private fun captureButton(variant: ShortcutButtonVariant, theme: String) = capture(
+        "shortcut_button_${variant.id}",
+        DefaultTheme.copy(slots = DefaultTheme.slots.copy(shortcutButton = variant.id))
+    ) {
+        val tap = ButtonApp(Color(0xFF3DDC6A))
+        val swipeUp = ButtonApp(Color(0xFFD97757))
+        listOf(0f, 0.5f, 1f).forEach { swiped ->
+            Labeled("Swiped $swiped") { BreuShortcutButton(ButtonStyle(), tap, swipeUp, "", swiped = { swiped }) }
+        }
+        Labeled("Without apps") { BreuShortcutButton(ButtonStyle(), null, null, "") }
+        listOf(ButtonSize.Smaller, ButtonSize.Larger).forEach {
+            Labeled("$it") { BreuShortcutButton(ButtonStyle(size = it), tap, swipeUp, "") }
+        }
+    }(theme)
+
+    @Test
+    @Config(qualifiers = "+h600dp")
+    fun slitsButtonDark() = captureButton(SlitsButton, "dark")
+
+    @Test
+    @Config(qualifiers = "+h600dp")
+    fun slitsButtonLight() = captureButton(SlitsButton, "light")
+
+    @Test
+    @Config(qualifiers = "+h600dp")
+    fun dotsButtonDark() = captureButton(DotsButton, "dark")
+
+    @Test
+    @Config(qualifiers = "+h600dp")
+    fun dotsButtonLight() = captureButton(DotsButton, "light")
+
+    @Test
+    @Config(qualifiers = "+h600dp")
+    fun slatsButtonDark() = captureButton(SlatsButton, "dark")
+
+    @Test
+    @Config(qualifiers = "+h600dp")
+    fun slatsButtonLight() = captureButton(SlatsButton, "light")
+
+    /** With the shortcut button in the center, many pages have little room for their marks. */
+    @Test
+    fun theMarksOfManyPagesStayInTheirRoom() {
+        for (side in listOf(AbsoluteAlignment.Left, Alignment.CenterHorizontally)) {
+            val places = IntArray(20)
+            with(MarksInRoom(gap = 8.dp, side)) {
+                Density(1f).arrange(totalSize = 84, IntArray(20) { 2 }, LayoutDirection.Ltr, places)
+            }
+            assertEquals(places.sorted().distinct(), places.toList())
+            assertEquals(0 to 82, places.first() to places.last())
+            with(MarksInRoom(gap = 8.dp, side)) {
+                Density(1f).arrange(totalSize = 84, IntArray(3) { 2 }, LayoutDirection.Ltr, places)
+            }
+            val start = if (side == Alignment.CenterHorizontally) 31 else 0
+            assertEquals(listOf(start, start + 10, start + 20), places.take(3))
+        }
+    }
 
     private val dots = DefaultTheme.copy(slots = DefaultTheme.slots.copy(pageIndicator = DotsPageIndicator.id))
 

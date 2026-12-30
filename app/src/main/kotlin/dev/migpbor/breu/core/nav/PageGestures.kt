@@ -27,9 +27,15 @@ import kotlin.math.sign
  *
  * @param sideways the page, by a part of its width that is positive towards the next page.
  * @param up the search, by pixels.
+ * @param button the upper part of the shortcut button, from 0 to 1, when lifting the finger does its action.
  * @param letGo the finger is gone, after what the swipe does.
  */
-internal class FollowsFinger(val sideways: (Float) -> Unit, val up: (Float) -> Unit, val letGo: () -> Unit)
+internal class FollowsFinger(
+    val sideways: (Float) -> Unit,
+    val up: (Float) -> Unit,
+    val button: (Float) -> Unit,
+    val letGo: () -> Unit
+)
 
 /**
  * The swipes that belong to the page: [onSwipeUp], and [onSwipe] with 1 for the next page or -1 for the previous one,
@@ -70,7 +76,9 @@ internal fun Modifier.pageGestures(
                 val toPage = sideways && currentOnSwipe != null && onStack?.canStep(stepOf(forward)) != true
                 currentFollows?.let {
                     it.sideways(if (toPage) forward.beyond(slop) / size.width else 0f)
-                    it.up(if (sideways || onButton) 0f else (-moved.y - slop).coerceAtLeast(0f))
+                    val up = if (sideways) 0f else (-moved.y - slop).coerceAtLeast(0f)
+                    it.up(if (onButton) 0f else up)
+                    it.button(if (onButton) (up / SwipeDistance.toPx()).coerceAtMost(1f) else 0f)
                 }
                 Unit
             }

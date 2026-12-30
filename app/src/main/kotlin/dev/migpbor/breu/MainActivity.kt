@@ -49,6 +49,7 @@ import dev.migpbor.breu.core.module.restoringDefault
 import dev.migpbor.breu.core.module.showing
 import dev.migpbor.breu.core.module.undoingRemoval
 import dev.migpbor.breu.core.module.undoingRestore
+import dev.migpbor.breu.core.nav.AppLooks
 import dev.migpbor.breu.core.nav.LauncherScreen
 import dev.migpbor.breu.core.nav.LauncherScreens
 import dev.migpbor.breu.core.nav.LocalMotion
@@ -59,7 +60,6 @@ import dev.migpbor.breu.core.nav.UndoHost
 import dev.migpbor.breu.core.nav.rememberSearchPull
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
-import dev.migpbor.breu.data.apps.ButtonSide
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.motion.Motion
@@ -71,6 +71,7 @@ import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.AppsScreen
 import dev.migpbor.breu.modules.apps.LocalAppListLook
 import dev.migpbor.breu.modules.apps.SearchChoices
+import dev.migpbor.breu.modules.apps.markerColors
 import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.AppearanceScreen
 import dev.migpbor.breu.ui.settings.ButtonSettingsScreen
@@ -104,6 +105,7 @@ open class MainActivity : ComponentActivity() {
     private val webSearch by lazy { (application as BreuApplication).webSearchSource }
     private val apps by lazy { (application as BreuApplication).appsSource }
     private val buttonSource by lazy { (application as BreuApplication).shortcutButtonSource }
+    private val icons by lazy { (application as BreuApplication).appIconSource }
     private val favorites by lazy { (application as BreuApplication).favoritesSource }
     private val foldersSource by lazy { (application as BreuApplication).foldersSource }
     private val motionSource by lazy { (application as BreuApplication).motionSource }
@@ -133,9 +135,9 @@ open class MainActivity : ComponentActivity() {
     /** Null until it is read. */
     private var button by mutableStateOf<ShortcutButton?>(null)
 
-    /** Whether it is below the pages. */
-    private val hasButton
-        get() = (button ?: ShortcutButton()).side != ButtonSide.Off
+    /** Its size below the pages, or null while it is not there. */
+    private val buttonSize
+        get() = button?.sizeOnPage
 
     /** Null until the saved layout is read. */
     private var layout by mutableStateOf<Layout?>(null)
@@ -267,7 +269,8 @@ open class MainActivity : ComponentActivity() {
                             onOpen = {
                                 home.openIndex()
                                 tips.done(Gesture.Index)
-                            }
+                            },
+                            button = buttonSize
                         ) { strip ->
                             states.SaveableStateProvider(PAGES_KEY) {
                                 NavigationHost(
@@ -292,7 +295,8 @@ open class MainActivity : ComponentActivity() {
                                     onAction = ::run,
                                     onButtonSettings = { openSettings(SettingsPage.Button) },
                                     openModules = openModules,
-                                    searchPull = pull
+                                    searchPull = pull,
+                                    looks = appLooks(layout)
                                 )
                             }
                         }
@@ -300,6 +304,13 @@ open class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** The apps outside a module, in color only when their markers are. */
+    @Composable
+    private fun appLooks(layout: Layout): AppLooks {
+        val colorPolicy = AppStyle.chosenIn(layout).markerColors
+        return remember(colorPolicy) { AppLooks(icons, colorPolicy) }
     }
 
     /** The editor of a page, from the page itself or from the settings, which are then its way back. */
@@ -330,7 +341,7 @@ open class MainActivity : ComponentActivity() {
         onOpenSettings = onOpenSettings,
         onClose = onClose,
         openModuleId = openModuleId,
-        hasButton = hasButton
+        button = buttonSize
     )
 
     /** The screens of the settings of Breu. Each one has its own way back. */
@@ -408,7 +419,7 @@ open class MainActivity : ComponentActivity() {
             SettingsPage.PositionAndSpace -> PositionScreen(
                 layout = layout,
                 registry = modules,
-                hasButton = hasButton,
+                button = buttonSize,
                 onChange = { change(it) },
                 saveFailures = saveFailures,
                 onClose = leave
@@ -431,6 +442,8 @@ open class MainActivity : ComponentActivity() {
                 button = button ?: ShortcutButton(),
                 onSideChange = { side -> saveChoice { buttonSource.setSide(side) } },
                 onActionChange = { gesture, action -> saveChoice { buttonSource.setAction(gesture, action) } },
+                onStyleChange = { change -> saveChoice { buttonSource.setStyle(change) } },
+                looks = appLooks(layout),
                 saveFailures = saveFailures,
                 // A long press on the button opens them from the page.
                 back = stringResource(if (fromHome) R.string.settings else R.string.back),

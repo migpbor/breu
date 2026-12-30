@@ -109,7 +109,7 @@ internal object BarsPageIndicator : PageIndicatorVariant {
     override val id = "bars"
 
     @Composable
-    override fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier) {
+    override fun Row(count: Int, current: Int, size: PageIndicatorSize, atLeft: Boolean, modifier: Modifier) {
         val spacing = BreuTheme.themeSpacing
         val inks = inks()
         when (size) {

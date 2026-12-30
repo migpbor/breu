@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private const val TEXT_CONTRAST = 4.5f
+internal const val TEXT_CONTRAST = 4.5f
 
 /** What a mark that says something needs on its background. */
 internal const val MARK_CONTRAST = 3f

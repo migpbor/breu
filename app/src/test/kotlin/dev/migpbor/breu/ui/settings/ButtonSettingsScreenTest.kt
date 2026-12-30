@@ -2,6 +2,7 @@ package dev.migpbor.breu.ui.settings
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.drawable.ColorDrawable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,11 +23,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.nav.AppLooks
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
+import dev.migpbor.breu.data.apps.ButtonColor
+import dev.migpbor.breu.data.apps.ButtonDistance
 import dev.migpbor.breu.data.apps.ButtonGesture
+import dev.migpbor.breu.data.apps.ButtonLook
 import dev.migpbor.breu.data.apps.ButtonSide
+import dev.migpbor.breu.data.apps.ButtonSize
+import dev.migpbor.breu.data.apps.ButtonStyle
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.QuickAction.OpenApp
 import dev.migpbor.breu.data.apps.ShortcutButton
@@ -34,6 +41,11 @@ import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.modules.apps.ActionPicker
 import dev.migpbor.breu.modules.apps.AppPicker
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Persiana
+import dev.migpbor.breu.ui.theme.Reticula
+import dev.migpbor.breu.ui.theme.Theme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -59,16 +71,20 @@ class ButtonSettingsScreenTest {
     private fun show(
         button: ShortcutButton,
         darkTheme: Boolean = true,
+        theme: Theme = DefaultTheme,
         context: Context = ApplicationProvider.getApplicationContext()
     ) {
         this.button = button
-        apps.forEach(::installApp)
+        apps.forEachIndexed { index, app ->
+            installApp(app, ColorDrawable(if (index == 0) 0xFF2E9E44.toInt() else 0xFFD32F2F.toInt()))
+        }
+        val icons = AppIconSource(context, UiTestSources.dispatcher)
         val picker = AppPicker(
             AppsSource(context, UiTestSources.scope()),
-            AppIconSource(context, UiTestSources.dispatcher)
+            icons
         )
         compose.setContent {
-            BreuTheme(darkTheme = darkTheme) {
+            BreuTheme(darkTheme = darkTheme, theme = theme) {
                 ButtonSettingsScreen(
                     button = this.button,
                     onSideChange = {
@@ -76,6 +92,8 @@ class ButtonSettingsScreenTest {
                         this.button = this.button.copy(side = it)
                     },
                     onActionChange = { gesture, action -> changes += gesture to action },
+                    onStyleChange = { this.button = this.button.copy(style = it(this.button.style)) },
+                    looks = AppLooks(icons, ColorPolicy()),
                     saveFailures = 0,
                     back = "Settings",
                     onClose = {}
@@ -131,11 +149,92 @@ class ButtonSettingsScreenTest {
         compose.onNodeWithText("Nothing").assertIsDisplayed()
     }
 
-    private fun capture(name: String, button: ShortcutButton, theme: String) {
+    @Test
+    fun everyChoiceChangesTheStyle() {
+        show(chosen)
+        fun choose(label: String) {
+            compose.onNodeWithText(label).performScrollTo().performClick()
+            compose.onNodeWithText(label).assertIsSelected()
+        }
+        listOf("Line", "Gray", "Far", "Larger").forEach(::choose)
+        assertEquals(
+            ButtonStyle(ButtonLook.Line, ButtonColor.Gray, ButtonDistance.Far, ButtonSize.Larger),
+            button.style
+        )
+        listOf("Dot", "Arrow", "Ring", "Name", "Icon", "Invisible").forEach {
+            choose(it)
+            assertEquals(ButtonLook.valueOf(it), button.style.look)
+        }
+        assertEquals(chosen, button.copy(style = ButtonStyle()))
+    }
+
+    @Test
+    fun aChoiceWithoutEffectIsNotShown() {
+        show(chosen)
+        fun assertGroups(vararg titles: String) {
+            val all = listOf("Color", "Distance from the edge", "Size")
+            assertEquals(
+                titles.toList(),
+                all.filter {
+                    compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty()
+                }
+            )
+        }
+        assertGroups("Distance from the edge", "Size")
+        compose.onNodeWithText("Ring").performScrollTo().performClick()
+        assertGroups("Color", "Distance from the edge", "Size")
+        compose.onNodeWithText("Center").performScrollTo().performClick()
+        assertGroups("Color", "Size")
+        compose.onNodeWithText("Invisible").performScrollTo().performClick()
+        assertGroups()
+    }
+
+    private fun capture(name: String, button: ShortcutButton, theme: String, marksOne: Boolean = true) {
         show(button, darkTheme = theme == "dark")
         compose.captureScreen("button_settings_${name}_$theme")
-        compose.assertHasTheFrame(darkTheme = theme == "dark")
+        compose.assertHasTheFrame(darkTheme = theme == "dark", marksOne = marksOne)
     }
+
+    private val quiet = chosen.copy(
+        side = ButtonSide.Center,
+        swipeUp = OpenApp(apps[2]),
+        style = ButtonStyle(ButtonLook.Line)
+    )
+
+    @Test
+    fun quietDark() = capture("quiet", quiet, "dark")
+
+    @Test
+    fun quietLight() = capture("quiet", quiet, "light")
+
+    private fun captureIn(theme: Theme, version: String) {
+        show(quiet.copy(style = ButtonStyle()), darkTheme = version == "dark", theme = theme)
+        compose.captureScreen("button_settings_${theme.id}_$version")
+    }
+
+    @Test
+    fun reticulaDark() = captureIn(Reticula, "dark")
+
+    @Test
+    fun reticulaLight() = captureIn(Reticula, "light")
+
+    @Test
+    fun persianaDark() = captureIn(Persiana, "dark")
+
+    @Test
+    fun persianaLight() = captureIn(Persiana, "light")
+
+    private fun captureEnd(version: String) {
+        show(chosen, darkTheme = version == "dark")
+        compose.onNodeWithText("Larger").performScrollTo()
+        compose.captureScreen("button_settings_end_$version")
+    }
+
+    @Test
+    fun endDark() = captureEnd("dark")
+
+    @Test
+    fun endLight() = captureEnd("light")
 
     @Test
     fun offDark() = capture("off", ShortcutButton(), "dark")
@@ -155,11 +254,27 @@ class ButtonSettingsScreenTest {
     @Test
     fun missingAppLight() = capture("missing_app", missing, "light")
 
+    /** What is marked comes further down. */
     @Test
     @Config(qualifiers = "+pt", fontScale = 2f)
-    fun largeTextDark() = capture("large_text_pt", missing, "dark")
+    fun largeTextDark() = capture("large_text_pt", missing, "dark", marksOne = false)
 
     @Test
     @Config(qualifiers = "+pt", fontScale = 2f)
-    fun largeTextLight() = capture("large_text_pt", missing, "light")
+    fun largeTextLight() = capture("large_text_pt", missing, "light", marksOne = false)
+
+    /** There each look has a line of its own, with what it is in words. */
+    private fun captureLooksInLargeText(version: String) {
+        show(quiet, darkTheme = version == "dark")
+        compose.onNodeWithText("Seta").performScrollTo()
+        compose.captureScreen("button_settings_looks_large_text_pt_$version")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun looksInLargeTextDark() = captureLooksInLargeText("dark")
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun looksInLargeTextLight() = captureLooksInLargeText("light")
 }

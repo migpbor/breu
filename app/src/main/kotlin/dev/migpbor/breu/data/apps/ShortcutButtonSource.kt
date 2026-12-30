@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -45,8 +47,92 @@ enum class ButtonSide {
     Right,
 
     @SerialName("left")
-    Left
+    Left,
+
+    @SerialName("center")
+    Center
 }
+
+/** What the shortcut button looks like. All but the first are quieter, and the same in every theme. */
+@Serializable
+enum class ButtonLook {
+    @SerialName("theme")
+    AsTheme,
+
+    @SerialName("line")
+    Line,
+
+    @SerialName("dot")
+    Dot,
+
+    @SerialName("arrow")
+    Arrow,
+
+    @SerialName("ring")
+    Ring,
+
+    /** Of the app of the tap, as [Icon]. */
+    @SerialName("name")
+    Name,
+
+    @SerialName("icon")
+    Icon,
+
+    @SerialName("invisible")
+    Invisible;
+
+    /** Whether a [ButtonColor] changes it. */
+    val hasColor: Boolean
+        get() = this != AsTheme && this != Icon && this != Invisible
+}
+
+@Serializable
+enum class ButtonColor {
+    /** The one of the app of the tap. */
+    @SerialName("app")
+    App,
+
+    /** The color of the text, which is dark in the paper version. */
+    @SerialName("white")
+    White,
+
+    @SerialName("gray")
+    Gray
+}
+
+/** From the side of the screen where the button is. */
+@Serializable
+enum class ButtonDistance {
+    @SerialName("near")
+    Near,
+
+    @SerialName("theme")
+    AsTheme,
+
+    @SerialName("far")
+    Far
+}
+
+@Serializable
+enum class ButtonSize {
+    @SerialName("smaller")
+    Smaller,
+
+    @SerialName("theme")
+    AsTheme,
+
+    @SerialName("larger")
+    Larger
+}
+
+/** How the shortcut button is drawn. It changes nothing that the button does. */
+@Serializable
+data class ButtonStyle(
+    val look: ButtonLook = ButtonLook.AsTheme,
+    val color: ButtonColor = ButtonColor.White,
+    val distance: ButtonDistance = ButtonDistance.AsTheme,
+    val size: ButtonSize = ButtonSize.AsTheme
+)
 
 enum class ButtonGesture { Tap, SwipeUp }
 
@@ -54,8 +140,13 @@ enum class ButtonGesture { Tap, SwipeUp }
 data class ShortcutButton(
     val side: ButtonSide = ButtonSide.Off,
     val tap: QuickAction = QuickAction.Nothing,
-    val swipeUp: QuickAction = QuickAction.Nothing
+    val swipeUp: QuickAction = QuickAction.Nothing,
+    val style: ButtonStyle = ButtonStyle()
 ) {
+    /** The size of the button below the pages, or null while it is off. */
+    val sizeOnPage: ButtonSize?
+        get() = style.size.takeIf { side != ButtonSide.Off }
+
     fun actionOf(gesture: ButtonGesture): QuickAction = when (gesture) {
         ButtonGesture.Tap -> tap
         ButtonGesture.SwipeUp -> swipeUp
@@ -89,6 +180,10 @@ class ShortcutButtonSource(private val apps: AppsSource, file: File, scope: Coro
     /** Turning the button off keeps its actions. Returns false when it could not be saved. */
     suspend fun setSide(side: ButtonSide): Boolean = file.update { it.copy(side = side) }
 
+    /** Returns false when it could not be saved. */
+    suspend fun setStyle(change: (ButtonStyle) -> ButtonStyle): Boolean =
+        file.update { it.copy(style = change(it.style)) }
+
     /** Returns false when it could not be saved. An app that is gone cannot be chosen, so it changes nothing. */
     suspend fun setAction(gesture: ButtonGesture, action: QuickAction): Boolean {
         val saved = when (action) {
@@ -117,13 +212,17 @@ private fun DataResult<List<App>>.entries(): InstalledEntries? = when (this) {
     DataResult.Invalid -> null
 }
 
+/** A file without a style stays as it is until the user chooses one. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 private data class SavedButton(
     val side: ButtonSide = ButtonSide.Off,
     val tap: SavedAction = SavedAction.Nothing,
-    @SerialName("swipe_up") val swipeUp: SavedAction = SavedAction.Nothing
+    @SerialName("swipe_up") val swipeUp: SavedAction = SavedAction.Nothing,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val style: ButtonStyle = ButtonStyle()
 ) {
-    fun shown(installed: InstalledEntries?) = ShortcutButton(side, tap.shown(installed), swipeUp.shown(installed))
+    fun shown(installed: InstalledEntries?) =
+        ShortcutButton(side, tap.shown(installed), swipeUp.shown(installed), style)
 }
 
 /** The names in the file must never change. */

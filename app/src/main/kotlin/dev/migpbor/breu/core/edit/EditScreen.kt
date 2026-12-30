@@ -49,6 +49,7 @@ import dev.migpbor.breu.core.nav.halvesAreReadable
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.core.nav.savedGrid
 import dev.migpbor.breu.core.nav.screens
+import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.ui.settings.ChoiceColumn
 import dev.migpbor.breu.ui.settings.ScreenColumn
 import dev.migpbor.breu.ui.settings.ScreenFrame
@@ -67,7 +68,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * @param onRequestPermissions asks for what a module needs, right after the user adds it.
  * @param onSetUp starts a module's setup again, from its settings.
  * @param onSetupEntry starts it at an entry that the row of the module has.
- * @param hasButton whether the shortcut button is below the page, also when there is only one.
+ * @param button the size of the shortcut button below the page, also when there is only one, or null while it is off.
  * @param back the name of the screen that [onClose] goes to.
  * @param onOpenPages null where the pages are the way back, as [onOpenSettings] for the settings of Breu.
  * @param openModuleId starts on the settings of this module instead of the page. Back then closes edit mode.
@@ -92,7 +93,7 @@ fun EditScreen(
     onOpenSettings: (() -> Unit)? = null,
     onSetupEntry: (ModuleInstance, SetupEntry) -> Unit = { _, _ -> },
     openModuleId: String? = null,
-    hasButton: Boolean = false
+    button: ButtonSize? = null
 ) {
     val index = layout.indexOfPage(pageId)
     val page = layout.pages.getOrNull(index) ?: return
@@ -154,6 +155,7 @@ fun EditScreen(
                     layout = layout,
                     registry = registry,
                     screen = screen,
+                    button = button,
                     pending = waiting,
                     onShrink = { shrink ->
                         val next = waiting + shrink
@@ -181,6 +183,7 @@ fun EditScreen(
                     page = page,
                     registry = registry,
                     screen = screen,
+                    button = button,
                     selectedId = resizedId,
                     onSelect = { resizedId = it },
                     onResize = { id, size, onFailed -> place(Placement.Resize(id, size), onFailed) },
@@ -260,7 +263,7 @@ fun EditScreen(
             configured != null -> {
                 BackHandler { if (cameFromPage) onClose() else configuredId = null }
                 val id = configured.instance.id
-                WithPlace(layout, registry, screen, configured, hasButton) { place, rowsFor, rowsOf ->
+                WithPlace(layout, registry, screen, configured, button) { place, rowsFor, rowsOf ->
                     // The size and the page of a stack belong to all of it, so they are on its own screen.
                     val stacked = cells.any { it.isStack && id in it }
                     // Asks first when the page has no room.
@@ -364,7 +367,7 @@ private fun WithPlace(
     registry: ModuleRegistry,
     screen: DpSize,
     placed: PlacedModule,
-    hasButton: Boolean,
+    button: ButtonSize?,
     form: @Composable ColumnScope.(
         place: IntSize?,
         rowsFor: (before: ModuleSettings, after: ModuleSettings) -> Int?,
@@ -377,7 +380,8 @@ private fun WithPlace(
         screen.height,
         layout.navigation,
         layout.index,
-        hasBar = layout.pages.size > 1 || hasButton
+        hasMarks = layout.pages.size > 1,
+        button = button
     )
     val density = LocalDensity.current
     val halves = density.halvesAreReadable(with(density) { grid.width.toDp() }, BreuTheme.spacing)
@@ -400,12 +404,19 @@ private fun NoRoom(
     layout: Layout,
     registry: ModuleRegistry,
     screen: DpSize,
+    button: ButtonSize?,
     pending: PendingPlacement,
     onShrink: (Shrink) -> Unit,
     onNewPage: () -> Unit,
     onCancel: () -> Unit
 ) {
-    val grid = savedGrid(screen.width, screen.height, layout.navigation.takeIf { layout.pages.size > 1 }, layout.index)
+    val grid = savedGrid(
+        screen.width,
+        screen.height,
+        layout.navigation.takeIf { layout.pages.size > 1 || button != null },
+        layout.index,
+        button
+    )
     val density = LocalDensity.current
     val subject = layout.subjectOf(pending.placement)
     val page = pending.applyTo(layout, registry).pageOf(subject) ?: return
