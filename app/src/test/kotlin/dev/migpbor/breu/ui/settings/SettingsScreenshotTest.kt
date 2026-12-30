@@ -39,6 +39,7 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.ButtonSide
+import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
@@ -369,7 +370,7 @@ class SettingsScreenshotTest {
             PositionScreen(
                 layout = layout,
                 registry = registry,
-                hasButton = true,
+                button = ButtonSize.AsTheme,
                 onChange = { layout = it(layout) },
                 saveFailures = 0,
                 onClose = {}
@@ -407,7 +408,8 @@ class SettingsScreenshotTest {
         var look by mutableStateOf<Theme>(Reticula)
         compose.setContent {
             BreuTheme(darkTheme = theme == "dark", theme = look) {
-                PositionScreen(DefaultLayout, registry, hasButton = true, onChange = {}, saveFailures = 0, onClose = {})
+                PositionScreen(DefaultLayout, registry, button = ButtonSize.AsTheme, onChange = {
+                }, saveFailures = 0, onClose = {})
             }
         }
         for (other in listOf(Reticula, Persiana)) {

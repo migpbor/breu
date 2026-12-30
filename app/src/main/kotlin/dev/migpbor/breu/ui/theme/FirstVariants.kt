@@ -16,6 +16,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -25,7 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.roundToInt
 
 /**
@@ -118,16 +122,18 @@ internal object LineDivider : DividerVariant {
 /** Short vertical lines, with the current one bright and taller. */
 internal object LinesPageIndicator : PageIndicatorVariant {
     override val id = "lines"
+    override val isInTheMiddle = true
 
     @Composable
-    override fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier) {
+    override fun Row(count: Int, current: Int, size: PageIndicatorSize, atLeft: Boolean, modifier: Modifier) {
         val tallest = when (size) {
             PageIndicatorSize.Page -> BreuTheme.themeSpacing.medium
             PageIndicatorSize.Stack -> BreuTheme.themeSpacing.small
         }
+        val side = if (atLeft) AbsoluteAlignment.Left else Alignment.CenterHorizontally
         LayoutRow(
             modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(tallest / 2, Alignment.CenterHorizontally),
+            horizontalArrangement = MarksInRoom(tallest / 2, side),
             verticalAlignment = Alignment.CenterVertically
         ) {
             repeat(count) { index -> Line(current = index == current, tallest = tallest) }
@@ -150,6 +156,29 @@ internal object LinesPageIndicator : PageIndicatorVariant {
                 .size(width = BreuTheme.themeSpacing.line * 2, height = if (current) tallest else tallest / 2)
                 .background(if (current) colors.onBackground else colors.outlineVariant)
         )
+    }
+}
+
+/** The [gap] between marks gets smaller when there are too many for their room, so that the last ones still show. */
+@Immutable
+internal data class MarksInRoom(private val gap: Dp, private val side: Alignment.Horizontal) : Arrangement.Horizontal {
+    override fun Density.arrange(
+        totalSize: Int,
+        sizes: IntArray,
+        layoutDirection: LayoutDirection,
+        outPositions: IntArray
+    ) {
+        val marks = sizes.sum()
+        val widest = (totalSize - marks).coerceAtLeast(0) / (sizes.size - 1).coerceAtLeast(1).toFloat()
+        val between = minOf(gap.roundToPx().toFloat(), widest)
+        val taken = marks + between * (sizes.size - 1)
+        val start = side.align(taken.roundToInt(), totalSize, layoutDirection)
+        var place = 0f
+        val order = if (layoutDirection == LayoutDirection.Rtl) sizes.indices.reversed() else sizes.indices
+        order.forEach { index ->
+            outPositions[index] = start + place.roundToInt()
+            place += sizes[index] + between
+        }
     }
 }
 

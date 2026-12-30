@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -26,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
@@ -56,10 +57,15 @@ import dev.migpbor.breu.data.apps.ButtonSide
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.motion.Motion
+import dev.migpbor.breu.ui.settings.label
 import dev.migpbor.breu.ui.theme.BreuPageBackground
 import dev.migpbor.breu.ui.theme.BreuScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.ButtonPlace
+import dev.migpbor.breu.ui.theme.PageMargins
+import dev.migpbor.breu.ui.theme.buttonPlace
 import dev.migpbor.breu.ui.theme.modulesAreSlats
+import dev.migpbor.breu.ui.theme.pageMarksAreInTheMiddle
 
 /**
  * Renders [layout] as swipeable pages or as bottom tabs. With motion a page follows the finger that swipes it. Only the
@@ -82,6 +88,7 @@ import dev.migpbor.breu.ui.theme.modulesAreSlats
  * single screen.
  * @param onAction does what the user chose for the tap or the swipe up on that button.
  * @param onButtonSettings opens the settings of that button, from a long press on it.
+ * @param looks where that button gets the icons and the colors of the apps.
  * @param searchPull what a swipe up moves with motion.
  * @param openModules which module the user opened on each screen, for a theme that does not show all of them open.
  */
@@ -106,7 +113,8 @@ fun NavigationHost(
     onAction: (QuickAction) -> Unit = {},
     onButtonSettings: () -> Unit = {},
     openModules: OpenModules = remember { OpenModules() },
-    searchPull: SearchPull? = null
+    searchPull: SearchPull? = null,
+    looks: AppLooks? = null
 ) {
     // Which screen is open of a page that needs more than one.
     var partOf by rememberSaveable { mutableStateOf<String?>(null) }
@@ -119,6 +127,7 @@ fun NavigationHost(
     val currentOnShow by rememberUpdatedState(onShow)
     val stacks = remember { Stacks(onShow = { currentOnShow(it) }) }
     val buttonTouch = remember { ButtonTouch() }
+    val buttonPull = rememberButtonPull()
     val swipeable = layout.navigation == NavigationStyle.Pages
 
     BreuScreen(modifier.fillMaxSize()) {
@@ -145,8 +154,9 @@ fun NavigationHost(
             BoxWithConstraints(
                 modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
             ) {
+                val barHeight = barHeight(layout.navigation, button.sizeOnPage)
                 val rows = LocalDensity.current.readableRows(
-                    maxHeight - barHeight(layout.navigation),
+                    maxHeight - barHeight,
                     BreuTheme.spacing
                 )
                 // Every slat has the full width.
@@ -172,9 +182,11 @@ fun NavigationHost(
                     FollowsFinger(
                         sideways = { slide.follow(it, screens.size) },
                         up = { searchPull?.follow(it) },
+                        button = { if (button.swipeUp.doesSomething) buttonPull.follow(it) },
                         letGo = {
                             slide.letGo()
                             searchPull?.letGo()
+                            buttonPull.letGo()
                         }
                     )
                 }
@@ -238,14 +250,15 @@ fun NavigationHost(
                     }
                     val hasButton = button.side != ButtonSide.Off
                     if (screens.size > 1 || hasButton) {
-                        val room = if (hasButton) buttonRoom else 0.dp
+                        val place = if (hasButton) buttonPlace(button.style, button.tap.label()) else null
+                        val room = marksRoom(this@BoxWithConstraints.maxWidth, button.side, place)
                         Box(Modifier.fillMaxWidth().onSizeChanged { bar = it.height }) {
                             when {
                                 // Only the button. The page has the same menu for screen readers.
                                 screens.size <= 1 -> Spacer(
                                     Modifier
                                         .fillMaxWidth()
-                                        .height(LocalMinimumInteractiveComponentSize.current)
+                                        .height(barHeight)
                                         .clearAndSetSemantics {}
                                         .opensMenu { pageMenu }
                                 )
@@ -256,7 +269,10 @@ fun NavigationHost(
                                     onSelect = goTo,
                                     search = search,
                                     modifier = Modifier.opensMenu { pageMenu },
-                                    margin = maxOf(room, BreuTheme.margins.right)
+                                    left = room.left,
+                                    right = room.right,
+                                    atLeft = button.side == ButtonSide.Center,
+                                    height = barHeight
                                 )
 
                                 else -> TabBar(
@@ -272,24 +288,30 @@ fun NavigationHost(
                                         menus.menu { listOf(edit) }.open()
                                     },
                                     modifier = Modifier.absolutePadding(
-                                        left = if (button.side == ButtonSide.Left) room else 0.dp,
-                                        right = if (button.side == ButtonSide.Right) room else 0.dp
-                                    )
+                                        left = if (button.side == ButtonSide.Left) room.left else 0.dp,
+                                        right = if (hasButton && button.side != ButtonSide.Left) room.right else 0.dp
+                                    ),
+                                    height = if (hasButton) barHeight else 0.dp
                                 )
                             }
-                            if (hasButton) {
+                            if (place != null) {
+                                val (alignment, sides) = when (button.side) {
+                                    ButtonSide.Left -> AbsoluteAlignment.BottomLeft to PageMargins(place.fromSide, 0.dp)
+                                    ButtonSide.Center -> Alignment.BottomCenter to PageMargins(0.dp, 0.dp)
+                                    else -> AbsoluteAlignment.BottomRight to PageMargins(0.dp, place.fromSide)
+                                }
                                 ActionButton(
                                     button = button,
+                                    place = place,
                                     touch = buttonTouch,
+                                    looks = looks,
+                                    swiped = { buttonPull.value },
                                     onAction = onAction,
                                     onLongPress = onButtonSettings,
-                                    modifier = Modifier.align(
-                                        if (button.side == ButtonSide.Right) {
-                                            AbsoluteAlignment.CenterRight
-                                        } else {
-                                            AbsoluteAlignment.CenterLeft
-                                        }
-                                    )
+                                    modifier =
+                                        Modifier
+                                            .align(alignment)
+                                            .absolutePadding(sides.left, 0.dp, sides.right, spaceBelowButton())
                                 )
                             }
                         }
@@ -297,6 +319,29 @@ fun NavigationHost(
                 }
             }
         }
+    }
+}
+
+/**
+ * What stays free at both sides of the marks of the pages, or of the tabs, in a bar of this [width].
+ *
+ * @param button where the shortcut button is, or null while it is off.
+ */
+@Composable
+private fun marksRoom(width: Dp, side: ButtonSide, button: ButtonPlace?): PageMargins {
+    val page = BreuTheme.margins
+    val gap = BreuTheme.themeSpacing.small
+    if (button == null) return PageMargins(page.right, page.right)
+    val taken = maxOf(button.fromSide + button.size.width + gap, page.right)
+    return when {
+        side == ButtonSide.Center -> PageMargins(page.left, width / 2 + button.size.width / 2 + gap)
+
+        // The same at both ends, so that they stay in the middle of the screen.
+        pageMarksAreInTheMiddle -> PageMargins(taken, taken)
+
+        side == ButtonSide.Left -> PageMargins(taken, page.right)
+
+        else -> PageMargins(page.left, taken)
     }
 }
 

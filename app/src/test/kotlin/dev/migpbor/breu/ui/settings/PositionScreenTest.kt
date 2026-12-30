@@ -18,6 +18,7 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BuiltInThemes
 import dev.migpbor.breu.ui.theme.DefaultTheme
@@ -46,7 +47,7 @@ class PositionScreenTest {
             PositionScreen(
                 layout = layout,
                 registry = registry,
-                hasButton = true,
+                button = ButtonSize.AsTheme,
                 onChange = { layout = it(layout) },
                 saveFailures = 0,
                 onClose = {}

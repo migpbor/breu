@@ -6,9 +6,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -34,16 +41,20 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.DefaultPages
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.ui.theme.BreuPageIndicator
 import dev.migpbor.breu.ui.theme.BreuTabMark
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.PageIndicatorSize
+import dev.migpbor.breu.ui.theme.buttonHeight
 import kotlin.math.ceil
 
 /**
  * Shows which page is open. Screen readers also change the page and [search] here, since they take over the swipes.
  *
- * @param margin the same at both ends, so that the marks stay in the middle.
+ * @param left the room at the left of the marks, and [right] at their right.
+ * @param atLeft whether they begin at the left in every theme.
+ * @param height the least one.
  */
 @Composable
 internal fun PageDots(
@@ -52,7 +63,10 @@ internal fun PageDots(
     onSelect: (Int) -> Unit,
     search: CustomAccessibilityAction,
     modifier: Modifier = Modifier,
-    margin: Dp = BreuTheme.spacing.medium
+    left: Dp = BreuTheme.margins.right,
+    right: Dp = BreuTheme.margins.right,
+    atLeft: Boolean = false,
+    height: Dp = LocalMinimumInteractiveComponentSize.current
 ) {
     val description = stringResource(R.string.page_position, current + 1, count)
     val next = stringResource(R.string.next_page)
@@ -66,6 +80,7 @@ internal fun PageDots(
         current = current,
         description = description,
         size = PageIndicatorSize.Page,
+        atLeft = atLeft,
         modifier =
             modifier
                 .fillMaxWidth()
@@ -76,14 +91,17 @@ internal fun PageDots(
                         add(search)
                     }
                 }
-                .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-                .padding(horizontal = margin, vertical = BreuTheme.spacing.medium)
+                .heightIn(min = height)
+                .absolutePadding(left = left, right = right)
+                .padding(vertical = BreuTheme.spacing.medium)
     )
 }
 
 /**
  * Material's navigation bar animates the selection, so this one is drawn here. The tabs share the width of the screen.
  * When there are too many for that, the bar scrolls and keeps the current one in sight.
+ *
+ * @param height the least one.
  */
 @Composable
 internal fun TabBar(
@@ -92,7 +110,8 @@ internal fun TabBar(
     onSelect: (Int) -> Unit,
     search: CustomAccessibilityAction,
     onLongPress: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    height: Dp = 0.dp
 ) = BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     val tabWidth = maxOf(maxWidth / screens.size, MinTabWidth)
     val scroll = rememberScrollState()
@@ -122,10 +141,11 @@ internal fun TabBar(
                             onLongClick = { onLongPress(index) },
                             onClick = { onSelect(index) }
                         )
+                        .heightIn(min = height)
                         .minimumInteractiveComponentSize()
                         .padding(horizontal = BreuTheme.spacing.extraSmall, vertical = BreuTheme.spacing.small),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
+                verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall, Alignment.CenterVertically)
             ) {
                 BreuTabMark(current = selected)
                 Text(
@@ -146,9 +166,26 @@ private val MinTabWidth = 80.dp
 /**
  * Room for the dots or the tabs, also while a single screen shows none, so that the number of screens never depends on
  * itself.
+ *
+ * @param button the size of the shortcut button, which may need more room, or null while it is off.
  */
 @Composable
-internal fun barHeight(style: NavigationStyle): Dp {
+internal fun barHeight(style: NavigationStyle, button: ButtonSize? = null): Dp {
+    val marks = marksHeight(style)
+    return if (button == null) marks else maxOf(marks, buttonHeight(button) + spaceBelowButton())
+}
+
+/** Below the touch area of the shortcut button, which stays out of the area where Android takes a swipe up. */
+@Composable
+internal fun spaceBelowButton(): Dp {
+    val gestures =
+        WindowInsets.mandatorySystemGestures.exclude(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+    val density = LocalDensity.current
+    return maxOf(with(density) { gestures.getBottom(this).toDp() }, BreuTheme.themeSpacing.small)
+}
+
+@Composable
+private fun marksHeight(style: NavigationStyle): Dp {
     val touch = LocalMinimumInteractiveComponentSize.current
     if (style == NavigationStyle.Pages) return touch
     val label = with(LocalDensity.current) { BreuTheme.typography.label.lineHeight.toDp() }

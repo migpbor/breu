@@ -69,7 +69,7 @@ open class BreuApplication : Application() {
     val favoritesSource by lazy { FavoritesSource(appsSource, File(filesDir, "favorites.json"), sourceScope) }
 
     /** Lives here so that each icon is read once. */
-    private val appIconSource by lazy { AppIconSource(this, sourceDispatcher) }
+    val appIconSource by lazy { AppIconSource(this, sourceDispatcher) }
 
     /** Lives here because a file can only have one store per process. */
     val suggestedAppsSource by lazy {

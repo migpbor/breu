@@ -135,5 +135,6 @@ data class SlotIds(
     val numbers: String,
     val cover: String,
     val letters: String,
-    val filter: String
+    val filter: String,
+    val shortcutButton: String
 )

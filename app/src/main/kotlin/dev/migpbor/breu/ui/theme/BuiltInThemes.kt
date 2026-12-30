@@ -67,7 +67,8 @@ private val Fresta =
                 numbers = TextNumbers.id,
                 cover = PlainCover.id,
                 letters = TextLetters.id,
-                filter = LineFilter.id
+                filter = LineFilter.id,
+                shortcutButton = SlitsButton.id
             )
     )
 
@@ -110,7 +111,8 @@ internal val Reticula =
                 numbers = DotNumbers.id,
                 cover = DotsCover.id,
                 letters = DotLetters.id,
-                filter = PillFilter.id
+                filter = PillFilter.id,
+                shortcutButton = DotsButton.id
             )
     )
 
@@ -162,7 +164,8 @@ internal val Persiana =
                 numbers = TextNumbers.id,
                 cover = PlainCover.id,
                 letters = TextLetters.id,
-                filter = WeightFilter.id
+                filter = WeightFilter.id,
+                shortcutButton = SlatsButton.id
             )
     )
 

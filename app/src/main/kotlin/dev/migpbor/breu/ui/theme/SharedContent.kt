@@ -6,9 +6,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
@@ -29,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -189,6 +193,47 @@ fun BreuChoiceButton(label: String, chosen: Boolean, modifier: Modifier = Modifi
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+    }
+}
+
+/**
+ * One of a few looks to choose from, with a small picture of it above its name.
+ *
+ * @param modifier also has what a tap does.
+ */
+@Composable
+fun BreuPictureChoice(label: String, chosen: Boolean, modifier: Modifier = Modifier, picture: @Composable () -> Unit) =
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        val colors = MaterialTheme.colorScheme
+        BreuPicture(chosen, Modifier.fillMaxWidth(), picture)
+        Text(
+            text = label,
+            style = BreuTheme.typography.caption.let { if (chosen) it.copy(fontWeight = FontWeight.SemiBold) else it },
+            color = if (chosen) colors.onBackground else colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+
+/** The place of a small picture, with a stronger line around it when it is [chosen]. Screen readers skip it. */
+@Composable
+fun BreuPicture(chosen: Boolean, modifier: Modifier = Modifier, picture: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val line = BreuTheme.themeSpacing.line
+    Surface(
+        modifier = modifier.height(52.dp).clearAndSetSemantics {},
+        shape = BreuTheme.shapes.other,
+        color = colors.background,
+        border =
+            if (chosen) BorderStroke(line * 2, colors.onBackground) else BorderStroke(line, colors.outlineVariant)
+    ) {
+        Box(Modifier.padding(horizontal = BreuTheme.themeSpacing.extraSmall), contentAlignment = Alignment.Center) {
+            picture()
         }
     }
 }

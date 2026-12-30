@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -219,15 +220,19 @@ internal object DotsPageIndicator : PageIndicatorVariant {
     override val id = "dots"
 
     @Composable
-    override fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier) {
+    override fun Row(count: Int, current: Int, size: PageIndicatorSize, atLeft: Boolean, modifier: Modifier) {
         val (large, small, gap) = when (size) {
             PageIndicatorSize.Page -> Triple(14.dp, 5.dp, 12.dp)
             PageIndicatorSize.Stack -> Triple(7.dp, 3.dp, 5.dp)
         }
-        val side = if (size == PageIndicatorSize.Page) Alignment.Start else Alignment.CenterHorizontally
+        val side = when {
+            atLeft -> AbsoluteAlignment.Left
+            size == PageIndicatorSize.Page -> Alignment.Start
+            else -> Alignment.CenterHorizontally
+        }
         LayoutRow(
             modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(gap, side),
+            horizontalArrangement = MarksInRoom(gap, side),
             verticalAlignment = Alignment.CenterVertically
         ) {
             repeat(count) { index -> Dot(index == current, large, small) }

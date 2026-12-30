@@ -1,6 +1,7 @@
 package dev.migpbor.breu
 
 import android.app.Application
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -112,6 +114,22 @@ class ShortcutButtonTest {
             compose.activityRule.scenario.recreate()
             waitFor("Shortcut button. Tap: Agenda. Swipe up: Mapas.")
         }
+    }
+
+    /** The letters are over the same side of the screen, and end above the button also when it needs a taller bar. */
+    @Test
+    fun theLettersDoNotTakeASwipeOnTheButton() {
+        turnOn()
+        button.performTouchInput { longClick() }
+        listOf("Right side", "Near", "Larger").forEach {
+            compose.onNodeWithText(it).performScrollTo().performClick()
+            compose.onNodeWithText(it).assertIsSelected()
+        }
+        pressBack()
+        waitFor("Shortcut button. Tap: Agenda. Swipe up: Mapas.")
+        button.performTouchInput { swipe(topRight + Offset(-2f, 2f), topRight + Offset(-2f, -400f)) }
+        assertEquals("com.mapas", openedApp())
+        compose.onNodeWithContentDescription("Page 1 of 2").assertIsDisplayed()
     }
 
     @Test

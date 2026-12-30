@@ -226,6 +226,7 @@ fun BreuDivider(modifier: Modifier = Modifier) = BreuTheme.slots.divider.Divider
  * Which of [count] pages, or modules of a stack, is on screen.
  *
  * @param description what screen readers say for the whole row, or null when something else says it.
+ * @param atLeft whether the marks begin at the left of their room in every theme.
  */
 @Composable
 fun BreuPageIndicator(
@@ -233,13 +234,20 @@ fun BreuPageIndicator(
     current: Int,
     description: String?,
     size: PageIndicatorSize,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    atLeft: Boolean = false
 ) = BreuTheme.slots.pageIndicator.Row(
     count = count,
     current = current,
     size = size,
+    atLeft = atLeft,
     modifier = modifier.clearAndSetSemantics { description?.let { contentDescription = it } }
 )
+
+/** Whether the marks of the pages are in the middle of the screen, unless they are told to be at the left. */
+val pageMarksAreInTheMiddle: Boolean
+    @Composable @ReadOnlyComposable
+    get() = BreuTheme.slots.pageIndicator.isInTheMiddle
 
 /** The mark of the current tab. Screen readers skip it, because the tab itself says whether it is selected. */
 @Composable
@@ -260,15 +268,29 @@ fun BreuAppMarker(
     colorPolicy: ColorPolicy = BreuTheme.colorPolicy,
     inFocus: () -> Float = { 0f }
 ) {
+    BreuTheme.slots.appMarker.Marker(markColor(color, colorPolicy), inFocus, modifier.clearAndSetSemantics {})
+}
+
+/**
+ * The [color] of an icon as a mark on the page has it.
+ *
+ * @param color as [BreuAppMarker] gets it.
+ * @param isText whether it is for letters, which need more contrast.
+ */
+@Composable
+internal fun markColor(color: Color?, colorPolicy: ColorPolicy, isText: Boolean = false): Color {
     val colors = MaterialTheme.colorScheme
-    val shown = remember(color, colorPolicy, colors.background, colors.outline) {
+    val gray = if (isText) colors.onSurfaceVariant else colors.outline
+    return remember(color, colorPolicy, colors.background, gray, isText) {
         when (color) {
-            null -> colors.outline
+            null -> gray
+
             Color.Transparent -> color
-            else -> colorPolicy.flatColor(ColorContent.AppMarker, color).seenOn(colors.background)
+
+            else -> colorPolicy.flatColor(ColorContent.AppMarker, color)
+                .seenOn(colors.background, if (isText) TEXT_CONTRAST else MARK_CONTRAST)
         }
     }
-    BreuTheme.slots.appMarker.Marker(shown, inFocus, modifier.clearAndSetSemantics {})
 }
 
 /**

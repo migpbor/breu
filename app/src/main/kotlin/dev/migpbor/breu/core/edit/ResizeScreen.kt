@@ -72,6 +72,7 @@ import dev.migpbor.breu.core.nav.StackMarks
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.core.nav.readableRows
 import dev.migpbor.breu.core.nav.savedGrid
+import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.ui.settings.Entry
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.settings.SectionTitle
@@ -87,6 +88,7 @@ import kotlin.math.roundToInt
  * it a widget, gets its new size once, after the drag.
  *
  * @param screen the size that the page has here, with its margins.
+ * @param button the size of the shortcut button below the page, or null while it is off.
  * @param selectedId the module to resize; the first one when it is not on the page.
  * @param onResize saves the size, or asks when there is no room, and calls the last argument if it was not saved.
  */
@@ -96,6 +98,7 @@ internal fun ResizeScreen(
     page: Page,
     registry: ModuleRegistry,
     screen: DpSize,
+    button: ButtonSize?,
     selectedId: String?,
     onSelect: (instanceId: String) -> Unit,
     onResize: (instanceId: String, size: ModuleSize, onFailed: () -> Unit) -> Unit,
@@ -105,7 +108,13 @@ internal fun ResizeScreen(
     val selected =
         saved.find { cell -> selectedId?.let { it in cell } == true } ?: saved.firstOrNull()
             ?: return@BoxWithConstraints
-    val grid = savedGrid(screen.width, screen.height, layout.navigation.takeIf { layout.pages.size > 1 }, layout.index)
+    val grid = savedGrid(
+        screen.width,
+        screen.height,
+        layout.navigation.takeIf { layout.pages.size > 1 || button != null },
+        layout.index,
+        button
+    )
     val density = LocalDensity.current
     val minimumRows = remember(selected, grid, density) { grid.minimumRows(selected, density) }
     val canBeHalf = remember(selected, grid, density) { grid.fitsHalf(selected, density) }

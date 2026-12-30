@@ -64,6 +64,8 @@ import dev.migpbor.breu.core.module.HeightUse
 import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.core.nav.ScrollFocus
+import dev.migpbor.breu.core.nav.appColor
+import dev.migpbor.breu.core.nav.appIcon
 import dev.migpbor.breu.core.nav.followsScroll
 import dev.migpbor.breu.core.nav.largerInFocus
 import dev.migpbor.breu.core.nav.rememberScrollFocus
@@ -676,11 +678,7 @@ internal fun Mark(@DrawableRes icon: Int, description: String) = Icon(
 /** Leaves its space empty until the icon is read, or if it cannot be. */
 @Composable
 private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy, size: Dp) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val icon by produceState(initialValue = icons.cachedIcon(app), app, icons, lifecycle) {
-        lifecycle.untilOnScreen()
-        value = (icons.icon(app) as? DataResult.Ok)?.value
-    }
+    val icon by appIcon(app, icons)
     Box(Modifier.size(size)) {
         icon?.let {
             Image(
@@ -695,22 +693,8 @@ private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy, si
 
 /** Leaves its place empty until the color is read. An icon without a color, or that cannot be read, has a gray marker. */
 @Composable
-internal fun AppMarker(app: App, icons: AppIconSource, colorPolicy: ColorPolicy, inFocus: () -> Float = { 0f }) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val read by produceState(initialValue = icons.cachedMainColor(app), app, icons, lifecycle) {
-        lifecycle.untilOnScreen()
-        value = icons.mainColor(app)
-    }
-    val color = when (val result = read) {
-        null -> Color.Transparent
-        is DataResult.Ok -> Color(result.value)
-        DataResult.Missing, DataResult.Invalid -> null
-    }
-    BreuAppMarker(color, colorPolicy = colorPolicy, inFocus = inFocus)
-}
-
-/** A page that is ready beside the one on screen reads no icon. */
-private suspend fun Lifecycle.untilOnScreen() = withStarted {}
+internal fun AppMarker(app: App, icons: AppIconSource, colorPolicy: ColorPolicy, inFocus: () -> Float = { 0f }) =
+    BreuAppMarker(appColor(app, icons), colorPolicy = colorPolicy, inFocus = inFocus)
 
 internal val iconSize: Dp
     @Composable

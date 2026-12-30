@@ -74,6 +74,19 @@ class ShortcutButtonSourceTest {
     }
 
     @Test
+    fun theStyleSurvivesARestartAndOtherChanges() {
+        val style = ButtonStyle(ButtonLook.Ring, ButtonColor.App, ButtonDistance.Far, ButtonSize.Smaller)
+        withSource { source ->
+            assertTrue(source.setStyle { it.copy(look = style.look, color = style.color) })
+            assertTrue(source.setStyle { it.copy(distance = style.distance, size = style.size) })
+            assertTrue(source.setSide(ButtonSide.Center))
+        }
+        choose(QuickAction.Search, QuickAction.Settings)
+        withSource { it.setSide(ButtonSide.Center) }
+        assertButton(ShortcutButton(ButtonSide.Center, QuickAction.Search, QuickAction.Settings, style))
+    }
+
+    @Test
     fun turningItOffKeepsTheActions() {
         choose(QuickAction.Search, QuickAction.Settings)
         withSource { it.setSide(ButtonSide.Off) }
@@ -106,6 +119,25 @@ class ShortcutButtonSourceTest {
         assertButton(ShortcutButton(ButtonSide.Right, OpenApp(agenda), QuickAction.Search))
         file.writeText("""{"side":"left","tap":{"type":"nothing"},"swipe_up":{"type":"settings"}}""")
         assertButton(ShortcutButton(ButtonSide.Left, QuickAction.Nothing, QuickAction.Settings))
+
+        fun written(style: String) =
+            """{"side":"center","tap":{"type":"nothing"},"swipe_up":{"type":"nothing"},"style":{$style}}"""
+        val looks = listOf("theme", "line", "dot", "arrow", "ring", "name", "icon", "invisible")
+        looks.zip(ButtonLook.entries).forEach { (name, look) ->
+            file.writeText(written(""""look":"$name""""))
+            assertButton(ShortcutButton(ButtonSide.Center, style = ButtonStyle(look)))
+        }
+        val others = listOf(
+            """"color":"app","distance":"near","size":"smaller"""" to
+                ButtonStyle(color = ButtonColor.App, distance = ButtonDistance.Near, size = ButtonSize.Smaller),
+            """"color":"white","distance":"theme","size":"theme"""" to ButtonStyle(),
+            """"color":"gray","distance":"far","size":"larger"""" to
+                ButtonStyle(color = ButtonColor.Gray, distance = ButtonDistance.Far, size = ButtonSize.Larger)
+        )
+        others.forEach { (text, style) ->
+            file.writeText(written(text))
+            assertButton(ShortcutButton(ButtonSide.Center, style = style))
+        }
     }
 
     @Test

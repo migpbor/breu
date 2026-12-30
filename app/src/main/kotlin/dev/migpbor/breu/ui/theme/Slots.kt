@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 
 /**
  * One way to draw a part of the interface, or to arrange a page. A variant only draws: what a screen reader says comes
@@ -67,9 +69,17 @@ interface DividerVariant : SlotVariant {
 enum class PageIndicatorSize { Page, Stack }
 
 interface PageIndicatorVariant : SlotVariant {
-    /** One mark for each page, in the middle of the space that [modifier] gives. */
+    /** Whether the row for the pages is in the middle of the screen, unless something else is there. */
+    val isInTheMiddle: Boolean
+        get() = false
+
+    /**
+     * One mark for each page, in the space that [modifier] gives.
+     *
+     * @param atLeft whether the row begins at the left of that space also when [isInTheMiddle].
+     */
     @Composable
-    fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier)
+    fun Row(count: Int, current: Int, size: PageIndicatorSize, atLeft: Boolean, modifier: Modifier)
 
     /** Takes the same space when the tab is not the current one, so that the names of the tabs line up. */
     @Composable
@@ -214,6 +224,27 @@ interface FilterVariant : SlotVariant {
     fun Filter(label: String, chosen: Boolean)
 }
 
+/** The shortcut button in the look of the theme: a larger part for the tap and, above it, a smaller one for the swipe up. */
+interface ShortcutButtonVariant : SlotVariant {
+    /** Of both parts together, in the size of the theme. */
+    val size: DpSize
+
+    /** How far the touch area is from the side of the screen. */
+    val fromSide: Dp
+        get() = 32.dp
+
+    /**
+     * Takes [size] times [scale], whatever [swiped] is.
+     *
+     * @param tap the color of the lower part, already seen on the background, or transparent while it is not known.
+     * @param swipeUp the same for the upper part.
+     * @param swiped how far the finger went up, from 0 to 1, when lifting it does the action of the swipe. The upper
+     * part gets larger with it. Read only while drawing.
+     */
+    @Composable
+    fun Button(tap: Color, swipeUp: Color, scale: Float, swiped: () -> Float, modifier: Modifier)
+}
+
 /** What a page arrangement knows about a module, or about the visible one of a stack. */
 @Immutable
 data class ArrangedModule(val id: String, val neverCloses: Boolean, val asksToStartOpen: Boolean)
@@ -247,7 +278,8 @@ data class SlotVariants(
     val numbers: NumbersVariant,
     val cover: CoverVariant,
     val letters: LettersVariant,
-    val filter: FilterVariant
+    val filter: FilterVariant,
+    val shortcutButton: ShortcutButtonVariant
 ) {
     /** Whether no variant needs another one that is not here. */
     internal val workTogether: Boolean
@@ -268,7 +300,8 @@ data class SlotRegistry(
     val numbers: List<NumbersVariant>,
     val cover: List<CoverVariant>,
     val letters: List<LettersVariant>,
-    val filter: List<FilterVariant>
+    val filter: List<FilterVariant>,
+    val shortcutButton: List<ShortcutButtonVariant>
 ) {
     /** Null when any of [ids] is not registered in its slot. */
     fun find(ids: SlotIds): SlotVariants? {
@@ -284,7 +317,8 @@ data class SlotRegistry(
             numbers = numbers.withId(ids.numbers) ?: return null,
             cover = cover.withId(ids.cover) ?: return null,
             letters = letters.withId(ids.letters) ?: return null,
-            filter = filter.withId(ids.filter) ?: return null
+            filter = filter.withId(ids.filter) ?: return null,
+            shortcutButton = shortcutButton.withId(ids.shortcutButton) ?: return null
         )
     }
 
@@ -306,5 +340,6 @@ val BuiltInSlots =
         numbers = listOf(TextNumbers, DotNumbers),
         cover = listOf(PlainCover, DotsCover),
         letters = listOf(TextLetters, DotLetters),
-        filter = listOf(LineFilter, WeightFilter, PillFilter)
+        filter = listOf(LineFilter, WeightFilter, PillFilter),
+        shortcutButton = listOf(SlitsButton, DotsButton, SlatsButton)
     )
