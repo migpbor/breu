@@ -78,6 +78,8 @@ import dev.migpbor.breu.data.koreader.KOREADER_ACTIVITY
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.koreader.installKoreader
+import dev.migpbor.breu.data.permissions.PermissionSource
+import dev.migpbor.breu.data.tasks.ReminderPermissions
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.data.tips.GestureTipsSource
@@ -179,6 +181,8 @@ class ModuleSizesTest {
         val clock = ClockSource(app) { time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
         tasks = TasksSource(app, File(temporary.root, "tasks.db"), UiTestSources.scope())
         val noTasks = TasksSource(app, File(temporary.root, "no_tasks.db"), UiTestSources.scope())
+        val permissions = PermissionSource(app, File(temporary.root, "permissions.json"), UiTestSources.scope())
+        val reminders = ReminderPermissions(app, permissions)
         fun registryOf(
             folders: FoldersSource,
             books: KoreaderBooksSource,
@@ -187,7 +191,7 @@ class ModuleSizesTest {
         ) = ModuleRegistry(
             listOf(
                 ClockModule(clock),
-                TasksModule(tasks, clock),
+                TasksModule(tasks, clock, reminders),
                 CurrentBookModule(folders, books, koreader),
                 RecentBooksModule(folders, books, koreader),
                 FavoritesModule(apps, icons, favorites),

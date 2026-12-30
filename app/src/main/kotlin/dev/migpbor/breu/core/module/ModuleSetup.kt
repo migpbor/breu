@@ -44,6 +44,13 @@ interface ModuleSetup {
     val entries: List<SetupEntry>
         get() = emptyList()
 
+    /**
+     * What the answers of now mean, in a few words, for the line below the button that starts the setup. Null when there
+     * is nothing to say, and empty while it is not known yet, which keeps the place of the line.
+     */
+    @Composable
+    fun status(): String? = null
+
     /** The title of the step of [session], when it is about something else than the setup itself. */
     @StringRes
     fun titleOf(session: SetupSession): Int = name

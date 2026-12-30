@@ -27,6 +27,7 @@ import dev.migpbor.breu.data.motion.MotionSource
 import dev.migpbor.breu.data.permissions.PermissionSource
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.tasks.ReminderOwner
+import dev.migpbor.breu.data.tasks.ReminderPermissions
 import dev.migpbor.breu.data.tasks.ReminderSource
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
@@ -170,7 +171,8 @@ open class BreuApplication :
             libraryOrder = ownOrderSource,
             koreader = KoreaderApp(this),
             tips = gestureTipsSource,
-            tasks = tasksSource
+            tasks = tasksSource,
+            reminders = ReminderPermissions(this, permissionSource)
         )
     }
 }

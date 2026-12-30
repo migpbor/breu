@@ -118,6 +118,17 @@
     <string name="tasks_unreadable">Tarefas ilegíveis. Adicione uma para recomeçar.</string>
     <string name="task_reminders">Lembretes de tarefas</string>
     <string name="task_late">atrasada</string>
+    <string name="show_reminders">Mostrar lembretes</string>
+    <string name="show_reminders_why">Quando uma tarefa tem hora, o Breu mostra uma notificação nessa hora. Para isso, ele precisa da sua permissão.</string>
+    <string name="remind_on_time">Lembrar na hora</string>
+    <string name="remind_on_time_why">Sem isto, os lembretes podem chegar atrasados. O Android abre uma tela: ligue a chave do Breu e volte.</string>
+    <string name="allow">Permitir</string>
+    <string name="not_now">Agora não</string>
+    <string name="reminders_on_time">Os lembretes chegam na hora.</string>
+    <string name="reminders_not_shown">Os lembretes não aparecem.</string>
+    <string name="reminders_late">Os lembretes podem atrasar.</string>
+    <string name="reminders_not_shown_tap">Lembretes não aparecem. Toque aqui.</string>
+    <string name="reminders_late_tap">Lembretes podem atrasar. Toque aqui.</string>
     <string name="task_today">hoje</string>
     <string name="finish_task">Concluir</string>
     <string name="reopen_task">Reabrir</string>

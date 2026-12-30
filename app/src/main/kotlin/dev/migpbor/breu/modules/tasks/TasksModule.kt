@@ -39,8 +39,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
@@ -62,6 +64,7 @@ import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleScreen
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.ModuleSummary
@@ -69,10 +72,12 @@ import dev.migpbor.breu.core.module.PageField
 import dev.migpbor.breu.core.module.PagePanel
 import dev.migpbor.breu.core.module.PanelOptions
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.SetupLine
 import dev.migpbor.breu.core.module.endsAboveKeyboard
 import dev.migpbor.breu.core.module.leavesRoom
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.data.tasks.ReminderPermissions
 import dev.migpbor.breu.data.tasks.Task
 import dev.migpbor.breu.data.tasks.TaskList
 import dev.migpbor.breu.data.tasks.TasksSource
@@ -88,9 +93,9 @@ import kotlinx.coroutines.flow.combine
 
 /**
  * The open tasks of every list or of one, with a field to add one. One that is finished stays there until the page is
- * left. A tap on a task opens the [TasksScreen].
+ * left. A tap on a task opens the [TasksScreen]. Only the reminders need permissions, and the rest works without them.
  */
-class TasksModule(private val tasks: TasksSource, clock: ClockSource) : BreuModule {
+class TasksModule(private val tasks: TasksSource, clock: ClockSource, reminders: ReminderPermissions) : BreuModule {
     /** Already in layouts from before the module existed. */
     override val id = ModuleIds.TASKS
     override val name = R.string.tasks
@@ -99,10 +104,15 @@ class TasksModule(private val tasks: TasksSource, clock: ClockSource) : BreuModu
 
     /** The smallest one has the title, the field and one task. */
     override val sizes = ModuleSizes(minimum = ModuleSize(9), default = ModuleSize(15))
-    override val permissions = emptySet<String>()
+    override val permissions = setOf(ReminderPermissions.NOTIFICATIONS)
 
     /** The day and what is late change with the messages of the system about the time, as the clock does. */
     private val shown = LastKnown(combine(tasks.tasks, tasks.lists, clock.time, ::TasksNow))
+
+    /** Read again whenever the module comes on screen, because the user can change them in the settings of Android. */
+    private val missing = LastKnown(reminders.allMissing)
+
+    override val setup: ModuleSetup = RemindersSetup(reminders, missing)
 
     override val screen: ModuleScreen = TasksScreen(tasks, shown)
 
@@ -133,13 +143,24 @@ class TasksModule(private val tasks: TasksSource, clock: ClockSource) : BreuModu
 
     @Composable
     override fun heightUse(settings: ModuleSettings): HeightUse? {
-        val count = shown.value()?.let { it.of(it.chosenList(settings)) }?.open?.size ?: return null
+        val everything = shown.value() ?: return null
+        val count = everything.of(everything.chosenList(settings)).open.size
+        val line = reminderLine(everything)
+        val texts = rememberTextMeasurer()
         val density = LocalDensity.current
         val type = BreuTheme.typography
         val touch = LocalMinimumInteractiveComponentSize.current
         val theme = BreuTheme.themeSpacing
-        return remember(count, density, type, touch, theme) { TasksHeight(count, density, type, touch, theme) }
+        return remember(count, line, texts, density, type, touch, theme) {
+            TasksHeight(count, line, texts, density, type, touch, theme)
+        }
     }
+
+    /** Null when the reminders work, or when no open task has one. */
+    @Composable
+    private fun reminderLine(everything: TasksNow): String? = missing.value()?.lineOnPage
+        ?.takeIf { everything.open.any { it.date != null && it.time != null } }
+        ?.let { stringResource(it) }
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
@@ -180,7 +201,7 @@ class TasksModule(private val tasks: TasksSource, clock: ClockSource) : BreuModu
             if (saves.failed) TasksLine(stringResource(R.string.save_failed))
             when {
                 // Its place stays empty only until the first read.
-                current == null -> Unit
+                everything == null || current == null -> Unit
 
                 current.tasks == DataResult.Invalid -> TasksLine(stringResource(R.string.tasks_unreadable))
 
@@ -202,6 +223,8 @@ class TasksModule(private val tasks: TasksSource, clock: ClockSource) : BreuModu
                         onOpen = { open(TasksStep(StepKind.Task, it.id).toText()) },
                         modifier = Modifier.weight(1f)
                     )
+                    // About the tasks of every list, because all of them remind.
+                    reminderLine(everything)?.let { SetupLine(it, Modifier.fillMaxWidth()) }
                 }
             }
         }
@@ -402,9 +425,15 @@ internal fun TasksLine(text: String) = Text(
     modifier = Modifier.padding(top = BreuTheme.spacing.small)
 )
 
-/** A list that scrolls can give what it leaves empty, and keeps as many lines as it shows. */
+/**
+ * A list that scrolls can give what it leaves empty, and keeps as many lines as it shows.
+ *
+ * @param below the line about the reminders, or null when there is none.
+ */
 private class TasksHeight(
     private val count: Int,
+    private val below: String?,
+    private val texts: TextMeasurer,
     private val density: Density,
     private val type: BreuTypography,
     private val touch: Dp,
@@ -419,8 +448,14 @@ private class TasksHeight(
 
         fun row(spacing: Spacing): Dp =
             maxOf(RowHeight + spacing.extraRow(theme), type.body.lineHeight.toDp() + theme.extraSmall * 2)
-        val lines = ((place.height.toDp() - aboveList(theme)) / row(theme)).toInt().coerceIn(1, maxOf(count, 1))
-        ceil((aboveList(spacing) + row(spacing) * lines).toPx()).toInt()
+        val line = if (below == null) {
+            0.dp
+        } else {
+            val text = texts.measure(below, type.bodySmall, constraints = Constraints(maxWidth = place.width))
+            maxOf(touch, text.size.height.toDp())
+        }
+        val lines = ((place.height.toDp() - aboveList(theme) - line) / row(theme)).toInt().coerceIn(1, maxOf(count, 1))
+        ceil((aboveList(spacing) + row(spacing) * lines + line).toPx()).toInt()
     }
 }
 

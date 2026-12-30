@@ -7,6 +7,10 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 
+/** Before Android 12 every app may set exact alarms. */
+internal fun AlarmManager.allowsExact(): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S || canScheduleExactAlarms()
+
 /** The only alarm of Breu. Setting it again replaces the one before. */
 internal class ReminderAlarm(private val context: Context) {
     /** Exact when Android allows it. Otherwise it may be late. Null leaves no alarm. */
@@ -24,7 +28,7 @@ internal class ReminderAlarm(private val context: Context) {
             alarms.cancel(intent)
             return
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) {
+        if (alarms.allowsExact()) {
             try {
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, intent)
                 return

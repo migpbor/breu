@@ -62,6 +62,7 @@ import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.apps.updateApp
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
+import dev.migpbor.breu.data.tasks.ReminderPermissions
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.isMenuOpen
 import dev.migpbor.breu.screenImage
@@ -155,7 +156,8 @@ class AppModulesTest {
             app.ownOrderSource,
             KoreaderApp(context),
             app.gestureTipsSource,
-            app.tasksSource
+            app.tasksSource,
+            ReminderPermissions(context, app.permissionSource)
         )
     }
 

@@ -9,6 +9,7 @@ import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.data.library.OwnOrderSource
+import dev.migpbor.breu.data.tasks.ReminderPermissions
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
@@ -57,7 +58,8 @@ fun appModules(
     libraryOrder: OwnOrderSource,
     koreader: KoreaderApp,
     tips: GestureTipsSource,
-    tasks: TasksSource
+    tasks: TasksSource,
+    reminders: ReminderPermissions
 ): ModuleRegistry = ModuleRegistry(
     listOf(
         FavoritesModule(apps, icons, favorites),
@@ -66,7 +68,7 @@ fun appModules(
         CurrentBookModule(folders, books, koreader),
         RecentBooksModule(folders, books, koreader),
         LibraryModule(folders, library, libraryOrder, koreader),
-        TasksModule(tasks, clock),
+        TasksModule(tasks, clock, reminders),
         WidgetModule(widgets),
         GestureTipsModule(tips)
     )
