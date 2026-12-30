@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import dev.migpbor.breu.R
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /**
@@ -64,6 +65,7 @@ private enum class SampleModule(val neverCloses: Boolean = false, val asksToStar
     Clock,
     Book(asksToStartOpen = true),
     RecentBooks,
+    Days(neverCloses = true),
     Apps(neverCloses = true)
 }
 
@@ -136,6 +138,8 @@ private fun OpenSample(module: SampleModule) = when (module) {
 
     SampleModule.RecentBooks -> SampleRow(stringResource(R.string.sample_other_book), fraction = 0.7)
 
+    SampleModule.Days -> SampleDays()
+
     SampleModule.Apps -> Row {
         listOf(R.string.sample_first_app, R.string.sample_second_app).forEach { name ->
             Row(
@@ -181,6 +185,25 @@ private fun SampleRow(title: String, fraction: Double) = Row(
     BreuProgress(fraction, finished = false, ProgressSize.Compact, Modifier.width(RowProgress), description = null)
 }
 
+/** The last week of a year, with today and another day selected. */
+@Composable
+private fun SampleDays() = Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    listOf(0, 2, 0, 1, 3, 1, 0).forEachIndexed { index, items ->
+        val date = FirstSampleDay.plusDays(index.toLong())
+        BreuCalendarDay(
+            day = CalendarDay(
+                date = date,
+                isToday = index == 1,
+                isSelected = index == 4,
+                isInOtherMonth = date.month != FirstSampleDay.month,
+                // Gray, as the app markers.
+                items = List(items) { null }
+            ),
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
 @Composable
 private fun Quiet(text: String) = Text(
     text = text,
@@ -194,7 +217,7 @@ private val PreviewWidth = 132.dp
 
 /** Of the page before it is made small. */
 private val PageWidth = 360.dp
-private val PageHeight = 500.dp
+private val PageHeight = 576.dp
 
 private val SampleCover = DpSize(96.dp, 144.dp)
 
@@ -216,6 +239,7 @@ private val sampleCover: Bitmap by lazy {
     image
 }
 private val RowProgress = 80.dp
+private val FirstSampleDay = LocalDate.of(2026, 12, 27)
 
 /** How much of the sample book was read. */
 private const val READ = 0.47

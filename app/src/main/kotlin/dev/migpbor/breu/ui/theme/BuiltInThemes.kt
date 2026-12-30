@@ -72,7 +72,8 @@ private val Fresta =
                 cover = PlainCover.id,
                 letters = TextLetters.id,
                 filter = LineFilter.id,
-                shortcutButton = SlitsButton.id
+                shortcutButton = SlitsButton.id,
+                calendarDay = LineCalendarDay.id
             )
     )
 
@@ -116,7 +117,8 @@ internal val Reticula =
                 cover = DotsCover.id,
                 letters = DotLetters.id,
                 filter = PillFilter.id,
-                shortcutButton = DotsButton.id
+                shortcutButton = DotsButton.id,
+                calendarDay = DotsCalendarDay.id
             )
     )
 
@@ -169,7 +171,8 @@ internal val Persiana =
                 cover = PlainCover.id,
                 letters = TextLetters.id,
                 filter = WeightFilter.id,
-                shortcutButton = SlatsButton.id
+                shortcutButton = SlatsButton.id,
+                calendarDay = SlatCalendarDay.id
             )
     )
 

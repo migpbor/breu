@@ -248,6 +248,13 @@
         <item quantity="one">%1$d task stays, without a list.</item>
         <item quantity="other">%1$d tasks stay, without a list.</item>
     </plurals>
+    <!-- What screen readers say of a day of the calendar, after its whole date. -->
+    <string name="calendar_day_today">today</string>
+    <string name="calendar_day_empty">no items</string>
+    <plurals name="calendar_day_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
     <string name="widget">Widget</string>
     <string name="widget_description">A widget from another app.</string>
     <string name="choose_widget">Choose widget</string>

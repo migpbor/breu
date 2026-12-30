@@ -226,6 +226,13 @@
         <item quantity="many">%1$d tarefas continuam, sem lista.</item>
         <item quantity="other">%1$d tarefas continuam, sem lista.</item>
     </plurals>
+    <string name="calendar_day_today">hoje</string>
+    <string name="calendar_day_empty">nenhum item</string>
+    <plurals name="calendar_day_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="many">%1$d itens</item>
+        <item quantity="other">%1$d itens</item>
+    </plurals>
     <string name="widget">Widget</string>
     <string name="widget_description">Um widget de outro app.</string>
     <string name="choose_widget">Escolher widget</string>

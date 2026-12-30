@@ -66,6 +66,7 @@ import dev.migpbor.breu.data.apps.ButtonStyle
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.settings.Option
 import dev.migpbor.breu.ui.settings.Toggle
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -96,7 +97,8 @@ class SlotsTest {
         CoverVariant,
         LettersVariant,
         FilterVariant,
-        ShortcutButtonVariant {
+        ShortcutButtonVariant,
+        CalendarDayVariant {
         override val id = "written"
 
         @Composable
@@ -176,6 +178,9 @@ class SlotsTest {
         @Composable
         override fun Button(tap: Color, swipeUp: Color, scale: Float, swiped: () -> Float, modifier: Modifier) =
             Text("button", modifier)
+
+        @Composable
+        override fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier) = Text("day", modifier)
     }
 
     private object Sample : BreuModule {
@@ -207,13 +212,14 @@ class SlotsTest {
             cover = BuiltInSlots.cover + Written,
             letters = BuiltInSlots.letters + Written,
             filter = BuiltInSlots.filter + Written,
-            shortcutButton = BuiltInSlots.shortcutButton + Written
+            shortcutButton = BuiltInSlots.shortcutButton + Written,
+            calendarDay = BuiltInSlots.calendarDay + Written
         )
 
     private val written =
         DefaultTheme.copy(
             id = "written",
-            slots = Written.id.let { SlotIds(it, it, it, it, it, it, it, it, it, it, it, it, it) }
+            slots = Written.id.let { SlotIds(it, it, it, it, it, it, it, it, it, it, it, it, it, it) }
         )
 
     /** Each slot of [this] with another id. */
@@ -230,7 +236,8 @@ class SlotsTest {
         copy(cover = id),
         copy(letters = id),
         copy(filter = id),
-        copy(shortcutButton = id)
+        copy(shortcutButton = id),
+        copy(calendarDay = id)
     )
 
     private fun show(
@@ -309,7 +316,8 @@ class SlotsTest {
             cover,
             letters,
             filter,
-            shortcutButton
+            shortcutButton,
+            calendarDay
         ).forEach { variants ->
             assertEquals(variants.map { it.id }.distinct(), variants.map { it.id })
         }
@@ -354,6 +362,7 @@ class SlotsTest {
         Box(Modifier.size(200.dp, 24.dp)) {
             BreuLetters(LettersPlace(listOf("A", "B"), 1, spacing = 12.dp, right = true, reach = 24.dp), { null })
         }
+        BreuCalendarDay(CalendarDay(LocalDate.of(2026, 12, 31), isToday = true, items = List(2) { null }))
         BreuModuleFrame { Text("module") }
     }
 
@@ -373,6 +382,7 @@ class SlotsTest {
         compose.onNodeWithText("Some").assertRole(Role.Tab).assertIsNotSelected()
         compose.onNodeWithContentDescription("Numbers and symbols").assert(isHeading())
         compose.onNodeWithTag("letter beside the finger").assertContentDescriptionEquals("B")
+        compose.onNodeWithContentDescription("Thursday, December 31, 2026, today, 2 items").assertIsNotSelected()
         listOf("divider", "tab", "marker", "cover", "listed").forEach { tag ->
             val spoken = compose.onNodeWithTag(tag).fetchSemanticsNode().config.map { it.key }
             assertEquals(tag, listOf(SemanticsProperties.TestTag), spoken)
@@ -391,7 +401,7 @@ class SlotsTest {
         show(theme = written, content = everyPart)
         assertEveryPartDescribesItself()
         // Its own text never reaches a screen reader.
-        listOf("progress", "checkbox", "divider", "pages", "tab", "marker", "time", "number", "cover").forEach {
+        listOf("progress", "checkbox", "divider", "pages", "tab", "marker", "time", "number", "cover", "day").forEach {
             compose.onAllNodesWithText(it, substring = true, useUnmergedTree = true).assertCountEquals(0)
         }
         // These two only surround what the module and the page say.
