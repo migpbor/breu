@@ -24,6 +24,7 @@ import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.motion.MotionSource
+import dev.migpbor.breu.data.permissions.PermissionSource
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.tasks.ReminderOwner
 import dev.migpbor.breu.data.tasks.ReminderSource
@@ -97,6 +98,9 @@ open class BreuApplication :
 
     /** Lives here because a file can only have one store per process. */
     val gestureTipsSource by lazy { GestureTipsSource(File(filesDir, "gesture_tips.json"), sourceScope) }
+
+    /** Lives here because a file can only have one store per process. */
+    val permissionSource by lazy { PermissionSource(this, File(filesDir, "permissions.json"), sourceScope) }
 
     /** Lives here so that turning the phone keeps what was typed. */
     val appSearch by lazy {

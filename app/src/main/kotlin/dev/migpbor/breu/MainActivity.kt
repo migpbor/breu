@@ -118,7 +118,14 @@ open class MainActivity : ComponentActivity() {
     private val undoOffers by lazy { (application as BreuApplication).undoOffers }
     private val openModules by lazy { (application as BreuApplication).openModules }
     private val setup by lazy {
-        SetupState(modules, saveScope, openScreen = { it.open(this, SETUP_REQUEST) }, change = ::save)
+        SetupState(
+            modules,
+            saveScope,
+            openScreen = { it.open(this, SETUP_REQUEST) },
+            change = ::save,
+            permissions = (application as BreuApplication).permissionSource,
+            wasRefusedOnce = ::shouldShowRequestPermissionRationale
+        )
     }
     private val home = HomeState()
     private var isHomeApp by mutableStateOf(true)
@@ -576,6 +583,15 @@ open class MainActivity : ComponentActivity() {
         if (requestCode == SETUP_REQUEST) {
             setup.onScreenClosed(ScreenResult(accepted = resultCode == RESULT_OK, uri = data?.dataString))
         }
+    }
+
+    // A question of a setup is one of its system screens, so it has the same code and goes on after a restart.
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        @Suppress("DEPRECATION")
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // Without results, something else ended the question before the user answered.
+        if (requestCode == SETUP_REQUEST) setup.onQuestionClosed(wasAnswered = grantResults.isNotEmpty())
     }
 
     private fun change(change: (Layout) -> Layout, onFailed: () -> Unit = {}) =

@@ -123,7 +123,10 @@ interface BreuModule {
     val batteryNote: Int?
         get() = null
 
-    /** Android runtime permissions, requested when the user adds the module. */
+    /**
+     * Android runtime permissions, requested when the user adds the module. One that has a [setup] asks for them there,
+     * with [SetupSession.ask], and not a second time.
+     */
     val permissions: Set<String>
 
     /** What the module asks before it can work, or null when it works at once. */
