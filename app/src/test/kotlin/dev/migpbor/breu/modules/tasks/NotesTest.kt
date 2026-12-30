@@ -43,11 +43,13 @@ import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.tasks.ChecklistItem
 import dev.migpbor.breu.data.tasks.Note
 import dev.migpbor.breu.runWithMainThread
 import dev.migpbor.breu.screenImage
+import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.withLines
@@ -496,19 +498,46 @@ class NotesTest {
     }
 
     /** Below an open module, which closes the notes in Persiana. */
-    private fun captureClosed(name: String, summary: String) {
+    private fun captureClosedInPersiana(name: String, summary: String) {
         val modules = listOf(ModuleInstance("tasks_1", "tasks", size = ModuleSize(15)), notesOf(rows = 15))
         launch("persiana", modules) {
             waitFor(summary) { isThere(hasText(summary, substring = true)) }
             assertTrue("It is closed", !isThere(hasText("New note")))
             compose.waitForTasks()
-            captureBoth("closed_$name")
+            captureBoth("closed_persiana_$name")
         }
     }
 
+    /** Fresta closes no module by itself, so its arrangement is the one that closes all of them. */
+    private fun captureClosed(name: String, summary: String) {
+        var isDark by mutableStateOf(true)
+        val layout = Layout(pages = listOf(Page("1", modules = listOf(notesOf(rows = 15)))))
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val view = ComposeView(activity).apply {
+                    setContent {
+                        BreuTheme(darkTheme = isDark, theme = AllClosed.theme, registry = AllClosed.registry) {
+                            NavigationHost(layout, app.modules, "1", {}, {}, {}, {})
+                        }
+                    }
+                }
+                activity.setContentView(view)
+            }
+            waitFor(summary) { isThere(hasText(summary, substring = true)) }
+            assertTrue("It is closed", !isThere(hasText("New note")))
+            compose.captureScreen("notes_closed_${name}_dark")
+            val dark = corner()
+            scenario.onActivity { isDark = false }
+            waitFor("The paper version") { corner() != dark }
+            compose.captureScreen("notes_closed_${name}_light")
+        }
+    }
+
+    private fun saveTwo() = save(Note("Trip"), Note("Idea", "A lamp"))
+
     @Test
     fun closedWithNotes() {
-        save(Note("Trip"), Note("Idea", "A lamp"))
+        saveTwo()
         captureClosed("few", "2 notes: Idea")
     }
 
@@ -519,6 +548,21 @@ class NotesTest {
     fun closedAndUnreadable() {
         damage()
         captureClosed("error", UNREADABLE)
+    }
+
+    @Test
+    fun closedWithNotesInPersiana() {
+        saveTwo()
+        captureClosedInPersiana("few", "2 notes: Idea")
+    }
+
+    @Test
+    fun closedWithoutNotesInPersiana() = captureClosedInPersiana("empty", "None")
+
+    @Test
+    fun closedAndUnreadableInPersiana() {
+        damage()
+        captureClosedInPersiana("error", UNREADABLE)
     }
 
     private fun captureTheNote(name: String, themeId: String = "fresta") {
@@ -586,7 +630,7 @@ class NotesTest {
 
     private companion object {
         const val SAVE_FAILED = "The change could not be saved. Try again."
-        const val UNREADABLE = "Notes not readable. Write a new one."
+        const val UNREADABLE = "Not readable. Write a new one."
         const val LONG_PARAGRAPH = "Misturar a farinha com a água morna e o fermento, deixar descansar por uma hora, " +
             "sovar de novo e só então pôr o sal, porque antes ele atrasa o fermento."
     }

@@ -193,7 +193,7 @@
     <string name="new_note">Nova nota</string>
     <string name="all_notes">Todas as notas</string>
     <string name="no_notes">Nenhuma nota. Escreva uma acima.</string>
-    <string name="notes_unreadable">Notas ilegíveis. Escreva uma nova.</string>
+    <string name="notes_unreadable">Ilegíveis. Escreva uma nova.</string>
     <string name="no_notes_closed">Nenhuma</string>
     <plurals name="notes_and_latest">
         <item quantity="one">%1$d nota: %2$s</item>
