@@ -118,6 +118,9 @@ class NotesTest {
 
     private fun waitForText(text: String) = waitFor(text) { isThere(hasText(text)) }
 
+    /** The page can be there before the last save ends. */
+    private fun waitForSaved(expected: List<Note>) = waitFor("$expected is saved") { saved() == expected }
+
     private fun tap(text: String) {
         val button = hasText(text) and hasClickAction() and !hasSetTextAction()
         waitFor(text) { isThere(button) }
@@ -168,7 +171,7 @@ class NotesTest {
             pressHome()
             waitForThePage()
             waitForText("Trip")
-            assertEquals(expected, saved())
+            waitForSaved(expected)
         }
         launch {
             open("Trip")
@@ -206,7 +209,7 @@ class NotesTest {
             title.performTextClearance()
             tap("Back")
             waitForText("No notes. Write one above.")
-            assertEquals(emptyList<Note>(), saved())
+            waitForSaved(emptyList())
             open("New note")
             tap("Delete")
             waitForThePage()
@@ -254,10 +257,10 @@ class NotesTest {
             text.performTextInput("Trip")
             tap("Delete")
             waitForText("Delete this note?")
-            assertEquals(1, saved().size)
+            waitForSaved(listOf(Note("", "Trip", id = 1)))
             tap("Delete note")
             waitForText("No notes. Write one above.")
-            assertEquals(emptyList<Note>(), saved())
+            waitForSaved(emptyList())
         }
     }
 
@@ -342,7 +345,7 @@ class NotesTest {
             text.performTextInput("Leave early")
             pressBack()
             waitForThePage()
-            assertEquals(listOf(Note("Trip", "Leave early", id = 1)), saved())
+            waitForSaved(listOf(Note("Trip", "Leave early", id = 1)))
         }
     }
 
