@@ -19,6 +19,8 @@ data class BreuTypography(
     val moduleTitle: TextStyle,
     /** The name of a module that shares its page and still has a title. */
     val sharedPageTitle: TextStyle,
+    /** The name of the one thing that a screen is about, such as a task, where the user also changes it. */
+    val itemTitle: TextStyle,
     val bookTitle: TextStyle,
     val articleTitle: TextStyle,
     /** A book in a list with one line for each. */
@@ -63,6 +65,7 @@ internal fun TypeScale.toTypography() = BreuTypography(
     clock = clock.style(R.font.literata).copy(fontFeatureSettings = "lnum, tnum"),
     moduleTitle = moduleTitle.style(R.font.literata),
     sharedPageTitle = sharedPageTitle.style(R.font.literata),
+    itemTitle = itemTitle.style(R.font.literata),
     bookTitle = bookTitle.style(R.font.literata),
     articleTitle = articleTitle.style(R.font.literata),
     listTitle = listTitle.style(R.font.literata),

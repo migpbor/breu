@@ -35,6 +35,7 @@ private val Fresta =
                 clock = TypeToken(size = 84f, lineHeight = 92f, weight = 300),
                 moduleTitle = TypeToken(size = 32f, lineHeight = 42f, weight = 400),
                 sharedPageTitle = TypeToken(size = 26f, lineHeight = 34f, weight = 400),
+                itemTitle = TypeToken(size = 28f, lineHeight = 42f, weight = 400),
                 bookTitle = TypeToken(size = 28f, lineHeight = 32f, weight = 400),
                 articleTitle = TypeToken(size = 20f, lineHeight = 28f, weight = 500),
                 listTitle = TypeToken(size = 17f, lineHeight = 22f, weight = 400),

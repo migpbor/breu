@@ -120,6 +120,7 @@ internal fun ScreenTitle(
  * @param back the name of the screen that [onBack] goes to.
  * @param description what screen readers say in place of the title.
  * @param onDone ends what the screen is for, with a button at the end of the first line; null when it has none.
+ * @param onDelete the same place for deleting what the screen is about.
  */
 @Composable
 internal fun ScreenHeader(
@@ -128,8 +129,21 @@ internal fun ScreenHeader(
     onBack: () -> Unit,
     maxLines: Int = Int.MAX_VALUE,
     description: String? = null,
-    onDone: (() -> Unit)? = null
+    onDone: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
 ) = Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
+    ScreenTopLine(back, onBack, onDone, onDelete)
+    ScreenTitle(title, maxLines, description)
+}
+
+/** The first line of a [ScreenHeader], for a screen whose title is more than text. */
+@Composable
+internal fun ScreenTopLine(
+    back: String,
+    onBack: () -> Unit,
+    onDone: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
+) {
     val colors = MaterialTheme.colorScheme
     val type = BreuTheme.typography
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -137,8 +151,10 @@ internal fun ScreenHeader(
         if (onDone != null) {
             HeaderButton(stringResource(R.string.done), type.chosenFilter, colors.onBackground, null, onDone)
         }
+        if (onDelete != null) {
+            HeaderButton(stringResource(R.string.delete), type.filter, colors.onSurfaceVariant, null, onDelete)
+        }
     }
-    ScreenTitle(title, maxLines, description)
 }
 
 /** @param clickLabel what a tap does, for screen readers, or null when the text says it. */

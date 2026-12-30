@@ -113,6 +113,12 @@ internal interface TasksDao {
     @Update
     suspend fun change(task: Task): Int
 
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun task(id: Long): Task?
+
+    @Transaction
+    suspend fun changeTask(id: Long, edit: (Task) -> Task): Int = task(id)?.let { change(edit(it)) } ?: 0
+
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun deleteTask(id: Long)
 
@@ -126,10 +132,20 @@ internal interface TasksDao {
     suspend fun add(list: TaskList): Long
 
     @Transaction
-    suspend fun addList(name: String): Long = add(TaskList(name, ListColor.after(newestColor())))
+    suspend fun addList(name: String, forTask: Long?): Long {
+        val id = add(TaskList(name, ListColor.after(newestColor())))
+        if (forTask != null) changeTask(forTask) { it.copy(listId = id) }
+        return id
+    }
 
     @Update
     suspend fun change(list: TaskList): Int
+
+    @Query("SELECT * FROM lists WHERE id = :id")
+    suspend fun list(id: Long): TaskList?
+
+    @Transaction
+    suspend fun changeList(id: Long, edit: (TaskList) -> TaskList): Int = list(id)?.let { change(edit(it)) } ?: 0
 
     @Query("DELETE FROM lists WHERE id = :id")
     suspend fun deleteList(id: Long)

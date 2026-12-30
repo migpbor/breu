@@ -53,24 +53,7 @@ internal fun NameField(
     onDone: () -> Unit,
     state: TextFieldState = rememberTextFieldState(name)
 ) {
-    val scope = rememberCoroutineScope()
-    val currentOnRename by rememberUpdatedState(onRename)
-    DisposableEffect(state) {
-        var saved = state.text.toString()
-        val save = {
-            val typed = state.text.toString()
-            if (typed != saved) {
-                saved = typed
-                currentOnRename(typed)
-            }
-        }
-        val typing = scope.launch { snapshotFlow { state.text.toString() }.collect { save() } }
-        onDispose {
-            typing.cancel()
-            // The last letters, when the screen closes before the flow sees them.
-            save()
-        }
-    }
+    GivesWhatIsTyped(state, onRename)
     val focus = remember { FocusRequester() }
     if (startsFocused) LaunchedEffect(focus) { focus.requestFocus() }
     val colors = MaterialTheme.colorScheme
@@ -104,5 +87,28 @@ internal fun NameField(
             }
         )
         BreuDivider()
+    }
+}
+
+/** Gives the text of [state] after each change, also the last one before the field goes away. */
+@Composable
+internal fun GivesWhatIsTyped(state: TextFieldState, onType: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val currentOnType by rememberUpdatedState(onType)
+    DisposableEffect(state) {
+        var given = state.text.toString()
+        val give = {
+            val typed = state.text.toString()
+            if (typed != given) {
+                given = typed
+                currentOnType(typed)
+            }
+        }
+        val typing = scope.launch { snapshotFlow { state.text.toString() }.collect { give() } }
+        onDispose {
+            typing.cancel()
+            // The last letters, when the screen closes before the flow sees them.
+            give()
+        }
     }
 }

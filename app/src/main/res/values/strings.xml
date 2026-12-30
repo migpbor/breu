@@ -143,6 +143,60 @@
     <string name="show_task_lists_color">Show the lists in color</string>
     <string name="task_lists_in_color">Lists in color</string>
     <string name="task_lists_in_gray">Lists in gray</string>
+    <string name="all_task_lists">All lists</string>
+    <!-- Of the panel where the user chooses the list that the module shows. Also the screen that changes the lists. -->
+    <string name="task_lists">Lists</string>
+    <!-- What a tap on the name of the list beside the title does, for screen readers. -->
+    <string name="choose_task_list">Change which list is shown</string>
+    <string name="shown_task_list">Show</string>
+    <!-- The name of a module that shows only one list, such as “Tasks: Home”. -->
+    <string name="tasks_of_list">Tasks: %1$s</string>
+    <string name="change_task_lists">Change lists</string>
+    <string name="finished_tasks">Finished tasks</string>
+    <string name="no_finished_tasks">No finished tasks</string>
+    <string name="change_task">Change</string>
+    <string name="task_title">Title</string>
+    <!-- The checkbox of a task on its own screen, for screen readers. -->
+    <string name="task_done">Done</string>
+    <string name="task_date">Date</string>
+    <string name="date_today">Today</string>
+    <string name="date_tomorrow">Tomorrow</string>
+    <!-- Opens the calendar, for a day that is neither today nor tomorrow. -->
+    <string name="other_date">Other date</string>
+    <string name="no_date">No date</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="task_time">Time</string>
+    <string name="choose_time">Choose time</string>
+    <string name="no_time">No time</string>
+    <string name="time_hour">Hour</string>
+    <string name="time_minutes">Minutes</string>
+    <string name="other_minute">Another minute</string>
+    <string name="minute_less">1 min earlier</string>
+    <string name="minute_more">1 min later</string>
+    <string name="task_list">List</string>
+    <string name="no_list">No list</string>
+    <string name="new_list">New list</string>
+    <string name="list_name">Name of the list</string>
+    <string name="color_of_list">Color of the list %1$s</string>
+    <string name="list_blue">Blue</string>
+    <string name="list_green">Green</string>
+    <string name="list_purple">Purple</string>
+    <string name="list_orange">Orange</string>
+    <string name="list_red">Red</string>
+    <string name="list_yellow">Yellow</string>
+    <string name="list_gray">Gray</string>
+    <string name="delete">Delete</string>
+    <string name="delete_question">Delete %1$s?</string>
+    <string name="delete_task">Delete task</string>
+    <string name="delete_task_note">It cannot be undone.</string>
+    <string name="delete_list">Delete list</string>
+    <string name="delete_empty_list_note">It has no tasks.</string>
+    <!-- The finished ones count too. -->
+    <plurals name="delete_list_note">
+        <item quantity="one">%1$d task stays, without a list.</item>
+        <item quantity="other">%1$d tasks stay, without a list.</item>
+    </plurals>
     <string name="widget">Widget</string>
     <string name="widget_description">A widget from another app.</string>
     <string name="choose_widget">Choose widget</string>

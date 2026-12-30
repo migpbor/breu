@@ -30,6 +30,7 @@
     <string name="preview_page_title">Page title</string>
     <string name="preview_page_title_sample">Reading</string>
     <string name="preview_shared_page_title">Title on a page with other modules</string>
+    <string name="preview_item_title">What a screen is about</string>
     <string name="preview_section_title">Section title</string>
     <string name="preview_section_title_sample">Recent books</string>
     <string name="preview_entry">Option in the settings</string>
