@@ -4,9 +4,9 @@ A single-module Kotlin app built around a module system: a core that renders the
 
 ## Stack
 
-Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serialization for the layout, DataStore for the layout, the favorites and every other choice of the user, androidx.palette for each app icon’s main color (computed once and cached), LuaJ to parse KOReader’s Lua metadata. Covers and icons are decoded with what Android has. Gradle with a version catalog. Min SDK 26, target the latest stable SDK.
+Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serialization for the layout, DataStore for the layout, the favorites and every other choice of the user, androidx.palette for each app icon’s main color (computed once and cached), LuaJ to parse KOReader’s Lua metadata. Room, with its code generator KSP, for the tasks and notes. Covers and icons are decoded with what Android has. Gradle with a version catalog. Min SDK 26, target the latest stable SDK.
 
-Phase 3 adds the rest, each with the issue that first needs it, and nothing of it is in the project yet: Room for tasks, notes, RSS sources and cached items, WorkManager for feed refresh, AlarmManager for task reminders, and Coil for news images (with a grayscale transform).
+Phase 3 adds the rest, each with the issue that first needs it, and nothing of it is in the project yet: a second Room database for RSS sources and cached items, WorkManager for feed refresh, AlarmManager for task reminders, and Coil for news images (with a grayscale transform).
 
 ## Packages
 
@@ -26,7 +26,7 @@ Phase 3 adds the rest, each with the issue that first needs it, and nothing of i
 | `modules.calendar` (phase 3) | Calendar module: shows the events of `data.calendar`, merges dated tasks |
 | `modules.tasks` (phase 3) | Tasks and notes module: lists, checklists, reminders |
 | `modules.news` (phase 3) | News module: RSS sources, cards, refresh |
-| `data.*` | One data source per external system: apps, web search (`data.search`), clock, the gestures the user knows (`data.tips`), motion (`data.motion`), widgets (`AppWidgetHost`), folders (the KOReader and books folders the user picked), KOReader, books (EPUB files, with their cache), the library (`data.library`: every book of the books folders, with its own cache, and the order that the user made, `OwnOrderSource`). Phase 3 adds the calendar, the tasks and notes with their reminders (`data.tasks`) and the feeds (`data.rss`), and phase 4 the notifications. A source that hands something to another app does it itself: `data.koreader` opens a book, and `data.search` a web search |
+| `data.*` | One data source per external system: apps, web search (`data.search`), clock, the gestures the user knows (`data.tips`), motion (`data.motion`), widgets (`AppWidgetHost`), folders (the KOReader and books folders the user picked), KOReader, books (EPUB files, with their cache), the library (`data.library`: every book of the books folders, with its own cache, and the order that the user made, `OwnOrderSource`). The tasks, their lists and the notes are in `data.tasks` (see Tasks and notes). Phase 3 adds the calendar, the reminders of the tasks and the feeds (`data.rss`), and phase 4 the notifications. A source that hands something to another app does it itself: `data.koreader` opens a book, and `data.search` a web search |
 | `platform` | What only `data` and `MainActivity` use of Android: opening an app, one of its shortcuts, its page in Android’s settings or the question to uninstall it (`AppLauncher`), the Home role, and whether Breu was updated or is a new install (`InstallHistory`) |
 
 Imports only point down: `core`, `ui` and `modules` use `data`, `data` uses `platform`, and never the other way around. Only `ModuleRegistry` in `core.module` knows the modules, and `MainActivity` puts everything together. The rule `LayersPointDown` checks it.
@@ -261,6 +261,14 @@ Everything here is built, except what says phase 3 or phase 4. No theme draws a 
 - Package id: keep it in one constant. The F-Droid build uses `org.koreader.launcher.fdroid` and is not supported yet.
 
 InkNest (MIT license) already implements all of these readers and documents their edge cases in its `docs/en/koreader-integration.md`. Agents may port its parsers with the copyright notice kept; the fixtures and tests are written fresh for this repo.
+
+## Tasks and notes
+
+- `TasksSource` in `data.tasks` keeps the tasks, their lists and the notes with their checklists in `tasks.db`, a database of their own. No module uses it yet.
+- A date and a time are saved as the text of what the user wrote (`2026-12-30`, `09:00`), without a time zone. A list has one of six colors or gray (`ListColor`), saved by name. A new list gets the color after the one of the newest list that is not gray.
+- Damage: Android deletes a damaged database by itself, so `TasksDatabase` turns that off. The damaged file is copied beside itself (`tasks.db.corrupt`), everything is `Invalid`, and the file stays until the user adds something, which starts a new database. Without a copy nothing is replaced, and neither is a database that is not damaged but cannot be read, such as one of a newer version.
+- A change is saved in the order of the calls, goes on when its screen is left, and says when it could not be saved. A note is saved with all of its checklist or not at all.
+- Schema: each version is in `app/schemas`, which the build writes, and as a database with content in `app/src/test/resources/tasks`. After a release neither changes. A change of a table needs a new version, a migration and both files of the new version; `TasksDatabaseTest` fails until they are there, and opens every older version.
 
 ## Constraints
 
