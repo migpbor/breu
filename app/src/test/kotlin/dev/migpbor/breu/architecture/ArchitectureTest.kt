@@ -67,12 +67,15 @@ class ArchitectureTest {
         assertEquals(expected, ArchitectureRule.entries.associateWith { it.violations(fixtures) })
     }
 
-    /** The two caches are made again from the books when they are damaged, so they have nothing of the user to keep. */
+    /**
+     * The two caches are made again from the books when they are damaged, so they have nothing of the user to keep.
+     * `TasksSource` has a database, which is no small file but is copied in the same way.
+     */
     @Test
     fun smallFilesShareOneWayToReadAndSave() {
         val ownCode = Regex("DataStoreFactory|AtomicFile|decodeFromString|encodeToString\\(|keepCorruptCopy\\(")
         assertEquals(
-            listOf("BookCache", "CorruptCopy", "JsonFile", "LibraryCache"),
+            listOf("BookCache", "CorruptCopy", "JsonFile", "LibraryCache", "TasksSource"),
             app.files.filter { it.packagee?.name.orEmpty().startsWith("dev.migpbor.breu.data") }
                 .filter { ownCode.containsMatchIn(it.text) }
                 .map { it.name }

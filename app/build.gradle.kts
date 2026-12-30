@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
     alias(libs.plugins.roborazzi)
 }
 
@@ -55,6 +57,11 @@ android {
     }
 }
 
+// One file for each version of each database. They are committed, and a released one never changes.
+room {
+    schemaDirectory("$projectDir/schemas")
+}
+
 roborazzi {
     outputDir = layout.projectDirectory.dir("src/test/screenshots")
 }
@@ -65,8 +72,11 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.datastore)
     implementation(libs.androidx.palette)
+    implementation(libs.androidx.room.runtime)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.luaj)
+
+    ksp(libs.androidx.room.compiler)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
@@ -95,6 +105,12 @@ tasks.withType<Test>().configureEach {
     inputs
         .dir(rootProject.file(".claude/skills"))
         .withPropertyName("skills")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    // TasksDatabaseTest reads them, and the build may write the newest one.
+    mustRunAfter("copyRoomSchemas")
+    inputs
+        .dir("schemas")
+        .withPropertyName("databaseSchemas")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     // ApkSizeTest, AutopilotTest, PrepareEmulatorTest and TestedTreeTest run or read these files.
     inputs

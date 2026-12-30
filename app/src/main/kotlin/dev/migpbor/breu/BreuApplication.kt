@@ -24,6 +24,7 @@ import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.motion.MotionSource
 import dev.migpbor.breu.data.search.WebSearchSource
+import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AlphabetIndex
@@ -129,6 +130,9 @@ open class BreuApplication : Application() {
 
     /** Lives here because a file can only have one store per process. A choice of the user, so never in the cache. */
     val ownOrderSource by lazy { OwnOrderSource(File(filesDir, "library_order.json"), sourceScope) }
+
+    /** Lives here because a database can only have one owner. */
+    val tasksSource by lazy { TasksSource(this, getDatabasePath("tasks.db"), sourceScope) }
 
     /** Only the UI tests change it. */
     open val modules: ModuleRegistry by lazy {

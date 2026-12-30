@@ -5,7 +5,7 @@ Breu: a modular, battery-light Android launcher with an e-ink look. Package dev.
 Specs live in docs/: PRD.md, ARCHITECTURE.md, VERIFICATION.md. Read the ones your issue links before writing code.
 
 ## Stack
-Kotlin, Jetpack Compose (Material 3), coroutines/Flow, kotlinx.serialization, DataStore, androidx.palette, LuaJ. Phase 3 adds Room, WorkManager and Coil. Gradle version catalog in gradle/libs.versions.toml. Min SDK 26.
+Kotlin, Jetpack Compose (Material 3), coroutines/Flow, kotlinx.serialization, DataStore, androidx.palette, LuaJ, Room. Phase 3 adds WorkManager and Coil. Gradle version catalog in gradle/libs.versions.toml. Min SDK 26.
 Do not add a dependency without stating why in the PR description.
 
 ## Commands
