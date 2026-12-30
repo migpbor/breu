@@ -13,15 +13,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher.Companion.keyIsDefined
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
@@ -462,6 +465,30 @@ class CalendarDayTest {
             assertEquals("$place", (5 * 2 until 39 * 2).toList(), columns)
             image.recycle()
         }
+    }
+
+    /** In days as wide as the ones of Fresta on the S25, whatever their height. */
+    @Test
+    fun titlesFitOnlyWhereAFewLettersOfThemDo() {
+        val fit = mutableMapOf<Float, List<DayTitles>>()
+        compose.setContent {
+            BreuTheme(darkTheme = true) {
+                for (scale in listOf(1f, 1.3f, 1.5f, 1.7f, 2f)) {
+                    CompositionLocalProvider(LocalDensity provides Density(2f, scale)) {
+                        fit[scale] = DayTitles.entries.filter { calendarTitlesFit(it, 42.dp) }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val expected = mapOf(
+            1f to DayTitles.entries.toList(),
+            1.3f to listOf(DayTitles.Whole),
+            1.5f to listOf(DayTitles.Whole),
+            1.7f to emptyList(),
+            2f to emptyList()
+        )
+        assertEquals(expected, fit)
     }
 
     @Test
