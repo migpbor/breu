@@ -126,6 +126,17 @@
     <!-- Beside a task, before its date or its time: its moment has passed. -->
     <string name="task_reminders">Task reminders</string>
     <string name="task_late">late</string>
+    <string name="show_reminders">Show reminders</string>
+    <string name="show_reminders_why">When a task has a time, Breu shows a notification then. It needs your permission for that.</string>
+    <string name="remind_on_time">Remind on time</string>
+    <string name="remind_on_time_why">Without this, reminders may arrive late. Android opens a screen: turn on the switch for Breu there and come back.</string>
+    <string name="allow">Allow</string>
+    <string name="not_now">Not now</string>
+    <string name="reminders_on_time">Reminders arrive on time.</string>
+    <string name="reminders_not_shown">Reminders cannot be shown.</string>
+    <string name="reminders_late">Reminders may arrive late.</string>
+    <string name="reminders_not_shown_tap">Reminders cannot be shown. Tap here.</string>
+    <string name="reminders_late_tap">Reminders may arrive late. Tap here.</string>
     <!-- Beside a task, in place of its date. -->
     <string name="task_today">today</string>
     <!-- What a tap on a task does, for screen readers. -->

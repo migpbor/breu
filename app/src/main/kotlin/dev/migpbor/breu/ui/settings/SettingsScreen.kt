@@ -9,6 +9,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.core.module.colors
@@ -30,6 +31,7 @@ import dev.migpbor.breu.ui.theme.themeWithId
  * @param button null until it is read, as [folders].
  * @param onOpen opens the screen of a subject.
  * @param onOpenFolders starts the choice of the reading folders, which is the whole subject for now.
+ * @param onOpenTasks starts the setup of the tasks, whose entry is there only while a page has them.
  */
 @Composable
 fun SettingsScreen(
@@ -44,6 +46,7 @@ fun SettingsScreen(
     onSetAsHomeApp: () -> Unit,
     onOpen: (SettingsPage) -> Unit,
     onOpenFolders: () -> Unit,
+    onOpenTasks: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) = ScreenFrame(saveFailures, modifier) {
@@ -81,6 +84,11 @@ fun SettingsScreen(
                 value = folders.inWords(),
                 onClick = onOpenFolders
             )
+            if (layout.pageWith(ModuleIds.TASKS) != null) {
+                registry.find(ModuleIds.TASKS)?.setup?.let {
+                    OpenEntry(label = stringResource(R.string.tasks), value = it.status(), onClick = onOpenTasks)
+                }
+            }
             OpenEntry(
                 label = stringResource(R.string.restore),
                 value = stringResource(R.string.restore_subject),

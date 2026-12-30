@@ -2,8 +2,6 @@ package dev.migpbor.breu.core.setup
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
@@ -54,8 +52,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.util.ReflectionHelpers
-import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 private const val PERMISSION = Manifest.permission.POST_NOTIFICATIONS
 
@@ -161,27 +157,7 @@ class PermissionSetupTest {
         granted?.let(::setGranted)
         setRefusedOnce(refusedOnce)
         if (afterRecreation) compose.activityRule.scenario.recreate()
-        val results = when (granted) {
-            null -> intArrayOf()
-            true -> intArrayOf(PackageManager.PERMISSION_GRANTED)
-            false -> intArrayOf(PackageManager.PERMISSION_DENIED)
-        }
-        val data = Intent()
-            .putExtra("android.content.pm.extra.REQUEST_PERMISSIONS_NAMES", arrayOf(PERMISSION).copyOf(results.size))
-            .putExtra("android.content.pm.extra.REQUEST_PERMISSIONS_RESULTS", results)
-        compose.runOnUiThread {
-            // Only this way the activity also knows that the question ended, and lets Breu ask again.
-            ReflectionHelpers.callInstanceMethod<Unit>(
-                Activity::class.java,
-                compose.activity,
-                "dispatchActivityResult",
-                ClassParameter.from(String::class.java, "@android:requestPermissions:"),
-                ClassParameter.from(Int::class.javaPrimitiveType, code),
-                ClassParameter.from(Int::class.javaPrimitiveType, Activity.RESULT_OK),
-                ClassParameter.from(Intent::class.java, data),
-                ClassParameter.from(String::class.java, "test")
-            )
-        }
+        compose.runOnUiThread { compose.activity.endQuestion(PERMISSION, code, granted) }
     }
 
     private fun leaveSettings(granted: Boolean, afterRecreation: Boolean = false) {
@@ -341,9 +317,5 @@ class PermissionSetupTest {
         waitUntil("The editor is back") { compose.isEditorOpen("Reading") }
         assertNothingElseOpened()
         assertTrue(app.module.results.single())
-    }
-
-    private companion object {
-        const val QUESTION = "android.content.pm.action.REQUEST_PERMISSIONS"
     }
 }

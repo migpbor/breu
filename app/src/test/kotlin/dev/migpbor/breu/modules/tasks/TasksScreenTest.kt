@@ -42,6 +42,7 @@ import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.tasks.ListColor
+import dev.migpbor.breu.data.tasks.ReminderPermissions
 import dev.migpbor.breu.data.tasks.Task
 import dev.migpbor.breu.data.tasks.TaskList
 import dev.migpbor.breu.runWithMainThread
@@ -65,7 +66,8 @@ class TasksApplication : UiTestApplication() {
         val clock = ClockSource(this) {
             TODAY.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         }
-        ModuleRegistry(super.modules.modules.map { if (it.id == "tasks") TasksModule(tasksSource, clock) else it })
+        val tasks = TasksModule(tasksSource, clock, ReminderPermissions(this, permissionSource))
+        ModuleRegistry(super.modules.modules.map { if (it.id == tasks.id) tasks else it })
     }
 }
 
@@ -76,7 +78,10 @@ private val TODAY = LocalDate.of(2026, 12, 28)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = TasksApplication::class, qualifiers = "en-rUS-w360dp-h780dp-xhdpi")
 class TasksScreenTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val reminders = ReminderAnswers()
+
+    @get:Rule(order = 1)
     val compose = createEmptyComposeRule()
 
     private val app = ApplicationProvider.getApplicationContext<TasksApplication>()

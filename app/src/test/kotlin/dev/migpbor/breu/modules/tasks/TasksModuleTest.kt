@@ -38,6 +38,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
@@ -46,6 +47,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.HeightUse
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -57,7 +59,9 @@ import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.data.permissions.PermissionSource
 import dev.migpbor.breu.data.tasks.ListColor
+import dev.migpbor.breu.data.tasks.ReminderPermissions
 import dev.migpbor.breu.data.tasks.Task
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.runWithMainThread
@@ -93,9 +97,16 @@ class TasksModuleTest {
     val temporary = TemporaryFolder()
 
     @get:Rule(order = 1)
+    val answers = ReminderAnswers()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val reminders by lazy {
+        val permissions = PermissionSource(app, File(temporary.root, "permissions.json"), UiTestSources.scope())
+        ReminderPermissions(app, permissions)
+    }
     private val today = LocalDate.of(2026, 12, 28)
     private var now = today.atTime(9, 0)
     private val file by lazy { File(temporary.root, "tasks.db") }
@@ -119,7 +130,7 @@ class TasksModuleTest {
     ) {
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
         val clock = ClockSource(app) { now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
-        val registry = ModuleRegistry(listOf(TasksModule(source, clock)))
+        val registry = ModuleRegistry(listOf(TasksModule(source, clock, reminders)))
         compose.setContent {
             view = LocalView.current
             BreuTheme(darkTheme = theme == "dark", theme = look, registry = AllClosed.registry) {
@@ -612,7 +623,7 @@ class TasksModuleTest {
         val clock = ClockSource(app)
         val layout = Layout.fromJson(
             first
-        ).repaired().migrated().fitted(ModuleRegistry(listOf(TasksModule(source, clock))))
+        ).repaired().migrated().fitted(ModuleRegistry(listOf(TasksModule(source, clock, reminders))))
         pageId = "day"
         show(layout = layout)
         waitForText(EMPTY)
@@ -620,6 +631,27 @@ class TasksModuleTest {
         compose.captureScreen("tasks_first_layout_dark")
         add("Buy bread")
         waitForText("Buy bread")
+    }
+
+    /** With loose spaces, the page asks how much of its height the module needs. */
+    @Test
+    fun theLineAboutTheRemindersCountsInTheHeightThatTheModuleNeeds() {
+        save(Task("Pay", date = today, time = LocalTime.of(10, 0)))
+        val module = TasksModule(source, ClockSource(app), reminders)
+        var use by mutableStateOf<HeightUse?>(null)
+        compose.setContent { BreuTheme { use = module.heightUse(ModuleSettings()) } }
+        fun least() = checkNotNull(use).least(IntSize(640, 1200), DefaultTheme.spacing)
+        waitFor("The tasks are read") { use != null }
+        val without = least()
+        answers.allowNotifications(false)
+        pauseAndStop()
+        waitFor("The line of 48 dp has its room") { least() == without + 96 }
+    }
+
+    /** As when the user goes to the settings of Android and comes back. */
+    private fun pauseAndStop() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
     }
 
     private companion object {

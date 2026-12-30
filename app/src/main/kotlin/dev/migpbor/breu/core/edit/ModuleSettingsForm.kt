@@ -74,17 +74,18 @@ internal fun ModuleSettingsForm(
             }
         }
     }
+    val setup = module.setup
     val actions = listOfNotNull(
-        module.setup?.let { it.name to onSetUp },
         onResize?.let { R.string.change_size to it },
         onMove?.let { R.string.move_to_page to it },
         onStack?.let { R.string.stack_here to it },
         onTakeOut?.let { R.string.take_out_of_stack to it }
     )
-    if (actions.isEmpty()) return
+    if (setup == null && actions.isEmpty()) return
     // Apart from the settings, because none of these is about how the module looks.
     Column {
         SectionTitle(stringResource(R.string.actions))
+        if (setup != null) Entry(stringResource(setup.name), onSetUp, note = setup.status())
         actions.forEach { (label, onClick) -> Entry(stringResource(label), onClick) }
     }
 }

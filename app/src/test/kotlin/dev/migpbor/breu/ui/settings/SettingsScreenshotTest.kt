@@ -165,6 +165,7 @@ class SettingsScreenshotTest {
                 onSetAsHomeApp = {},
                 onOpen = {},
                 onOpenFolders = {},
+                onOpenTasks = {},
                 onClose = {}
             )
         }

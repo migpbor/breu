@@ -413,6 +413,7 @@ open class MainActivity : ComponentActivity() {
                     onSetAsHomeApp = ::requestHomeRole,
                     onOpen = ::openInSettings,
                     onOpenFolders = { startSharedSetup(ModuleIds.CURRENT_BOOK) },
+                    onOpenTasks = { startSharedSetup(ModuleIds.TASKS) },
                     onClose = leave
                 )
             }
