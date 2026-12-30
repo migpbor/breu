@@ -147,7 +147,8 @@ open class BreuApplication : Application() {
             library = librarySource,
             libraryOrder = ownOrderSource,
             koreader = KoreaderApp(this),
-            tips = gestureTipsSource
+            tips = gestureTipsSource,
+            tasks = tasksSource
         )
     }
 }

@@ -32,7 +32,10 @@ class ContentColorTest {
             .filter { it.colorOf(ModuleSettings()) != null || it.colorOf(covers) != null }
             .map { it.id }
             .toSet()
-        assertEquals(setOf("current_book", "recent_books", "library", "favorites", "app_list", "widget"), withColor)
+        assertEquals(
+            setOf("current_book", "recent_books", "library", "favorites", "app_list", "tasks", "widget"),
+            withColor
+        )
         assertEquals(
             "What can cost more battery",
             registry.modules.filter {
@@ -107,6 +110,8 @@ class ContentColorTest {
             "recent_books" -> if (saved("style") == "covers") saved("cover_color") != "false" else null
 
             "widget" -> saved("color") == "true"
+
+            "tasks" -> saved("list_color") != "false"
 
             "favorites", "app_list" -> when (saved("style")) {
                 null, "color_icons", "dots" -> true

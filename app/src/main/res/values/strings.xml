@@ -118,6 +118,31 @@
     <string name="clock_with_date">With the date</string>
     <string name="clock_without_date">Without the date</string>
     <string name="clock_unreadable">The time could not be read.</string>
+    <string name="tasks">Tasks</string>
+    <string name="tasks_description">What you have to do, with a field to add more.</string>
+    <string name="new_task">New task</string>
+    <string name="no_tasks">Nothing to do. Write a task above.</string>
+    <string name="tasks_unreadable">Tasks not readable. Add one to start again.</string>
+    <!-- Beside a task, before its date or its time: its moment has passed. -->
+    <string name="task_late">late</string>
+    <!-- Beside a task, in place of its date. -->
+    <string name="task_today">today</string>
+    <!-- What a tap on a task does, for screen readers. -->
+    <string name="finish_task">Finish</string>
+    <string name="reopen_task">Reopen</string>
+    <!-- After the name of the module, “Tasks”, when it is closed. -->
+    <plurals name="tasks_for_today">
+        <item quantity="one">%1$d for today</item>
+        <item quantity="other">%1$d for today</item>
+    </plurals>
+    <plurals name="open_tasks">
+        <item quantity="one">%1$d open</item>
+        <item quantity="other">%1$d open</item>
+    </plurals>
+    <string name="no_open_tasks">None open</string>
+    <string name="show_task_lists_color">Show the lists in color</string>
+    <string name="task_lists_in_color">Lists in color</string>
+    <string name="task_lists_in_gray">Lists in gray</string>
     <string name="widget">Widget</string>
     <string name="widget_description">A widget from another app.</string>
     <string name="choose_widget">Choose widget</string>
@@ -444,6 +469,7 @@
     <string name="favorites_icons">Icons of the favorites</string>
     <string name="app_list_markers">Markers of the app list</string>
     <string name="app_list_icons">Icons of the app list</string>
+    <string name="task_lists_color">Lists of the tasks</string>
     <!-- The page of a module, and which one it is there among the ones of its type. -->
     <string name="module_on_page">%1$s, number %2$d</string>
     <!-- The page of a module, and what is chosen for it. -->

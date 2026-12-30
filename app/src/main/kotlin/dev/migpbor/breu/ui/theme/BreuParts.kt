@@ -1,6 +1,7 @@
 package dev.migpbor.breu.ui.theme
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -239,6 +240,21 @@ fun BreuCheckbox(checked: Boolean, kind: CheckboxKind, modifier: Modifier = Modi
             }
         }
     )
+
+/** For the row around a [BreuCheckbox] that also has a long press. Screen readers read all of it as one checkbox. */
+fun Modifier.turnsCheckbox(
+    checked: Boolean,
+    onClickLabel: String,
+    onLongClickLabel: String,
+    onLongClick: () -> Unit,
+    onClick: () -> Unit
+): Modifier = combinedClickable(
+    role = Role.Checkbox,
+    onClickLabel = onClickLabel,
+    onLongClickLabel = onLongClickLabel,
+    onLongClick = onLongClick,
+    onClick = onClick
+).semantics { toggleableState = ToggleableState(checked) }
 
 /** Screen readers skip it. */
 @Composable

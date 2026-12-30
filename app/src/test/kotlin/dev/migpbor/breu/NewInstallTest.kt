@@ -7,6 +7,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -15,7 +19,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
@@ -31,6 +37,7 @@ import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.isDefault
+import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.installNewApp
 import java.io.File
@@ -86,6 +93,37 @@ class NewInstallTest {
         waitForPage("Page 2 of 3")
         assertEquals(DefaultLayout, savedLayout())
     }
+
+    /** In the real app, with its own database. */
+    @Test
+    fun theTasksOfTheEverydayPageStayAfterARestart() {
+        openEveryday()
+        val field = compose.onNode(hasSetTextAction())
+        for (title in listOf("Buy bread", "Call the garage")) {
+            field.performTextInput(title)
+            field.performImeAction()
+            waitFor(title) { compose.onAllNodes(isTask(title)).fetchSemanticsNodes().isNotEmpty() }
+        }
+        compose.onNode(isTask("Buy bread")).performClick()
+        waitFor("It is saved") {
+            (runWithMainThread { app.tasksSource.tasks.first() } as DataResult.Ok).value.map { it.isDone } ==
+                listOf(true, false)
+        }
+        waitFor("It is on screen") {
+            compose.onAllNodes(isTask("Buy bread") and isOn()).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Closed and opened again, not only turned.
+        compose.activityRule.scenario.close()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openEveryday()
+            waitFor("The open one") { compose.onAllNodes(isTask("Call the garage")).fetchSemanticsNodes().size == 1 }
+            compose.onNode(isTask("Call the garage")).assertIsOff()
+            compose.onNode(isTask("Buy bread")).assertDoesNotExist()
+        }
+    }
+
+    private fun isTask(title: String) = hasText(title) and isToggleable()
 
     private fun pressHome() {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)

@@ -111,6 +111,29 @@
     <string name="clock_with_date">Com a data</string>
     <string name="clock_without_date">Sem a data</string>
     <string name="clock_unreadable">Não foi possível ler a hora.</string>
+    <string name="tasks">Tarefas</string>
+    <string name="tasks_description">O que você tem a fazer, com um campo para adicionar mais.</string>
+    <string name="new_task">Nova tarefa</string>
+    <string name="no_tasks">Nada a fazer. Escreva uma tarefa acima.</string>
+    <string name="tasks_unreadable">Tarefas ilegíveis. Adicione uma para recomeçar.</string>
+    <string name="task_late">atrasada</string>
+    <string name="task_today">hoje</string>
+    <string name="finish_task">Concluir</string>
+    <string name="reopen_task">Reabrir</string>
+    <plurals name="tasks_for_today">
+        <item quantity="one">%1$d para hoje</item>
+        <item quantity="many">%1$d para hoje</item>
+        <item quantity="other">%1$d para hoje</item>
+    </plurals>
+    <plurals name="open_tasks">
+        <item quantity="one">%1$d aberta</item>
+        <item quantity="many">%1$d abertas</item>
+        <item quantity="other">%1$d abertas</item>
+    </plurals>
+    <string name="no_open_tasks">Nenhuma aberta</string>
+    <string name="show_task_lists_color">Mostrar as listas em cores</string>
+    <string name="task_lists_in_color">Listas em cores</string>
+    <string name="task_lists_in_gray">Listas em cinza</string>
     <string name="widget">Widget</string>
     <string name="widget_description">Um widget de outro app.</string>
     <string name="choose_widget">Escolher widget</string>
@@ -444,6 +467,7 @@
     <string name="favorites_icons">Ícones dos favoritos</string>
     <string name="app_list_markers">Marcas da lista de apps</string>
     <string name="app_list_icons">Ícones da lista de apps</string>
+    <string name="task_lists_color">Listas das tarefas</string>
     <string name="module_on_page">%1$s, número %2$d</string>
     <string name="modules_and_start_page">%1$s, página inicial</string>
     <string name="change_page">Alterar página</string>

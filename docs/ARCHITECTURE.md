@@ -24,7 +24,7 @@ Phase 3 adds the rest, each with the issue that first needs it, and nothing of i
 | `modules.widget` | Widget slot module: shows one widget of another app, chosen in its setup, with its own color setting. `data.widgets` hosts it |
 | `modules.tips` | The line of the default layout that shows each gesture once |
 | `modules.calendar` (phase 3) | Calendar module: shows the events of `data.calendar`, merges dated tasks |
-| `modules.tasks` (phase 3) | Tasks and notes module: lists, checklists, reminders |
+| `modules.tasks` | Tasks module: the open tasks, with a field to add one. Phase 3 still adds the details of a task, the lists, the notes and the reminders |
 | `modules.news` (phase 3) | News module: RSS sources, cards, refresh |
 | `data.*` | One data source per external system: apps, web search (`data.search`), clock, the gestures the user knows (`data.tips`), motion (`data.motion`), widgets (`AppWidgetHost`), folders (the KOReader and books folders the user picked), KOReader, books (EPUB files, with their cache), the library (`data.library`: every book of the books folders, with its own cache, and the order that the user made, `OwnOrderSource`). The tasks, their lists and the notes are in `data.tasks` (see Tasks and notes). Phase 3 adds the calendar, the reminders of the tasks and the feeds (`data.rss`), and phase 4 the notifications. A source that hands something to another app does it itself: `data.koreader` opens a book, and `data.search` a web search |
 | `platform` | What only `data` and `MainActivity` use of Android: opening an app, one of its shortcuts, its page in Android’s settings or the question to uninstall it (`AppLauncher`), the Home role, and whether Breu was updated or is a new install (`InstallHistory`) |
@@ -152,8 +152,8 @@ A page is exactly one screen and never scrolls. It has 30 rows (`PAGE_ROWS`) of 
 - **No room.** Adding, moving, reordering, resizing and a change of settings that needs more rows (`Placement.Configure`) are a `Placement`. A module grows only into free rows, or into those of an app list without a size. A new module takes its default size, or the free rows when there are fewer, down to its minimum. When a page would need more rows than it has, edit mode saves nothing and asks: make other modules smaller, or put the module on a new page right after. Cancel changes nothing. Fitting stays as the repair for everything else.
 - **Limits of a widget.** `WidgetSource` reads the limits that the app of a widget declares. The view of the widget never gets larger than them and the rest of the slot stays empty; a widget that cannot be resized keeps the size it starts with. Its smallest size is the `smallestContent` of the slot.
 - **Large text and small screens.** When 10 lines would be too low to read, the screen gets fewer and taller ones. The same fitting then runs only for drawing: a page that needs it goes on in one more screen, with its own dot or tab, and the saved layout does not change. With very large text, two modules of half width take a line each.
-- **Scrolling.** Only the app list, the library and widgets that scroll by themselves may scroll, inside their own area. A list in any other module shows as many whole items as fit (`WholeItems`).
-- **Keyboard.** The keyboard never changes the grid. The page moves up only when the keyboard would cover the field being typed in.
+- **Scrolling.** Only the app list, the library, the tasks and widgets that scroll by themselves may scroll, inside their own area. A list in any other module shows as many whole items as fit (`WholeItems`).
+- **Keyboard.** The keyboard never changes the grid. The page moves up only when the keyboard would cover the field being typed in. A module puts its field in `PageField`, which tells the page where it is through `LocalTypingPlace`, so a tall module moves only as far as its field needs. Without it, the page brings the bottom of the module above the keyboard. `PageField` also ends the typing when the keyboard closes or the page is left. A list below the field has `Modifier.endsAboveKeyboard`, so that its last item can be reached.
 
 ## Themes
 
@@ -264,7 +264,9 @@ InkNest (MIT license) already implements all of these readers and documents thei
 
 ## Tasks and notes
 
-- `TasksSource` in `data.tasks` keeps the tasks, their lists and the notes with their checklists in `tasks.db`, a database of their own. No module uses it yet.
+- `TasksSource` in `data.tasks` keeps the tasks, their lists and the notes with their checklists in `tasks.db`, a database of their own. `TasksModule` shows the open tasks; the notes have no module yet.
+- `TasksNow` puts the tasks together with the time of `ClockSource`, so what is late or for today changes with the messages of the system about the time, without a timer. The ids of what was finished on the page are saved with the page and forgotten when it is left.
+- The color of a list goes through the color policy (`ColorContent.TaskList`) in `BreuListBar`, which is the same in every theme.
 - A date and a time are saved as the text of what the user wrote (`2026-12-30`, `09:00`), without a time zone. A list has one of six colors or gray (`ListColor`), saved by name. A new list gets the color after the one of the newest list that is not gray.
 - Damage: Android deletes a damaged database by itself, so `TasksDatabase` turns that off. The damaged file is copied beside itself (`tasks.db.corrupt`), everything is `Invalid`, and the file stays until the user adds something, which starts a new database. Without a copy nothing is replaced, and neither is a database that is not damaged but cannot be read, such as one of a newer version.
 - A change is saved in the order of the calls, goes on when its screen is left, and says when it could not be saved. A note is saved with all of its checklist or not at all.

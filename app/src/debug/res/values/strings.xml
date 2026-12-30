@@ -29,6 +29,7 @@
     <string name="preview_index_letter_sample" translatable="false">B</string>
     <string name="preview_page_title">Page title</string>
     <string name="preview_page_title_sample">Reading</string>
+    <string name="preview_shared_page_title">Title on a page with other modules</string>
     <string name="preview_section_title">Section title</string>
     <string name="preview_section_title_sample">Recent books</string>
     <string name="preview_entry">Option in the settings</string>
@@ -36,6 +37,9 @@
     <string name="preview_body">Body</string>
     <string name="preview_body_small">Small body</string>
     <string name="preview_text_sample" formatted="false">Chapter 12, 47% read. Next: call João at 9:30.</string>
+    <string name="preview_detail">Detail</string>
+    <string name="preview_strong_detail">Detail that matters</string>
+    <string name="preview_detail_sample">late, Dec 26</string>
     <string name="preview_label">Label</string>
     <string name="preview_label_sample">Add module</string>
     <string name="preview_caption">Caption</string>

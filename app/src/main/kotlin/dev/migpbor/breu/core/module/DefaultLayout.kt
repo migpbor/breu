@@ -33,7 +33,11 @@ val DefaultLayout = Layout(
         ),
         Page(
             DefaultPages.EVERYDAY,
-            modules = listOf(first(ModuleIds.FAVORITES, "2", rows = 27), first("gesture_tips", rows = 3))
+            modules = listOf(
+                first("tasks", rows = 19),
+                first(ModuleIds.FAVORITES, "2", rows = 8),
+                first("gesture_tips", rows = 3)
+            )
         )
     )
 )

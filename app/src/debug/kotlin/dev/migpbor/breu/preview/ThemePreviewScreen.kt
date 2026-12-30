@@ -40,6 +40,7 @@ internal fun BreuTypography.samples() = listOf(
     StyleSample(R.string.preview_favorite_name, R.string.preview_favorite_name_sample, favoriteName),
     StyleSample(R.string.preview_index_letter, R.string.preview_index_letter_sample, indexLetter),
     StyleSample(R.string.preview_page_title, R.string.preview_page_title_sample, pageTitle),
+    StyleSample(R.string.preview_shared_page_title, R.string.tasks, sharedPageTitle),
     StyleSample(R.string.preview_section_title, R.string.preview_section_title_sample, sectionTitle),
     StyleSample(R.string.preview_filter, R.string.library_reading, filter),
     StyleSample(R.string.preview_chosen_filter, R.string.library_all, chosenFilter),
@@ -48,6 +49,8 @@ internal fun BreuTypography.samples() = listOf(
     StyleSample(R.string.preview_cover_title, R.string.preview_list_title_sample, coverTitle),
     StyleSample(R.string.preview_body, R.string.preview_text_sample, body),
     StyleSample(R.string.preview_body_small, R.string.preview_text_sample, bodySmall),
+    StyleSample(R.string.preview_detail, R.string.preview_detail_sample, detail),
+    StyleSample(R.string.preview_strong_detail, R.string.preview_detail_sample, strongDetail),
     StyleSample(R.string.preview_label, R.string.preview_label_sample, label),
     StyleSample(R.string.preview_caption, R.string.preview_text_sample, caption)
 )

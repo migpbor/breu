@@ -28,6 +28,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -51,6 +52,7 @@ import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalSetupAsked
 import dev.migpbor.breu.core.module.LocalStartSetup
 import dev.migpbor.breu.core.module.LocalStartSetupEntry
+import dev.migpbor.breu.core.module.LocalTypingPlace
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSummary
@@ -60,6 +62,7 @@ import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.PressMenu
 import dev.migpbor.breu.core.module.SetupEntry
+import dev.migpbor.breu.core.module.TypingPlace
 import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.ui.theme.BreuClosedLine
 import dev.migpbor.breu.ui.theme.BreuModuleFrame
@@ -204,6 +207,7 @@ private fun PlacedModules(
     val gapsAbove = remember { mutableStateMapOf<String, Int>() }
     // The height of the place of the open slat, which may be taller than that.
     val openHeight = remember { mutableIntStateOf(0) }
+    val typing = remember { mutableMapOf<String, TypingPlace>() }
     Layout(
         modifier = modifier.clipToBounds(),
         content = {
@@ -215,9 +219,11 @@ private fun PlacedModules(
             }
             cells.forEach { cell ->
                 key(cell.id) {
+                    val typingHere = remember { typing.getOrPut(cell.id, ::TypingPlace) }
                     Box(
                         Modifier
                             .then(CellId(cell.id))
+                            .onPlaced(typingHere::placeModule)
                             .opensMenu { menuOf(stacks.shownIn(cell).instance) }
                             .onFocusChanged {
                                 if (it.hasFocus) {
@@ -246,6 +252,7 @@ private fun PlacedModules(
                                     shared != null && stacks.shownIn(it).module.setup?.sharedId == shared
                                 },
                                 // Always the same one, because a new one would draw the whole module again.
+                                LocalTypingPlace provides typingHere,
                                 LocalPressMenu provides remember(menuOf, instance.id) { menuOf(instance) },
                                 LocalContentHeight provides remember(cell.id) {
                                     { height: Int -> if (contents[cell.id] != height) contents[cell.id] = height }
@@ -327,14 +334,32 @@ private fun PlacedModules(
             }
         }
         val rooms = grid.measureRooms(placed, measurables)
-        val bottomOfFocused = placed.filter { it.id == focused }.maxOfOrNull { it.top + it.placeable.height } ?: 0
         // Only the field being typed in moves out from under the keyboard.
-        val shift = (bottomOfFocused - visible).coerceAtLeast(0)
+        val shift = placed.find { it.id == focused }
+            ?.let { shiftFor(it.top, it.bottom, typing[it.id]?.fieldBottom, visible) } ?: 0
+        placed.forEach {
+            typing[it.id]?.covered = if (it.id == focused) (it.bottom - shift - visible).coerceAtLeast(0) else 0
+        }
         layout(constraints.maxWidth, constraints.maxHeight) {
             rooms.forEach { it.placeable.placeRelative(it.left, it.top) }
             placed.forEach { it.placeable.placeRelative(it.left, it.top - shift) }
         }
     }
+}
+
+/**
+ * How far the page moves up while the user types in the module between [top] and [bottom].
+ *
+ * @param field how far the bottom of the field is from [top], or null when the module does not say it, and then its
+ * bottom counts. A module that says it may be taller than what the keyboard leaves, so its top stays on screen, and with
+ * a field that is in sight nothing moves.
+ * @param visible how much of the page is above the keyboard.
+ */
+internal fun shiftFor(top: Int, bottom: Int, field: Int?, visible: Int): Int {
+    val whole = (bottom - visible).coerceAtLeast(0)
+    if (field == null) return whole
+    val forField = (top + field - visible).coerceAtLeast(0)
+    return if (forField == 0) 0 else maxOf(forField, minOf(whole, top))
 }
 
 /** Only the summary of [module] runs, and nothing is drawn for one that hides itself. A tap on the line opens it. */

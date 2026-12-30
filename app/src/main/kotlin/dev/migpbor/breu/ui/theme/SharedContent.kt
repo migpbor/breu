@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import dev.migpbor.breu.data.tasks.ListColor
 
 // What modules show that is drawn in the same way in every theme, with its tokens. It has no slot.
 
@@ -160,6 +162,34 @@ fun BreuNoticeButton(text: String, onClick: () -> Unit, modifier: Modifier = Mod
 ) {
     Text(text = text, style = BreuTheme.typography.chosenFilter)
 }
+
+/**
+ * The thin bar before a task, in the color of its list. The color gets lighter or darker where it would not be seen.
+ * Screen readers skip it.
+ *
+ * @param color null for a task without a list, whose bar is gray.
+ */
+@Composable
+fun BreuListBar(color: ListColor?, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) {
+    val colors = MaterialTheme.colorScheme
+    val seen = remember(color, colorPolicy, colors.background, colors.outline) {
+        color?.shown?.let { colorPolicy.flatColor(ColorContent.TaskList, it).seenOn(colors.background) }
+            ?: colors.outline
+    }
+    Box(modifier.size(width = 4.dp, height = 18.dp).background(seen, BreuTheme.shapes.other))
+}
+
+/** As in docs/design/calendar/task. Null for gray, which each theme has its own of. */
+private val ListColor.shown: Color?
+    get() = when (this) {
+        ListColor.Blue -> Color(0xFF3F78E0)
+        ListColor.Green -> Color(0xFF34A06A)
+        ListColor.Purple -> Color(0xFF8C5BD6)
+        ListColor.Orange -> Color(0xFFE0782D)
+        ListColor.Red -> Color(0xFFD0383F)
+        ListColor.Yellow -> Color(0xFFD9A514)
+        ListColor.Gray -> null
+    }
 
 /**
  * Looks like a button inside something that takes the tap as a whole.

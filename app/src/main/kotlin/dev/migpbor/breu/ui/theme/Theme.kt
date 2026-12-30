@@ -94,6 +94,7 @@ data class PageMargins(val left: Dp, val right: Dp)
 data class TypeScale(
     val clock: TypeToken,
     val moduleTitle: TypeToken,
+    val sharedPageTitle: TypeToken,
     val bookTitle: TypeToken,
     val articleTitle: TypeToken,
     val listTitle: TypeToken,
@@ -111,6 +112,8 @@ data class TypeScale(
     val body: TypeToken,
     val bodySmall: TypeToken,
     val label: TypeToken,
+    val detail: TypeToken,
+    val strongDetail: TypeToken,
     val coverTitle: TypeToken,
     val caption: TypeToken
 )
