@@ -22,6 +22,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
@@ -34,6 +35,8 @@ import dev.migpbor.breu.core.edit.PagesScreen
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.LayoutEditor
+import dev.migpbor.breu.core.module.LocalChangeSettings
+import dev.migpbor.breu.core.module.LocalSharedSettings
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -53,7 +56,9 @@ import dev.migpbor.breu.core.nav.AppLooks
 import dev.migpbor.breu.core.nav.LauncherScreen
 import dev.migpbor.breu.core.nav.LauncherScreens
 import dev.migpbor.breu.core.nav.LocalMotion
+import dev.migpbor.breu.core.nav.ModuleScreenHost
 import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.core.nav.OpenModuleScreen
 import dev.migpbor.breu.core.nav.PressMenuHost
 import dev.migpbor.breu.core.nav.SettingsPage
 import dev.migpbor.breu.core.nav.UndoHost
@@ -210,8 +215,11 @@ open class MainActivity : ComponentActivity() {
         // settings, but edit mode always starts on the page.
         val states = rememberSaveableStateHolder()
         if (!home.editing) SideEffect { states.removeState(EDIT_MODE_KEY) }
+        // What was typed there goes with it. Not when the launcher is only rebuilt, which must bring it back.
+        if (home.moduleScreen == null) SideEffect { states.removeState(MODULE_SCREEN_KEY) }
         SideEffect { (SettingsPage.entries - home.settings).forEach { states.removeState(it) } }
         val inSetup = setup.moduleIn(layout)
+        val ofModule = home.moduleScreen?.let { screenOf(it, layout) }
         val current = when {
             inSetup != null -> LauncherScreen.Setup(inSetup)
 
@@ -221,6 +229,8 @@ open class MainActivity : ComponentActivity() {
             home.settingsOpen -> LauncherScreen.Settings(home.settings.last())
 
             home.editing -> LauncherScreen.Edit
+
+            ofModule != null -> ofModule
 
             else -> LauncherScreen.Pages(home.indexOpen)
         }
@@ -245,6 +255,8 @@ open class MainActivity : ComponentActivity() {
                         openModuleId = home.editedModuleId
                     )
                 }
+
+                is LauncherScreen.Module -> ScreenOfModule(screen, layout, states)
 
                 LauncherScreen.Search -> {
                     if (home.searchOpen) SearchBackHandler()
@@ -289,6 +301,7 @@ open class MainActivity : ComponentActivity() {
                                     onSettingsChange = { id, new -> change({ it.configuring(id, new) }) },
                                     onConfigure = { id -> edit(layout, moduleId = id) },
                                     onSetupEntry = { instance, entry -> startSetup(instance, entry.draft) },
+                                    onOpenScreen = ::openModuleScreen,
                                     onOpenSettings = { openSettings() },
                                     onMenuOpen = { tips.done(Gesture.LongPress) },
                                     button = button ?: ShortcutButton(),
@@ -302,6 +315,26 @@ open class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** Null when this version of the module has no screen, as after an update that took it away. */
+    private fun screenOf(open: OpenModuleScreen, layout: Layout): LauncherScreen.Module? =
+        layout.instances.find { it.id == open.instanceId }?.let(modules::place)
+            ?.takeIf { it.module.screen != null }
+            ?.let { LauncherScreen.Module(it, open.about) }
+
+    @Composable
+    private fun ScreenOfModule(screen: LauncherScreen.Module, layout: Layout, states: SaveableStateHolder) {
+        val (placed, about) = screen
+        val id = placed.instance.id
+        states.SaveableStateProvider(MODULE_SCREEN_KEY) {
+            CompositionLocalProvider(
+                LocalSharedSettings provides layout.shared,
+                LocalChangeSettings provides remember(id) { { new -> change({ it.configuring(id, new) }) } }
+            ) {
+                ModuleScreenHost(placed, about, saveFailures, onClose = home::close)
             }
         }
     }
@@ -589,6 +622,11 @@ open class MainActivity : ComponentActivity() {
         home.openSettings(page)
     }
 
+    private fun openModuleScreen(instance: ModuleInstance, about: String) {
+        saveFailures = 0
+        home.openModuleScreen(instance, about)
+    }
+
     private fun editFromPages(pageId: String) {
         saveFailures = 0
         home.editFromPages(pageId)
@@ -648,6 +686,7 @@ open class MainActivity : ComponentActivity() {
         const val SETUP_KEY = "setup"
         const val EDIT_MODE_KEY = "editing"
         const val PAGES_KEY = "pages"
+        const val MODULE_SCREEN_KEY = "module_screen"
 
         /** Below the codes that the registered requests above use. */
         const val SETUP_REQUEST = 1

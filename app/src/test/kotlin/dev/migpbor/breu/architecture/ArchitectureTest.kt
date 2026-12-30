@@ -40,7 +40,8 @@ class ArchitectureTest {
             ArchitectureRule.ModulesLeaveTheDrawingToTheTheme to
                 listOf("ModuleDrawsCheckbox", "ModuleDrawsDivider", "ModuleDrawsProgress"),
             ArchitectureRule.LooksComeFromTheTheme to listOf("ScreenDrawsItsColor"),
-            ArchitectureRule.SettingsShareOneFrame to listOf("SettingsDrawTheirFrame", "SetupDrawsItsFrame"),
+            ArchitectureRule.SettingsShareOneFrame to
+                listOf("ModuleScreenDrawsItsFrame", "SettingsDrawTheirFrame", "SetupDrawsItsFrame"),
             ArchitectureRule.OnlyNewsUsesTheNetwork to listOf(
                 "ClockUsesDownloadManager",
                 "ClockUsesNetwork",

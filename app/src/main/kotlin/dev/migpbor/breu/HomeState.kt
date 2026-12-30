@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.nav.OpenModuleScreen
 import dev.migpbor.breu.core.nav.SettingsPage
 
 /** Where the user is in the launcher. */
@@ -42,6 +44,10 @@ class HomeState {
 
     /** Whether the page is in edit mode, which can have the settings of Breu over it. */
     var editing by mutableStateOf(false)
+        private set
+
+    /** The screen that a module opened over the page, or null. */
+    var moduleScreen by mutableStateOf<OpenModuleScreen?>(null)
         private set
 
     /**
@@ -94,6 +100,12 @@ class HomeState {
         indexOpen = true
     }
 
+    /** Over the page, which is there again when the user leaves it. */
+    fun openModuleScreen(instance: ModuleInstance, about: String) {
+        close()
+        moduleScreen = OpenModuleScreen(instance.id, about)
+    }
+
     /** The module whose settings edit mode starts on, or null when it starts on the page. */
     var editedModuleId by mutableStateOf<String?>(null)
         private set
@@ -117,6 +129,7 @@ class HomeState {
         settings = emptyList()
         openPageId = null
         pageInEditor = null
+        moduleScreen = null
     }
 
     /** What Back does on a page. On the start page it changes nothing. */
@@ -124,7 +137,7 @@ class HomeState {
         pageId = null
     }
 
-    /** Forgets a page that was deleted, because a new one can get the same id. */
+    /** Forgets a page or a module that was deleted, because a new one can get the same id. */
     fun keepPageIn(layout: Layout) {
         val ids = layout.pages.map { it.id }
         if (pageId !in ids) openStartPage()
@@ -133,6 +146,7 @@ class HomeState {
             pageInEditor = null
             settings = settings - SettingsPage.EditPage
         }
+        if (layout.instances.none { it.id == moduleScreen?.instanceId }) moduleScreen = null
     }
 
     /** What the Home button does: back to the start page. */
@@ -149,6 +163,8 @@ class HomeState {
         state.putBoolean(EDITING_KEY, editing)
         state.putBoolean(SEARCH_OPEN_KEY, searchOpen)
         state.putBoolean(INDEX_OPEN_KEY, indexOpen)
+        state.putString(SCREEN_MODULE_ID, moduleScreen?.instanceId)
+        state.putString(SCREEN_ABOUT_KEY, moduleScreen?.about)
     }
 
     fun restore(state: Bundle) {
@@ -160,6 +176,8 @@ class HomeState {
         editing = state.getBoolean(EDITING_KEY)
         searchOpen = state.getBoolean(SEARCH_OPEN_KEY)
         indexOpen = state.getBoolean(INDEX_OPEN_KEY)
+        moduleScreen = state.getString(SCREEN_MODULE_ID)
+            ?.let { OpenModuleScreen(it, about = state.getString(SCREEN_ABOUT_KEY).orEmpty()) }
     }
 
     private companion object {
@@ -170,5 +188,7 @@ class HomeState {
         const val EDITING_KEY = "editing"
         const val SEARCH_OPEN_KEY = "search_open"
         const val INDEX_OPEN_KEY = "index_open"
+        const val SCREEN_MODULE_ID = "screen_module_id"
+        const val SCREEN_ABOUT_KEY = "screen_about"
     }
 }

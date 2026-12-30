@@ -262,6 +262,25 @@ class LauncherScreensTest {
         compose.onNodeWithText("Edit").assertExists()
     }
 
+    /** As the settings do, and the pages are the same ones when it closes. */
+    @Test
+    fun theScreenOfAModuleFadesInOverPagesThatStayReady() {
+        show(Motion.Subtle)
+        val pages = lifecycles["Pages"]
+        compose.mainClock.autoAdvance = false
+        goTo(LauncherScreen.Module(PlacedModule(ModuleInstance("a", "slot"), SlotModule), about = "one"))
+        compose.mainClock.advanceTimeBy(64)
+        assertTrue("Both are there", isThere("Pages") && isThere("Module"))
+        assertFalse("The page rests", works("Pages"))
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals("Ready, and at rest", Lifecycle.State.CREATED, lifecycles["Pages"]?.currentState)
+        goTo(LauncherScreen.Pages(indexOpen = false))
+        compose.waitForIdle()
+        assertFalse(isThere("Module"))
+        assertTrue("The same pages", pages === lifecycles["Pages"] && works("Pages"))
+    }
+
     @Test
     fun thePagesStayReadyBelowTheSettings() {
         show(Motion.Subtle)
