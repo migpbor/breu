@@ -47,6 +47,7 @@ import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.AppsScreen
 import dev.migpbor.breu.modules.apps.SearchChoices
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.Reticula
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -186,6 +187,27 @@ class SettingsScreenshotTest {
     @Test
     @Config(qualifiers = LARGE, fontScale = 2f)
     fun homeInLargeTextLight() = captureHome("settings_large_text_pt", "light", problems = true)
+
+    /** One of several values and on or off, in the round choices of the theme. */
+    private fun captureChoicesInReticula(theme: String) {
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark", theme = Reticula) {
+                ScreenFrame(saveFailures = 1) {
+                    ScreenColumn {
+                        ScreenHeader(stringResource(R.string.settings), "Module", onBack = {})
+                        SettingOptions(AppStyle.setting, AppStyle.Dots.id, onSelect = {})
+                        Toggle("On", checked = true, onChange = {})
+                        Toggle("Off", checked = false, onChange = {})
+                    }
+                }
+            }
+        }
+        compose.captureScreen("reticula_settings_choices_$theme")
+    }
+
+    @Test fun choicesInReticulaDark() = captureChoicesInReticula("dark")
+
+    @Test fun choicesInReticulaLight() = captureChoicesInReticula("light")
 
     /** The list, or the screen of the page [openPageId]. */
     private fun capturePages(name: String, theme: String, openPageId: String? = null) {

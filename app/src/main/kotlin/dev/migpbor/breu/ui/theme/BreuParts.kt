@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -26,16 +29,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import dev.migpbor.breu.R
 
 /**
@@ -73,7 +79,10 @@ val fullProgressIsOutside: Boolean
     @Composable @ReadOnlyComposable
     get() = BreuTheme.slots.progress.drawnByBackground != null
 
-/** Whether the full size of the progress goes below everything else of its module, and the compact one is enough in a list. */
+/**
+ * Whether the full size of the progress goes below everything else of its module, the compact one is enough in a list, and it is
+ * below the covers of the library, not beside them.
+ */
 val progressIsWide: Boolean
     @Composable @ReadOnlyComposable
     get() = BreuTheme.slots.progress.isWide
@@ -113,6 +122,70 @@ fun BreuNumber(number: String, spoken: String, modifier: Modifier = Modifier) =
 @Composable
 fun BreuCover(cover: Bitmap?, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) =
     BreuTheme.slots.cover.Cover(cover, colorPolicy, modifier.clearAndSetSemantics {})
+
+/**
+ * One of many covers. It fills its place, cut at the sides when it has another shape, so that all of them line up.
+ *
+ * @param cover null while it is read, and for a book without one, whose [title] is then in its place.
+ * @param work does what takes long.
+ */
+@Composable
+fun BreuCoverInList(
+    cover: Bitmap?,
+    title: String?,
+    work: CoverWork,
+    modifier: Modifier = Modifier,
+    colorPolicy: ColorPolicy = BreuTheme.colorPolicy
+) = BreuTheme.slots.cover.CoverInList(cover, title, colorPolicy, work, modifier.clearAndSetSemantics {})
+
+/** The [letter] of the app in focus, above the list. Screen readers read it as [spoken], a heading. */
+@Composable
+fun BreuLetterInFocus(letter: String, spoken: String, modifier: Modifier = Modifier, besideLeftEdge: Boolean = false) =
+    BreuTheme.slots.letters.InFocus(
+        letter,
+        besideLeftEdge,
+        Modifier.semantics {
+            heading()
+            contentDescription = spoken
+        }.then(modifier)
+    )
+
+/** The letters while the finger is on them. Screen readers find only the chosen one. */
+@Composable
+internal fun BreuLetters(
+    place: LettersPlace,
+    openSlat: (LayoutCoordinates) -> ClosedFloatingPointRange<Float>?,
+    modifier: Modifier = Modifier
+) = BreuTheme.slots.letters.AtTheEdge(
+    place,
+    openSlat,
+    chosen = Modifier.clearAndSetSemantics {
+        contentDescription = place.letters[place.chosen]
+        testTag = "letter beside the finger"
+    },
+    modifier = modifier
+)
+
+/** One of the things that a list can be limited to. */
+@Composable
+fun BreuFilter(label: String, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier) {
+    val least = LocalMinimumInteractiveComponentSize.current
+    Box(
+        modifier =
+            modifier
+                .selectable(selected = chosen, role = Role.Tab, onClick = onChoose)
+                // Unlike Material's own modifier, a short label stays at the start, in line with what is above it.
+                .sizeIn(minWidth = least, minHeight = least),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        BreuTheme.slots.filter.Filter(label, chosen)
+    }
+}
+
+/** Between one [BreuFilter] and the next. */
+val filterGap: Dp
+    @Composable
+    get() = BreuTheme.slots.filter.gap
 
 /** The mark of a value. What the user taps is the row around it, which has the label. */
 @Composable
@@ -168,9 +241,15 @@ fun BreuTabMark(current: Boolean, modifier: Modifier = Modifier) =
  * would not be seen on the page. Screen readers skip it, because the name says all.
  *
  * @param color as the icon has it, transparent while it is not known yet, or null for one without a color, which is gray.
+ * @param inFocus how close the app is to the focus of its list, from 0 to 1. Read only while drawing.
  */
 @Composable
-fun BreuAppMarker(color: Color?, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) {
+fun BreuAppMarker(
+    color: Color?,
+    modifier: Modifier = Modifier,
+    colorPolicy: ColorPolicy = BreuTheme.colorPolicy,
+    inFocus: () -> Float = { 0f }
+) {
     val colors = MaterialTheme.colorScheme
     val shown = remember(color, colorPolicy, colors.background, colors.outline) {
         when (color) {
@@ -179,7 +258,7 @@ fun BreuAppMarker(color: Color?, modifier: Modifier = Modifier, colorPolicy: Col
             else -> colorPolicy.flatColor(ColorContent.AppMarker, color).seenOn(colors.background)
         }
     }
-    BreuTheme.slots.appMarker.Marker(shown, modifier.clearAndSetSemantics {})
+    BreuTheme.slots.appMarker.Marker(shown, inFocus, modifier.clearAndSetSemantics {})
 }
 
 /**

@@ -43,6 +43,7 @@ import dev.migpbor.breu.data.library.LibraryBook
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.ui.settings.labelOf
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.CoverWork
 import dev.migpbor.breu.ui.theme.isBookRead
 import dev.migpbor.breu.ui.theme.lineBelow
 import dev.migpbor.breu.ui.theme.modulesAreSlats
@@ -68,6 +69,8 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
 
     private val states = LastKnown(readingStates(koreader, folders, library.library, isOutside = { true }))
     private val summaries = LastKnown(readingStates(koreader, folders, library.count, isOutside = { true }))
+
+    private val coverWork = CoverWork(library::inBackground)
 
     /** It has every book of the folders, so without one the answer is always in them. */
     private val texts =
@@ -99,7 +102,7 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
                 inList = inList,
                 byTags = settings[byTags],
                 onByTagsChange = { on -> change { it.with(byTags, on) } },
-                covers = Covers(library, coverPolicy(inColor = settings[coverColor])),
+                covers = Covers(library, coverPolicy(inColor = settings[coverColor]), coverWork),
                 problem = problem,
                 onOpen = { book ->
                     problem = when (koreader.open(book.uri, book.type)) {

@@ -111,6 +111,7 @@ class LibraryModuleTest {
     private var closed by mutableStateOf(false)
     private var inPersiana by mutableStateOf(false)
     private var inReticula by mutableStateOf(false)
+    private var coversInDots by mutableStateOf(true)
     private var strip by mutableStateOf(IndexStrip.None)
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
@@ -175,7 +176,8 @@ class LibraryModuleTest {
                     inReticula -> Reticula
                     else -> DefaultTheme
                 },
-                registry = if (closed) AllClosed.registry else BuiltInSlots
+                registry = if (closed) AllClosed.registry else BuiltInSlots,
+                coversInDots = coversInDots
             ) {
                 NavigationHost(
                     layout = Layout(pages = listOf(Page("1", modules = listOf(instance)), Page("2"))),
@@ -370,6 +372,55 @@ class LibraryModuleTest {
 
     @Test
     fun persianaLight() = capturePersiana("light")
+
+    /** Every state of a book, with the progress below the covers of those that were begun. */
+    private fun captureReticula(theme: String) {
+        inReticula = true
+        showLibrary(theme)
+        compose.captureScreen("reticula_library_covers_$theme")
+        val read = compose.onNodeWithText(books[0].title).fetchSemanticsNode()
+        assertTrue("Screen readers still say it", "15% read" in read.config[SemanticsProperties.Text].map { it.text })
+        choose("Reading")
+        compose.captureScreen("reticula_library_covers_reading_$theme")
+        choose("All")
+        settings = settings.with(LibraryModule.coverColor, false)
+        compose.captureScreen("reticula_library_covers_gray_$theme")
+        settings = settings.with(LibraryModule.coverColor, true)
+        coversInDots = false
+        compose.captureScreen("reticula_library_covers_not_in_dots_$theme")
+        coversInDots = true
+        compose.onNodeWithContentDescription("Show as a list").performClick()
+        compose.captureScreen("reticula_library_list_$theme")
+    }
+
+    @Test
+    fun reticulaDark() = captureReticula("dark")
+
+    @Test
+    fun reticulaLight() = captureReticula("light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun reticulaInLargeText() {
+        inReticula = true
+        showLibrary()
+        compose.captureScreen("reticula_library_covers_large_text_pt_dark")
+        compose.onNodeWithContentDescription("Ver em lista").performClick()
+        compose.captureScreen("reticula_library_list_large_text_pt_dark")
+    }
+
+    /** As in the drawing, where all of them are in one row. */
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun inPortugueseTheFiltersOfReticulaFitInOneRow() {
+        inReticula = true
+        showLibrary()
+        val tops = listOf("Todos", "Lendo", "Não lidos", "Lidos").map {
+            compose.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals(tops.toString(), 1, tops.distinct().size)
+        compose.captureScreen("reticula_library_covers_pt_dark")
+    }
 
     /** The letters at the left, beside the back gesture, make the page leave more room there than a list draws in. */
     private fun captureBesideLetters(theme: String) {

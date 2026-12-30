@@ -93,7 +93,7 @@ internal object DotNumbers : NumbersVariant {
                         below.forEachIndexed { index, row ->
                             drawDots(row, faint, grid.pitch * (SMALL_DOT + (index + 1) * GROWTH))
                         }
-                        drawDots(digits, bright, grid.pitch * TIME_DOT)
+                        drawDots(digits, bright, grid.pitch * LARGE_DOT)
                         if (period != null) {
                             // On the line below the digits, which is the edge of their lowest dots.
                             val top = grid.firstBelow * grid.pitch - period.firstBaseline
@@ -199,7 +199,7 @@ private fun latinDigit(char: Char): Char = Character.digit(char, 10).let { if (i
 /** @param dots the column and the row of each one. */
 internal class Glyph(val dots: List<Pair<Int, Int>>, val columns: Int)
 
-private fun glyph(vararg rows: String) = Glyph(
+internal fun glyph(vararg rows: String) = Glyph(
     dots = rows.flatMapIndexed { y, row -> row.indices.filter { row[it] == '#' }.map { it to y } },
     columns = rows.first().length
 )
@@ -223,8 +223,8 @@ private val Glyphs = mapOf(
 private val Colon = glyph(".", ".", "#", ".", "#", ".", ".")
 private val LowMark = glyph(".", ".", ".", ".", ".", ".", "#")
 
-private const val GLYPH_COLUMNS = 5
-private const val GLYPH_ROWS = 7
+internal const val GLYPH_COLUMNS = 5
+internal const val GLYPH_ROWS = 7
 
 /** Of the time: four digits, the mark, one column between them and one at the end. */
 private const val TIME_COLUMNS = 26
@@ -237,12 +237,12 @@ private const val TALLEST_GRID = GLYPH_ROWS + ROWS_BELOW + 1
 private const val ROUNDING = 0.001f
 
 // How wide the dots are, compared with the distance between them.
-private const val TIME_DOT = 0.9f
+internal const val LARGE_DOT = 0.9f
 private const val NUMBER_DOT = 0.92f
-private const val SMALL_DOT = 0.183f
+internal const val SMALL_DOT = 0.183f
 
 /** How much wider they are in each row below the digits. */
-private const val GROWTH = 0.064f
+internal const val GROWTH = 0.064f
 
 /** The font of AM and PM, compared with the distance between the dots. */
 private const val PERIOD_SIZE = 2.2f

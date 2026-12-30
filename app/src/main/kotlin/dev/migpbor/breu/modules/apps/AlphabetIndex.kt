@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -17,8 +15,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -34,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,7 +37,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
@@ -64,18 +58,16 @@ import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.byInitial
+import dev.migpbor.breu.ui.theme.BreuLetters
 import dev.migpbor.breu.ui.theme.BreuPageBackground
 import dev.migpbor.breu.ui.theme.BreuPageEdges
 import dev.migpbor.breu.ui.theme.BreuSlat
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.IndexLetter
-import dev.migpbor.breu.ui.theme.OverSlats
+import dev.migpbor.breu.ui.theme.LettersPlace
 import dev.migpbor.breu.ui.theme.PageMargins
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.pageContent
 import dev.migpbor.breu.ui.theme.toPageEdges
-import kotlin.math.abs
-import kotlin.math.ceil
 
 /**
  * The letters at the edge of every page. They are hidden until the finger slides or stays on them, which opens the list
@@ -140,7 +132,7 @@ class AlphabetIndex(
 
                 DataResult.Invalid -> QuietLine(stringResource(R.string.apps_unreadable))
 
-                is DataResult.Ok -> BelowLetter(byLetter, style) { endSpace ->
+                is DataResult.Ok -> BelowLetter(byLetter, style, strip.edge) { endSpace ->
                     AppColumn(
                         apps = installed.value,
                         icons = icons,
@@ -208,8 +200,13 @@ internal fun rememberAppsByLetter(installed: DataResult<List<App>>?): AppsByLett
 
 /** The large letter of the app in focus, and the [list] of [apps] below it. */
 @Composable
-internal fun BelowLetter(apps: AppsByLetter, style: AppStyle, list: @Composable (endSpace: Dp) -> Unit) = Column {
-    LetterInFocus(apps)
+internal fun BelowLetter(
+    apps: AppsByLetter,
+    style: AppStyle,
+    edge: IndexEdge,
+    list: @Composable (endSpace: Dp) -> Unit
+) = Column {
+    LetterInFocus(apps, edge)
     BoxWithConstraints(Modifier.onGloballyPositioned { apps.place = it }) {
         // Lets the last app reach the top too.
         list((maxHeight - lowestRow(style)).coerceAtLeast(BreuTheme.spacing.large))
@@ -218,14 +215,14 @@ internal fun BelowLetter(apps: AppsByLetter, style: AppStyle, list: @Composable 
 
 /** Only this is composed again when the focus goes to another letter. */
 @Composable
-private fun LetterInFocus(apps: AppsByLetter) {
+private fun LetterInFocus(apps: AppsByLetter, edge: IndexEdge) {
     val letter = apps.letter ?: return
     if (modulesAreSlats) {
         Box(Modifier.toPageEdges()) {
             BreuSlat(open = false) { InitialHeading(letter, large = true) }
         }
     } else {
-        InitialHeading(letter, large = true)
+        InitialHeading(letter, large = true, besideLeftEdge = edge == IndexEdge.Left)
     }
 }
 
@@ -282,9 +279,8 @@ internal fun BesideLetters(strip: IndexStrip, modifier: Modifier, content: @Comp
 }
 
 /**
- * What screen readers find at the edge. While the letters have the finger, as [touch] says, it also draws them, larger
- * near the finger, with the chosen one in a block. With little room some are not drawn, but each keeps its place, so the
- * finger still finds it.
+ * What screen readers find at the edge. While the letters have the finger, as [touch] says, the theme also draws
+ * them. With little room some are not drawn, but each keeps its place, so the finger still finds it.
  *
  * @param onLetter a screen reader opens the list at a letter.
  */
@@ -320,68 +316,8 @@ private fun Letters(
     )
     val chosen = initials.indexOf(touch.letter)
     if (chosen < 0) return@BoxWithConstraints
-    val top = (maxHeight - height) / 2
-    OverSlats(openSlat) {
-        LetterColumn(initials, chosen, spacing, right, Modifier.absoluteOffset(y = top).fillMaxWidth())
-    }
-    val size =
-        with(LocalDensity.current) { BreuTheme.typography.indexLetter.lineHeight.toDp() } + BreuTheme.spacing.medium
-    val beside = BreuTheme.spacing.small
-    val lowest = (maxHeight - size).coerceAtLeast(0.dp)
-    IndexLetter(
-        letter = initials[chosen],
-        modifier =
-            Modifier
-                .align(if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft)
-                .fromEdge(maxOf(BlockFromEdge, strip.reach + beside), right)
-                .absoluteOffset(y = (top + spacing * (chosen + 0.5f) - size / 2).coerceIn(0.dp, lowest))
-                .size(size)
-                .clearAndSetSemantics {
-                    contentDescription = initials[chosen]
-                    testTag = "letter beside the finger"
-                }
-    )
+    BreuLetters(LettersPlace(initials, chosen, spacing, right, strip.reach), openSlat, Modifier.fillMaxSize())
 }
-
-/**
- * The [initials] with [spacing] between their centers, or as many of them as can be read, without the [chosen] one. The
- * two on each side of it are larger and further from the edge.
- */
-@Composable
-private fun LetterColumn(initials: List<String>, chosen: Int, spacing: Dp, right: Boolean, modifier: Modifier) =
-    Box(modifier) {
-        val style = BreuTheme.typography.caption
-        val colors = MaterialTheme.colorScheme
-        val line = with(LocalDensity.current) { style.lineHeight.toDp() }
-        val step = ceil(line / spacing).toInt().coerceAtLeast(1)
-        for (index in initials.indices) {
-            val away = abs(index - chosen)
-            if (away == 0 || away % step != 0) continue
-            val near = NearLetters.getOrNull(away / step - 1)
-            Text(
-                text = initials[index],
-                // The capitals of the larger ones are still lower than a line of the others.
-                style = if (near == null) style else style.copy(fontSize = style.fontSize * near.scale),
-                color = if (near == null) colors.onSurfaceVariant else colors.onBackground,
-                maxLines = 1,
-                softWrap = false,
-                modifier =
-                    Modifier
-                        .align(if (right) AbsoluteAlignment.TopRight else AbsoluteAlignment.TopLeft)
-                        .absoluteOffset(y = spacing * index + (spacing - line) / 2)
-                        .fromEdge(near?.fromEdge ?: BreuTheme.spacing.medium, right)
-            )
-        }
-    }
-
-/** How a letter beside the chosen one is drawn, the closest one first. */
-private class NearLetter(val scale: Float, val fromEdge: Dp)
-
-private val NearLetters = listOf(NearLetter(scale = 1.5f, fromEdge = 42.dp), NearLetter(scale = 1.3f, fromEdge = 28.dp))
-private val BlockFromEdge = 80.dp
 
 @Composable
 private fun Modifier.safeArea() = windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
-
-private fun Modifier.fromEdge(distance: Dp, right: Boolean) =
-    if (right) absolutePadding(right = distance) else absolutePadding(left = distance)

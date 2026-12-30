@@ -6,6 +6,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.unit.Dp
 
 /**
  * One way to draw a part of the interface, or to arrange a page. A variant only draws: what a screen reader says comes
@@ -33,7 +35,8 @@ interface ProgressVariant : SlotVariant {
 
     /**
      * Whether the [ProgressSize.Full] size is as wide as its module, which then puts it below everything else, and the
-     * [ProgressSize.Compact] one takes the place of the percentage in a list. Screen readers still say it.
+     * [ProgressSize.Compact] one takes the place of the percentage in a list and goes below the covers of the library.
+     * Screen readers still say it.
      */
     val isWide: Boolean
         get() = false
@@ -109,9 +112,11 @@ interface AppMarkerVariant : SlotVariant {
      * The mark beside the name of an app, without a border.
      *
      * @param color already seen on the background, or transparent to only keep the place.
+     * @param inFocus how close its app is to the focus of the list, from 0 to 1, for a marker that then gets larger. Its
+     * place stays the same. Read only while drawing.
      */
     @Composable
-    fun Marker(color: Color, modifier: Modifier)
+    fun Marker(color: Color, inFocus: () -> Float, modifier: Modifier)
 }
 
 /** How the time and the large percentage are written. Screen readers get them as text from the function that is called. */
@@ -144,6 +149,66 @@ interface CoverVariant : SlotVariant {
      */
     @Composable
     fun Cover(cover: Bitmap?, colorPolicy: ColorPolicy, modifier: Modifier)
+
+    /**
+     * One of many covers, which fills its place and is cut at the sides when it has another shape, so that all line up.
+     *
+     * @param cover null while it is read, and for a book without one, whose [title] is then in its place.
+     * @param work does what takes long, so that a list goes on scrolling.
+     */
+    @Composable
+    fun CoverInList(cover: Bitmap?, title: String?, colorPolicy: ColorPolicy, work: CoverWork, modifier: Modifier)
+}
+
+/** Runs what takes long outside the main thread, as the source of the covers does with its files. */
+fun interface CoverWork {
+    suspend fun run(work: () -> Unit)
+}
+
+/** The letters of the list of all apps. The touch belongs to the screen that has them. */
+interface LettersVariant : SlotVariant {
+    /**
+     * The [letter] of the app in focus, above the list.
+     *
+     * @param besideLeftEdge whether the other letters come from the left edge, so that they could cover it there.
+     */
+    @Composable
+    fun InFocus(letter: String, besideLeftEdge: Boolean, modifier: Modifier)
+
+    /**
+     * The letters while the finger is on them, over the whole height that they have.
+     *
+     * @param openSlat where the item in focus of the list is, as [OverSlats] gets it.
+     * @param chosen goes on the letter beside the finger, which it describes to screen readers.
+     */
+    @Composable
+    fun AtTheEdge(
+        place: LettersPlace,
+        openSlat: (LayoutCoordinates) -> ClosedFloatingPointRange<Float>?,
+        modifier: Modifier,
+        chosen: Modifier
+    )
+}
+
+/**
+ * Where the letters are. Each of the [letters] has [spacing] of the height, all of them together in its middle, and the
+ * finger finds them there whatever is drawn.
+ *
+ * @property chosen the place among them of the one under the finger.
+ * @property right whether they are at the right edge of the screen.
+ * @property reach how far from the edge the finger can be.
+ */
+@Immutable
+data class LettersPlace(val letters: List<String>, val chosen: Int, val spacing: Dp, val right: Boolean, val reach: Dp)
+
+interface FilterVariant : SlotVariant {
+    /** Between one and the next. */
+    val gap: Dp
+        @Composable get
+
+    /** Inside the place that reacts to the touch, at its start. */
+    @Composable
+    fun Filter(label: String, chosen: Boolean)
 }
 
 /** What a page arrangement knows about a module, or about the visible one of a stack. */
@@ -177,7 +242,9 @@ data class SlotVariants(
     val pageArrangement: PageArrangementVariant,
     val appMarker: AppMarkerVariant,
     val numbers: NumbersVariant,
-    val cover: CoverVariant
+    val cover: CoverVariant,
+    val letters: LettersVariant,
+    val filter: FilterVariant
 ) {
     /** Whether no variant needs another one that is not here. */
     internal val workTogether: Boolean
@@ -196,7 +263,9 @@ data class SlotRegistry(
     val pageArrangement: List<PageArrangementVariant>,
     val appMarker: List<AppMarkerVariant>,
     val numbers: List<NumbersVariant>,
-    val cover: List<CoverVariant>
+    val cover: List<CoverVariant>,
+    val letters: List<LettersVariant>,
+    val filter: List<FilterVariant>
 ) {
     /** Null when any of [ids] is not registered in its slot. */
     fun find(ids: SlotIds): SlotVariants? {
@@ -210,7 +279,9 @@ data class SlotRegistry(
             pageArrangement = pageArrangement.withId(ids.pageArrangement) ?: return null,
             appMarker = appMarker.withId(ids.appMarker) ?: return null,
             numbers = numbers.withId(ids.numbers) ?: return null,
-            cover = cover.withId(ids.cover) ?: return null
+            cover = cover.withId(ids.cover) ?: return null,
+            letters = letters.withId(ids.letters) ?: return null,
+            filter = filter.withId(ids.filter) ?: return null
         )
     }
 
@@ -230,5 +301,7 @@ val BuiltInSlots =
         appMarker =
             listOf(SlitMarker, LyingSlitMarker, BeamMarker, DiamondMarker, SquareMarker, DotMarker, LargeDotMarker),
         numbers = listOf(TextNumbers, DotNumbers),
-        cover = listOf(PlainCover, DotsCover)
+        cover = listOf(PlainCover, DotsCover),
+        letters = listOf(TextLetters, DotLetters),
+        filter = listOf(LineFilter, WeightFilter, PillFilter)
     )

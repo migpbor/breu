@@ -67,35 +67,6 @@ fun BreuPlainCover(title: String?, modifier: Modifier = Modifier) = Box(
     }
 }
 
-/** One of the things that a list can be limited to. The chosen one has a line below it, except in a theme of slats. */
-@Composable
-fun BreuFilter(label: String, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val line = BreuTheme.spacing.line * 2
-    val gap = BreuTheme.spacing.extraSmall
-    val least = LocalMinimumInteractiveComponentSize.current
-    // Between slats the only lines are the ones that separate them, and the weight says which one is chosen.
-    val hasLine = chosen && !modulesAreSlats
-    Box(
-        modifier =
-            modifier
-                .selectable(selected = chosen, role = Role.Tab, onClick = onChoose)
-                // Unlike Material's own modifier, a short label stays at the start, in line with what is above it.
-                .sizeIn(minWidth = least, minHeight = least),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        Text(
-            text = label,
-            style = if (chosen) BreuTheme.typography.chosenFilter else BreuTheme.typography.filter,
-            color = if (chosen) colors.onBackground else colors.onSurfaceVariant,
-            modifier = Modifier.drawBehind {
-                val top = Offset(0f, size.height + gap.toPx())
-                if (hasLine) drawRect(colors.onBackground, top, Size(size.width, line.toPx()))
-            }
-        )
-    }
-}
-
 /** The plain background of a screen that is not a page, so the page background of the theme is not on it. */
 @Composable
 fun BreuScreen(modifier: Modifier = Modifier, content: @Composable () -> Unit) =

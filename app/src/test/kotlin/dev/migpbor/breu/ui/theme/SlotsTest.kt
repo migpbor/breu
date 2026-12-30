@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -28,15 +29,19 @@ import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.SemanticsMatcher.Companion.keyIsDefined
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.R
@@ -82,7 +87,9 @@ class SlotsTest {
         PageArrangementVariant,
         AppMarkerVariant,
         NumbersVariant,
-        CoverVariant {
+        CoverVariant,
+        LettersVariant,
+        FilterVariant {
         override val id = "written"
 
         @Composable
@@ -118,7 +125,7 @@ class SlotsTest {
         override fun open(modules: List<ArrangedModule>, opened: String?) = emptySet<String>()
 
         @Composable
-        override fun Marker(color: Color, modifier: Modifier) = Text("marker", modifier)
+        override fun Marker(color: Color, inFocus: () -> Float, modifier: Modifier) = Text("marker", modifier)
 
         @Composable
         override fun Time(time: String, dayPeriod: IntRange, modifier: Modifier) = Text("time $time", modifier)
@@ -128,6 +135,33 @@ class SlotsTest {
 
         @Composable
         override fun Cover(cover: Bitmap?, colorPolicy: ColorPolicy, modifier: Modifier) = Text("cover", modifier)
+
+        @Composable
+        override fun CoverInList(
+            cover: Bitmap?,
+            title: String?,
+            colorPolicy: ColorPolicy,
+            work: CoverWork,
+            modifier: Modifier
+        ) = Text("listed", modifier)
+
+        @Composable
+        override fun InFocus(letter: String, besideLeftEdge: Boolean, modifier: Modifier) =
+            Text("letter $letter", modifier)
+
+        @Composable
+        override fun AtTheEdge(
+            place: LettersPlace,
+            openSlat: (LayoutCoordinates) -> ClosedFloatingPointRange<Float>?,
+            modifier: Modifier,
+            chosen: Modifier
+        ) = Text("edge ${place.chosen}", modifier.then(chosen))
+
+        override val gap: Dp
+            @Composable get() = 0.dp
+
+        @Composable
+        override fun Filter(label: String, chosen: Boolean) = Text(label)
     }
 
     private object Sample : BreuModule {
@@ -156,13 +190,15 @@ class SlotsTest {
             pageArrangement = BuiltInSlots.pageArrangement + Written,
             appMarker = BuiltInSlots.appMarker + Written,
             numbers = BuiltInSlots.numbers + Written,
-            cover = BuiltInSlots.cover + Written
+            cover = BuiltInSlots.cover + Written,
+            letters = BuiltInSlots.letters + Written,
+            filter = BuiltInSlots.filter + Written
         )
 
     private val written =
         DefaultTheme.copy(
             id = "written",
-            slots = Written.id.let { SlotIds(it, it, it, it, it, it, it, it, it, it) }
+            slots = Written.id.let { SlotIds(it, it, it, it, it, it, it, it, it, it, it, it) }
         )
 
     /** Each slot of [this] with another id. */
@@ -176,7 +212,9 @@ class SlotsTest {
         copy(pageArrangement = id),
         copy(appMarker = id),
         copy(numbers = id),
-        copy(cover = id)
+        copy(cover = id),
+        copy(letters = id),
+        copy(filter = id)
     )
 
     private fun show(
@@ -252,7 +290,9 @@ class SlotsTest {
             pageArrangement,
             appMarker,
             numbers,
-            cover
+            cover,
+            letters,
+            filter
         ).forEach { variants ->
             assertEquals(variants.map { it.id }.distinct(), variants.map { it.id })
         }
@@ -288,6 +328,15 @@ class SlotsTest {
         BreuTime("21:47", Modifier.heightIn(max = 48.dp))
         BreuNumber("47%", spoken = "47% read")
         BreuCover(null, Modifier.testTag("cover").size(24.dp))
+        BreuCoverInList(null, title = null, { it() }, Modifier.testTag("listed").size(24.dp))
+        Row {
+            BreuFilter("Every", chosen = true, onChoose = {})
+            BreuFilter("Some", chosen = false, onChoose = {})
+        }
+        BreuLetterInFocus("#", spoken = "Numbers and symbols", Modifier.heightIn(max = 48.dp))
+        Box(Modifier.size(200.dp, 24.dp)) {
+            BreuLetters(LettersPlace(listOf("A", "B"), 1, spacing = 12.dp, right = true, reach = 24.dp), { null })
+        }
         BreuModuleFrame { Text("module") }
     }
 
@@ -303,7 +352,11 @@ class SlotsTest {
         compose.onNodeWithTag("one").assertRole(Role.RadioButton).assertIsSelected()
         compose.onNodeWithContentDescription("Page 2 of 3").assertExists()
         listOf("21:47", "47% read").forEach { compose.onNodeWithText(it).assertExists() }
-        listOf("divider", "tab", "marker", "cover").forEach { tag ->
+        compose.onNodeWithText("Every").assertRole(Role.Tab).assertIsSelected()
+        compose.onNodeWithText("Some").assertRole(Role.Tab).assertIsNotSelected()
+        compose.onNodeWithContentDescription("Numbers and symbols").assert(isHeading())
+        compose.onNodeWithTag("letter beside the finger").assertContentDescriptionEquals("B")
+        listOf("divider", "tab", "marker", "cover", "listed").forEach { tag ->
             val spoken = compose.onNodeWithTag(tag).fetchSemanticsNode().config.map { it.key }
             assertEquals(tag, listOf(SemanticsProperties.TestTag), spoken)
         }
@@ -477,6 +530,29 @@ class SlotsTest {
             }
         }
     }
+
+    private fun captureFilter(variant: FilterVariant, theme: String) = capture(
+        "filter_${variant.id}",
+        Reticula.copy(slots = Reticula.slots.copy(filter = variant.id))
+    ) {
+        listOf("All", "Being read", "Read").forEach { chosen ->
+            Row(horizontalArrangement = Arrangement.spacedBy(filterGap)) {
+                listOf("All", "Being read", "Read").forEach { BreuFilter(it, it == chosen, onChoose = {}) }
+            }
+        }
+    }(theme)
+
+    @Test fun lineFilterDark() = captureFilter(LineFilter, "dark")
+
+    @Test fun lineFilterLight() = captureFilter(LineFilter, "light")
+
+    @Test fun weightFilterDark() = captureFilter(WeightFilter, "dark")
+
+    @Test fun weightFilterLight() = captureFilter(WeightFilter, "light")
+
+    @Test fun pillFilterDark() = captureFilter(PillFilter, "dark")
+
+    @Test fun pillFilterLight() = captureFilter(PillFilter, "light")
 
     @Test fun listPartsDark() = listParts("dark")
 
