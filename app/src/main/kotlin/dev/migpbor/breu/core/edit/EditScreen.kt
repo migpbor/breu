@@ -65,7 +65,7 @@ import dev.migpbor.breu.ui.theme.BreuTheme
  * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
  * @param onRemoveModule removes the module, of which it also gets the name, and offers to undo it.
  * @param onEditPage opens the editor of a page that was made here.
- * @param onRequestPermissions asks for what a module needs, right after the user adds it.
+ * @param onRequestPermissions asks for what a module without a setup needs, right after the user adds it.
  * @param onSetUp starts a module's setup again, from its settings.
  * @param onSetupEntry starts it at an entry that the row of the module has.
  * @param button the size of the shortcut button below the page, also when there is only one, or null while it is off.
@@ -127,7 +127,9 @@ fun EditScreen(
     var pending by rememberSaveable(stateSaver = PendingPlacement.Saver) { mutableStateOf<PendingPlacement?>(null) }
     val save = { placement: Placement, change: (Layout) -> Layout, onFailed: () -> Unit ->
         onChange(change, onFailed)
-        val permissions = (placement as? Placement.Add)?.let { registry.find(it.moduleId)?.permissions }.orEmpty()
+        val added = (placement as? Placement.Add)?.let { registry.find(it.moduleId) }
+        // A setup asks by itself.
+        val permissions = added?.takeIf { it.setup == null }?.permissions.orEmpty()
         if (permissions.isNotEmpty()) onRequestPermissions(permissions)
     }
     // A module never pushes others out of its page nor makes them smaller by itself: the user chooses.

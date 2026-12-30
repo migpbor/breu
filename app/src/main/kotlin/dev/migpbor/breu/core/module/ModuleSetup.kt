@@ -94,6 +94,13 @@ interface SetupSession {
     /** Opens a screen outside Breu. [ModuleSetup.onResult] gets what it answers. */
     fun open(screen: SystemScreen)
 
+    /**
+     * Asks the user for an Android [permission], which the manifest must have. When Android no longer shows its question,
+     * because the user refused it twice, this opens the page of Breu in the settings of Android. [ModuleSetup.onResult]
+     * gets whether the permission is granted in the end.
+     */
+    fun ask(permission: String)
+
     /** Saves the answers in [draft] and closes the setup. */
     fun finish()
 
@@ -104,7 +111,8 @@ interface SetupSession {
 /**
  * What a system screen answered.
  *
- * @param accepted false when the user went back, or when the screen could not be opened.
+ * @param accepted false when the user went back, or when the screen could not be opened. For a permission, whether it is
+ * granted.
  * @param uri what the user picked, for a screen that picks something.
  */
 @Serializable
