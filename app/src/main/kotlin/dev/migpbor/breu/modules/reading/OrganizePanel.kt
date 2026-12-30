@@ -54,6 +54,7 @@ import dev.migpbor.breu.data.library.BookOrder
 import dev.migpbor.breu.data.library.BookOrganizer
 import dev.migpbor.breu.data.library.BookSeparation
 import dev.migpbor.breu.data.library.TagFilter
+import dev.migpbor.breu.ui.settings.OpenEntry
 import dev.migpbor.breu.ui.theme.BreuBottomPanel
 import dev.migpbor.breu.ui.theme.BreuFilter
 import dev.migpbor.breu.ui.theme.BreuIconMark
@@ -130,6 +131,7 @@ private val NarrowestButton = 96.dp
  * @param title where the title of the library is in the window, which the panel never covers. Its sides are the ones of
  * what is in the panel too.
  * @param onChange gets only the choice that was made, for what is saved.
+ * @param onChangeOrder opens the books to put them in the order of the user.
  */
 @Composable
 internal fun OrganizePanel(
@@ -137,6 +139,7 @@ internal fun OrganizePanel(
     chosen: Organization,
     title: () -> IntRect,
     onChange: (change: (Organization) -> Organization) -> Unit,
+    onChangeOrder: () -> Unit,
     onClose: () -> Unit
 ) {
     val currentOnClose by rememberUpdatedState(onClose)
@@ -174,7 +177,7 @@ internal fun OrganizePanel(
                         style = BreuTheme.typography.sectionTitle,
                         modifier = Modifier.semantics { heading() }
                     )
-                    Choices(organizer, chosen, onChange)
+                    Choices(organizer, chosen, onChange, onChangeOrder)
                 }
             }
         }
@@ -185,13 +188,17 @@ internal fun OrganizePanel(
 private fun Choices(
     organizer: BookOrganizer?,
     chosen: Organization,
-    onChange: (change: (Organization) -> Organization) -> Unit
+    onChange: (change: (Organization) -> Organization) -> Unit,
+    onChangeOrder: () -> Unit
 ) {
     Options(
         R.string.library_order,
         BookOrder.entries.map { it to stringResource(it.label) },
         chosen.order
     ) { order -> onChange { it.copy(order = order) } }
+    if (chosen.order == BookOrder.Own) {
+        OpenEntry(stringResource(R.string.library_change_order), value = null, onClick = onChangeOrder)
+    }
     Options(
         R.string.library_separate_by,
         BookSeparation.entries.map { it to stringResource(it.label) },

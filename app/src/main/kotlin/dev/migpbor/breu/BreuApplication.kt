@@ -21,6 +21,7 @@ import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.library.LibrarySource
+import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.motion.MotionSource
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
@@ -126,6 +127,9 @@ open class BreuApplication : Application() {
         )
     }
 
+    /** Lives here because a file can only have one store per process. A choice of the user, so never in the cache. */
+    val ownOrderSource by lazy { OwnOrderSource(File(filesDir, "library_order.json"), sourceScope) }
+
     /** Only the UI tests change it. */
     open val modules: ModuleRegistry by lazy {
         appModules(
@@ -137,6 +141,7 @@ open class BreuApplication : Application() {
             folders = foldersSource,
             books = koreaderBooksSource,
             library = librarySource,
+            libraryOrder = ownOrderSource,
             koreader = KoreaderApp(this),
             tips = gestureTipsSource
         )

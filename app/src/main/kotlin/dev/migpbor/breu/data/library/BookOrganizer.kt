@@ -4,8 +4,16 @@ import dev.migpbor.breu.data.books.tagKey
 import java.text.Collator
 import java.text.Normalizer
 
-/** [Recent] is the order of [Library.books]. */
-enum class BookOrder { Recent, Title, Author }
+/** [Recent] is the order of [Library.books], and [Own] the one that the user made, as [OwnOrder] says. */
+enum class BookOrder { Recent, Title, Author, Own }
+
+/**
+ * What [BookOrder.Own] is now.
+ *
+ * @param places null when there are none.
+ * @param before the order of the books without a place, which come last.
+ */
+data class OwnOrder(val places: BookPlaces? = null, val before: BookOrder = BookOrder.Recent)
 
 /** What the books are separated by. */
 enum class BookSeparation { Nothing, Tag, Author }
@@ -28,7 +36,7 @@ data class BookSection(val name: String?, val books: List<LibraryBook>)
  * @param library every book, in the order of [Library.books]. The names of the tags and of the authors come from all of
  * them, so they are the same whichever books are shown.
  */
-class BookOrganizer(private val library: List<LibraryBook>) {
+class BookOrganizer(private val library: List<LibraryBook>, private val own: OwnOrder = OwnOrder()) {
     private val tagNames = Names(library) { it.tags.orEmpty() }
     private val authorNames by lazy { Names(library) { listOfNotNull(it.authorName) } }
 
@@ -65,10 +73,22 @@ class BookOrganizer(private val library: List<LibraryBook>) {
                 books.filter { book -> book.tags.orEmpty().any { tagKey(it) == key } }
             }
         }
-        return when (order) {
-            BookOrder.Recent -> kept
-            BookOrder.Title -> kept.sortedWith(byTitle())
-            BookOrder.Author -> kept.sortedWith(byAuthor())
+        return kept.inOrder(order)
+    }
+
+    /** The whole library in the order that the user made. */
+    fun inOwnOrder(): List<LibraryBook> = library.inOrder(BookOrder.Own)
+
+    private fun List<LibraryBook>.inOrder(order: BookOrder): List<LibraryBook> = when (order) {
+        BookOrder.Recent -> this
+
+        BookOrder.Title -> sortedWith(byTitle())
+
+        BookOrder.Author -> sortedWith(byAuthor())
+
+        BookOrder.Own -> {
+            val first = if (own.before == BookOrder.Own) this else inOrder(own.before)
+            first.sortedBy { own.places?.of(it) ?: Int.MAX_VALUE }
         }
     }
 

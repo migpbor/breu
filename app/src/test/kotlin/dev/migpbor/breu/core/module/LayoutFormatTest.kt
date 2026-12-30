@@ -500,7 +500,7 @@ class LayoutFormatTest {
             ),
             "library" to mapOf(
                 "view" to listOf("covers", "list"),
-                "order" to listOf("recent", "title", "author"),
+                "order" to listOf("recent", "title", "author", "own"),
                 "separate_by" to listOf("nothing", "tag", "author"),
                 "cover_color" to emptyList()
             ),

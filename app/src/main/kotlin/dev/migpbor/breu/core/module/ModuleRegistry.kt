@@ -8,6 +8,7 @@ import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.library.LibrarySource
+import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AppListModule
@@ -51,6 +52,7 @@ fun appModules(
     folders: FoldersSource,
     books: KoreaderBooksSource,
     library: LibrarySource,
+    libraryOrder: OwnOrderSource,
     koreader: KoreaderApp,
     tips: GestureTipsSource
 ): ModuleRegistry = ModuleRegistry(
@@ -60,7 +62,7 @@ fun appModules(
         ClockModule(clock),
         CurrentBookModule(folders, books, koreader),
         RecentBooksModule(folders, books, koreader),
-        LibraryModule(folders, library, koreader),
+        LibraryModule(folders, library, libraryOrder, koreader),
         WidgetModule(widgets),
         GestureTipsModule(tips)
     )

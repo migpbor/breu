@@ -152,6 +152,7 @@ class AppModulesTest {
             app.foldersSource,
             app.koreaderBooksSource,
             app.librarySource,
+            app.ownOrderSource,
             KoreaderApp(context),
             app.gestureTipsSource
         )
