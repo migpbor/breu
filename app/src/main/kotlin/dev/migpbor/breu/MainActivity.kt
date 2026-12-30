@@ -1,6 +1,7 @@
 package dev.migpbor.breu
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -144,6 +145,9 @@ open class MainActivity : ComponentActivity() {
     private val buttonSize
         get() = button?.sizeOnPage
 
+    /** A reminder was tapped, and the page with the tasks waits for the layout. */
+    private var tasksAsked = false
+
     /** Null until the saved layout is read. */
     private var layout by mutableStateOf<Layout?>(null)
 
@@ -157,6 +161,9 @@ open class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         savedInstanceState?.let(home::restore)
         if (savedInstanceState == null) openModules.reset()
+        // Android starts Breu from the recent apps with the same intent again.
+        val isFromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        tasksAsked = savedInstanceState == null && !isFromRecents && intent.asksForTasks()
         savedInstanceState?.getString(SETUP_KEY)?.let(setup::restore)
         // With a saved state, a setup may be open or its answer may be on its way to the file.
         val oldRemovalEnds = (application as BreuApplication).oldRemovalEnds
@@ -180,6 +187,7 @@ open class MainActivity : ComponentActivity() {
                 launch { buttonSource.button.collect { button = it } }
                 layoutStore.layout.collect {
                     if (it.theme != layout?.theme) showTheme(it.theme)
+                    if (tasksAsked) showTasks(it)
                     home.keepPageIn(it)
                     // Without the letters there is nothing to show about them.
                     if (it.index == IndexEdge.Off) tips.done(Gesture.Index)
@@ -515,12 +523,27 @@ open class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+        if (intent.hasCategory(Intent.CATEGORY_HOME) || intent.asksForTasks()) {
             setup.cancel()
             closeSearch()
             home.goHome()
             openModules.reset()
         }
+        if (intent.asksForTasks()) {
+            tasksAsked = true
+            layout?.let(::showTasks)
+        }
+    }
+
+    /** Stays on the start page when no page has them any more. */
+    private fun showTasks(layout: Layout) {
+        tasksAsked = false
+        home.pageId = layout.pageWith(ModuleIds.TASKS)?.id
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as BreuApplication).reminderSource.follow()
     }
 
     override fun onResume() {
@@ -682,13 +705,27 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
-        const val SETUP_KEY = "setup"
-        const val EDIT_MODE_KEY = "editing"
-        const val PAGES_KEY = "pages"
-        const val MODULE_SCREEN_KEY = "module_screen"
+    companion object {
+        /** Opens Breu on the page with the tasks. */
+        fun openingTasks(context: Context): Intent {
+            // As the Home button does when Breu is the Home app: Android would start a second Breu for any other intent.
+            val intent = if (HomeRole(context).isHeld()) {
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(context.packageName)
+            } else {
+                Intent(context, MainActivity::class.java)
+            }
+            return intent.putExtra(OPEN_TASKS_KEY, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+        private fun Intent.asksForTasks() = getBooleanExtra(OPEN_TASKS_KEY, false)
+
+        private const val OPEN_TASKS_KEY = "open_tasks"
+        private const val SETUP_KEY = "setup"
+        private const val EDIT_MODE_KEY = "editing"
+        private const val PAGES_KEY = "pages"
+        private const val MODULE_SCREEN_KEY = "module_screen"
 
         /** Below the codes that the registered requests above use. */
-        const val SETUP_REQUEST = 1
+        private const val SETUP_REQUEST = 1
     }
 }

@@ -19,6 +19,7 @@ object ModuleIds {
     const val FAVORITES = "favorites"
     const val CURRENT_BOOK = "current_book"
     const val CLOCK = "clock"
+    const val TASKS = "tasks"
 }
 
 /**
@@ -91,6 +92,9 @@ data class Layout(
     /** The modules of every page. */
     internal val instances: List<ModuleInstance>
         get() = pages.flatMap { it.modules }
+
+    /** The first page with a module of the type [moduleId], or null when no page has one. */
+    internal fun pageWith(moduleId: String): Page? = pages.find { page -> page.modules.any { it.moduleId == moduleId } }
 
     /** Also the ones that [previous] and [removed] keep, which can come back and so must not be cleaned up. */
     internal val keptInstances: List<ModuleInstance>

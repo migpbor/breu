@@ -34,7 +34,7 @@ val DefaultLayout = Layout(
         Page(
             DefaultPages.EVERYDAY,
             modules = listOf(
-                first("tasks", rows = 19),
+                first(ModuleIds.TASKS, rows = 19),
                 first(ModuleIds.FAVORITES, "2", rows = 8),
                 first("gesture_tips", rows = 3)
             )
@@ -50,7 +50,7 @@ val EarlierDefaultLayout = Layout(
     pages = listOf(
         Page(DefaultPages.READING, modules = listOf(first(ModuleIds.CLOCK), first(ModuleIds.CURRENT_BOOK, rows = 9))),
         Page(DefaultPages.APPS, modules = listOf(first(ModuleIds.FAVORITES))),
-        Page(DefaultPages.DAY, modules = listOf(first("calendar"), first("tasks")))
+        Page(DefaultPages.DAY, modules = listOf(first("calendar"), first(ModuleIds.TASKS)))
     )
 )
 
