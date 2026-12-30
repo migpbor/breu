@@ -24,9 +24,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.HeightUse
 import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.core.nav.followsScroll
 import dev.migpbor.breu.core.nav.rememberScrollFocus
@@ -39,7 +45,9 @@ import dev.migpbor.breu.ui.theme.BreuSlat
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ClosedSlatText
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.WideLine
+import dev.migpbor.breu.ui.theme.extraRow
 import dev.migpbor.breu.ui.theme.insidePageEdges
 import dev.migpbor.breu.ui.theme.lineBelow
 import dev.migpbor.breu.ui.theme.textScale
@@ -178,14 +186,59 @@ internal fun RecentBooksSlat(
     }
 }
 
+/** Of a [RecentBooksSlat], which is as tall as the books that it shows. */
+@Composable
+internal fun rememberRecentSlatHeight(books: List<KoreaderBook>, hasCovers: Boolean): HeightUse {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val type = BreuTheme.typography
+    val theme = BreuTheme.themeSpacing
+    val elsewhere = stringResource(R.string.progress_in_central_folder).takeIf { books.haveProgressElsewhere() }
+    return remember(books.size, hasCovers, elsewhere, measurer, density, type, theme) {
+        object : HeightUse {
+            private fun tall(text: String, style: TextStyle, width: Int = Int.MAX_VALUE) =
+                measurer.measure(text, style, constraints = Constraints(maxWidth = width)).size.height
+
+            private fun above(width: Int, spacing: Spacing) = with(density) {
+                tall("0", type.sectionTitle) + 2 * spacing.small.roundToPx() +
+                    (elsewhere?.let { tall(it, type.bodySmall, width) + spacing.small.roundToPx() } ?: 0)
+            }
+
+            private fun each(spacing: Spacing) = with(density) {
+                val texts = tall("0", type.articleTitle) + tall("0", type.bodySmall)
+                val content = if (hasCovers) maxOf(texts, SmallCoverHeight.roundToPx()) else texts
+                val least = recentBookHeight(hasCovers, textScale(), spacing.extraRow(theme)).roundToPx()
+                maxOf(least, content + 2 * spacing.small.roundToPx()) + theme.line.roundToPx()
+            }
+
+            private fun shownIn(place: IntSize) =
+                ((place.height - above(place.width, theme)) / each(theme)).coerceIn(1, books.size.coerceAtLeast(1))
+
+            override fun least(place: IntSize, spacing: Spacing) =
+                above(place.width, spacing) + shownIn(place) * each(spacing)
+
+            override fun used(place: IntSize) = minOf(least(place, theme), place.height)
+        }
+    }
+}
+
+private fun recentBookHeight(hasCovers: Boolean, textScale: Float, extra: Dp): Dp =
+    RecentBookHeight * (if (hasCovers) 1f else textScale) + extra
+
 @Composable
 private fun RecentBook(book: KoreaderBook, covers: ColorPolicy?, modifier: Modifier) = Row(
     modifier =
         modifier
             .fillMaxWidth()
-            .heightIn(min = RecentBookHeight * if (covers == null) LocalDensity.current.textScale() else 1f)
+            .heightIn(
+                min = recentBookHeight(
+                    hasCovers = covers != null,
+                    textScale = LocalDensity.current.textScale(),
+                    extra = BreuTheme.spacing.extraRow(BreuTheme.themeSpacing)
+                )
+            )
             .padding(vertical = BreuTheme.spacing.small),
-    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.medium),
     verticalAlignment = Alignment.CenterVertically
 ) {
     if (covers != null) {

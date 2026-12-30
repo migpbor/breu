@@ -1,6 +1,8 @@
 package dev.migpbor.breu.core.module
 
 import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.SpaceChoice
+import dev.migpbor.breu.ui.theme.Spaces
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
@@ -16,6 +18,7 @@ object ModuleIds {
     const val APP_LIST = "app_list"
     const val FAVORITES = "favorites"
     const val CURRENT_BOOK = "current_book"
+    const val CLOCK = "clock"
 }
 
 /**
@@ -58,6 +61,12 @@ data class Layout(
      */
     @Serializable(with = CoversInDotsSerializer::class)
     val coversInDots: Boolean = true,
+    /** Between two modules, in every theme. Not saved before version 14, when it always was the one of the theme. */
+    @Serializable(with = SpaceChoiceSerializer::class)
+    val moduleSpace: SpaceChoice = SpaceChoice.AsTheme,
+    /** Between the lines inside a module, in every theme. Not saved before version 14 either. */
+    @Serializable(with = SpaceChoiceSerializer::class)
+    val lineSpace: SpaceChoice = SpaceChoice.AsTheme,
     /** Not saved before version 4. An older layout gets the index too. */
     val index: IndexEdge = IndexEdge.Right,
     val pages: List<Page> = emptyList(),
@@ -76,6 +85,9 @@ data class Layout(
     /** What the user removed last, while it can still be undone, or null. Not saved before version 12. */
     val removed: Removed? = null
 ) {
+    internal val spaces: Spaces
+        get() = Spaces(modules = moduleSpace.factor, lines = lineSpace.factor)
+
     /** The modules of every page. */
     internal val instances: List<ModuleInstance>
         get() = pages.flatMap { it.modules }
@@ -133,7 +145,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 13
+        const val CURRENT_VERSION = 14
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)
@@ -205,6 +217,12 @@ private object ThemeStyleSerializer : TextOrDefault<ThemeStyle>(
     ThemeStyle.serializer(),
     default = ThemeStyle.Dark.name,
     valid = { name -> ThemeStyle.entries.any { it.name == name } }
+)
+
+private object SpaceChoiceSerializer : TextOrDefault<SpaceChoice>(
+    SpaceChoice.serializer(),
+    default = SpaceChoice.AsTheme.name,
+    valid = { name -> SpaceChoice.entries.any { it.name == name } }
 )
 
 private object ThemeIdSerializer : TextOrDefault<String>(

@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
@@ -28,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,7 +38,7 @@ import androidx.compose.ui.unit.dp
 
 /** Separates a cover as dark or as light as the page, and marks the place of one that is missing. */
 @Composable
-fun Modifier.coverOutline(): Modifier = border(BreuTheme.spacing.line, MaterialTheme.colorScheme.outlineVariant)
+fun Modifier.coverOutline(): Modifier = border(BreuTheme.themeSpacing.line, MaterialTheme.colorScheme.outlineVariant)
 
 /** The picture of a cover as it is, also in a theme that draws covers in its own way. */
 @Composable
@@ -62,7 +64,7 @@ fun BreuPlainCover(title: String?, modifier: Modifier = Modifier) = Box(
             style = BreuTheme.typography.coverTitle,
             color = MaterialTheme.colorScheme.onBackground,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(BreuTheme.spacing.small)
+            modifier = Modifier.padding(BreuTheme.themeSpacing.small)
         )
     }
 }
@@ -84,7 +86,7 @@ fun BreuPanel(modifier: Modifier = Modifier, strongBorder: Boolean = false, cont
     color = MaterialTheme.colorScheme.background,
     border =
         BorderStroke(
-            BreuTheme.spacing.line,
+            BreuTheme.themeSpacing.line,
             if (strongBorder) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline
         ),
     content = content
@@ -112,7 +114,7 @@ fun BreuNoticeButton(text: String, onClick: () -> Unit, modifier: Modifier = Mod
         modifier
             .clickable(role = Role.Button, onClick = onClick)
             .minimumInteractiveComponentSize()
-            .padding(horizontal = BreuTheme.spacing.medium),
+            .padding(horizontal = BreuTheme.themeSpacing.medium),
     contentAlignment = Alignment.Center
 ) {
     Text(text = text, style = BreuTheme.typography.chosenFilter)
@@ -131,7 +133,7 @@ fun BreuButtonLabel(
     large: Boolean = false,
     height: Dp = LocalMinimumInteractiveComponentSize.current
 ) = Surface(modifier = modifier, color = MaterialTheme.colorScheme.primary, shape = BreuTheme.shapes.button) {
-    val space = BreuTheme.spacing
+    val space = BreuTheme.themeSpacing
     Box(
         modifier =
             Modifier
@@ -156,4 +158,37 @@ fun IndexLetter(letter: String, modifier: Modifier = Modifier) = Box(
     contentAlignment = Alignment.Center
 ) {
     Text(text = letter, style = BreuTheme.typography.indexLetter, color = MaterialTheme.colorScheme.background)
+}
+
+/**
+ * One of a few choices that are beside each other, as in docs/design/use/position-and-space. The chosen one is filled.
+ *
+ * @param modifier also has what a tap does.
+ */
+@Composable
+fun BreuChoiceButton(label: String, chosen: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val space = BreuTheme.themeSpacing
+    Surface(
+        modifier = modifier,
+        shape = BreuTheme.shapes.button,
+        color = if (chosen) colors.onBackground else colors.background,
+        contentColor = if (chosen) colors.background else colors.onBackground,
+        border = BorderStroke(space.line, if (chosen) colors.onBackground else colors.outlineVariant)
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .heightIn(min = LocalMinimumInteractiveComponentSize.current)
+                    .padding(horizontal = space.small, vertical = space.small),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = if (chosen) BreuTheme.typography.chosenFilter else BreuTheme.typography.filter,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }

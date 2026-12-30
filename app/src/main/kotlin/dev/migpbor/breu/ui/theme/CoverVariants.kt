@@ -162,7 +162,7 @@ internal class HalftoneCover(private val halftones: Halftones) : CoverVariant {
     @Composable
     private fun Missing(title: String?, colorPolicy: ColorPolicy, modifier: Modifier) {
         if (title == null) return Cover(null, colorPolicy, modifier)
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.extraSmall)) {
             Text(
                 text = title,
                 style = BreuTheme.typography.coverTitle,

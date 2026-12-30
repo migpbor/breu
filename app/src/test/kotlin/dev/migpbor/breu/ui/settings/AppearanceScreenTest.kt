@@ -82,6 +82,7 @@ class AppearanceScreenTest {
                 motionRemoved = false,
                 onMotionChange = {},
                 onOpenThemes = {},
+                onOpenPosition = {},
                 onChange = { change, onFailed ->
                     if (canSave) {
                         layout = change(layout)

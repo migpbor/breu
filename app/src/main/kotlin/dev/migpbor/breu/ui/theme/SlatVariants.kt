@@ -29,7 +29,7 @@ internal object SlatsProgress : ProgressVariant {
     @Composable
     override fun Progress(fraction: Float, finished: Boolean, size: ProgressSize, modifier: Modifier) {
         val thick = filledDots(fraction, finished, LINES)
-        val spacing = BreuTheme.spacing
+        val spacing = BreuTheme.themeSpacing
         val inks = inks()
         when (size) {
             ProgressSize.Full -> Spacer(
@@ -89,9 +89,9 @@ internal object BarCheckbox : CheckboxVariant {
     @Composable
     override fun Checkbox(checked: Boolean, kind: CheckboxKind, modifier: Modifier) {
         val ink = MaterialTheme.colorScheme.onBackground
-        val thickness = if (checked) BreuTheme.spacing.small else BreuTheme.spacing.line * 2
+        val thickness = if (checked) BreuTheme.themeSpacing.small else BreuTheme.themeSpacing.line * 2
         Spacer(
-            modifier.size(BreuTheme.spacing.medium).drawBehind {
+            modifier.size(BreuTheme.themeSpacing.medium).drawBehind {
                 val across = thickness.toPx().roundToInt().toFloat()
                 val bar = when (kind) {
                     CheckboxKind.OnOff -> Size(size.width, across)
@@ -110,7 +110,7 @@ internal object BarsPageIndicator : PageIndicatorVariant {
 
     @Composable
     override fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier) {
-        val spacing = BreuTheme.spacing
+        val spacing = BreuTheme.themeSpacing
         val inks = inks()
         when (size) {
             PageIndicatorSize.Page -> Spacer(
@@ -133,7 +133,7 @@ internal object BarsPageIndicator : PageIndicatorVariant {
     /** As wide as the tab, so that the tabs have the same bars as the pages. */
     @Composable
     override fun Tab(current: Boolean, modifier: Modifier) {
-        val spacing = BreuTheme.spacing
+        val spacing = BreuTheme.themeSpacing
         val inks = inks()
         Spacer(
             modifier.fillMaxWidth().height(spacing.small).drawBehind {

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.ContentColor
+import dev.migpbor.breu.core.module.HeightUse
 import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalStartSetup
@@ -54,6 +56,8 @@ import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.position
+import dev.migpbor.breu.core.module.positionSetting
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.BookStatus
@@ -66,11 +70,15 @@ import dev.migpbor.breu.ui.theme.BreuNumber
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.ContentPosition
 import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.WideLine
 import dev.migpbor.breu.ui.theme.fullProgressIsOutside
+import dev.migpbor.breu.ui.theme.inPlaceFor
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.progressIsWide
+import dev.migpbor.breu.ui.theme.spacedBy
 import dev.migpbor.breu.ui.theme.textScale
 import kotlin.math.ceil
 
@@ -81,6 +89,8 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     override val name = R.string.current_book
     override val description = R.string.current_book_description
     override val settings = listOf(coverColor)
+    override val position = positionSetting(key = "current_book_position")
+    override val sharedSettings = listOf(position)
     override val sizes = ModuleSizes(minimum = ModuleSize(6), default = ModuleSize(12))
     override val asksToStartOpen = true
     override val growsWhenOpen = true
@@ -98,8 +108,14 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         if (modulesAreSlats || !progressIsWide) return null
         val density = LocalDensity.current
         val spacing = BreuTheme.spacing
-        return { width -> with(density) { ceil(tallestWideBook(width.toDp(), textScale(), spacing).toPx()).toInt() } }
+        val theme = BreuTheme.themeSpacing
+        return { width ->
+            with(density) { ceil(tallestWideBook(width.toDp(), textScale(), spacing, theme).toPx()).toInt() }
+        }
     }
+
+    @Composable
+    override fun heightUse(settings: ModuleSettings): HeightUse = rememberBookHeight(states.value())
 
     /** Android asks for the folders during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
@@ -119,11 +135,13 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         koreader = koreader,
         texts = texts,
         modifier = modifier,
-        notReady = { koreaderInstalled -> NoBookYet(koreaderInstalled, modifier) }
+        position = position.position(),
+        notReady = { koreaderInstalled -> NoBookYet(koreaderInstalled, position.position(), modifier) }
     ) { book, onOpen ->
         Book(
             book = book,
             colorPolicy = coverPolicy(inColor = settings[coverColor]),
+            position = position.position(),
             onOpen = { onOpen(book) },
             modifier = modifier
         )
@@ -151,7 +169,7 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
             else -> book.title
         }
         val aside = problem ?: (progress as? BookProgress.Known)?.let { shortProgressText(it) }
-        ModuleSummary.Line(text, wide = WideLine(book.title.splitTitle().first, aside))
+        ModuleSummary.Line(text, wide = WideLine(book.title.splitTitle().first, aside, position = position.position()))
     }
 
     companion object {
@@ -166,26 +184,31 @@ private fun joined(first: String, second: String) = stringResource(R.string.curr
 
 /** The whole module opens the book. With the height for it, the book has its full form. */
 @Composable
-private fun Book(book: KoreaderBook, colorPolicy: ColorPolicy, onOpen: () -> Unit, modifier: Modifier = Modifier) =
-    BoxWithConstraints(
-        modifier
-            .combinedClickable(
-                onClickLabel = stringResource(R.string.open_in_koreader),
-                role = Role.Button,
-                onLongClickLabel = stringResource(R.string.open_menu),
-                // The book fills much of the page, whose long press it must not take.
-                onLongClick = LocalPressMenu.current::open,
-                onClick = onOpen
-            ).then(if (wideForm) Modifier else Modifier.aroundBook())
-    ) {
-        when {
-            hasRoomForSlat() -> BookSlat(book, colorPolicy)
-            hasRoomForWideBook() -> WideBook(book, colorPolicy)
-            wideForm -> BoxWithConstraints(Modifier.aroundBook()) { CompactBook(book, colorPolicy) }
-            !modulesAreSlats && hasRoomForFullForm() -> FullBook(book, colorPolicy)
-            else -> CompactBook(book, colorPolicy)
-        }
+private fun Book(
+    book: KoreaderBook,
+    colorPolicy: ColorPolicy,
+    position: ContentPosition,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier
+) = BoxWithConstraints(
+    modifier
+        .combinedClickable(
+            onClickLabel = stringResource(R.string.open_in_koreader),
+            role = Role.Button,
+            onLongClickLabel = stringResource(R.string.open_menu),
+            // The book fills much of the page, whose long press it must not take.
+            onLongClick = LocalPressMenu.current::open,
+            onClick = onOpen
+        ).then(if (wideForm) Modifier else Modifier.aroundBook())
+) {
+    when {
+        hasRoomForSlat() -> BookSlat(book, colorPolicy, position)
+        hasRoomForWideBook() -> WideBook(book, colorPolicy, position)
+        wideForm -> BoxWithConstraints(Modifier.aroundBook()) { CompactBook(book, colorPolicy, position) }
+        !modulesAreSlats && hasRoomForFullForm() -> FullBook(book, colorPolicy, position)
+        else -> CompactBook(book, colorPolicy, position)
     }
+}
 
 /** Whether the theme has the wide form, which goes to the edges of its place. The others have space around them. */
 private val wideForm: Boolean
@@ -201,16 +224,12 @@ private fun BoxWithConstraintsScope.hasRoomForFullForm() =
 
 /** The cover, with the progress and the button beside it, and the texts below them at the whole width. */
 @Composable
-private fun BoxWithConstraintsScope.FullBook(book: KoreaderBook, colorPolicy: ColorPolicy) {
+private fun BoxWithConstraintsScope.FullBook(book: KoreaderBook, colorPolicy: ColorPolicy, position: ContentPosition) {
     val (title, subtitle) = remember(book.title) { book.title.splitTitle() }
-    val problem = problemOf(book.progress)
     FullForm(
         title = title,
-        details = listOfNotNull(
-            subtitle?.let { Detail(it, SUBTITLE_LINES) },
-            // Why there is no progress says more than the author, for whom there may be no room.
-            problem?.let { Detail(it, PROBLEM_LINES) } ?: book.author?.let { Detail(it, lines = 1) }
-        ),
+        details = detailsOf(book, subtitle),
+        position = position,
         cover = { modifier ->
             if (book.cover == null) {
                 BreuCover(null, modifier.width(FullCoverWidth))
@@ -226,8 +245,15 @@ private fun BoxWithConstraintsScope.FullBook(book: KoreaderBook, colorPolicy: Co
     }
 }
 
+@Composable
+internal fun detailsOf(book: KoreaderBook, subtitle: String?): List<Detail> = listOfNotNull(
+    subtitle?.let { Detail(it, SUBTITLE_LINES) },
+    // Why there is no progress says more than the author, for whom there may be no room.
+    problemOf(book.progress)?.let { Detail(it, PROBLEM_LINES) } ?: book.author?.let { Detail(it, lines = 1) }
+)
+
 /** A text below the title that has at most this many [lines]. */
-private data class Detail(val text: String, val lines: Int)
+internal data class Detail(val text: String, val lines: Int)
 
 /**
  * The title gets smaller before it is cut, and then the [cover] gives it some of its height.
@@ -238,6 +264,7 @@ private data class Detail(val text: String, val lines: Int)
 private fun BoxWithConstraintsScope.FullForm(
     title: String,
     details: List<Detail>,
+    position: ContentPosition,
     cover: @Composable (Modifier) -> Unit,
     beside: @Composable () -> Unit
 ) {
@@ -245,57 +272,72 @@ private fun BoxWithConstraintsScope.FullForm(
     val styles = BreuTheme.typography
     val spacing = BreuTheme.spacing
     val density = LocalDensity.current
-    val lowestCover = if (fullProgressIsOutside) LowestCover else LowestCoverBesideDrawing
+    val outside = fullProgressIsOutside
+    val lowestCover = lowestCover(outside, spacing, BreuTheme.themeSpacing)
     val fit = remember(title, details, constraints, density, styles, spacing, lowestCover) {
         with(density) {
-            val below = details.sumOf {
-                val text = measurer.measure(
-                    text = it.text,
-                    style = styles.bodySmall,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = it.lines,
-                    constraints = Constraints(maxWidth = constraints.maxWidth)
-                )
-                text.size.height
-            }
-            val room = constraints.maxHeight - spacing.small.roundToPx() - below
             measurer.fitTitle(
                 title,
                 styles,
                 constraints.maxWidth,
-                room,
+                room = constraints.maxHeight - spacing.small.roundToPx() -
+                    measurer.heightOf(details, styles, constraints.maxWidth),
                 FullCoverHeight.roundToPx(),
                 lowestCover.roundToPx()
             )
         }
     }
-    Column {
+    Column(Modifier.inPlaceFor(position), horizontalAlignment = position.alignment) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(spacing.medium),
+            horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.medium),
             verticalAlignment = Alignment.Bottom
         ) {
             cover(Modifier.height(with(density) { fit.coverHeight.toDp() }))
-            val gap = if (fullProgressIsOutside) spacing.medium else spacing.small
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) { beside() }
+            Column(verticalArrangement = Arrangement.spacedBy(gapBesideCover(outside, spacing))) { beside() }
         }
         Text(
             text = title,
             style = fit.style,
+            textAlign = position.textAlign,
             overflow = TextOverflow.Ellipsis,
             // The fonts have empty space around each text, which is most of what separates them.
             modifier = Modifier.padding(top = spacing.small).weight(1f, fill = false)
         )
-        details.forEach { SmallText(it.text, maxLines = it.lines) }
+        details.forEach { SmallText(it.text, maxLines = it.lines, textAlign = position.textAlign) }
     }
 }
 
-private class FullFit(val style: TextStyle, val coverHeight: Int)
+/** Between the progress and the button beside the cover. */
+private fun gapBesideCover(progressIsOutside: Boolean, spacing: Spacing): Dp =
+    if (progressIsOutside) spacing.medium else spacing.small
+
+/** The least that a long title leaves of the cover, as tall as what is beside it. */
+internal fun lowestCover(progressIsOutside: Boolean, spacing: Spacing, theme: Spacing): Dp {
+    val looser = gapBesideCover(progressIsOutside, spacing) - gapBesideCover(progressIsOutside, theme)
+    return (if (progressIsOutside) LowestCover else LowestCoverBesideDrawing) + looser.coerceAtLeast(0.dp)
+}
+
+/** Of the [details] below the title, in pixels. */
+internal fun TextMeasurer.heightOf(details: List<Detail>, styles: BreuTypography, width: Int): Int = details.sumOf {
+    measure(
+        text = it.text,
+        style = styles.bodySmall,
+        overflow = TextOverflow.Ellipsis,
+        maxLines = it.lines,
+        constraints = Constraints(maxWidth = width)
+    ).size.height
+}
+
+internal fun TextMeasurer.heightOfTitle(title: String, style: TextStyle, width: Int): Int =
+    measure(title, style, constraints = Constraints(maxWidth = width)).size.height
+
+internal class FullFit(val style: TextStyle, val coverHeight: Int)
 
 /**
  * The largest title, down to that of an article, that leaves the cover [tallest]. When there is none, the cover gives
  * height to the title of an article, and only a title that is still too long gets smaller than that.
  */
-private fun TextMeasurer.fitTitle(
+internal fun TextMeasurer.fitTitle(
     title: String,
     styles: BreuTypography,
     width: Int,
@@ -349,40 +391,55 @@ private fun LargeProgress(progress: BookProgress.Known) {
 
 /** The cover is as tall as the module, up to a limit, and the text beside it is as tall as the cover. */
 @Composable
-private fun BoxWithConstraintsScope.CompactBook(book: KoreaderBook, colorPolicy: ColorPolicy) {
-    val coverSize = book.cover?.let { coverSize(it.width / it.height.toFloat()) }
+private fun BoxWithConstraintsScope.CompactBook(
+    book: KoreaderBook,
+    colorPolicy: ColorPolicy,
+    position: ContentPosition
+) {
+    // With other spaces the cover stays as it is, so that the texts keep their width.
+    val aroundLess = (BreuTheme.themeSpacing.small - BreuTheme.spacing.small).coerceAtLeast(0.dp) * 2
+    val height = maxHeight - compactGaps(BreuTheme.spacing, BreuTheme.themeSpacing) - aroundLess
+    val coverSize = book.cover?.let { coverSize(it.width / it.height.toFloat(), height) }
     // A long line about the progress needs the place of the author when there are only a few lines.
-    val compact = maxHeight < CompactHeight * LocalDensity.current.textScale()
+    val compact = height < CompactHeight * LocalDensity.current.textScale()
     val explained = book.progress == BookProgress.InCentralFolder || book.progress == BookProgress.Unreadable
     val author = book.author?.takeUnless { compact && explained }
     val authorLines = if (compact) 1 else 2
     val (title, subtitle) = remember(book.title) { book.title.splitTitle() }
-    val width = maxWidth - (coverSize?.let { it.width + BreuTheme.spacing.medium } ?: 0.dp)
+    val width = maxWidth - (coverSize?.let { it.width + BreuTheme.themeSpacing.medium } ?: 0.dp)
     val shownSubtitle = subtitle?.takeIf {
         hasRoomFor(it, title, author, authorLines, progressLine(book.progress), compact, width)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+    Row(Modifier.inPlaceFor(position), horizontalArrangement = position.spacedBy(BreuTheme.themeSpacing.medium)) {
         if (book.cover != null && coverSize != null) {
             BreuCover(book.cover, Modifier.width(coverSize.width), colorPolicy)
         }
         Column(
-            modifier = Modifier.weight(1f).heightIn(min = coverSize?.height ?: 0.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier
+                .weight(1f, fill = position == ContentPosition.Left)
+                .heightIn(min = coverSize?.height ?: 0.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = position.alignment
         ) {
             Column(
                 modifier = Modifier.weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
+                verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall),
+                horizontalAlignment = position.alignment
             ) {
                 // Takes the height that the rest leaves.
                 val spoken = if (subtitle != null && shownSubtitle == null) Modifier.spokenAs(book.title) else Modifier
-                Title(title, Modifier.weight(1f, fill = false).then(spoken))
-                shownSubtitle?.let { SmallText(it, maxLines = SUBTITLE_LINES) }
-                author?.let { SmallText(it, maxLines = authorLines) }
+                Title(title, Modifier.weight(1f, fill = false).then(spoken), position.textAlign)
+                shownSubtitle?.let { SmallText(it, maxLines = SUBTITLE_LINES, textAlign = position.textAlign) }
+                author?.let { SmallText(it, maxLines = authorLines, textAlign = position.textAlign) }
             }
-            Progress(book.progress, compact)
+            Progress(book.progress, compact, position)
         }
     }
 }
+
+/** What [spacing] adds between the texts of a [CompactBook], at most. */
+internal fun compactGaps(spacing: Spacing, theme: Spacing): Dp =
+    (spacing.small - theme.small + (spacing.extraSmall - theme.extraSmall) * COMPACT_GAPS).coerceAtLeast(0.dp)
 
 /** Why there is no progress to show, or null when nothing is wrong. */
 @Composable
@@ -437,61 +494,66 @@ private fun BoxWithConstraintsScope.hasRoomFor(
 
 /** The place of the book before there can be one. While only the folders are missing, all of it chooses them. */
 @Composable
-private fun NoBookYet(koreaderInstalled: Boolean, modifier: Modifier = Modifier) = BoxWithConstraints(
-    if (koreaderInstalled) {
-        modifier.combinedClickable(
-            role = Role.Button,
-            onLongClickLabel = stringResource(R.string.open_menu),
-            onLongClick = LocalPressMenu.current::open,
-            onClick = LocalStartSetup.current
-        )
-    } else {
-        modifier
-    }.then(if (wideForm) Modifier else Modifier.aroundBook())
-) {
-    if (hasRoomForSlat()) {
-        NoBookSlat(koreaderInstalled)
-        return@BoxWithConstraints
-    }
-    if (hasRoomForWideBook()) {
-        NoWideBook(koreaderInstalled)
-        return@BoxWithConstraints
-    }
-    if (wideForm) {
-        BoxWithConstraints(Modifier.aroundBook()) { LowNoBook(koreaderInstalled) }
-        return@BoxWithConstraints
-    }
-    if (!modulesAreSlats && hasRoomForFullForm()) {
-        FullForm(
-            title = stringResource(R.string.no_book_yet),
-            details = if (koreaderInstalled) {
-                emptyList()
-            } else {
-                listOf(Detail(stringResource(R.string.koreader_missing), PROBLEM_LINES))
-            },
-            cover = { BreuCover(null, it.width(FullCoverWidth)) }
-        ) {
-            if (koreaderInstalled) BreuButtonLabel(stringResource(R.string.choose_reading_folders), large = true)
+private fun NoBookYet(koreaderInstalled: Boolean, position: ContentPosition, modifier: Modifier = Modifier) =
+    BoxWithConstraints(
+        if (koreaderInstalled) {
+            modifier.combinedClickable(
+                role = Role.Button,
+                onLongClickLabel = stringResource(R.string.open_menu),
+                onLongClick = LocalPressMenu.current::open,
+                onClick = LocalStartSetup.current
+            )
+        } else {
+            modifier
+        }.then(if (wideForm) Modifier else Modifier.aroundBook())
+    ) {
+        if (hasRoomForSlat()) {
+            NoBookSlat(koreaderInstalled, position)
+            return@BoxWithConstraints
         }
-        return@BoxWithConstraints
+        if (hasRoomForWideBook()) {
+            NoWideBook(koreaderInstalled, position)
+            return@BoxWithConstraints
+        }
+        if (wideForm) {
+            BoxWithConstraints(Modifier.aroundBook()) { LowNoBook(koreaderInstalled, position) }
+            return@BoxWithConstraints
+        }
+        if (!modulesAreSlats && hasRoomForFullForm()) {
+            FullForm(
+                title = stringResource(R.string.no_book_yet),
+                details = if (koreaderInstalled) {
+                    emptyList()
+                } else {
+                    listOf(Detail(stringResource(R.string.koreader_missing), PROBLEM_LINES))
+                },
+                position = position,
+                cover = { BreuCover(null, it.width(FullCoverWidth)) }
+            ) {
+                if (koreaderInstalled) BreuButtonLabel(stringResource(R.string.choose_reading_folders), large = true)
+            }
+            return@BoxWithConstraints
+        }
+        LowNoBook(koreaderInstalled, position)
     }
-    LowNoBook(koreaderInstalled)
-}
 
 @Composable
-private fun BoxWithConstraintsScope.LowNoBook(koreaderInstalled: Boolean) {
-    val coverSize = coverSize(CoverWidth / CoverHeight)
-    Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+private fun BoxWithConstraintsScope.LowNoBook(koreaderInstalled: Boolean, position: ContentPosition) {
+    val coverSize = coverSize(CoverWidth / CoverHeight, maxHeight)
+    Row(Modifier.inPlaceFor(position), horizontalArrangement = position.spacedBy(BreuTheme.themeSpacing.medium)) {
         BreuCover(null, Modifier.size(coverSize))
         Column(
-            modifier = Modifier.weight(1f).heightIn(min = coverSize.height),
-            verticalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier
+                .weight(1f, fill = position == ContentPosition.Left)
+                .heightIn(min = coverSize.height),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = position.alignment
         ) {
-            Title(stringResource(R.string.no_book_yet), Modifier.weight(1f, fill = false))
+            Title(stringResource(R.string.no_book_yet), Modifier.weight(1f, fill = false), position.textAlign)
             if (koreaderInstalled) {
                 BreuButtonLabel(stringResource(R.string.choose_reading_folders))
             } else {
-                SmallText(stringResource(R.string.koreader_missing))
+                SmallText(stringResource(R.string.koreader_missing), textAlign = position.textAlign)
             }
         }
     }
@@ -499,21 +561,22 @@ private fun BoxWithConstraintsScope.LowNoBook(koreaderInstalled: Boolean) {
 
 /** The largest size for a cover of this shape that leaves room for the text, which with large text needs more. */
 @Composable
-private fun BoxWithConstraintsScope.coverSize(widthToHeight: Float): DpSize {
+private fun BoxWithConstraintsScope.coverSize(widthToHeight: Float, height: Dp): DpSize {
     val textWidth = TextWidth * LocalDensity.current.textScale()
     val width = minOf(
-        (maxWidth - BreuTheme.spacing.medium - textWidth).coerceIn(BreuTheme.spacing.extraLarge, CoverWidth),
-        minOf(maxHeight, CoverHeight) * widthToHeight
+        (maxWidth - BreuTheme.themeSpacing.medium - textWidth).coerceIn(BreuTheme.themeSpacing.extraLarge, CoverWidth),
+        minOf(height, CoverHeight) * widthToHeight
     )
     return DpSize(width, width / widthToHeight)
 }
 
 @Composable
-internal fun Title(title: String, modifier: Modifier) {
+internal fun Title(title: String, modifier: Modifier, textAlign: TextAlign = TextAlign.Unspecified) {
     val large = BreuTheme.typography.bookTitle
     val small = BreuTheme.typography.articleTitle
     Text(
         text = title,
+        textAlign = textAlign,
         // In proportion to the letters, because their size may change.
         style = large.copy(lineHeight = (large.lineHeight.value / large.fontSize.value).em),
         maxLines = TITLE_LINES,
@@ -533,27 +596,32 @@ private data class WholeTitle(val large: TextUnit, val small: TextUnit) : TextAu
 }
 
 @Composable
-private fun Progress(progress: BookProgress, compact: Boolean) = when (progress) {
-    is BookProgress.Known -> KnownProgress(progress, compact, Modifier.padding(top = BreuTheme.spacing.small))
+private fun Progress(progress: BookProgress, compact: Boolean, position: ContentPosition) = when (progress) {
+    is BookProgress.Known -> KnownProgress(progress, compact, position, Modifier.padding(top = BreuTheme.spacing.small))
 
     // Nothing is wrong: the book was just opened for the first time.
     BookProgress.NotSaved -> Unit
 
-    BookProgress.InCentralFolder -> Explanation(R.string.progress_in_central_folder)
+    BookProgress.InCentralFolder -> Explanation(R.string.progress_in_central_folder, position)
 
-    BookProgress.Unreadable -> Explanation(R.string.progress_unreadable)
+    BookProgress.Unreadable -> Explanation(R.string.progress_unreadable, position)
 }
 
 @Composable
-private fun Explanation(@StringRes text: Int) =
-    SmallText(stringResource(text), Modifier.padding(top = BreuTheme.spacing.small))
+private fun Explanation(@StringRes text: Int, position: ContentPosition) =
+    SmallText(stringResource(text), Modifier.padding(top = BreuTheme.spacing.small), textAlign = position.textAlign)
 
 /**
  * The drawing has the text below it, or beside it when [compact], which leaves the title one more line. Only the text
  * takes room when the theme draws the progress outside the module.
  */
 @Composable
-private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifier: Modifier) {
+private fun KnownProgress(
+    progress: BookProgress.Known,
+    compact: Boolean,
+    position: ContentPosition,
+    modifier: Modifier
+) {
     val text = progressText(progress)
     if (fullProgressIsOutside) {
         Box(if (text == null) Modifier else modifier) {
@@ -563,7 +631,7 @@ private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifi
     } else if (compact) {
         Row(
             modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small),
+            horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.small),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // No taller than a line of text, so that the title keeps its room.
@@ -572,7 +640,11 @@ private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifi
             text?.let { SmallText(it) }
         }
     } else {
-        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
+        Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall),
+            horizontalAlignment = position.alignment
+        ) {
             BookProgressDrawing(progress, ProgressSize.Full, Modifier.heightIn(max = HighestDrawing))
             text?.let { SmallText(it) }
         }
@@ -581,18 +653,21 @@ private fun KnownProgress(progress: BookProgress.Known, compact: Boolean, modifi
 
 /** The cover of the full form. */
 private val FullCoverWidth = 104.dp
-private val FullCoverHeight = 156.dp
+internal val FullCoverHeight = 156.dp
 
-/** The least that a long title leaves of it, as tall as what is beside it. */
+/** As tall as what is beside it, for [lowestCover]. */
 private val LowestCover = 124.dp
 private val LowestCoverBesideDrawing = 138.dp
 private val HighestDrawing = 24.dp
 
 /** From this size on, the height in text of the usual size, the book has its full form. */
-private val FullHeight = 216.dp
-private val FullWidth = 260.dp
+internal val FullHeight = 216.dp
+internal val FullWidth = 260.dp
 private const val SUBTITLE_LINES = 2
 internal const val PROBLEM_LINES = 3
+
+/** The gaps between the texts of a [CompactBook], in the form with the most of them. */
+private const val COMPACT_GAPS = 4
 
 /** On a phone with three pixels per dp, exactly the largest size that the book cache keeps. */
 private val CoverWidth = 160.dp

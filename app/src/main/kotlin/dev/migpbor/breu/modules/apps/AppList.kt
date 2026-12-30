@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -28,11 +30,13 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -46,7 +50,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -54,6 +60,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.withStarted
 import dev.migpbor.breu.R
+import dev.migpbor.breu.core.module.HeightUse
 import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.WholeItems
 import dev.migpbor.breu.core.nav.ScrollFocus
@@ -74,9 +81,13 @@ import dev.migpbor.breu.ui.theme.BreuSlat
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.ContentPosition
+import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.extraRow
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.textScale
 import dev.migpbor.breu.ui.theme.toPageEdges
+import kotlin.math.ceil
 import kotlinx.coroutines.Job
 
 /**
@@ -268,44 +279,159 @@ internal fun rememberFavoritesChange(favorites: FavoritesSource): FavoritesChang
  * two modules of half width. They get a little lower when one more line then fits, and a little further
  * apart when there is room left. At the smallest size each one is only its icon, when it has one, so that more of them
  * fit.
+ *
+ * @param position away from the left, the columns are only as wide as the longest name and move together.
  */
 @Composable
 internal fun FavoriteColumns(
     favorites: List<Favorite>,
     canHideNames: Boolean,
+    position: ContentPosition,
     row: @Composable (Favorite, named: Boolean, Modifier) -> Unit
-) = BoxWithConstraints {
-    val nameWidth = NameWidth * LocalDensity.current.textScale()
-    val twoColumns = (maxWidth - BreuTheme.spacing.medium) / 2 >= nameWidth
-    val named = !canHideNames || twoColumns || maxHeight >= rowHeight * 3
-    val columns = when {
-        !named -> (maxWidth / LocalMinimumInteractiveComponentSize.current).toInt().coerceAtLeast(1)
-        twoColumns -> 2
-        else -> 1
-    }
-    val lines = favorites.chunked(columns)
-    val hasDetails = favorites.any { it is Favorite.Pinned && it.app.detail != null }
-    val lowest = with(LocalDensity.current) {
-        val name = BreuTheme.typography.favoriteName.lineHeight.toDp()
-        val detail = BreuTheme.typography.caption.lineHeight.toDp()
-        val text = if (hasDetails) name + detail + BreuTheme.spacing.extraSmall else name + BreuTheme.spacing.small
-        maxOf(LowestRow, text)
-    }
-    val shown = (maxHeight / lowest).toInt().coerceIn(1, lines.size.coerceAtLeast(1))
-    // In whole pixels, because rounding up would leave no room for the last line.
-    val share = with(LocalDensity.current) { (constraints.maxHeight / shown).toDp() }
-    val tallest = BreuTheme.spacing.favorite
-    val height = share.coerceIn(
-        lowest,
-        // Lines that got taller with their text get as much taller here.
-        maxOf(tallest, lowest + (tallest - LocalMinimumInteractiveComponentSize.current)).coerceAtLeast(lowest)
-    )
-    val ofHeight = if (named) Modifier.height(height) else Modifier
-    WholeItems(if (named) lines.take(shown) else lines, key = { it.first().key }) { line ->
-        Row(horizontalArrangement = Arrangement.spacedBy(if (named) BreuTheme.spacing.medium else 0.dp)) {
-            line.forEach { row(it, named, Modifier.weight(1f).then(ofHeight)) }
-            repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+) {
+    val sizes = rememberFavoriteSizes(favorites, canHideNames)
+    BoxWithConstraints {
+        val spacing = BreuTheme.spacing
+        val grid = remember(sizes, constraints, spacing) {
+            sizes.gridIn(IntSize(constraints.maxWidth, constraints.maxHeight), spacing)
         }
+        val lines = favorites.chunked(grid.columns).let { if (grid.named) it.take(grid.shown) else it }
+        val gap = if (grid.named) BreuTheme.themeSpacing.medium else 0.dp
+        val ofHeight = if (grid.named) Modifier.height(grid.height) else Modifier
+        val block = if (grid.named) {
+            Modifier.width(IntrinsicSize.Max)
+        } else {
+            Modifier.width(LocalMinimumInteractiveComponentSize.current * lines.maxOfOrNull { it.size }.orZero())
+        }
+        val line = @Composable { line: List<Favorite>, columns: Int ->
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                line.forEach { row(it, grid.named, Modifier.weight(1f).then(ofHeight)) }
+                repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (position == ContentPosition.Left) {
+            WholeItems(lines, key = { it.first().key }) { line(it, grid.columns) }
+        } else {
+            Box(Modifier.fillMaxWidth(), contentAlignment = BiasAbsoluteAlignment(position.bias, TOP)) {
+                // Unlike in a list of whole items, the width can be asked before anything is drawn.
+                Column(block) {
+                    lines.take(grid.shown).forEach { key(it.first().key) { line(it, lines.first().size) } }
+                }
+            }
+        }
+    }
+}
+
+private fun Int?.orZero() = this ?: 0
+
+private val ContentPosition.bias: Float
+    get() = when (this) {
+        ContentPosition.Left -> -1f
+        ContentPosition.Center -> 0f
+        ContentPosition.Right -> 1f
+    }
+
+private const val TOP = -1f
+
+/** @param shown how many lines there are, each with the same [height] when the favorites are [named]. */
+internal class FavoriteGrid(val columns: Int, val named: Boolean, val shown: Int, val height: Dp)
+
+/** What the [favorites] and the text decide about their grid, whatever its place is. */
+@Composable
+internal fun rememberFavoriteSizes(favorites: List<Favorite>, canHideNames: Boolean): FavoriteSizes {
+    val density = LocalDensity.current
+    val type = BreuTheme.typography
+    val touch = LocalMinimumInteractiveComponentSize.current
+    val theme = BreuTheme.themeSpacing
+    val icon = iconSize
+    val count = favorites.size
+    val hasDetails = favorites.any { it is Favorite.Pinned && it.app.detail != null }
+    return remember(count, hasDetails, canHideNames, density, type, touch, theme, icon) {
+        with(density) {
+            FavoriteSizes(
+                count = count,
+                canHideNames = canHideNames,
+                density = this,
+                touch = touch,
+                theme = theme,
+                icon = icon,
+                nameWidth = NameWidth * textScale(),
+                name = type.favoriteName.lineHeight.toDp(),
+                detail = if (hasDetails) type.caption.lineHeight.toDp() else null
+            )
+        }
+    }
+}
+
+/**
+ * How the favorites use their place.
+ *
+ * @param name the height of the name in one line, and [detail] the one of what is below it, or null without any.
+ */
+internal class FavoriteSizes(
+    private val count: Int,
+    private val canHideNames: Boolean,
+    private val density: Density,
+    private val touch: Dp,
+    private val theme: Spacing,
+    private val icon: Dp,
+    private val nameWidth: Dp,
+    private val name: Dp,
+    private val detail: Dp?
+) : HeightUse {
+    /** A line of the list with an icon. */
+    private val iconRow = icon + theme.small * 2
+
+    private fun hasTwoColumns(width: Int) = with(density) { (width.toDp() - theme.medium) / 2 >= nameWidth }
+
+    fun gridIn(place: IntSize, spacing: Spacing): FavoriteGrid = with(density) {
+        val twoColumns = hasTwoColumns(place.width)
+        val named = !canHideNames || twoColumns || place.height.toDp() >= iconRow * 3
+        val columns = when {
+            !named -> (place.width.toDp() / touch).toInt().coerceAtLeast(1)
+            twoColumns -> 2
+            else -> 1
+        }
+        val lines = ceil(count / columns.toFloat()).toInt()
+        val lowest = if (named) lowestWith(spacing) else iconsWith(spacing)
+        val shown = (place.height.toDp() / lowest).toInt().coerceIn(1, lines.coerceAtLeast(1))
+        // In whole pixels, because rounding up would leave no room for the last line.
+        val share = (place.height / shown).toDp()
+        val tallest = spacing.favorite
+        val height = share.coerceIn(
+            lowest,
+            // Lines that got taller with their text get as much taller here.
+            maxOf(tallest, lowest + (tallest - touch)).coerceAtLeast(lowest)
+        )
+        FavoriteGrid(columns, named, shown, height)
+    }
+
+    /** A line of icons alone. */
+    private fun iconsWith(spacing: Spacing): Dp = maxOf(icon + spacing.small * 2, touch + spacing.extraRow(theme))
+
+    private fun lowestWith(spacing: Spacing): Dp {
+        val text = if (detail != null) name + detail + theme.extraSmall else name + theme.small
+        return maxOf(LowestRow, text) + spacing.extraRow(theme)
+    }
+
+    /** Lines that can be touched do not get lower than a finger needs, unless they already are. */
+    override fun least(place: IntSize, spacing: Spacing): Int = with(density) {
+        val grid = gridIn(place, theme)
+        if (!grid.named) return iconsIn(place, spacing)
+        val row = maxOf(minOf(grid.height, touch), lowestWith(theme)) + spacing.extraRow(theme)
+        // With less than this, the names would go.
+        val withNames = if (canHideNames && !hasTwoColumns(place.width)) ceil((iconRow * 3).toPx()).toInt() + 1 else 0
+        maxOf(ceil(row.toPx()).toInt() * grid.shown, withNames)
+    }
+
+    override fun used(place: IntSize): Int = with(density) {
+        val grid = gridIn(place, theme)
+        if (grid.named) grid.height.roundToPx() * grid.shown else iconsIn(place, theme)
+    }
+
+    /** The lines of icons alone that [place] shows with the spacing of the theme, with another [spacing]. */
+    private fun iconsIn(place: IntSize, spacing: Spacing): Int = with(density) {
+        ceil(iconsWith(spacing).toPx()).toInt() * gridIn(place, theme).shown
     }
 }
 
@@ -341,12 +467,14 @@ internal fun InitialHeading(initial: String, large: Boolean, besideLeftEdge: Boo
 }
 
 @Composable
-internal fun QuietLine(text: String, modifier: Modifier = Modifier) = Text(
-    text = text,
-    style = BreuTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSurfaceVariant,
-    modifier = modifier.padding(vertical = BreuTheme.spacing.small)
-)
+internal fun QuietLine(text: String, modifier: Modifier = Modifier, position: ContentPosition = ContentPosition.Left) =
+    Text(
+        text = text,
+        textAlign = position.textAlign,
+        style = BreuTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(vertical = BreuTheme.spacing.small)
+    )
 
 @Composable
 internal fun AppRow(
@@ -476,11 +604,15 @@ internal fun ListRow(
                     place == RowPlace.OpenSlat ->
                         Modifier.heightIn(min = OpenSlatRow).padding(vertical = BreuTheme.spacing.small)
 
-                    else -> Modifier.minimumInteractiveComponentSize().padding(vertical = BreuTheme.spacing.small)
+                    else ->
+                        Modifier
+                            .minimumInteractiveComponentSize()
+                            .roomBetweenLines()
+                            .padding(vertical = BreuTheme.spacing.small)
                 }
             ),
     horizontalArrangement = Arrangement.spacedBy(
-        if (place == RowPlace.Favorites) BreuTheme.spacing.small else BreuTheme.spacing.medium
+        if (place == RowPlace.Favorites) BreuTheme.themeSpacing.small else BreuTheme.themeSpacing.medium
     ),
     verticalAlignment = Alignment.CenterVertically
 ) {
@@ -503,7 +635,7 @@ internal fun ListRow(
                     Modifier.largerInFocus(
                         ratio = type.firstAppName.fontSize.value / type.appName.fontSize.value,
                         lines = { nameWidth[0] },
-                        room = BreuTheme.spacing.small,
+                        room = BreuTheme.themeSpacing.small,
                         upwards = detail != null,
                         closeness = inFocus
                     )
@@ -522,6 +654,13 @@ internal fun ListRow(
         }
         mark?.invoke()
     }
+}
+
+/** A row of text alone is as tall as a finger needs, and looser lines add to that. */
+@Composable
+private fun Modifier.roomBetweenLines(): Modifier {
+    val extra = BreuTheme.spacing.extraRow(BreuTheme.themeSpacing)
+    return if (extra == 0.dp) this else heightIn(min = LocalMinimumInteractiveComponentSize.current + extra)
 }
 
 private fun TextLayoutResult.longestLine() = (0 until lineCount).maxOf { getLineRight(it) - getLineLeft(it) }
@@ -575,17 +714,12 @@ private suspend fun Lifecycle.untilOnScreen() = withStarted {}
 
 internal val iconSize: Dp
     @Composable
-    get() = BreuTheme.spacing.extraLarge + BreuTheme.spacing.small
+    get() = BreuTheme.themeSpacing.extraLarge + BreuTheme.themeSpacing.small
 
 /** Smaller beside a name among the favorites, whose lines are lower. */
 @Composable
 internal fun iconSize(place: RowPlace, named: Boolean): Dp =
     if (named && place == RowPlace.Favorites) BreuTheme.spacing.extraLarge else iconSize
-
-/** A line of the list with an icon. */
-private val rowHeight: Dp
-    @Composable
-    get() = iconSize + BreuTheme.spacing.small * 2
 
 /** A row of the list of all apps with its name in one line and nothing below it. */
 @Composable
