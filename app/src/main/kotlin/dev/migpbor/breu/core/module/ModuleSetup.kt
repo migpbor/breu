@@ -44,6 +44,10 @@ interface ModuleSetup {
     val entries: List<SetupEntry>
         get() = emptyList()
 
+    /** The title of the step of [session], when it is about something else than the setup itself. */
+    @StringRes
+    fun titleOf(session: SetupSession): Int = name
+
     /** Whether to start right after the user adds the module. False when a shared answer already exists. */
     suspend fun startsWhenAdded(): Boolean = true
 

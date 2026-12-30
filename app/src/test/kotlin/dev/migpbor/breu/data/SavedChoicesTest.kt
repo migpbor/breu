@@ -16,6 +16,11 @@ import dev.migpbor.breu.data.apps.SuggestedAppsSource
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.folders.FolderChoice
 import dev.migpbor.breu.data.folders.FoldersSource
+import dev.migpbor.breu.data.koreader.BookProgress
+import dev.migpbor.breu.data.library.BookPlaces
+import dev.migpbor.breu.data.library.LibraryBook
+import dev.migpbor.breu.data.library.LibraryCover
+import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.data.motion.MotionSource
 import dev.migpbor.breu.data.search.WebSearchSource
@@ -46,7 +51,8 @@ import org.robolectric.shadows.ShadowLog
 
 /**
  * The same for every small file of `data`. The files in the folder `choices` were saved on an emulator by the last
- * version in which each source had its own code for them (commit 90f23a9), so they must never change.
+ * version in which each source had its own code for them (commit 90f23a9), so they must never change. The one of the
+ * library is newer, and is as its first version saved it.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -76,6 +82,16 @@ class SavedChoicesTest {
         val otherShown: Any,
         val damaged: Any,
         val change: suspend (S) -> Unit
+    )
+
+    private val book = LibraryBook(
+        "content://books/Helena".toUri(),
+        "application/epub+zip",
+        "Helena",
+        author = null,
+        LibraryCover.None,
+        BookProgress.NotSaved,
+        tags = null
     )
 
     /** Another one each time, because a source saves each gesture once, also when that fails. */
@@ -119,6 +135,16 @@ class SavedChoicesTest {
             otherShown = DataResult.Ok(Gesture.Search),
             damaged = DataResult.Missing,
             change = { it.done(nextGesture()) }
+        ),
+        SmallFile(
+            "library_order",
+            open = ::OwnOrderSource,
+            shown = { it.places },
+            saved = DataResult.Ok(BookPlaces(listOf("primary:Books/Helena.epub", "primary:Books/Iracema.epub"))),
+            other = """{"books":[]}""",
+            otherShown = DataResult.Ok(BookPlaces(emptyList())),
+            damaged = DataResult.Invalid,
+            change = { it.move(book, listOf(book)).await() }
         ),
         SmallFile(
             "motion",
@@ -221,6 +247,7 @@ class SavedChoicesTest {
                 "FoldersSource.kt",
                 "GestureTipsSource.kt",
                 "MotionSource.kt",
+                "OwnOrderSource.kt",
                 "ShortcutButtonSource.kt",
                 "SuggestedAppsSource.kt",
                 "WebSearchSource.kt"

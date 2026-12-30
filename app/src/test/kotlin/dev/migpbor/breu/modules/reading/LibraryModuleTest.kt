@@ -12,12 +12,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -34,7 +37,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -66,6 +71,8 @@ import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.nav.IndexStrip
 import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.core.setup.SetupScreen
+import dev.migpbor.breu.core.setup.SetupState
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.folders.FakePhone
@@ -83,6 +90,7 @@ import dev.migpbor.breu.data.library.BookOrder
 import dev.migpbor.breu.data.library.BookSeparation
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.data.library.MadeUpBook
+import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.library.TagFilter
 import dev.migpbor.breu.data.library.add
 import dev.migpbor.breu.data.library.edited
@@ -104,6 +112,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -129,6 +138,7 @@ class LibraryModuleTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private lateinit var phone: FakePhone
     private lateinit var folders: FoldersSource
+    private lateinit var ownOrder: OwnOrderSource
     private lateinit var module: LibraryModule
 
     private var settings by mutableStateOf(ModuleSettings())
@@ -172,7 +182,8 @@ class LibraryModuleTest {
             File(temporary.root, "library"),
             UiTestSources.dispatcher
         )
-        module = LibraryModule(folders, library, KoreaderApp(app))
+        ownOrder = OwnOrderSource(File(temporary.root, "library_order.json"), UiTestSources.scope())
+        module = LibraryModule(folders, library, ownOrder, KoreaderApp(app))
         // Without this, Robolectric starts activities that do not exist.
         shadowOf(app).checkActivities(true)
     }
@@ -196,6 +207,10 @@ class LibraryModuleTest {
         compose.setContent {
             val instance = ModuleInstance("library", module.id, settings, ModuleSize(PAGE_ROWS - rowsAbove))
             val above = if (rowsAbove == 0) null else ModuleInstance("above", Above.id, size = ModuleSize(rowsAbove))
+            val layout = Layout(pages = listOf(Page("1", modules = listOfNotNull(above, instance)), Page("2")))
+            val registry = remember { ModuleRegistry(listOf(if (closed) module.thatCanClose() else module, Above)) }
+            val scope = rememberCoroutineScope()
+            val setup = remember { SetupState(registry, scope, openScreen = { false }, change = { _, _ -> }) }
             BreuTheme(
                 darkTheme = theme == "dark",
                 theme = when {
@@ -207,13 +222,15 @@ class LibraryModuleTest {
                 registry = if (closed) AllClosed.registry else BuiltInSlots,
                 coversInDots = coversInDots
             ) {
+                setup.moduleIn(layout)?.let { return@BreuTheme SetupScreen(it, setup, saveFailures = 0) }
                 NavigationHost(
-                    layout = Layout(pages = listOf(Page("1", modules = listOfNotNull(above, instance)), Page("2"))),
-                    registry = ModuleRegistry(listOf(if (closed) module.thatCanClose() else module, Above)),
+                    layout = layout,
+                    registry = registry,
                     pageId = pageId,
                     onPageChange = { pageId = it },
                     onEdit = {},
                     onSetUp = { setups++ },
+                    onSetupEntry = { module, entry -> setup.start(module, entry.draft) },
                     onSearch = {},
                     onSettingsChange = { _, change -> settings = change(settings) },
                     strip = strip
@@ -943,7 +960,7 @@ class LibraryModuleTest {
             organizeButton().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             openPanel()
             val groups = mapOf(
-                "Order" to listOf("Recent", "Title", "Author"),
+                "Order" to listOf("Recent", "Title", "Author", "My order"),
                 "Separate by" to listOf("Nothing", "Tag", "Author"),
                 "Show only" to listOf("Everything", "Clássicos", "Romance indianista", "No tag")
             )
@@ -1103,6 +1120,207 @@ class LibraryModuleTest {
             }
             assertEquals("$view: $places", places.distinct().sorted(), places)
         }
+    }
+
+    private fun openOrder() {
+        openPanel()
+        option("My order", "Order").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Change order").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFalse(isPanelOpen())
+    }
+
+    private fun closeOrder() {
+        compose.onNodeWithText("Done").performClick()
+        compose.waitForIdle()
+        assertTrue(shown("Library"))
+    }
+
+    private fun handle(title: String) = compose.onNodeWithTag("handle $title", useUnmergedTree = true)
+
+    private fun place(title: String) =
+        compose.onNodeWithText(title).fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+
+    private fun act(title: String, label: String) {
+        val actions = compose.onNodeWithText(title).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnUiThread { actions.single { it.label == label }.action() }
+        compose.waitForIdle()
+    }
+
+    private fun actions(title: String) =
+        compose.onNodeWithText(title).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+
+    /** At rest, with a book held, and after the drop. */
+    private fun captureOwnOrder(name: String, theme: String) {
+        showTagged(theme)
+        openPanel()
+        option("My order", "Order").performClick()
+        compose.waitForIdle()
+        compose.captureScreen("${name}_organize_own_order_$theme")
+        pressBack()
+        openOrder()
+        compose.captureScreen("${name}_change_order_$theme")
+        handle("Iracema").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 150.dp.toPx()))
+        }
+        compose.captureScreen("${name}_change_order_dragging_$theme")
+        handle("Iracema").performTouchInput { up() }
+        compose.captureScreen("${name}_change_order_dropped_$theme")
+    }
+
+    @Test
+    fun ownOrderDark() = captureOwnOrder("library", "dark")
+
+    @Test
+    fun ownOrderLight() = captureOwnOrder("library", "light")
+
+    @Test
+    fun ownOrderInReticulaDark() {
+        inReticula = true
+        captureOwnOrder("reticula_library", "dark")
+    }
+
+    @Test
+    fun ownOrderInReticulaLight() {
+        inReticula = true
+        captureOwnOrder("reticula_library", "light")
+    }
+
+    @Test
+    fun ownOrderInPersianaDark() {
+        inPersiana = true
+        captureOwnOrder("persiana_library", "dark")
+    }
+
+    @Test
+    fun ownOrderInPersianaLight() {
+        inPersiana = true
+        captureOwnOrder("persiana_library", "light")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun ownOrderInLargeText() {
+        showTagged("dark")
+        compose.onNodeWithContentDescription("Organizar").performClick()
+        compose.onNodeWithContentDescription("Minha ordem, Ordem").performScrollTo().performClick()
+        compose.onNodeWithText("Mudar a ordem").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.captureScreen("library_change_order_large_text_pt_dark")
+    }
+
+    /** Whatever was chosen before, from the panel and from the settings of the module. */
+    @Test
+    fun theOwnOrderStartsWithTheOneOnScreenAndAnotherOneDoesNotEraseIt() {
+        settings = settings.with(Organization.bookOrder, "author")
+        showTagged("dark")
+        val byAuthor = titlesInOrder("Lucíola", "O Cortiço", "Iracema", "Dom Casmurro")
+        settings = settings.with(Organization.bookOrder, "own")
+        compose.waitForIdle()
+        assertEquals(byAuthor, titlesInOrder(*byAuthor.toTypedArray()))
+        openOrder()
+        act(byAuthor[2], "Move to the top")
+        closeOrder()
+        val own = listOf(byAuthor[2], byAuthor[0], byAuthor[1], byAuthor[3])
+        assertEquals(own, titlesInOrder(*byAuthor.toTypedArray()))
+        organize { it.copy(order = BookOrder.Title) }
+        assertEquals(byAuthor.sorted(), titlesInOrder(*byAuthor.toTypedArray()))
+        organize { it.copy(order = BookOrder.Own) }
+        assertEquals(own, titlesInOrder(*byAuthor.toTypedArray()))
+    }
+
+    @Test
+    fun changingTheOrderShowsEveryBookWhateverTheLibraryLeavesOut() {
+        organize { it.copy(filter = TagFilter.Tagged("Clássicos"), separation = BookSeparation.Tag) }
+        showTagged("dark")
+        assertFalse(shown("O Guarani"))
+        openOrder()
+        tagged.forEach { compose.onNodeWithText(it.title).assertExists() }
+        assertFalse("No sections", shown("Clássicos"))
+    }
+
+    /** In the middle, at both ends and past what is on screen. */
+    @Test
+    fun aScreenReaderMovesABookWithoutDragging() {
+        showTagged("dark", manyTags)
+        openOrder()
+        assertEquals("1 of 41", place("Livro 100"))
+        assertEquals(listOf("Move down", "Move to the end"), actions("Livro 100"))
+        act("Livro 100", "Move down")
+        assertEquals("2 of 41", place("Livro 100"))
+        assertEquals("1 of 41", place("Livro 101"))
+        assertEquals(listOf("Move up", "Move to the top", "Move down", "Move to the end"), actions("Livro 100"))
+        act("Livro 100", "Move to the end")
+        compose.onNodeWithText("Livro 100").assertIsDisplayed()
+        assertEquals("41 of 41", place("Livro 100"))
+        assertEquals(listOf("Move up", "Move to the top"), actions("Livro 100"))
+        act("Livro 100", "Move up")
+        assertEquals("40 of 41", place("Livro 100"))
+        act("Livro 100", "Move to the top")
+        compose.onNodeWithText("Livro 100").assertIsDisplayed()
+        assertEquals("1 of 41", place("Livro 100"))
+    }
+
+    /** The finger goes to the edge once and stays there, while the list scrolls below it. */
+    @Test
+    fun oneDragTakesTheFirstBookToTheEndAndBack() {
+        showTagged("dark", List(60) { MadeUpBook("Livro ${it + 100}", color = null) })
+        openOrder()
+        val list = compose.onNode(hasScrollToIndexAction()).fetchSemanticsNode().boundsInRoot
+        fun dragTo(y: Float) {
+            // On the screen, because the row goes away from under the finger.
+            val from = handle("Livro 100").fetchSemanticsNode().boundsInRoot.center
+            compose.onRoot().performTouchInput {
+                down(from)
+                moveTo(Offset(from.x, (from.y + y) / 2))
+                moveTo(Offset(from.x, y))
+            }
+            compose.waitForIdle()
+            compose.onRoot().performTouchInput { up() }
+            compose.waitForIdle()
+        }
+        dragTo(list.bottom - 2)
+        assertEquals("60 of 60", place("Livro 100"))
+        assertEquals("59 of 60", place("Livro 159"))
+        dragTo(list.top + 2)
+        assertEquals("1 of 60", place("Livro 100"))
+        assertEquals("2 of 60", place("Livro 101"))
+        dragTo(list.bottom - 2)
+        closeOrder()
+        assertTrue(shown("Livro 101"))
+        assertFalse(shown("Livro 100"))
+    }
+
+    @Test
+    fun aMoveThatCannotBeSavedBringsTheSavedOrderBack() {
+        showTagged("dark")
+        openOrder()
+        val first = tagged.map { it.title }.single { place(it).startsWith("1 ") }
+        val blocked = File(temporary.root, "library_order.json.tmp/blocker").apply { parentFile?.mkdirs() }
+        blocked.writeText("")
+        act(first, "Move to the end")
+        assertLine("The change could not be saved. Try again.")
+        assertEquals("1 of ${tagged.size}", place(first))
+        compose.captureScreen("library_change_order_not_saved_dark")
+        assertTrue(blocked.parentFile!!.deleteRecursively())
+        act(first, "Move to the end")
+        assertEquals("${tagged.size} of ${tagged.size}", place(first))
+        assertFalse(shown("The change could not be saved. Try again."))
+    }
+
+    @Test
+    fun aDamagedOrderShowsTheRecentOne() {
+        File(temporary.root, "library_order.json").writeText("{")
+        showTagged("dark")
+        val titles = tagged.map { it.title }.filter(::shown).toTypedArray()
+        val recent = titlesInOrder(*titles)
+        organize { it.copy(order = BookOrder.Title) }
+        assertNotEquals(recent, titlesInOrder(*titles))
+        organize { it.copy(order = BookOrder.Own) }
+        assertEquals(recent, titlesInOrder(*titles))
+        assertEquals("{", File(temporary.root, "library_order.json").readText())
     }
 
     @Test

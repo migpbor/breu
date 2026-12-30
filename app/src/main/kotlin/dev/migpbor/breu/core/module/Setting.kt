@@ -74,7 +74,9 @@ sealed interface Setting<T> : SavedValue<T> {
         override val batteryImpact: Boolean,
         val options: List<Option>,
         /** One line that says where the choice counts, or null. */
-        @get:StringRes val note: Int? = null
+        @get:StringRes val note: Int? = null,
+        /** Where each change also saves the option from before it, or null for a choice that does not need it. */
+        val before: ChoiceOnPage? = null
     ) : Setting<String> {
         init {
             require(options.any { it.id == default }) { "The default of $key is not one of its options" }
@@ -102,7 +104,12 @@ value class ModuleSettings(private val values: Map<String, JsonElement> = emptyM
     operator fun <T> get(saved: SavedValue<T>): T = values[saved.key]?.let(saved::decode) ?: saved.default
 
     fun <T> with(saved: SavedValue<T>, value: T): ModuleSettings =
-        ModuleSettings(values + (saved.key to saved.encode(value)))
+        ModuleSettings(values + optionBefore(saved, value) + (saved.key to saved.encode(value)))
+
+    private fun <T> optionBefore(saved: SavedValue<T>, value: T): Map<String, JsonElement> {
+        val before = (saved as? Setting.Choice)?.before
+        return if (before == null || get(saved) == value) emptyMap() else mapOf(before.key to before.encode(get(saved)))
+    }
 
     /** For a migration: keeps the saved value when there is one. */
     internal fun withDefault(key: String, value: JsonElement) = ModuleSettings(mapOf(key to value) + values)

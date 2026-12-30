@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import dev.migpbor.breu.core.module.ContentColor
 import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.LocalChangeSettings
 import dev.migpbor.breu.core.module.LocalPressMenu
+import dev.migpbor.breu.core.module.LocalStartSetupEntry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSetup
 import dev.migpbor.breu.core.module.ModuleSize
@@ -43,9 +45,11 @@ import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.koreader.KoreaderApp
+import dev.migpbor.breu.data.library.BookOrder
 import dev.migpbor.breu.data.library.BookOrganizer
 import dev.migpbor.breu.data.library.LibraryBook
 import dev.migpbor.breu.data.library.LibrarySource
+import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.ui.settings.labelOf
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CoverWork
@@ -55,8 +59,12 @@ import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.toPageEdges
 
 /** Every book of the chosen folders, in covers or in a list. A tap opens one in KOReader, where the reader left it. */
-class LibraryModule(folders: FoldersSource, private val library: LibrarySource, private val koreader: KoreaderApp) :
-    BreuModule {
+class LibraryModule(
+    folders: FoldersSource,
+    private val library: LibrarySource,
+    private val ownOrder: OwnOrderSource,
+    private val koreader: KoreaderApp
+) : BreuModule {
     override val id = "library"
     override val name = R.string.library
     override val description = R.string.library_description
@@ -70,9 +78,9 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
 
     /** Android asks for the folders during the setup, not with a runtime permission. */
     override val permissions = emptySet<String>()
-    override val setup: ModuleSetup = FoldersSetup(folders)
-
     private val states = LastKnown(readingStates(koreader, folders, library.library, isOutside = { true }))
+    private val places = LastKnown(ownOrder.places)
+    override val setup: ModuleSetup = LibrarySetup(FoldersSetup(folders), states, places, ownOrder)
     private val summaries = LastKnown(readingStates(koreader, folders, library.count, isOutside = { true }))
 
     private val coverWork = CoverWork(library::inBackground)
@@ -86,11 +94,19 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
         val inList = settings[view] == LIST_ID
         val change = LocalChangeSettings.current
         val known = states.last
-        val organizer = remember(known) { (known as? ReadingState.Ready)?.value?.let { BookOrganizer(it.books) } }
         val saved = Organization.of(settings)
+        val knownPlaces = places.value()
+        val own = Organization.ownOrder(settings, knownPlaces)
+        val organizer =
+            remember(known, own) { (known as? ReadingState.Ready)?.value?.let { BookOrganizer(it.books, own) } }
+        val waitsForOrder = saved.order == BookOrder.Own && knownPlaces == null
+        LaunchedEffect(organizer, saved.order, waitsForOrder) {
+            if (saved.order == BookOrder.Own && !waitsForOrder) organizer?.let { ownOrder.keepUp(it.inOwnOrder()) }
+        }
         val organization = saved.copy(filter = organizer?.filterInUse(saved.filter) ?: saved.filter)
         // Without books there is nothing to organize.
         val canOrganize = known == null || organizer != null
+        val startAt = LocalStartSetupEntry.current
         var organizing by remember { mutableStateOf(false) }
         var titlePlace by remember { mutableStateOf(IntRect.Zero) }
         ReadingContent(
@@ -114,6 +130,10 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
                             chosen = organization,
                             title = { titlePlace },
                             onChange = { choice -> change { choice(Organization.of(it)).saveIn(it) } },
+                            onChangeOrder = {
+                                organizing = false
+                                startAt(LibrarySetup.changeOrder)
+                            },
                             onClose = { organizing = false }
                         )
                     }
@@ -122,7 +142,7 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
         ) { shown, _ ->
             // The other books can still open, so what went wrong with a tap does not take their place.
             var problem by remember { mutableStateOf<Int?>(null) }
-            if (organizer == null) return@ReadingContent
+            if (organizer == null || waitsForOrder) return@ReadingContent
             Books(
                 books = shown.books,
                 organizer = organizer,

@@ -50,6 +50,7 @@ import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.koreader.installKoreader
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.data.library.MadeUpBook
+import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.library.add
 import dev.migpbor.breu.data.library.opened
 import dev.migpbor.breu.data.widgets.Widget
@@ -148,7 +149,8 @@ class LettersAtTheEdgeTest {
             assertEquals(DataResult.Ok(Unit), folders.save(chosen))
         }
         val source = LibrarySource(app, folders, koreader, epubs, cache, UiTestSources.dispatcher)
-        return LibraryModule(folders, source, KoreaderApp(app))
+        val order = OwnOrderSource(File(cache, "library_order.json"), UiTestSources.scope())
+        return LibraryModule(folders, source, order, KoreaderApp(app))
     }
 
     /** The first page has a widget above a stack that begins with the app list, and the second one the library. */

@@ -198,6 +198,9 @@
     <string name="library_order">Order</string>
     <string name="library_order_recent">Recent</string>
     <string name="library_order_title">Title</string>
+    <string name="library_order_own">My order</string>
+    <string name="library_change_order">Change order</string>
+    <string name="library_change_order_hint">Drag a book by the mark at its end. New books go to the end of the list.</string>
     <string name="library_author">Author</string>
     <string name="library_separate_by">Separate by</string>
     <string name="library_separate_nothing">Nothing</string>
@@ -288,6 +291,10 @@
     <string name="module_removed">Removed: %1$s</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
+    <string name="move_to_top">Move to the top</string>
+    <string name="move_to_end">Move to the end</string>
+    <!-- Where an item is in a list, for screen readers. -->
+    <string name="place_in_list">%1$d of %2$d</string>
     <string name="move_item_up">Move %1$s up</string>
     <string name="move_item_down">Move %1$s down</string>
     <string name="actions">Actions</string>

@@ -47,7 +47,7 @@ fun SetupScreen(placed: PlacedModule, state: SetupState, saveFailures: Int, modi
                     fillsWidth = false
                 )
             }
-            ScreenTitle(stringResource(setup.name), action = close.takeUnless { setup.isQuestion(session) })
+            ScreenTitle(stringResource(setup.titleOf(session)), action = close.takeUnless { setup.isQuestion(session) })
             Box(modifier = Modifier.weight(1f)) { content(Modifier.fillMaxWidth()) }
         }
     }

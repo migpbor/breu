@@ -39,6 +39,19 @@ class ReorderStateTest {
     }
 
     @Test
+    fun aListThatChangesKeepsTheOrderOfTheRowsThatStay() {
+        state.move("c", -2)
+        state.follow(listOf("a", "c", "new"))
+        assertEquals(listOf("c", "a", "new"), state.order)
+        assertTrue(state.changed)
+        state.settle()
+        assertFalse(state.changed)
+        state.move("new", -2)
+        state.reset()
+        assertEquals(listOf("c", "a", "new"), state.order)
+    }
+
+    @Test
     fun movesPastTheEndsDoNothing() {
         state.move("a", -1)
         state.move("c", 1)

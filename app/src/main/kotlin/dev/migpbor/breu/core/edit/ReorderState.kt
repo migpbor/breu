@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
  *
  * @param heights the height of each row, by id.
  */
-internal class ReorderState(private val saved: List<String>, private val heights: Map<String, Int>) {
+internal class ReorderState(private var saved: List<String>, private val heights: Map<String, Int>) {
     var order by mutableStateOf(saved)
         private set
 
@@ -42,7 +42,7 @@ internal class ReorderState(private val saved: List<String>, private val heights
         dragged = null
     }
 
-    /** Moves the row by one place, up with -1 or down with 1. */
+    /** Moves the row by [step] places, up when it is negative. */
     fun move(id: String, step: Int) {
         val from = order.indexOf(id)
         val to = from + step
@@ -50,7 +50,26 @@ internal class ReorderState(private val saved: List<String>, private val heights
         order = order.toMutableList().apply { add(to, removeAt(from)) }
     }
 
-    fun reset() {
-        order = saved
+    /** The order of now is being saved, so [changed] is about what comes after it. */
+    fun settle() {
+        saved = order
     }
+
+    /** Back to what is saved. */
+    fun reset(to: List<String> = saved) {
+        saved = to
+        order = to
+    }
+
+    /** The rows are now [ids]. The ones that stay keep the order of here. */
+    fun follow(ids: List<String>) {
+        saved = saved.following(ids)
+        order = order.following(ids)
+    }
+}
+
+/** Only what [ids] has, with what is new at the end. */
+internal fun List<String>.following(ids: List<String>): List<String> {
+    val present = ids.toSet()
+    return filter { it in present } + (ids - toSet())
 }

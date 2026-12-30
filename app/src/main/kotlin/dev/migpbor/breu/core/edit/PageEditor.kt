@@ -2,22 +2,16 @@ package dev.migpbor.breu.core.edit
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -209,34 +203,12 @@ private fun EditedRow(
             onRemove = onRemove,
             clickLabel = stringResource(R.string.open_module_settings),
             onClick = onOpen,
-            nameModifier = Modifier.testTag("drag ${row.name}").heldAndDragged(onDrag, onDrop)
+            nameModifier = Modifier.testTag("drag ${row.name}").draggedInOrder(afterHold = true, onDrag, onDrop)
         )
         if (row.entries.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large)) {
                 row.entries.forEach { Entry(stringResource(it.label), it.onClick, fillsWidth = false) }
             }
         }
-    }
-}
-
-/** Holding the row takes it, with the same vibration as a menu. The finger then moves it and does nothing else. */
-@Composable
-private fun Modifier.heldAndDragged(onDrag: (Float) -> Unit, onDrop: () -> Unit): Modifier {
-    val currentOnDrag by rememberUpdatedState(onDrag)
-    val currentOnDrop by rememberUpdatedState(onDrop)
-    val haptics = LocalHapticFeedback.current
-    return pointerInput(haptics) {
-        detectDragGesturesAfterLongPress(
-            onDragStart = {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                currentOnDrag(0f)
-            },
-            onDragEnd = { currentOnDrop() },
-            onDragCancel = { currentOnDrop() },
-            onDrag = { change, distance ->
-                change.consume()
-                currentOnDrag(distance.y)
-            }
-        )
     }
 }
