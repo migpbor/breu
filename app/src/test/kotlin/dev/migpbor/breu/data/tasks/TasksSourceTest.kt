@@ -210,6 +210,18 @@ class TasksSourceTest {
         }
     }
 
+    /** A note can have only a checklist. */
+    @Test
+    fun aNewNoteIsWrittenWithItsChecklist() {
+        val new = NewNote()
+        val checklist = listOf(ChecklistItem("Book"), ChecklistItem("Bag", isDone = true))
+        assertSaved(nothing.copy(notes = DataResult.Ok(listOf(Note("", checklist = checklist, id = 1))))) {
+            assertTrue(it.write(new, "", "", checklist.take(1)))
+            assertTrue(it.write(new, "", "", checklist))
+        }
+        assertSaved(nothing) { assertTrue(it.write(new, "", "", emptyList())) }
+    }
+
     @Test
     fun aDeletedNewNoteIsNotWrittenAgain(): Unit = assertSaved(nothing) {
         val new = NewNote()

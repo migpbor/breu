@@ -204,6 +204,18 @@
     <string name="open_note">Abrir</string>
     <string name="note_title">Título</string>
     <string name="note_text">Texto</string>
+    <string name="checklist">Lista de itens</string>
+    <plurals name="checklist_done">
+        <item quantity="one">%1$d de %2$d feito</item>
+        <item quantity="many">%1$d de %2$d feitos</item>
+        <item quantity="other">%1$d de %2$d feitos</item>
+    </plurals>
+    <string name="checklist_item_done">Feito</string>
+    <string name="checklist_item_open">Não feito</string>
+    <string name="add_checklist_item">Adicionar item</string>
+    <string name="new_checklist_item">Novo item</string>
+    <string name="remove_checklist_item">Remover</string>
+    <string name="remove_checklist_item_named">Remover %1$s</string>
     <string name="delete_note">Excluir nota</string>
     <string name="delete_note_question">Excluir esta nota?</string>
     <string name="delete_note_note">Não dá para desfazer.</string>

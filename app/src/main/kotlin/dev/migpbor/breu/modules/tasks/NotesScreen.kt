@@ -116,8 +116,12 @@ internal class NotesScreen(private val tasks: TasksSource, private val shown: La
                         saved = newest.find { it.id == step.id },
                         isNew = false,
                         saveFailed = saves.failed,
-                        onWrite = { title, content ->
-                            saves.start { tasks.changeNote(step.id) { it.copy(title = title, text = content) } }
+                        onWrite = { title, content, checklist ->
+                            saves.start {
+                                tasks.changeNote(step.id) {
+                                    it.copy(title = title, text = content, checklist = checklist)
+                                }
+                            }
                         },
                         onDelete = { open(NotesStep(NotesStepKind.Delete, step.id)) },
                         onBack = back
@@ -128,7 +132,9 @@ internal class NotesScreen(private val tasks: TasksSource, private val shown: La
                     saved = newest.find { it.id == new.id },
                     isNew = true,
                     saveFailed = saves.failed,
-                    onWrite = { title, content -> saves.start { tasks.write(new, title, content) } },
+                    onWrite = { title, content, checklist ->
+                        saves.start { tasks.write(new, title, content, checklist) }
+                    },
                     onDelete = { isEmpty -> if (isEmpty) back() else open(NotesStep(NotesStepKind.Delete)) },
                     onBack = back
                 )

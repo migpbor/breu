@@ -7,25 +7,38 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -359,6 +372,229 @@ class NotesTest {
         }
     }
 
+    private fun field(item: String) = compose.onNode(hasText(item) and hasSetTextAction())
+
+    private val emptyField
+        get() = compose.onNode(hasContentDescription("New item") and hasSetTextAction())
+
+    private fun checkbox(item: String) = compose.onNode(hasContentDescription(item) and isToggleable())
+
+    private fun button(description: String) = compose.onNode(hasContentDescription(description) and hasClickAction())
+
+    /** From the top to the bottom of the screen. */
+    private fun itemsOnScreen(): List<String> =
+        compose.onAllNodes(isToggleable()).fetchSemanticsNodes().sortedBy { it.positionInRoot.y }
+            .map { it.config[SemanticsProperties.ContentDescription].single() }
+
+    private fun waitForChecklist(vararg items: ChecklistItem) =
+        waitFor("${items.toList()} is saved") { saved().singleOrNull()?.checklist == items.toList() }
+
+    @Test
+    fun itemsAreAddedInARowCheckedAndMovedAndAreTheSameAfterARestart() {
+        save(Note("Trip"))
+        launch {
+            open("Trip")
+            tap("Add item")
+            emptyField.assertIsFocused().performTextInput("Bag")
+            field("Bag").performImeAction()
+            emptyField.assertIsFocused().performTextInput("Book")
+            // The one of a real keyboard.
+            field("Book").performKeyInput { pressKey(Key.Enter) }
+            emptyField.assertIsFocused().performTextInput("Water")
+            waitForChecklist(ChecklistItem("Bag"), ChecklistItem("Book"), ChecklistItem("Water"))
+            // Between two others.
+            field("Bag").performClick().performImeAction()
+            emptyField.assertIsFocused().performTextInput("Lamp")
+            checkbox("Book").assertIsOff().performClick().assertIsOn()
+            field("Water").performClick()
+            button("Move Water down").assertIsNotEnabled()
+            repeat(2) { button("Move Water up").performClick() }
+            field("Water").assertIsFocused()
+            button("Move Water down").performClick()
+            waitForChecklist(
+                ChecklistItem("Bag"),
+                ChecklistItem("Lamp"),
+                ChecklistItem("Water"),
+                ChecklistItem("Book", isDone = true)
+            )
+            assertEquals(listOf("Bag", "Lamp", "Water", "Book"), itemsOnScreen())
+        }
+        launch {
+            open("Trip")
+            assertEquals(listOf("Bag", "Lamp", "Water", "Book"), itemsOnScreen())
+            checkbox("Book").assertIsOn()
+            checkbox("Bag").assertIsOff()
+        }
+    }
+
+    @Test
+    fun anItemIsChangedAndRemoved() {
+        save(Note("Trip", "Early", listOf(ChecklistItem("Bag"), ChecklistItem("Book", isDone = true))))
+        launch {
+            open("Trip")
+            field("Book").performTextReplacement(" Two\nbooks ")
+            waitForChecklist(ChecklistItem("Bag"), ChecklistItem("Two books", isDone = true))
+            field("Bag").performClick()
+            button("Remove Bag").performClick()
+            waitForChecklist(ChecklistItem("Two books", isDone = true))
+            assertEquals("Early", saved().single().text)
+        }
+    }
+
+    /** They stay on screen while the user is there. */
+    @Test
+    fun emptyItemsAreNotSaved() {
+        save(Note("Trip", checklist = listOf(ChecklistItem("Bag"), ChecklistItem("Book"))))
+        launch {
+            open("Trip")
+            field("Bag").performTextClearance()
+            waitForChecklist(ChecklistItem("Book"))
+            emptyField.assertIsFocused()
+            tap("Add item")
+            tap("Add item")
+            assertEquals(listOf("New item", "Book", "New item"), itemsOnScreen())
+            // Enter in an empty one ends the writing.
+            compose.onNode(isFocused()).performImeAction()
+            assertEquals(listOf("New item", "Book"), itemsOnScreen())
+            assertTrue("Nothing is written", !isThere(isFocused()))
+            pressBack()
+            waitForThePage()
+            waitForChecklist(ChecklistItem("Book"))
+        }
+    }
+
+    @Test
+    fun aNoteWithOnlyAChecklistIsKeptAndDeletingItAsksFirst() {
+        launch {
+            open("New note")
+            tap("Add item")
+            emptyField.performTextInput("Bag")
+            waitForSaved(listOf(Note("", checklist = listOf(ChecklistItem("Bag")), id = 1)))
+            tap("Delete")
+            waitForText("Delete this note?")
+            pressBack()
+            waitForTheNote()
+            pressBack()
+            waitForText("Checklist")
+            waitForText("0 of 1 done")
+        }
+    }
+
+    @Test
+    fun theChecklistIsStillThereAfterAndroidClosesBreu() {
+        launch {
+            open("New note")
+            tap("Add item")
+            emptyField.performTextInput("Bag")
+            checkbox("Bag").performClick()
+            field("Bag").performImeAction()
+            waitForChecklist(ChecklistItem("Bag", isDone = true))
+            recreate()
+            waitForTheNote()
+            assertEquals(listOf("Bag", "New item"), itemsOnScreen())
+            emptyField.performTextInput("Book")
+            pressBack()
+            waitForThePage()
+            waitForChecklist(ChecklistItem("Bag", isDone = true), ChecklistItem("Book"))
+        }
+    }
+
+    @Test
+    fun anItemThatCouldNotBeSavedIsTriedAgainWhenBreuComesBack() {
+        save(Note("Trip", checklist = listOf(ChecklistItem("Bag"))))
+        launch {
+            open("Trip")
+            refuseEverySave()
+            checkbox("Bag").performClick()
+            waitForText(SAVE_FAILED)
+            checkbox("Bag").assertIsOn()
+            moveToState(Lifecycle.State.CREATED)
+            allowSaves()
+            moveToState(Lifecycle.State.RESUMED)
+            waitForChecklist(ChecklistItem("Bag", isDone = true))
+        }
+    }
+
+    /** With no item left, the screen must not go back to the checklist that is saved. */
+    @Test
+    fun removingTheLastItemIsTriedAgainAfterAndroidClosesBreu() {
+        save(Note("Trip", checklist = listOf(ChecklistItem("Bag"))))
+        launch {
+            open("Trip")
+            refuseEverySave()
+            field("Bag").performClick()
+            button("Remove Bag").performClick()
+            waitForText(SAVE_FAILED)
+            tap("Delete")
+            tap("Cancel")
+            waitForTheNote()
+            assertEquals("After the question", emptyList<String>(), itemsOnScreen())
+            recreate()
+            waitForTheNote()
+            assertEquals("After Android closed Breu", emptyList<String>(), itemsOnScreen())
+            // The new screen tries at once, and that save must end before the database is changed below.
+            waitForText(SAVE_FAILED)
+            assertEquals(listOf(ChecklistItem("Bag")), saved().single().checklist)
+            moveToState(Lifecycle.State.CREATED)
+            allowSaves()
+            moveToState(Lifecycle.State.RESUMED)
+            waitForChecklist()
+        }
+    }
+
+    /** Also on an item that is not being written, which has no buttons. */
+    @Test
+    fun screenReadersReadAnItemWithItsStateAndCanMoveAndRemoveIt() {
+        save(Note("Trip", checklist = listOf(ChecklistItem("Bag"), ChecklistItem("Book", isDone = true))))
+        launch {
+            open("Trip")
+            fun actionsOf(item: SemanticsNodeInteraction) =
+                item.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+
+            fun actions(item: SemanticsNodeInteraction) = actionsOf(item).map { it.label }
+
+            fun act(item: SemanticsNodeInteraction, label: String) {
+                val action = checkNotNull(actionsOf(item).single { it.label == label }.action)
+                compose.runOnUiThread { action() }
+                compose.waitForIdle()
+            }
+            assertTrue("No buttons", !isThere(hasContentDescription("Remove", substring = true)))
+            checkbox("Bag").assertIsOff()
+            checkbox("Book").assertIsOn()
+            for ((item, state) in listOf("Bag" to "Not done", "Book" to "Done")) {
+                val read = checkbox(item).fetchSemanticsNode()
+                assertEquals(Role.Checkbox, read.config[SemanticsProperties.Role])
+                assertEquals(state, read.config[SemanticsProperties.StateDescription])
+                // With a checkbox inside it, Android gets a plain view, and TalkBack says twice what it is.
+                val forAndroid = compose.runOnUiThread {
+                    (read.root as ViewRootForTest).view.accessibilityNodeProvider.createAccessibilityNodeInfo(read.id)
+                }
+                assertEquals("android.widget.CheckBox", forAndroid?.className)
+            }
+            for (item in listOf(checkbox("Bag"), field("Bag"))) {
+                assertEquals(listOf("Move down", "Remove"), actions(item))
+            }
+            for (item in listOf(checkbox("Book"), field("Book"))) {
+                assertEquals(listOf("Move up", "Remove"), actions(item))
+            }
+            act(checkbox("Book"), "Move up")
+            waitForChecklist(ChecklistItem("Book", isDone = true), ChecklistItem("Bag"))
+            act(checkbox("Book"), "Remove")
+            waitForChecklist(ChecklistItem("Bag"))
+        }
+    }
+
+    @Test
+    fun thePageSaysOnlyHowManyItemsAreDone() {
+        save(Note("Trip", checklist = listOf(ChecklistItem("Bag"), ChecklistItem("Book", isDone = true))), Note("Idea"))
+        launch {
+            waitForText("1 of 2 done")
+            compose.onNode(hasText("Trip")).assertTextContains("1 of 2 done")
+            assertTrue(!isThere(hasText("Bag", substring = true)))
+            assertTrue(!isThere(hasText("0 of 0 done")))
+        }
+    }
+
     private fun isWhole(note: String) = compose.onAllNodes(hasText(note)).fetchSemanticsNodes().any {
         it.boundsInRoot.height == it.size.height.toFloat()
     }
@@ -427,6 +663,11 @@ class NotesTest {
             assertEquals("All five fit", all, least(all))
             assertEquals("One of 48 dp less", all - 96, least(all - 1))
             assertTrue("Looser rows need more", least(2000, factor = 1.5f) > all)
+            save(Note("Note 5", "Text", listOf(ChecklistItem("Bag"))), Note("Note 6", "Text"))
+            waitFor("The new notes are read") { least(2000) > all + 96 * 2 }
+            val withChecklist = least(2000)
+            runWithMainThread { source.changeNote(6) { it.copy(checklist = emptyList()) } }
+            waitFor("The line about the checklist needs its height") { least(2000) < withChecklist }
         }
     }
 
@@ -559,6 +800,17 @@ class NotesTest {
         captureClosedInPersiana("few", "2 notes: Idea")
     }
 
+    /** It is not empty, so the closed line must not say that it is. */
+    @Test
+    fun closedWithOnlyAChecklist() {
+        save(Note("", checklist = listOf(ChecklistItem("Bag"))))
+        val modules = listOf(ModuleInstance("tasks_1", "tasks", size = ModuleSize(15)), notesOf(rows = 15))
+        launch("persiana", modules) {
+            waitFor("The closed line") { isThere(hasText("1 note: Checklist", substring = true)) }
+            assertTrue("It is closed", !isThere(hasText("New note")))
+        }
+    }
+
     @Test
     fun closedWithoutNotesInPersiana() = captureClosedInPersiana("empty", "None")
 
@@ -594,6 +846,61 @@ class NotesTest {
     fun aLongNote() {
         save(Note("Receita de pão", List(12) { LONG_PARAGRAPH }.joinToString("\n\n")))
         capture("screen_long_pt") { open("Receita de pão") }
+    }
+
+    /** Checked and open items, one of them long. */
+    private fun saveAChecklist() = save(
+        Note(
+            "Mala da viagem",
+            "Sair cedo no sábado.",
+            listOf(
+                ChecklistItem("Carregador", isDone = true),
+                ChecklistItem("Livro"),
+                ChecklistItem("Casaco para a noite na serra, porque lá esfria muito mais do que aqui"),
+                ChecklistItem("Documentos das crianças e as autorizações para a viagem", isDone = true),
+                ChecklistItem("Água")
+            )
+        )
+    )
+
+    private fun captureTheChecklist(name: String, themeId: String = "fresta") {
+        saveAChecklist()
+        capture("checklist_$name", themeId) { open("Mala da viagem") }
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun aChecklist() = captureTheChecklist("pt")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun aChecklistInReticula() = captureTheChecklist("reticula_pt", "reticula")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun aChecklistInPersiana() = captureTheChecklist("persiana_pt", "persiana")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun aChecklistInLargeText() = captureTheChecklist("large_text_pt")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun anItemThatIsWritten() {
+        saveAChecklist()
+        capture("checklist_written_pt") {
+            open("Mala da viagem")
+            field("Livro").performClick()
+            waitFor("Its buttons") { isThere(hasContentDescription("Mover Livro para cima")) }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun aChecklistOnThePage() {
+        saveAChecklist()
+        save(Note("", checklist = listOf(ChecklistItem("Pão"), ChecklistItem("Leite"))))
+        capture("checklist_on_page_pt") { waitForText("2 de 5 feitos") }
     }
 
     @Test
