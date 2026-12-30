@@ -61,25 +61,8 @@ internal fun EditRow(
     nameModifier: Modifier = Modifier,
     keepsRemovePlace: Boolean = false
 ) {
-    val moves = steps.map { step ->
-        CustomAccessibilityAction(stringResource(if (step < 0) R.string.move_up else R.string.move_down)) {
-            onMove(step)
-            true
-        }
-    }
-    val buttons = @Composable {
-        MoveButton(R.drawable.ic_move_up, stringResource(R.string.move_item_up, name), -1 in steps) { onMove(-1) }
-        MoveButton(R.drawable.ic_move_down, stringResource(R.string.move_item_down, name), 1 in steps) { onMove(1) }
-        if (removeLabel != null) {
-            // Keeps a tap that is meant for the arrow away from it.
-            Spacer(Modifier.width(BreuTheme.spacing.small))
-            IconButton(onClick = onRemove, modifier = Modifier.width(ButtonWidth)) {
-                Icon(painterResource(R.drawable.ic_remove), removeLabel)
-            }
-        } else if (keepsRemovePlace) {
-            Spacer(Modifier.width(BreuTheme.spacing.small + ButtonWidth))
-        }
-    }
+    val moves = moveActions(steps, onMove)
+    val buttons = @Composable { MoveAndRemoveButtons(name, steps, onMove, removeLabel, onRemove, keepsRemovePlace) }
     val buttonsBelow = LocalDensity.current.fontScale >= LARGE_TEXT
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -110,6 +93,38 @@ internal fun EditRow(
             if (!buttonsBelow) buttons()
         }
         if (buttonsBelow) Row(modifier = Modifier.align(Alignment.End)) { buttons() }
+    }
+}
+
+/** What screen readers offer on an item that can go up (-1) or down (1). */
+@Composable
+internal fun moveActions(steps: List<Int>, onMove: (Int) -> Unit): List<CustomAccessibilityAction> = steps.map { step ->
+    CustomAccessibilityAction(stringResource(if (step < 0) R.string.move_up else R.string.move_down)) {
+        onMove(step)
+        true
+    }
+}
+
+/** The buttons of an [EditRow], with the same parameters, for a row that it cannot draw. They need a row around them. */
+@Composable
+internal fun MoveAndRemoveButtons(
+    name: String,
+    steps: List<Int>,
+    onMove: (Int) -> Unit,
+    removeLabel: String?,
+    onRemove: () -> Unit,
+    keepsRemovePlace: Boolean = false
+) {
+    MoveButton(R.drawable.ic_move_up, stringResource(R.string.move_item_up, name), -1 in steps) { onMove(-1) }
+    MoveButton(R.drawable.ic_move_down, stringResource(R.string.move_item_down, name), 1 in steps) { onMove(1) }
+    if (removeLabel != null) {
+        // Keeps a tap that is meant for the arrow away from it.
+        Spacer(Modifier.width(BreuTheme.spacing.small))
+        IconButton(onClick = onRemove, modifier = Modifier.width(ButtonWidth)) {
+            Icon(painterResource(R.drawable.ic_remove), removeLabel)
+        }
+    } else if (keepsRemovePlace) {
+        Spacer(Modifier.width(BreuTheme.spacing.small + ButtonWidth))
     }
 }
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.edit.GivesWhatIsTyped
+import dev.migpbor.breu.data.tasks.ChecklistItem
 import dev.migpbor.breu.data.tasks.Note
 import dev.migpbor.breu.ui.settings.ScreenColumn
 import dev.migpbor.breu.ui.settings.ScreenTopLine
@@ -46,12 +48,12 @@ import dev.migpbor.breu.ui.theme.MattersNow
 import dev.migpbor.breu.ui.theme.mattersNow
 
 /**
- * One note, whose title and text are changed in their place. The line about a save that failed is below what scrolls, so
+ * One note, whose title, text and checklist are changed in their place. The line about a save that failed is below what scrolls, so
  * it is in sight wherever the user writes.
  *
  * @param saved the note as it is saved now, or null when it is not or cannot be read.
  * @param isNew opens the keyboard, once.
- * @param onWrite gets the title and the text after each letter.
+ * @param onWrite gets the title, the text and the checklist after each letter and each change of an item.
  * @param onDelete gets whether nothing is written.
  */
 @Composable
@@ -59,21 +61,23 @@ internal fun NoteStep(
     saved: Note?,
     isNew: Boolean,
     saveFailed: Boolean,
-    onWrite: (title: String, text: String) -> Unit,
+    onWrite: (title: String, text: String, checklist: List<ChecklistItem>) -> Unit,
     onDelete: (isEmpty: Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     val title = rememberTextFieldState(saved?.title.orEmpty())
     val text = rememberTextFieldState(saved?.text.orEmpty())
-    val write = { onWrite(title.text.trim().toString(), text.text.toString()) }
+    val checklist = rememberChecklist(saved?.checklist.orEmpty())
+    val write = { onWrite(title.text.trim().toString(), text.text.toString(), checklist.written) }
     GivesWhatIsTyped(title) { write() }
     GivesWhatIsTyped(text) { write() }
     val currentSaved by rememberUpdatedState(saved)
     val currentWrite by rememberUpdatedState(write)
     // What could not be saved before Breu was left is tried again, and said again.
-    LifecycleResumeEffect(title, text) {
+    LifecycleResumeEffect(title, text, checklist) {
         val isSaved = title.text.trim().contentEquals(currentSaved?.title.orEmpty()) &&
-            text.text.contentEquals(currentSaved?.text.orEmpty())
+            text.text.contentEquals(currentSaved?.text.orEmpty()) &&
+            checklist.written == currentSaved?.checklist.orEmpty()
         if (!isSaved) currentWrite()
         onPauseOrDispose {}
     }
@@ -90,7 +94,7 @@ internal fun NoteStep(
                 ScreenTopLine(
                     back = stringResource(R.string.back),
                     onBack = onBack,
-                    onDelete = { onDelete(title.text.isBlank() && text.text.isBlank()) }
+                    onDelete = { onDelete(title.text.isBlank() && text.text.isBlank() && checklist.written.isEmpty()) }
                 )
                 WritingField(
                     state = title,
@@ -106,8 +110,18 @@ internal fun NoteStep(
                     name = stringResource(R.string.note_text),
                     style = BreuTheme.typography.body,
                     limits = InputTransformation.maxLength(MOST_LETTERS),
-                    modifier = Modifier.heightIn(min = LeastTextHeight).focusRequester(focusOfText)
+                    modifier = Modifier
+                        .heightIn(
+                            min =
+                                if (checklist.items.isEmpty()) {
+                                    LeastTextHeight
+                                } else {
+                                    LocalMinimumInteractiveComponentSize.current
+                                }
+                        )
+                        .focusRequester(focusOfText)
                 )
+                ChecklistFields(checklist, onChange = write)
             }
         }
         if (saveFailed) BreuDivider()
@@ -145,8 +159,11 @@ private fun WritingField(
     )
 }
 
-/** So that a tap below a short text also goes on writing it. */
-private val LeastTextHeight = 240.dp
+/**
+ * So that a tap below a short text also goes on writing it. With more, the keyboard would hide the line that adds an item.
+ * With a checklist, that is what goes on.
+ */
+private val LeastTextHeight = 192.dp
 
 /** About forty pages. Android cannot keep a much longer text while it closes Breu, nor read it from a database. */
 private const val MOST_LETTERS = 100_000

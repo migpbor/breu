@@ -77,7 +77,7 @@ class NotesModule(tasks: TasksSource) : BreuModule {
         if (notes == DataResult.Invalid) return ModuleSummary.Line(stringResource(R.string.notes_unreadable))
         val newest = notes.newestFirst
         val latest = newest.firstOrNull() ?: return ModuleSummary.Line(stringResource(R.string.no_notes_closed))
-        val headline = latest.headline ?: stringResource(R.string.empty_note)
+        val headline = latest.name()
         return ModuleSummary.Line(pluralStringResource(R.plurals.notes_and_latest, newest.size, newest.size, headline))
     }
 
@@ -198,7 +198,17 @@ private class NotesHeight(
                     )
                         .size.height
                 }
-                texts.measure(note.headline.orEmpty(), type.body, maxLines = 1).size.height + below
+                // Any text on one line is as tall as this one.
+                val done = if (note.checklist.isEmpty()) {
+                    0
+                } else {
+                    texts.measure(
+                        "0",
+                        type.detail,
+                        maxLines = 1
+                    ).size.height
+                }
+                texts.measure(note.headline.orEmpty(), type.body, maxLines = 1).size.height + below + done
             }
             .takeWhile { text ->
                 room -= row(text, theme)

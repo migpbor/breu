@@ -231,4 +231,4 @@ internal fun Chip(
 )
 
 /** As in docs/design/calendar/task. */
-private val TitleGap = 14.dp
+internal val TitleGap = 14.dp

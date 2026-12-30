@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,8 +32,21 @@ internal val Note.beginning: String
         .take(FIRST_LINES)
         .joinToString("\n") { it.trim().take(MOST_LETTERS) }
 
+/** The [Note.headline], or what is said in its place. */
+@Composable
+internal fun Note.name(): String =
+    headline ?: stringResource(if (checklist.isEmpty()) R.string.empty_note else R.string.checklist)
+
+/** How many items are done. Null for a note without a checklist. */
+@Composable
+internal fun Note.done(): String? = if (checklist.isEmpty()) {
+    null
+} else {
+    pluralStringResource(R.plurals.checklist_done, checklist.size, checklist.count { it.isDone }, checklist.size)
+}
+
 /**
- * The title and the first lines of a note. A tap opens it.
+ * The title and the first lines of a note, and how much of its checklist is done. A tap opens it.
  *
  * @param onMenu opens the menu of the page, or null where there is none.
  */
@@ -56,7 +70,7 @@ internal fun NoteRow(note: Note, onOpen: () -> Unit, onMenu: (() -> Unit)?) = Co
     verticalArrangement = Arrangement.Center
 ) {
     Text(
-        text = note.headline ?: stringResource(R.string.empty_note),
+        text = note.name(),
         style = BreuTheme.typography.body,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
@@ -68,6 +82,15 @@ internal fun NoteRow(note: Note, onOpen: () -> Unit, onMenu: (() -> Unit)?) = Co
             style = BreuTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = FIRST_LINES,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+    note.done()?.let { done ->
+        Text(
+            text = done,
+            style = BreuTheme.typography.detail,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
     }

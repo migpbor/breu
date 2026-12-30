@@ -92,9 +92,16 @@ class TasksSource(private val context: Context, private val file: File, private 
     /**
      * Saves what the user wrote so far in the [new] note: adds it the first time, also when the next letters come before
      * that ends, and then changes the same one. One with nothing in it is not kept. False when it could not be saved.
+     *
+     * @param checklist all of it, without items that have no text.
      */
-    suspend fun write(new: NewNote, title: String, text: String): Boolean {
-        val isEmpty = title.isBlank() && text.isBlank()
+    suspend fun write(
+        new: NewNote,
+        title: String,
+        text: String,
+        checklist: List<ChecklistItem> = emptyList()
+    ): Boolean {
+        val isEmpty = title.isBlank() && text.isBlank() && checklist.isEmpty()
         return change(isNew = !isEmpty) { dao ->
             when {
                 new.isDeleted -> false
@@ -107,8 +114,9 @@ class TasksSource(private val context: Context, private val file: File, private 
 
                 else -> {
                     // It is also gone when a new database is in the place of a damaged one.
-                    val changed = new.id != 0L && dao.changeNote(new.id) { it.copy(title = title, text = text) } > 0
-                    if (!changed) new.id = dao.add(Note(title, text))
+                    val written = Note(title, text, checklist, new.id)
+                    val changed = new.id != 0L && dao.change(written) > 0
+                    if (!changed) new.id = dao.add(written.copy(id = 0))
                     true
                 }
             }

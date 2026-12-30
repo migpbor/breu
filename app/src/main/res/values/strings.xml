@@ -221,6 +221,23 @@
     <string name="open_note">Open</string>
     <string name="note_title">Title</string>
     <string name="note_text">Text</string>
+    <!-- In place of the title of a note that has only a checklist. -->
+    <string name="checklist">Checklist</string>
+    <!-- How many items of the checklist of a note are done, of how many. The second number says which form it is. -->
+    <plurals name="checklist_done">
+        <item quantity="one">%1$d of %2$d done</item>
+        <item quantity="other">%1$d of %2$d done</item>
+    </plurals>
+    <!-- What screen readers say of an item of a checklist. -->
+    <string name="checklist_item_done">Done</string>
+    <string name="checklist_item_open">Not done</string>
+    <string name="add_checklist_item">Add item</string>
+    <!-- An item of a checklist with nothing in it yet. -->
+    <string name="new_checklist_item">New item</string>
+    <!-- What screen readers offer on an item of a checklist. -->
+    <string name="remove_checklist_item">Remove</string>
+    <!-- The button beside the arrows of an item of a checklist. -->
+    <string name="remove_checklist_item_named">Remove %1$s</string>
     <string name="delete_note">Delete note</string>
     <string name="delete_note_question">Delete this note?</string>
     <string name="delete_note_note">It cannot be undone.</string>
