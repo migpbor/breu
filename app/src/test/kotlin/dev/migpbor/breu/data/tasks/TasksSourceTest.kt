@@ -15,7 +15,11 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -171,14 +175,12 @@ class TasksSourceTest {
     @Test
     fun aScreenThatListensGetsEachChange(): Unit = use { source ->
         val task = Task("Pay", id = 1)
-        coroutineScope {
-            // Listens before the first change, and ends when the last one arrives.
-            val changed = async(start = CoroutineStart.UNDISPATCHED) {
-                source.tasks.first { it == DataResult.Ok(listOf(task.copy(isDone = true))) }
-            }
+        whileListening(source.tasks) { seen ->
+            assertEquals(DataResult.Missing, seen.receive())
             source.add(task)
+            assertEquals(DataResult.Ok(listOf(task)), seen.receive())
             source.change(task.copy(isDone = true))
-            withTimeout(30_000) { changed.await() }
+            assertEquals(DataResult.Ok(listOf(task.copy(isDone = true))), seen.receive())
         }
     }
 
@@ -258,18 +260,13 @@ class TasksSourceTest {
         fill()
         file.writeText("Not a database. ".repeat(500))
         use { source ->
-            coroutineScope {
-                val seen = mutableListOf<DataResult<List<Task>>>()
-                val last = async(start = CoroutineStart.UNDISPATCHED) {
-                    source.tasks.first {
-                        seen += it
-                        it == DataResult.Ok(listOf(Task("New", id = 1)))
-                    }
-                }
-                assertEquals(DataResult.Invalid, source.tasks.first())
+            whileListening(source.tasks) { seen ->
+                assertEquals(DataResult.Invalid, seen.receive())
                 source.add(Task("New"))
-                withTimeout(30_000) { last.await() }
-                assertEquals(DataResult.Invalid, seen.first())
+                // It may also see the new database while that is still empty.
+                val next = seen.receive()
+                val last = if (next == DataResult.Missing) seen.receive() else next
+                assertEquals(DataResult.Ok(listOf(Task("New", id = 1))), last)
             }
         }
     }
@@ -372,6 +369,15 @@ class TasksSourceTest {
         assertNotEquals("", log)
         assertFalse(log, "secret" in log)
     }
+
+    /** Runs [block] with everything that one screen gets from [flow], in order, until the block ends. */
+    private suspend fun <T> whileListening(flow: Flow<T>, block: suspend (ReceiveChannel<T>) -> Unit) =
+        withTimeout(30_000) {
+            val seen = Channel<T>(Channel.UNLIMITED)
+            val screen = launch { flow.collect(seen::send) }
+            block(seen)
+            screen.cancelAndJoin()
+        }
 
     /** Enough for a file of many pages. */
     private fun fill() = use { source ->
