@@ -2,6 +2,7 @@ package dev.migpbor.breu.modules.tasks
 
 import android.app.Application
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
 import android.os.Looper
 import android.provider.Settings
 import android.view.View
@@ -39,6 +40,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
@@ -70,6 +72,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.plus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -95,7 +98,8 @@ class TasksModuleTest {
     private val today = LocalDate.of(2026, 12, 28)
     private var now = today.atTime(9, 0)
     private val file by lazy { File(temporary.root, "tasks.db") }
-    private val source by lazy { TasksSource(app, file, UiTestSources.scope()) }
+    private val source by lazy { TasksSource(app, file, UiTestSources.scope() + saves) }
+    private val saves = HeldDispatcher()
     private lateinit var view: View
     private var pageId by mutableStateOf<String?>(null)
     private var searches = 0
@@ -445,6 +449,92 @@ class TasksModuleTest {
         assertEquals("Call the garage", typed())
     }
 
+    private fun leaveThePage() {
+        compose.onRoot().performTouchInput { swipeLeft(startX = right - 1f) }
+        waitFor("The other page") { pageId == "2" }
+    }
+
+    private fun comeBack() {
+        compose.onRoot().performTouchInput { swipeRight() }
+        waitFor("The page") { pageId == "1" }
+    }
+
+    private fun pause() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.waitForIdle()
+    }
+
+    private fun resume() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
+
+    /** Lets the saves go on, and waits for them: the changes line up, so another one ends after all of them. */
+    private fun endTheSaves() {
+        saves.release()
+        runWithMainThread { source.deleteTask(-1) }
+        compose.waitForIdle()
+    }
+
+    /** The tasks can still be read, as when the page comes back. */
+    private fun refuseEverySave() =
+        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { database ->
+            for (change in listOf("INSERT", "UPDATE")) {
+                database.execSQL(
+                    "CREATE TRIGGER no_$change BEFORE $change ON tasks BEGIN SELECT RAISE(ABORT, 'refused'); END"
+                )
+            }
+        }
+
+    private fun aFailedSaveShowsNothingAfter(leave: () -> Unit, back: () -> Unit) {
+        save(Task("Buy bread"))
+        show()
+        waitForText("Buy bread")
+        refuseEverySave()
+        saves.hold()
+        row("Buy bread").performClick()
+        add("Call the garage")
+        compose.waitForIdle()
+        assertTrue("Both wait", saves.isHolding && !isThere(SAVE_FAILED))
+        leave()
+        endTheSaves()
+        back()
+        assertTrue(!isThere(SAVE_FAILED))
+        assertEquals("", typed())
+    }
+
+    @Test
+    fun aSaveThatFailsAfterThePageWasLeftShowsNothing() = aFailedSaveShowsNothingAfter(::leaveThePage, ::comeBack)
+
+    @Test
+    fun aSaveThatFailsWhileBreuIsPausedShowsNothing() = aFailedSaveShowsNothingAfter(::pause, ::resume)
+
+    private fun aLateSaveDoesNotScrollAfter(leave: () -> Unit, back: () -> Unit) {
+        save(*Array(30) { Task("Task $it") })
+        show()
+        waitForText("Task 0")
+        saves.hold()
+        add("The newest")
+        compose.waitForIdle()
+        assertTrue("It waits", saves.isHolding)
+        leave()
+        endTheSaves()
+        back()
+        assertEquals("It is saved all the same", "The newest", saved().last().title)
+        // It is the last one, so it is on screen once the list was read again.
+        val list = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        waitFor("The list has it") {
+            compose.onNode(list).fetchSemanticsNode().config[SemanticsProperties.CollectionInfo].rowCount == 31
+        }
+        assertEquals("Task 0", rows().first())
+    }
+
+    @Test
+    fun aTaskSavedAfterThePageWasLeftDoesNotScrollTheList() = aLateSaveDoesNotScrollAfter(::leaveThePage, ::comeBack)
+
+    @Test
+    fun aTaskSavedWhileBreuIsPausedDoesNotScrollTheList() = aLateSaveDoesNotScrollAfter(::pause, ::resume)
+
     /** The damaged file is kept beside the new one. */
     @Test
     fun addingATaskStartsAgainAfterDamage() {
@@ -532,6 +622,7 @@ class TasksModuleTest {
     private companion object {
         const val EMPTY = "Nothing to do. Write a task above."
         const val UNREADABLE = "Tasks not readable. Add one to start again."
+        const val SAVE_FAILED = "The change could not be saved. Try again."
         const val LONG = "Ask the neighbor for the ladder before the painter comes, and give back the drill"
     }
 }

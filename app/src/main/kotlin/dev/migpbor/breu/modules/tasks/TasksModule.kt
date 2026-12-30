@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.edit.NameField
@@ -77,7 +78,10 @@ import dev.migpbor.breu.ui.theme.extraRow
 import dev.migpbor.breu.ui.theme.turnsCheckbox
 import kotlin.math.ceil
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /** The open tasks, with a field to add one. A tap finishes one, and it stays there until the page is left. */
@@ -130,10 +134,19 @@ class TasksModule(private val tasks: TasksSource, clock: ClockSource) : BreuModu
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
         val current = shown.value()
         val scope = rememberCoroutineScope()
+        // What waits for a save, to show how it ended. The save itself goes on without it.
+        val waiting = remember(scope) { SupervisorJob(scope.coroutineContext.job) }
         // What was finished here. It is still on screen, so that a wrong tap can be undone.
         var finished by rememberSaveable { mutableStateOf(emptyList<Long>()) }
         var saveFailed by remember { mutableStateOf(false) }
         var added by remember { mutableStateOf<Long?>(null) }
+        // Before the page is left too, which stays composed beside the one that is open.
+        LifecycleResumeEffect(waiting) {
+            onPauseOrDispose {
+                waiting.cancelChildren()
+                added = null
+            }
+        }
         val activity = LocalActivity.current
         LifecycleStartEffect(activity) {
             onStopOrDispose {
@@ -157,7 +170,7 @@ class TasksModule(private val tasks: TasksSource, clock: ClockSource) : BreuModu
             NewTask(
                 onAdd = { title, onFailed ->
                     // At once, so that the order is the one of the taps and leaving the page loses nothing.
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    scope.launch(waiting, CoroutineStart.UNDISPATCHED) {
                         added = tasks.add(Task(title))
                         saveFailed = added == null
                         if (saveFailed) onFailed()
@@ -185,7 +198,7 @@ class TasksModule(private val tasks: TasksSource, clock: ClockSource) : BreuModu
                         onShown = { added = null },
                         onTurn = { task ->
                             if (!task.isDone) finished = finished - task.id + task.id
-                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                            scope.launch(waiting, CoroutineStart.UNDISPATCHED) {
                                 saveFailed = !tasks.change(task.copy(isDone = !task.isDone))
                             }
                         },
