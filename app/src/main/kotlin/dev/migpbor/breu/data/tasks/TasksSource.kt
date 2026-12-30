@@ -54,17 +54,25 @@ class TasksSource(private val context: Context, private val file: File, private 
     /** Gives the id of the new task, or null when it could not be saved. */
     suspend fun add(task: Task): Long? = change(isNew = true) { it.add(task) }
 
-    /** Saves all of [task] in the place of the one with its id. False when that one is gone or it could not be saved. */
-    suspend fun change(task: Task): Boolean = change { it.change(task) > 0 } == true
+    /**
+     * Saves what [change] makes of the task with this [id] as it is saved now, so that two changes in a row never take
+     * each other back. False when the task is gone or it could not be saved.
+     */
+    suspend fun changeTask(id: Long, change: (Task) -> Task): Boolean = change { it.changeTask(id, change) > 0 } == true
 
     /** False when it could not be deleted. */
     suspend fun deleteTask(id: Long): Boolean = change { it.deleteTask(id) } != null
 
-    /** With the next color. Gives the id of the new list, or null when it could not be saved. */
-    suspend fun addList(name: String): Long? = change(isNew = true) { it.addList(name) }
+    /**
+     * With the next color. Gives the id of the new list, or null when it could not be saved.
+     *
+     * @param forTask the id of a task that goes into the new list, in the same save, or null.
+     */
+    suspend fun addList(name: String, forTask: Long? = null): Long? = change(isNew = true) { it.addList(name, forTask) }
 
-    /** Saves the name and the color of [list]. False when the list is gone or it could not be saved. */
-    suspend fun change(list: TaskList): Boolean = change { it.change(list) > 0 } == true
+    /** As [changeTask], for the name and the color of a list. */
+    suspend fun changeList(id: Long, change: (TaskList) -> TaskList): Boolean =
+        change { it.changeList(id, change) > 0 } == true
 
     /** Its tasks stay, without a list. False when it could not be deleted. */
     suspend fun deleteList(id: Long): Boolean = change { it.deleteList(id) } != null

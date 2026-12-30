@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
@@ -149,8 +150,7 @@ class TasksModuleTest {
                 "Viagem" to ListColor.Orange
             )) {
                 val id = checkNotNull(source.addList(name))
-                val list = (source.lists.first() as DataResult.Ok).value.single { it.id == id }
-                assertTrue(source.change(list.copy(color = color)))
+                assertTrue(source.changeList(id) { it.copy(color = color) })
             }
         }
         save(
@@ -174,12 +174,13 @@ class TasksModuleTest {
 
     private fun waitForText(text: String) = waitFor(text) { isThere(text) }
 
-    private fun row(title: String) = compose.onNode(hasText(title) and isToggleable())
+    /** The checkbox, which has the title for screen readers. */
+    private fun row(title: String) = compose.onNode(hasContentDescription(title) and isToggleable())
 
     /** The titles from the top down. */
     private fun rows(): List<String> = compose.onAllNodes(isToggleable()).fetchSemanticsNodes()
         .sortedBy { it.positionInRoot.y }
-        .map { it.config[SemanticsProperties.Text].first().text }
+        .map { it.config[SemanticsProperties.ContentDescription].single() }
 
     private val field
         get() = compose.onNode(hasSetTextAction())
@@ -199,7 +200,7 @@ class TasksModuleTest {
     private fun finish(title: String) {
         row(title).performClick()
         waitFor("$title is finished on screen") {
-            compose.onAllNodes(hasText(title) and isOn()).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasContentDescription(title) and isOn()).fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(saved().single { it.title == title }.isDone)
     }
@@ -257,6 +258,8 @@ class TasksModuleTest {
         show(theme)
         waitForText("Buy bread")
         compose.captureScreen("tasks_long_titles_$theme")
+        // Below a title that leaves it no room, and not cut.
+        compose.onNodeWithText("late, December 26, 18:30", useUnmergedTree = true).assertIsDisplayed()
         val screen = compose.onRoot().getUnclippedBoundsInRoot()
         compose.onAllNodes(isToggleable()).fetchSemanticsNodes().indices.forEach {
             val bounds = compose.onAllNodes(isToggleable())[it].getUnclippedBoundsInRoot()
@@ -391,7 +394,7 @@ class TasksModuleTest {
 
         row("Buy bread").performClick()
         waitFor("It is open again on screen") {
-            compose.onAllNodes(hasText("Buy bread") and isOff()).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasContentDescription("Buy bread") and isOff()).fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue(!saved().first().isDone)
 
@@ -413,15 +416,15 @@ class TasksModuleTest {
         show()
         waitForText("Pay")
         val isCheckbox = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
-        fun texts(title: String) =
-            compose.onNode(hasText(title) and isCheckbox and hasClickAction()).fetchSemanticsNode()
-                .config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        val isButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        fun texts(title: String) = compose.onNode(hasText(title) and isButton and hasClickAction()).fetchSemanticsNode()
+            .config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
         assertEquals(listOf("Return the book", "late, December 26"), texts("Return the book"))
         assertEquals(listOf("Pay", "December 31, 10:00"), texts("Pay"))
         assertEquals(listOf("Fix the lamp"), texts("Fix the lamp"))
         row("Pay").assertIsOff()
         finish("Pay")
-        compose.onAllNodes(isCheckbox).fetchSemanticsNodes().let { assertEquals("One node each", 3, it.size) }
+        compose.onAllNodes(isCheckbox).fetchSemanticsNodes().let { assertEquals("One checkbox each", 3, it.size) }
     }
 
     /** With the message of the system, and no timer. */
@@ -598,7 +601,7 @@ class TasksModuleTest {
         compose.waitForIdle()
         assertEquals(1, searches)
         assertTrue("It scrolled", "Task 0" !in rows())
-        compose.onNode(list).performScrollToNode(hasText("Task 30"))
+        compose.onNode(list).performScrollToNode(hasContentDescription("Task 30"))
         row("Task 30").assertIsDisplayed()
     }
 

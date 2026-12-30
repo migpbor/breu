@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -170,13 +172,36 @@ fun BreuNoticeButton(text: String, onClick: () -> Unit, modifier: Modifier = Mod
  * @param color null for a task without a list, whose bar is gray.
  */
 @Composable
-fun BreuListBar(color: ListColor?, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) {
-    val colors = MaterialTheme.colorScheme
-    val seen = remember(color, colorPolicy, colors.background, colors.outline) {
-        color?.shown?.let { colorPolicy.flatColor(ColorContent.TaskList, it).seenOn(colors.background) }
-            ?: colors.outline
+fun BreuListBar(color: ListColor?, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) =
+    Bar(color, colorPolicy, MaterialTheme.colorScheme.background, modifier.size(width = 4.dp, height = 18.dp))
+
+@Composable
+private fun Bar(color: ListColor?, colorPolicy: ColorPolicy, background: Color, modifier: Modifier) {
+    val outline = MaterialTheme.colorScheme.outline
+    val seen = remember(color, colorPolicy, background, outline) {
+        (color?.shown?.let { colorPolicy.flatColor(ColorContent.TaskList, it) } ?: outline).seenOn(background)
     }
-    Box(modifier.size(width = 4.dp, height = 18.dp).background(seen, BreuTheme.shapes.other))
+    Box(modifier.background(seen, BreuTheme.shapes.other))
+}
+
+/**
+ * One of the colors that a list can have, as in docs/design/calendar/task. The chosen one is wider.
+ *
+ * @param modifier also has what a tap does, and the name of the color for screen readers.
+ */
+@Composable
+fun BreuListColor(
+    color: ListColor,
+    chosen: Boolean,
+    modifier: Modifier = Modifier,
+    colorPolicy: ColorPolicy = BreuTheme.colorPolicy
+) = Box(modifier.size(width = 36.dp, height = 44.dp).padding(start = 6.dp), contentAlignment = Alignment.CenterStart) {
+    Bar(
+        color = color,
+        colorPolicy = colorPolicy,
+        background = MaterialTheme.colorScheme.background,
+        modifier = Modifier.size(width = if (chosen) 14.dp else 6.dp, height = 28.dp)
+    )
 }
 
 /** As in docs/design/calendar/task. Null for gray, which each theme has its own of. */
@@ -259,6 +284,75 @@ fun BreuChoiceButton(label: String, chosen: Boolean, modifier: Modifier = Modifi
                 style = if (chosen) BreuTheme.typography.chosenFilter else BreuTheme.typography.filter,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/**
+ * One of several choices that are as wide as their text, as in docs/design/calendar/task. The chosen one is filled.
+ *
+ * @param modifier also has what a tap does.
+ * @param listColor of the bar before the text, or null without one.
+ */
+@Composable
+fun BreuChip(
+    label: String,
+    chosen: Boolean,
+    modifier: Modifier = Modifier,
+    listColor: ListColor? = null,
+    colorPolicy: ColorPolicy = BreuTheme.colorPolicy
+) {
+    val colors = MaterialTheme.colorScheme
+    val background = if (chosen) colors.onBackground else colors.background
+    Surface(
+        modifier = modifier,
+        shape = BreuTheme.shapes.button,
+        color = background,
+        contentColor = if (chosen) colors.background else colors.onBackground,
+        border = BorderStroke(BreuTheme.themeSpacing.line, if (chosen) colors.onBackground else colors.outline)
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 14.dp, vertical = BreuTheme.themeSpacing.small),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (listColor != null) {
+                Bar(listColor, colorPolicy, background, Modifier.size(width = 4.dp, height = 16.dp))
+            }
+            Text(
+                text = label,
+                style = if (chosen) BreuTheme.typography.chosenFilter else BreuTheme.typography.filter
+            )
+        }
+    }
+}
+
+/**
+ * A number in a grid of them, such as a day of a month or an hour. The chosen one is filled.
+ *
+ * @param isNow whether it is the one of now, such as today, which is bold and underlined in every theme.
+ * @param modifier also has what a tap does.
+ */
+@Composable
+fun BreuGridNumber(number: String, chosen: Boolean, isNow: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier,
+        shape = BreuTheme.shapes.button,
+        color = if (chosen) colors.onBackground else colors.background,
+        contentColor = if (chosen) colors.background else colors.onBackground
+    ) {
+        Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
+            Text(
+                text = number,
+                style = if (chosen || isNow) BreuTheme.typography.chosenFilter else BreuTheme.typography.filter,
+                textDecoration = if (isNow) TextDecoration.Underline else null,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

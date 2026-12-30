@@ -24,6 +24,7 @@
     <string name="preview_page_title">Título de página</string>
     <string name="preview_page_title_sample">Leitura</string>
     <string name="preview_shared_page_title">Título em uma página com outros módulos</string>
+    <string name="preview_item_title">O assunto de uma tela</string>
     <string name="preview_section_title">Título de seção</string>
     <string name="preview_section_title_sample">Livros recentes</string>
     <string name="preview_entry">Opção nas configurações</string>

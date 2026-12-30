@@ -12,12 +12,16 @@ import androidx.compose.ui.Modifier
  * meanwhile.
  */
 interface ModuleScreen {
-    /** The title of the screen. */
+    /**
+     * The title of the screen, or null for a screen with steps of its own, such as a question. Its [Content] then draws
+     * each step in a `ScreenColumn` that begins with a `ScreenHeader`, and Back in a step goes to the one before.
+     */
     @Composable
-    fun title(about: String): String
+    fun title(about: String): String?
 
     /**
      * What is below the title. The whole screen scrolls, title included, so this must not scroll up or down by itself.
+     * Without a [title] this is all of the screen.
      *
      * What the user types or chooses must be in a `rememberSaveable`, as the one of `rememberTextFieldState`, to be there
      * again after Android closed Breu. It is forgotten when the screen closes, also with Home, so what must stay is saved

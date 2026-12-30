@@ -241,12 +241,16 @@ fun BreuCheckbox(checked: Boolean, kind: CheckboxKind, modifier: Modifier = Modi
         }
     )
 
-/** For the row around a [BreuCheckbox] that also has a long press. Screen readers read all of it as one checkbox. */
+/**
+ * For what is around a [BreuCheckbox] and also has a long press. Screen readers read all of it as one checkbox.
+ *
+ * @param onLongClick null where there is no menu.
+ */
 fun Modifier.turnsCheckbox(
     checked: Boolean,
     onClickLabel: String,
-    onLongClickLabel: String,
-    onLongClick: () -> Unit,
+    onLongClickLabel: String?,
+    onLongClick: (() -> Unit)?,
     onClick: () -> Unit
 ): Modifier = combinedClickable(
     role = Role.Checkbox,

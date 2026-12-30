@@ -95,6 +95,7 @@ data class TypeScale(
     val clock: TypeToken,
     val moduleTitle: TypeToken,
     val sharedPageTitle: TypeToken,
+    val itemTitle: TypeToken,
     val bookTitle: TypeToken,
     val articleTitle: TypeToken,
     val listTitle: TypeToken,

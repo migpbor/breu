@@ -72,6 +72,7 @@ private fun TypeScale.isValid() = listOf(clock, initial, indexLetter).all { it.i
     listOf(
         moduleTitle,
         sharedPageTitle,
+        itemTitle,
         bookTitle,
         articleTitle,
         listTitle,

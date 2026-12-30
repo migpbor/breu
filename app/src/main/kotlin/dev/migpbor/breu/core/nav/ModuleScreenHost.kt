@@ -30,9 +30,15 @@ fun ModuleScreenHost(
     val screen = placed.module.screen ?: return
     BackHandler(onBack = onClose)
     ScreenFrame(saveFailures, modifier) {
-        ScreenColumn {
-            ScreenHeader(screen.title(about), back = stringResource(R.string.back), onBack = onClose)
-            screen.Content(about, placed.instance.settings, onClose, Modifier.fillMaxWidth())
+        val title = screen.title(about)
+        val content = @Composable { screen.Content(about, placed.instance.settings, onClose, Modifier.fillMaxWidth()) }
+        if (title == null) {
+            content()
+        } else {
+            ScreenColumn {
+                ScreenHeader(title, back = stringResource(R.string.back), onBack = onClose)
+                content()
+            }
         }
     }
 }

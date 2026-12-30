@@ -82,7 +82,9 @@ class TasksSourceTest {
         }
 
         val changed = Task("Pay it", isDone = true, id = 1)
-        assertSaved(nothing.copy(tasks = DataResult.Ok(listOf(changed, read)))) { assertTrue(it.change(changed)) }
+        assertSaved(nothing.copy(tasks = DataResult.Ok(listOf(changed, read)))) {
+            assertTrue(it.changeTask(1) { changed })
+        }
 
         assertSaved(nothing.copy(tasks = DataResult.Ok(listOf(changed)))) { assertTrue(it.deleteTask(2)) }
 
@@ -125,7 +127,7 @@ class TasksSourceTest {
                 DataResult.Missing
             )
         ) {
-            assertTrue(it.change(renamed))
+            assertTrue(it.changeList(2) { renamed })
             assertTrue(it.deleteList(1))
         }
     }
@@ -143,7 +145,7 @@ class TasksSourceTest {
         // The newest one is now gray, so the next color is the one after the list before it.
         assertEquals(ListColor.Green, newColor())
         val newest = (source.lists.first() as DataResult.Ok).value.last()
-        source.change(newest.copy(color = ListColor.Gray))
+        source.changeList(newest.id) { it.copy(color = ListColor.Gray) }
         assertEquals(ListColor.Green, newColor())
     }
 
@@ -167,9 +169,35 @@ class TasksSourceTest {
 
     @Test
     fun whatIsGoneIsNotChanged(): Unit = assertSaved(nothing) {
-        assertFalse(it.change(Task("Pay", id = 1)))
-        assertFalse(it.change(TaskList("Home", ListColor.Blue, 1)))
+        assertFalse(it.changeTask(1) { task -> task })
+        assertFalse(it.changeList(1) { list -> list })
         assertFalse(it.change(Note("Trip", checklist = listOf(ChecklistItem("Bag")), id = 1)))
+    }
+
+    /** As when the user types a title and taps a date before the screen knows the title. */
+    @Test
+    fun aChangeKeepsTheOneBeforeIt() {
+        val date = LocalDate.of(2026, 12, 30)
+        val changed = Task("Pay the rent", date = date, id = 1)
+        assertSaved(nothing.copy(tasks = DataResult.Ok(listOf(changed)))) { source ->
+            source.add(Task("Pay"))
+            coroutineScope {
+                launch(start = CoroutineStart.UNDISPATCHED) { source.changeTask(1) { it.copy(title = "Pay the rent") } }
+                launch(start = CoroutineStart.UNDISPATCHED) { source.changeTask(1) { it.copy(date = date) } }
+            }
+        }
+    }
+
+    @Test
+    fun aNewListCanTakeATaskWithIt() {
+        val lists = listOf(TaskList("Home", ListColor.Blue, 1), TaskList("Study", ListColor.Green, 2))
+        val tasks = listOf(Task("Pay", id = 1), Task("Read", listId = 2, id = 2))
+        assertSaved(Everything(DataResult.Ok(tasks), DataResult.Ok(lists), DataResult.Missing)) {
+            it.add(Task("Pay"))
+            it.add(Task("Read"))
+            assertEquals(1L, it.addList("Home"))
+            assertEquals(2L, it.addList("Study", forTask = 2))
+        }
     }
 
     @Test
@@ -179,7 +207,7 @@ class TasksSourceTest {
             assertEquals(DataResult.Missing, seen.receive())
             source.add(task)
             assertEquals(DataResult.Ok(listOf(task)), seen.receive())
-            source.change(task.copy(isDone = true))
+            source.changeTask(1) { it.copy(isDone = true) }
             assertEquals(DataResult.Ok(listOf(task.copy(isDone = true))), seen.receive())
         }
     }
@@ -191,7 +219,9 @@ class TasksSourceTest {
             useTasks(file, background) { source ->
                 coroutineScope {
                     val changes = (1..20).map {
-                        async(start = CoroutineStart.UNDISPATCHED) { source.change(Task("$it", id = 1)) }
+                        async(start = CoroutineStart.UNDISPATCHED) {
+                            source.changeTask(1) { old -> old.copy(title = "$it") }
+                        }
                     }
                     background.start()
                     assertEquals(changes.map { true }, changes.awaitAll())
@@ -226,7 +256,7 @@ class TasksSourceTest {
 
         use { source ->
             assertEquals(name, unreadable, source.everything())
-            assertFalse(name, source.change(Task("Changed", id = 1)))
+            assertFalse(name, source.changeTask(1) { it.copy(title = "Changed") })
             assertFalse(name, source.deleteTask(1))
             assertFalse(name, source.deleteList(1))
             assertFalse(name, source.deleteNote(1))
@@ -309,8 +339,8 @@ class TasksSourceTest {
             assertNull(source.add(Task("New")))
             assertNull(source.addList("New"))
             assertNull(source.add(Note("New")))
-            assertFalse(source.change(Task("Changed", id = 1)))
-            assertFalse(source.change(TaskList("Changed", ListColor.Red, 1)))
+            assertFalse(source.changeTask(1) { it.copy(title = "Changed") })
+            assertFalse(source.changeList(1) { it.copy(name = "Changed") })
             assertFalse(source.change(Note("Changed", id = 1)))
             assertFalse(source.deleteTask(1))
             assertFalse(source.deleteList(1))

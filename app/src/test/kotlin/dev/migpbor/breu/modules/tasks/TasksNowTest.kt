@@ -21,7 +21,7 @@ class TasksNowTest {
     private val now = LocalDateTime.of(2026, 12, 28, 14, 0)
     private val today = now.toLocalDate()
 
-    private fun shown(tasks: DataResult<List<Task>>) = TasksNow(tasks, emptyMap(), now, is24Hour = true)
+    private fun shown(tasks: DataResult<List<Task>>) = TasksNow(tasks, emptyList(), now, is24Hour = true)
 
     @Test
     fun lateOnesComeFirstThenTheOthersByDateAndTimeAndThenTheOnesWithoutADate() {
