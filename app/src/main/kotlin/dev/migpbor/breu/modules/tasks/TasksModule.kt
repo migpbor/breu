@@ -59,6 +59,7 @@ import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.LocalChangeSettings
 import dev.migpbor.breu.core.module.LocalOpenScreen
 import dev.migpbor.breu.core.module.LocalPressMenu
+import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleScreen
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
@@ -91,7 +92,7 @@ import kotlinx.coroutines.flow.combine
  */
 class TasksModule(private val tasks: TasksSource, clock: ClockSource) : BreuModule {
     /** Already in layouts from before the module existed. */
-    override val id = "tasks"
+    override val id = ModuleIds.TASKS
     override val name = R.string.tasks
     override val description = R.string.tasks_description
     override val settings = listOf(listColor)

@@ -124,6 +124,7 @@
     <string name="no_tasks">Nothing to do. Write a task above.</string>
     <string name="tasks_unreadable">Tasks not readable. Add one to start again.</string>
     <!-- Beside a task, before its date or its time: its moment has passed. -->
+    <string name="task_reminders">Task reminders</string>
     <string name="task_late">late</string>
     <!-- Beside a task, in place of its date. -->
     <string name="task_today">today</string>

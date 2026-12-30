@@ -6,6 +6,7 @@ import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.LayoutEditor
 import dev.migpbor.breu.core.module.LayoutStore
+import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.UndoOffers
 import dev.migpbor.breu.core.module.appModules
@@ -24,6 +25,8 @@ import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.motion.MotionSource
 import dev.migpbor.breu.data.search.WebSearchSource
+import dev.migpbor.breu.data.tasks.ReminderOwner
+import dev.migpbor.breu.data.tasks.ReminderSource
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
@@ -38,13 +41,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-open class BreuApplication : Application() {
+open class BreuApplication :
+    Application(),
+    ReminderOwner {
     /** Where the sources of the modules read. Only the UI tests change it. */
     protected open val sourceDispatcher: CoroutineDispatcher = Dispatchers.IO
 
-    private val sourceScope by lazy { CoroutineScope(sourceDispatcher + SupervisorJob()) }
+    override val sourceScope by lazy { CoroutineScope(sourceDispatcher + SupervisorJob()) }
 
     /** Saves what the user changes. Lives here so that a save goes on after the screen that started it is destroyed. */
     val saveScope by lazy { MainScope() }
@@ -133,6 +139,18 @@ open class BreuApplication : Application() {
 
     /** Lives here because a database can only have one owner. */
     val tasksSource by lazy { TasksSource(this, getDatabasePath("tasks.db"), sourceScope) }
+
+    /** Lives here because it also works while no screen is there, and because a file can only have one store. */
+    override val reminderSource by lazy {
+        ReminderSource(
+            this,
+            File(filesDir, "reminders.json"),
+            tasksSource,
+            isOn = layoutStore.layout.map { it.pageWith(ModuleIds.TASKS) != null },
+            sourceScope,
+            openTasks = { MainActivity.openingTasks(this) }
+        )
+    }
 
     /** Only the UI tests change it. */
     open val modules: ModuleRegistry by lazy {

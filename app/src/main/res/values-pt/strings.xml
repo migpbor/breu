@@ -116,6 +116,7 @@
     <string name="new_task">Nova tarefa</string>
     <string name="no_tasks">Nada a fazer. Escreva uma tarefa acima.</string>
     <string name="tasks_unreadable">Tarefas ilegíveis. Adicione uma para recomeçar.</string>
+    <string name="task_reminders">Lembretes de tarefas</string>
     <string name="task_late">atrasada</string>
     <string name="task_today">hoje</string>
     <string name="finish_task">Concluir</string>
