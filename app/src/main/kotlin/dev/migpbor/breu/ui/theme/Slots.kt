@@ -247,10 +247,19 @@ interface ShortcutButtonVariant : SlotVariant {
 }
 
 /**
+ * One thing on a day of a calendar.
+ *
+ * @property color null for one without a color, which is gray.
+ * @property title shown only by a month with titles.
+ */
+@Immutable
+data class CalendarItem(val color: Color?, val title: String = "")
+
+/**
  * One day of a calendar, as [BreuCalendarDay] shows it.
  *
  * @property isInOtherMonth whether it only completes the first or the last week of the month on screen.
- * @property items the color of each thing on that day, in the order of the day. Null for one without a color, which is gray.
+ * @property items each thing on that day, in the order of the day.
  */
 @Immutable
 data class CalendarDay(
@@ -258,7 +267,7 @@ data class CalendarDay(
     val isToday: Boolean = false,
     val isSelected: Boolean = false,
     val isInOtherMonth: Boolean = false,
-    val items: List<Color?> = emptyList()
+    val items: List<CalendarItem> = emptyList()
 )
 
 interface CalendarDayVariant : SlotVariant {
@@ -267,13 +276,23 @@ interface CalendarDayVariant : SlotVariant {
      * be both.
      *
      * @param marks the colors of the first [MOST_DAY_MARKS] items of the [day], already seen on the background.
+     * @param titles what takes the place of the [marks], or null in a month without titles. The variant still says which
+     * day is today and which one is selected.
      */
     @Composable
-    fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier)
+    fun MonthCell(day: CalendarDay, marks: List<Color>, titles: DayBlocks?, modifier: Modifier)
 
     /** How far the days of a month go past the content of the page, into its margins, so that each one is wider. */
     val monthBeyond: PageMargins
         get() = PageMargins(0.dp, 0.dp)
+
+    /** The same for a month with titles. */
+    val titledMonthBeyond: PageMargins
+        get() = monthBeyond
+
+    /** The room above the number of a day with titles. */
+    val aboveTitledNumber: Dp
+        get() = 0.dp
 
     /** How tall a day of a month is where there is room for it. */
     val monthCellHeight: Dp
@@ -283,7 +302,7 @@ interface CalendarDayVariant : SlotVariant {
     val leastBesideNumber: Dp
         get() = 20.dp
 
-    /** Whether the number is in the middle of its day, and so the letter of the day of the week above it. */
+    /** Whether the number of a day with marks is in the middle of it, and so the letter of the day of the week above it. */
     val isCentered: Boolean
         get() = false
 }

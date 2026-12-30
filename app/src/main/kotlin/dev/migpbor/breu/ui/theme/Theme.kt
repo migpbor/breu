@@ -116,7 +116,8 @@ data class TypeScale(
     val detail: TypeToken,
     val strongDetail: TypeToken,
     val coverTitle: TypeToken,
-    val caption: TypeToken
+    val caption: TypeToken,
+    val dayTitle: TypeToken
 )
 
 /** The [size] and [lineHeight] are in sp, so they also follow the text size of Android. */

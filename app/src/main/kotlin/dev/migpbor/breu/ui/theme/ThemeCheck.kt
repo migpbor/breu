@@ -82,7 +82,19 @@ private fun TypeScale.isValid() = listOf(clock, initial, indexLetter).all { it.i
         firstAppName,
         appName
     ).all { it.isValid(sizes = 14f..40f) } &&
-    listOf(favoriteName, filter, chosenFilter, body, bodySmall, label, detail, strongDetail, coverTitle, caption)
+    listOf(
+        favoriteName,
+        filter,
+        chosenFilter,
+        body,
+        bodySmall,
+        label,
+        detail,
+        strongDetail,
+        coverTitle,
+        caption,
+        dayTitle
+    )
         .all { it.isValid(sizes = 10f..24f) }
 
 private fun TypeToken.isValid(sizes: ClosedFloatingPointRange<Float>) =

@@ -38,6 +38,7 @@
     <string name="preview_label">Rótulo</string>
     <string name="preview_label_sample">Adicionar módulo</string>
     <string name="preview_caption">Legenda</string>
+    <string name="preview_day_title">Título dentro de um dia</string>
     <string name="book_open_title">Abrir um livro no KOReader</string>
     <string name="book_open_pick_folder">Escolher uma pasta</string>
     <string name="book_open_koreader_missing">O KOReader não está instalado.</string>

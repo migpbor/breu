@@ -58,7 +58,9 @@ data class BreuTypography(
     val strongDetail: TextStyle,
     /** On the gray cover of a book that has none. */
     val coverTitle: TextStyle,
-    val caption: TextStyle
+    val caption: TextStyle,
+    /** An event inside a day of the month, where there is room for a few letters. */
+    val dayTitle: TextStyle
 )
 
 internal fun TypeScale.toTypography() = BreuTypography(
@@ -88,7 +90,8 @@ internal fun TypeScale.toTypography() = BreuTypography(
     detail = detail.style(R.font.inter),
     strongDetail = strongDetail.style(R.font.inter),
     coverTitle = coverTitle.style(R.font.literata),
-    caption = caption.style(R.font.inter)
+    caption = caption.style(R.font.inter),
+    dayTitle = dayTitle.style(R.font.inter)
 )
 
 /** Material components pick their own slots, so each slot gets the closest Inter style. */

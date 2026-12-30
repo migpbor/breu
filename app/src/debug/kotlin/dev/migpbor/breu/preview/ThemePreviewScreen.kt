@@ -53,7 +53,8 @@ internal fun BreuTypography.samples() = listOf(
     StyleSample(R.string.preview_detail, R.string.preview_detail_sample, detail),
     StyleSample(R.string.preview_strong_detail, R.string.preview_detail_sample, strongDetail),
     StyleSample(R.string.preview_label, R.string.preview_label_sample, label),
-    StyleSample(R.string.preview_caption, R.string.preview_text_sample, caption)
+    StyleSample(R.string.preview_caption, R.string.preview_text_sample, caption),
+    StyleSample(R.string.preview_day_title, R.string.preview_text_sample, dayTitle)
 )
 
 /**

@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -31,12 +32,14 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.LayoutStore
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -54,6 +57,7 @@ import dev.migpbor.breu.data.calendar.timed
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.permissions.PermissionSource
 import dev.migpbor.breu.isMenuOpen
+import dev.migpbor.breu.runWithMainThread
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -63,6 +67,11 @@ import dev.migpbor.breu.ui.theme.Reticula
 import dev.migpbor.breu.ui.theme.Theme
 import java.io.File
 import java.util.TimeZone
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -105,22 +114,28 @@ class CalendarModuleTest {
     @After
     fun restore() = TimeZone.setDefault(originalZone)
 
+    private fun registry(): ModuleRegistry {
+        val clock = ClockSource(app) { millis(now) }
+        val permissions = PermissionSource(app, File(temporary.root, "permissions.json"), UiTestSources.scope())
+        return ModuleRegistry(
+            listOf(CalendarModule(CalendarSource(app, UiTestSources.dispatcher), clock, permissions))
+        )
+    }
+
     private fun show(
         theme: String = "dark",
         look: Theme = DefaultTheme,
         rows: Int = 21,
         settings: ModuleSettings = ModuleSettings(),
-        layout: Layout? = null
+        layout: Layout? = null,
+        settingsNow: () -> ModuleSettings = { settings }
     ) {
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
-        val clock = ClockSource(app) { millis(now) }
-        val permissions = PermissionSource(app, File(temporary.root, "permissions.json"), UiTestSources.scope())
-        val registry =
-            ModuleRegistry(listOf(CalendarModule(CalendarSource(app, UiTestSources.dispatcher), clock, permissions)))
-        val calendar = ModuleInstance("calendar_1", "calendar", settings, ModuleSize(rows))
-        val pages = layout?.repaired()?.migrated()?.fitted(registry)
-            ?: Layout(pages = listOf(Page("1", modules = listOf(calendar)), Page("2")))
+        val registry = registry()
+        val saved = layout?.repaired()?.migrated()?.fitted(registry)
         compose.setContent {
+            val calendar = ModuleInstance("calendar_1", "calendar", settingsNow(), ModuleSize(rows))
+            val pages = saved ?: Layout(pages = listOf(Page("1", modules = listOf(calendar)), Page("2")))
             BreuTheme(darkTheme = theme == "dark", theme = look, registry = AllClosed.registry) {
                 NavigationHost(
                     layout = pages,
@@ -137,8 +152,15 @@ class CalendarModuleTest {
         compose.waitForIdle()
     }
 
-    private fun showRead(theme: String = "dark", look: Theme = DefaultTheme) {
-        show(theme, look)
+    private val withoutTitles = ModuleSettings().with(CalendarModule.dayTitles, false)
+
+    private fun showRead(
+        theme: String = "dark",
+        look: Theme = DefaultTheme,
+        rows: Int = 21,
+        settings: ModuleSettings = ModuleSettings()
+    ) {
+        show(theme, look, rows, settings)
         compose.waitForCalendar()
     }
 
@@ -234,13 +256,16 @@ class CalendarModuleTest {
             node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
             val layout = results.single()
             val text = layout.layoutInput.text.text
+            // The titles inside the days are cut at their edge, because the list has them whole.
+            val isTitle = layout.layoutInput.style.fontSize == DefaultTheme.type.dayTitle.size.sp && "+" !in text
+            assertTrue("$text is lower than its line", layout.size.height + 1 >= layout.multiParagraph.height)
             assertTrue(
                 "$text is cut",
-                !layout.didOverflowHeight && (0 until layout.lineCount).none(layout::isLineEllipsized)
+                isTitle || !(layout.didOverflowHeight || (0 until layout.lineCount).any(layout::isLineEllipsized))
             )
             assertTrue(
                 "$text is wider than its place",
-                layout.lineCount > 1 || layout.multiParagraph.maxIntrinsicWidth <= layout.size.width + 1
+                isTitle || layout.lineCount > 1 || layout.multiParagraph.maxIntrinsicWidth <= layout.size.width + 1
             )
             assertEquals("$text is cut by its module", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
             // The bounds of a node end at the margins, although the page is only cut at the edges of the screen.
@@ -257,9 +282,10 @@ class CalendarModuleTest {
         }
     }
 
-    private fun captureTheDrawing(name: String, theme: String, look: Theme = DefaultTheme) {
+    /** @param rows by default as tall as the drawing with titles. */
+    private fun captureTheDrawing(name: String, theme: String, look: Theme = DefaultTheme, rows: Int = 24) {
         addTheDrawing()
-        showRead(theme, look)
+        showRead(theme, look, rows)
         assertNothingIsCut()
         compose.captureScreen("calendar_${name}_today_$theme")
         tapDay("31 de dezembro")
@@ -294,19 +320,19 @@ class CalendarModuleTest {
 
     @Test
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)
-    fun largeTextDark() = captureTheDrawing("large_text_pt", "dark")
+    fun largeTextDark() = captureTheDrawing("large_text_pt", "dark", rows = 21)
 
     @Test
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)
-    fun largeTextLight() = captureTheDrawing("large_text_pt", "light")
+    fun largeTextLight() = captureTheDrawing("large_text_pt", "light", rows = 21)
 
     @Test
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)
-    fun largeTextInReticula() = captureTheDrawing("reticula_large_text_pt", "dark", Reticula)
+    fun largeTextInReticula() = captureTheDrawing("reticula_large_text_pt", "dark", Reticula, rows = 21)
 
     @Test
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)
-    fun largeTextInPersiana() = captureTheDrawing("persiana_large_text_pt", "dark", Persiana)
+    fun largeTextInPersiana() = captureTheDrawing("persiana_large_text_pt", "dark", Persiana, rows = 21)
 
     private fun captureGray(theme: String) {
         addTheDrawing()
@@ -612,8 +638,7 @@ class CalendarModuleTest {
         calendars.events = (10..12).map {
             timed(it.toLong(), "Event $it", "2026-08-12T$it:00-03:00", "2026-08-12T$it:30-03:00")
         }
-        show(rows = 19)
-        compose.waitForCalendar()
+        showRead(rows = 19, settings = withoutTitles)
         assertEquals(42, days().size)
         assertEquals("As many as the lowest days leave room for", 2, events().size)
         compose.onNodeWithText("+1").assertIsDisplayed()
@@ -621,6 +646,211 @@ class CalendarModuleTest {
         assertTrue("$bounds", bounds.bottom - bounds.top in 36.dp..45.dp)
         assertNothingIsCut()
         compose.captureScreen("calendar_low_days_dark")
+    }
+
+    /** The texts inside [date], from the top down, with its number first. None when it has only marks. */
+    private fun inside(date: String): List<String> = compose
+        .onAllNodes(
+            hasAnyAncestor(isDay and hasContentDescription(date, substring = true)) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.Text),
+            useUnmergedTree = true
+        )
+        .fetchSemanticsNodes()
+        .sortedWith(compareBy({ it.positionInRoot.y.toInt() / 16 }, { it.positionInRoot.x }))
+        .map { it.config[SemanticsProperties.Text].single().text }
+
+    private fun heightOf(date: String) = day(date).getUnclippedBoundsInRoot().let { it.bottom - it.top }
+
+    /** August of 2026 has six rows, and as many events here as the drawing. */
+    private fun addABusyAugust() {
+        fun hour(id: Long, title: String, day: Int, hour: String, color: Long) = timed(
+            id,
+            title,
+            "2026-08-%02dT$hour-03:00".format(day),
+            "2026-08-%02dT23:00-03:00".format(day),
+            color(color)
+        )
+        now = "2026-08-12T08:00-03:00"
+        calendars.events = listOf(
+            allDay(1, "Viagem", "2026-07-30", "2026-08-02", color(GREEN)),
+            hour(2, "Reunião", 3, "09:00", BLUE),
+            hour(3, "Prova BD", 6, "08:00", RED),
+            hour(4, "Estudar", 6, "15:00", GREEN),
+            hour(5, "Dentista", 12, "09:30", BLUE),
+            hour(6, "Entregar", 12, "14:00", YELLOW),
+            hour(7, "Jantar com o grupo", 12, "19:00", ORANGE),
+            hour(8, "Cinema", 12, "21:00", PURPLE),
+            hour(9, "Curso", 15, "10:00", GREEN),
+            allDay(10, "Festival", "2026-08-21", "2026-08-24", color(PURPLE)),
+            hour(11, "Prova MDD", 22, "08:00", RED),
+            hour(12, "Pagar a conta", 22, "10:00", YELLOW),
+            hour(13, "Mudança", 31, "09:00", ORANGE),
+            allDay(14, "Feriado", "2026-09-05", "2026-09-05", color(PURPLE))
+        )
+    }
+
+    /** A busy month of six rows, and then the one of the drawing without titles, whose other pictures have them. */
+    private fun captureBusyMonths(name: String, theme: String, look: Theme) {
+        var settings by mutableStateOf(ModuleSettings())
+        addABusyAugust()
+        show(theme, look, rows = 26, settingsNow = { settings })
+        compose.waitForCalendar()
+        assertEquals(42, days().size)
+        assertEquals("12", inside("12 de agosto").first())
+        assertTrue("${inside("12 de agosto")}", "Dentista" in inside("12 de agosto"))
+        assertNothingIsCut()
+        compose.captureScreen("calendar_${name}_6_weeks_$theme")
+        settings = withoutTitles
+        compose.waitForIdle()
+        assertEquals(listOf("12"), inside("12 de agosto"))
+        assertNothingIsCut()
+        compose.captureScreen("calendar_${name}_marks_6_weeks_$theme")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun sixRowsDark() = captureBusyMonths("pt", "dark", DefaultTheme)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun sixRowsLight() = captureBusyMonths("pt", "light", DefaultTheme)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun sixRowsInReticulaDark() = captureBusyMonths("reticula_pt", "dark", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun sixRowsInReticulaLight() = captureBusyMonths("reticula_pt", "light", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun sixRowsInPersianaDark() = captureBusyMonths("persiana_pt", "dark", Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun sixRowsInPersianaLight() = captureBusyMonths("persiana_pt", "light", Persiana)
+
+    private fun captureMarks(name: String, theme: String, look: Theme) {
+        addTheDrawing()
+        showRead(theme, look, settings = withoutTitles)
+        assertEquals(listOf("28"), inside("28 de dezembro"))
+        assertNothingIsCut()
+        compose.captureScreen("calendar_${name}_marks_$theme")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun marksDark() = captureMarks("pt", "dark", DefaultTheme)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun marksLight() = captureMarks("pt", "light", DefaultTheme)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun marksInReticulaDark() = captureMarks("reticula_pt", "dark", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun marksInReticulaLight() = captureMarks("reticula_pt", "light", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun marksInPersianaDark() = captureMarks("persiana_pt", "dark", Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun marksInPersianaLight() = captureMarks("persiana_pt", "light", Persiana)
+
+    /** All-day events first and then by time, two at most, and an event of several days on each of them. */
+    @Test
+    fun theTitlesAreInTheOrderOfTheListAndOnEachDayOfTheEvent() {
+        calendars.events = listOf(
+            timed(1, "Late", "2026-12-16T19:00-03:00", "2026-12-16T20:00-03:00"),
+            timed(2, null, "2026-12-16T07:05-03:00", "2026-12-16T08:00-03:00"),
+            allDay(3, "Trip", "2026-12-15", "2026-12-17"),
+            timed(4, "Night", "2026-12-21T22:00-03:00", "2026-12-23T01:00-03:00")
+        ) + (10..21).map {
+            timed(it.toLong(), "Event $it", "2026-12-09T$it:00-03:00", "2026-12-09T$it:30-03:00")
+        }
+        showRead(rows = 24)
+        assertEquals(listOf("14"), inside("December 14"))
+        assertEquals(listOf("15", "Trip"), inside("December 15"))
+        assertEquals(listOf("16", "Trip", "No title", "+1"), inside("December 16"))
+        assertEquals(listOf("17", "Trip"), inside("December 17"))
+        for (day in 21..23) assertEquals(listOf("$day", "Night"), inside("December $day"))
+        assertEquals(listOf("9", "Event 10", "Event 11", "+10"), inside("December 9,"))
+        assertEquals("Wednesday, December 9, 2026, 12 items", days().single { "December 9," in it })
+    }
+
+    /** On the default page of the S25, the titles take less room, so that the list still has an event. */
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h716dp")
+    fun theTitlesGetLowerOnTheDefaultPage() {
+        addTheDrawing()
+        showRead(rows = 19)
+        assertEquals(listOf("7", "+1", "Prova BD", "Prova Redes"), inside(", 7 de dezembro"))
+        assertTrue("${heightOf(", 7 de dezembro")}", heightOf(", 7 de dezembro") in 47.dp..60.dp)
+        assertTrue("${events()}", events().isNotEmpty())
+        assertNothingIsCut()
+        compose.captureScreen("calendar_low_titles_dark")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h716dp")
+    fun aMonthOfSixRowsStillHasTitlesOnTheDefaultPage() {
+        addABusyAugust()
+        showRead(rows = 19)
+        assertEquals(listOf("12", "+3", "Dentista"), inside("12 de agosto"))
+        assertTrue("${events()}", events().isNotEmpty())
+        assertNothingIsCut()
+        compose.captureScreen("calendar_lowest_titles_dark")
+    }
+
+    @Test
+    fun theSettingSurvivesARestart() {
+        addTheDrawing()
+        val file = File(temporary.root, "layout.json")
+        val calendar = ModuleInstance("calendar_1", "calendar", size = ModuleSize(21))
+        fun <T> withStore(block: suspend (LayoutStore) -> T): T {
+            val job = Job()
+            val store = LayoutStore(file, { registry() }, CoroutineScope(Dispatchers.IO + job))
+            return runWithMainThread { block(store).also { job.cancelAndJoin() } }
+        }
+        withStore { store ->
+            store.update { Layout(pages = listOf(Page("1", modules = listOf(calendar)))) }
+            store.update { layout ->
+                val page = layout.pages.single()
+                layout.copy(pages = listOf(page.copy(modules = page.modules.map { it.copy(settings = withoutTitles) })))
+            }
+        }
+        val saved = withStore { it.layout.first() }
+        assertEquals(withoutTitles, saved.pages.single().modules.single().settings)
+        show(layout = saved)
+        compose.waitForCalendar()
+        assertEquals(listOf("28"), inside("December 28"))
+    }
+
+    /** The setting stays on, also where there is as much height as a page has. */
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun largeTextShowsTheMarksInPlaceOfTheTitles() {
+        addTheDrawing()
+        showRead(rows = 30)
+        assertEquals(listOf("28"), inside("28 de dezembro"))
+        assertNothingIsCut()
+    }
+
+    /** The usual steps of the text size up to where a title still has room for a few letters. */
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 1.3f)
+    fun theTitlesStayInTextThatIsALittleLarger() {
+        addTheDrawing()
+        showRead(rows = 30)
+        assertEquals(listOf("7", "Prova BD", "Prova Redes", "+1"), inside(", 7 de dezembro"))
+        assertNothingIsCut()
+        compose.captureScreen("calendar_larger_text_pt_dark")
     }
 
     private fun assertMonthIs(look: Theme, left: Dp, right: Dp) {

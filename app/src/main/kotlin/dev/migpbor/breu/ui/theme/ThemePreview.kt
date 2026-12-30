@@ -197,7 +197,7 @@ private fun SampleDays() = Row(horizontalArrangement = Arrangement.spacedBy(2.dp
                 isSelected = index == 4,
                 isInOtherMonth = date.month != FirstSampleDay.month,
                 // Gray, as the app markers.
-                items = List(items) { null }
+                items = List(items) { CalendarItem(color = null) }
             ),
             modifier = Modifier.weight(1f)
         )

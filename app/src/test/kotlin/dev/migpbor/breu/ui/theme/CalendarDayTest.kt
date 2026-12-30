@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher.Companion.keyIsDefined
@@ -23,10 +24,12 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.screenImage
 import java.time.LocalDate
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -71,26 +74,40 @@ class CalendarDayTest {
 
     private val date = LocalDate.of(2026, 12, 31)
 
+    /** Without titles, and with them in each form. */
+    private val forms = listOf(null) + DayTitles.entries
+
+    private fun day(items: List<Color?>, today: Boolean = false, selected: Boolean = false, other: Boolean = false) =
+        CalendarDay(
+            date,
+            today,
+            selected,
+            other,
+            items.mapIndexed { index, it ->
+                CalendarItem(it, "Item ${index + 1}")
+            }
+        )
+
     /** Every state that a day can have, with [items]. */
     private fun states(items: List<Color?>) = listOf(false, true).flatMap { today ->
         listOf(false, true).flatMap { selected ->
-            listOf(false, true).map { other -> CalendarDay(date, today, selected, other, items) }
+            listOf(false, true).map { other -> day(items, today, selected, other) }
         }
     }
 
     @Test
     fun everyStateLooksDifferentInEveryTheme() {
         compose.setContent { part.value() }
-        for (place in places) {
+        for ((place, titles) in places.flatMap { place -> forms.map { place to it } }) {
             for (items in listOf(emptyList(), listOf<Color?>(null))) {
                 val looks = states(items).map { day ->
-                    val image = image(place) { BreuCalendarDay(day, Modifier.width(44.dp)) }
+                    val image = image(place) { BreuCalendarDay(day, Modifier.width(44.dp), titles = titles) }
                     IntArray(image.width * image.height).also {
                         image.getPixels(it, 0, image.width, 0, 0, image.width, image.height)
                         image.recycle()
                     }.toList()
                 }
-                assertEquals("$place", looks.size, looks.distinct().size)
+                assertEquals("$place, $titles", looks.size, looks.distinct().size)
             }
         }
     }
@@ -116,7 +133,7 @@ class CalendarDayTest {
             (Place(Persiana, dark = true, openSlat = false) to 28.dp)
         for ((place, middle) in middles) {
             for (count in 0..4) {
-                val day = CalendarDay(date, items = colors.take(count))
+                val day = day(colors.take(count))
                 val image = image(place) { BreuCalendarDay(day, Modifier.width(41.dp)) }
                 val marks = image.runs(middle).filter { it.first != Color.Black }
                 assertEquals("$place, $count", colors.take(minOf(count, 3)).map { it to 16 }, marks)
@@ -154,7 +171,7 @@ class CalendarDayTest {
             val items = List(count) { if (it == 0) first else Color.Blue }
             val image = image(place) {
                 BreuCalendarDay(
-                    CalendarDay(date, isSelected = true, items = items),
+                    day(items, selected = true),
                     Modifier.padding(start = 20.dp).width(44.dp)
                 )
             }
@@ -176,7 +193,7 @@ class CalendarDayTest {
     }
 
     /** What a variant is asked to draw, in the colors around it. */
-    private class Asked(val marks: List<Color>, val background: Color, val dimmed: Color)
+    private class Asked(val marks: List<Color>, val block: Color, val background: Color, val dimmed: Color)
 
     @Test
     fun theTextAndTheMarksAreSeenInEveryPlace() {
@@ -185,9 +202,10 @@ class CalendarDayTest {
             override val id = "recorded"
 
             @Composable
-            override fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier) {
+            override fun MonthCell(day: CalendarDay, marks: List<Color>, titles: DayBlocks?, modifier: Modifier) {
                 val colors = MaterialTheme.colorScheme
-                asked += Asked(marks, colors.background, colors.dimmedText())
+                asked +=
+                    Asked(marks, checkNotNull(titles).blocks.single().color, colors.background, colors.dimmedText())
             }
         }
         val levels = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
@@ -199,7 +217,7 @@ class CalendarDayTest {
             val theme = place.theme.copy(slots = place.theme.slots.copy(calendarDay = recorded.id))
             BreuTheme(darkTheme = place.dark, theme = theme, colorPolicy = policy, registry = registry) {
                 BreuModuleFrame(if (place.openSlat) ModuleState.Open else ModuleState.NeverCloses) {
-                    colors.forEach { BreuCalendarDay(CalendarDay(date, items = listOf(it))) }
+                    colors.forEach { BreuCalendarDay(day(listOf(it)), titles = DayTitles.Whole) }
                 }
             }
         }
@@ -217,14 +235,20 @@ class CalendarDayTest {
                     if (!policy.allowsColor(ColorContent.CalendarItem)) {
                         val mark = it.marks.single()
                         assertTrue("$place: $mark", mark.red == mark.green && mark.green == mark.blue)
+                        assertTrue(
+                            "$place: ${it.block}",
+                            it.block.red == it.block.blue && it.block.red == it.block.green
+                        )
                     }
+                    assertTrue("$place: ${it.block}", contrast(Color.White, it.block) >= 4.5f)
+                    assertTrue("$place: ${it.block} is not seen", contrast(it.block, it.background) >= 3f)
                 }
             }
         }
     }
 
-    private fun spoken(place: Place, shown: CalendarDay): Map<String, Any?> {
-        part.value = { Shown(place) { BreuCalendarDay(shown, Modifier.width(44.dp)) } }
+    private fun spoken(place: Place, shown: CalendarDay, titles: DayTitles?): Map<String, Any?> {
+        part.value = { Shown(place) { BreuCalendarDay(shown, Modifier.width(44.dp), titles = titles) } }
         compose.waitForIdle()
         // Nothing below the day has anything to say, not even its number as text.
         val day = compose.onNode(keyIsDefined(SemanticsProperties.ContentDescription))
@@ -235,12 +259,12 @@ class CalendarDayTest {
     private fun assertSpoken(vararg expected: Pair<CalendarDay, String>) {
         compose.setContent { part.value() }
         for ((day, text) in expected) {
-            for (place in places) {
+            for ((place, titles) in places.flatMap { place -> forms.map { place to it } }) {
                 val says = mapOf(
                     SemanticsProperties.ContentDescription.name to listOf(text),
                     SemanticsProperties.Selected.name to day.isSelected
                 )
-                assertEquals("$place", says, spoken(place, day))
+                assertEquals("$place, $titles", says, spoken(place, day, titles))
             }
         }
     }
@@ -248,8 +272,10 @@ class CalendarDayTest {
     @Test
     fun screenReadersReadTheSameInEveryTheme() = assertSpoken(
         CalendarDay(date) to "Thursday, December 31, 2026, no items",
-        CalendarDay(date, isToday = true, items = List(1) { null }) to "Thursday, December 31, 2026, today, 1 item",
-        CalendarDay(date, isSelected = true, items = List(12) { null }) to "Thursday, December 31, 2026, 12 items",
+        CalendarDay(date, isToday = true, items = List(1) { CalendarItem(null, "Secret") }) to
+            "Thursday, December 31, 2026, today, 1 item",
+        CalendarDay(date, isSelected = true, items = List(12) { CalendarItem(null, "Secret") }) to
+            "Thursday, December 31, 2026, 12 items",
         CalendarDay(date, isToday = true, isSelected = true) to "Thursday, December 31, 2026, today, no items",
         CalendarDay(date.plusDays(1), isInOtherMonth = true) to "Friday, January 1, 2027, no items"
     )
@@ -258,13 +284,14 @@ class CalendarDayTest {
     @Config(qualifiers = "pt-rBR-w360dp-h400dp-xhdpi")
     fun screenReadersReadItInPortuguese() = assertSpoken(
         CalendarDay(date, isToday = true) to "quinta-feira, 31 de dezembro de 2026, hoje, nenhum item",
-        CalendarDay(date, items = List(1) { null }) to "quinta-feira, 31 de dezembro de 2026, 1 item",
-        CalendarDay(date, items = List(2) { null }) to "quinta-feira, 31 de dezembro de 2026, 2 itens"
+        CalendarDay(date, items = List(1) { CalendarItem(null) }) to "quinta-feira, 31 de dezembro de 2026, 1 item",
+        CalendarDay(date, items = List(2) { CalendarItem(null) }) to "quinta-feira, 31 de dezembro de 2026, 2 itens"
     )
 
     /** The items of the drawings, which are made up. */
     private val items = Color(0xFF3F78E0).let { blue ->
         val green = Color(0xFF34A06A)
+        val titles = listOf("Reunião", "Aniversário", "Prova", "Entregar")
         val purple = Color(0xFF8C5BD6)
         val orange = Color(0xFFE0782D)
         val red = Color(0xFFD0383F)
@@ -274,12 +301,12 @@ class CalendarDayTest {
             11 to listOf(red, green), 14 to listOf(green), 16 to listOf(red, green), 18 to listOf(orange),
             22 to listOf(green), 25 to listOf(purple), 28 to listOf(blue, orange, yellow, yellow),
             30 to listOf(yellow), 31 to listOf(purple, orange), 32 to listOf(purple)
-        )
+        ).mapValues { (_, colors) -> colors.mapIndexed { index, it -> CalendarItem(it, titles[index]) } }
     }
 
     /** The month of the drawings, with 31 selected, and then two more weeks: today is selected, or is in another month. */
     @Composable
-    private fun Month() = Column {
+    private fun Month(titles: DayTitles?) = Column {
         val first = LocalDate.of(2026, 11, 29)
         fun day(index: Int, today: Int, selected: Int, month: Int = 12) = first.plusDays(index.toLong()).let {
             CalendarDay(it, index == today, index == selected, it.monthValue != month, items[index - 1].orEmpty())
@@ -290,12 +317,18 @@ class CalendarDayTest {
         (month + todaySelected + nextMonth).chunked(7).forEachIndexed { index, week ->
             if (index == 5) Text("Today selected, then in another month", style = BreuTheme.typography.caption)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                week.forEach { BreuCalendarDay(it, Modifier.weight(1f)) }
+                week.forEach { BreuCalendarDay(it, Modifier.weight(1f), titles = titles) }
             }
         }
     }
 
-    private fun capture(name: String, theme: Theme, version: String, states: List<ModuleState>) {
+    private fun capture(
+        name: String,
+        theme: Theme,
+        version: String,
+        states: List<ModuleState>,
+        titles: DayTitles? = null
+    ) {
         compose.setContent {
             BreuTheme(darkTheme = version == "dark", theme = theme) {
                 BreuScreen(Modifier.fillMaxSize()) {
@@ -307,7 +340,7 @@ class CalendarDayTest {
                             else -> Modifier.absolutePadding(left = 24.dp, right = 24.dp)
                         }
                         Column(margins.padding(vertical = 16.dp)) {
-                            states.forEach { state -> BreuModuleFrame(state) { Month() } }
+                            states.forEach { state -> BreuModuleFrame(state) { Month(titles) } }
                         }
                     }
                 }
@@ -340,6 +373,119 @@ class CalendarDayTest {
     @Test
     @Config(qualifiers = "+h760dp")
     fun slatLight() = capture("slat", Persiana, "light", onPageAndInSlat)
+
+    @Test
+    @Config(qualifiers = "+h520dp")
+    fun lineWithTitlesDark() = capture("line_titles", DefaultTheme, "dark", onPage, DayTitles.Whole)
+
+    @Test
+    @Config(qualifiers = "+h520dp")
+    fun lineWithTitlesLight() = capture("line_titles", DefaultTheme, "light", onPage, DayTitles.Whole)
+
+    @Test
+    @Config(qualifiers = "+h520dp")
+    fun dotsWithTitlesDark() = capture("dots_titles", Reticula, "dark", onPage, DayTitles.Whole)
+
+    @Test
+    @Config(qualifiers = "+h520dp")
+    fun dotsWithTitlesLight() = capture("dots_titles", Reticula, "light", onPage, DayTitles.Whole)
+
+    @Test
+    @Config(qualifiers = "+h980dp")
+    fun slatWithTitlesDark() = capture("slat_titles", Persiana, "dark", onPageAndInSlat, DayTitles.Whole)
+
+    @Test
+    @Config(qualifiers = "+h980dp")
+    fun slatWithTitlesLight() = capture("slat_titles", Persiana, "light", onPageAndInSlat, DayTitles.Whole)
+
+    /** The texts below the number of the day, from the top down. */
+    private fun textsOf(place: Place, day: CalendarDay, titles: DayTitles): List<String> {
+        part.value = { Shown(place) { BreuCalendarDay(day, Modifier.width(42.dp), titles = titles) } }
+        compose.waitForIdle()
+        return compose.onAllNodes(keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .sortedWith(compareBy({ it.positionInRoot.y.toInt() / 20 }, { it.positionInRoot.x }))
+            .map { it.config[SemanticsProperties.Text].single().text }
+    }
+
+    @Test
+    fun aDayHasUpToTwoTitlesAndThenTheNumberOfTheOthers() {
+        compose.setContent { part.value() }
+        val expected = mapOf(
+            DayTitles.Whole to mapOf(
+                0 to listOf("31"),
+                1 to listOf("31", "Item 1"),
+                2 to listOf("31", "Item 1", "Item 2"),
+                3 to listOf("31", "Item 1", "Item 2", "+1"),
+                12 to listOf("31", "Item 1", "Item 2", "+10")
+            ),
+            DayTitles.Low to mapOf(
+                0 to listOf("31"),
+                1 to listOf("31", "Item 1"),
+                2 to listOf("31", "Item 1", "Item 2"),
+                3 to listOf("31", "+1", "Item 1", "Item 2"),
+                12 to listOf("31", "+10", "Item 1", "Item 2")
+            ),
+            DayTitles.Lowest to mapOf(
+                0 to listOf("31"),
+                1 to listOf("31", "Item 1"),
+                2 to listOf("31", "+1", "Item 1"),
+                3 to listOf("31", "+2", "Item 1"),
+                12 to listOf("31", "+11", "Item 1")
+            )
+        )
+        for (place in places) {
+            for ((titles, days) in expected) {
+                for ((count, texts) in days) {
+                    assertEquals("$place, $titles", texts, textsOf(place, day(List(count) { null }), titles))
+                }
+            }
+        }
+    }
+
+    /** The measures of docs/design/calendar/month-titles.html, where the 2 dp up to the next day are not in the day. */
+    @Test
+    fun theBlocksHaveTheMeasuresOfTheDrawingAndAreTheSameInEveryTheme() {
+        compose.setContent { part.value() }
+        // Without letters, so that every pixel of the block is its color.
+        val blue = Color(0xFF3F78E0)
+        val shown = CalendarDay(date, items = List(2) { CalendarItem(blue) })
+        for (place in places.filterNot { it.openSlat }) {
+            val image = image(place) { BreuCalendarDay(shown, Modifier.width(42.dp), titles = DayTitles.Whole) }
+            val above = if (place.theme == Persiana) 4 else 0
+            val block = blue.behindTitle(place.theme.run { if (place.dark) dark else paper }.background).toArgb()
+            assertEquals("Darker in the drawing too", 0xFF3B72D4.toInt() and 0xF0F0F0, block and 0xF0F0F0)
+            val rows = (0 until 160).filter { image.getPixel(40, it) == block }
+            val expected = ((19 + above) * 2 until (33 + above) * 2) + ((34 + above) * 2 until (48 + above) * 2)
+            assertEquals("$place", expected, rows)
+            val columns = (0 until image.width).filter { image.getPixel(it, (20 + above) * 2) == block }
+            assertEquals("$place", (5 * 2 until 39 * 2).toList(), columns)
+            image.recycle()
+        }
+    }
+
+    @Test
+    fun aColorThatIsTooLightGetsDarkerWithTheSameHueAndTheOthersStay() {
+        val seen = Color(0xFFD0383F)
+        assertEquals(seen, seen.behindTitle(Color.Black))
+        val levels = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+        for (background in listOf(Color.Black, Color(0xFFF5F5F5))) {
+            for (color in levels.flatMap { red -> levels.flatMap { green -> levels.map { Color(red, green, it) } } }) {
+                val block = color.behindTitle(background)
+                if (contrast(Color.White, color) < 4.5f) {
+                    assertTrue("$color", block.luminance() < color.luminance())
+                }
+                val (before, after) = listOf(color, block).map { hslOf(it) }
+                // A gray has no hue.
+                if (before[1] > 0f) {
+                    val turn = abs(before[0] - after[0]).let { minOf(it, 360 - it) }
+                    assertTrue("$color became $block", turn <= 3f)
+                }
+            }
+        }
+    }
+
+    private fun hslOf(color: Color) = FloatArray(3).also { ColorUtils.colorToHSL(color.toArgb(), it) }
 
     /** The numbers get larger and every day stays whole. */
     @Test

@@ -515,7 +515,7 @@ class LayoutFormatTest {
                 "cover_color" to emptyList()
             ),
             "gesture_tips" to emptyMap(),
-            "calendar" to mapOf("item_color" to emptyList()),
+            "calendar" to mapOf("day_titles" to emptyList(), "item_color" to emptyList()),
             "tasks" to mapOf("list_color" to emptyList()),
             "notes" to emptyMap(),
             "widget" to mapOf(
