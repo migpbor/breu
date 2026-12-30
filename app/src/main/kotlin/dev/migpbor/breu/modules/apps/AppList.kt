@@ -69,6 +69,7 @@ import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.OTHER_INITIALS
 import dev.migpbor.breu.ui.theme.BreuAppMarker
+import dev.migpbor.breu.ui.theme.BreuLetterInFocus
 import dev.migpbor.breu.ui.theme.BreuSlat
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorContent
@@ -308,25 +309,35 @@ internal fun FavoriteColumns(
     }
 }
 
-/** @param large for the letter of the app in focus, above the list. */
+/**
+ * @param large for the letter of the app in focus, above the list.
+ * @param besideLeftEdge whether the letters are at the left edge.
+ */
 @Composable
-internal fun InitialHeading(initial: String, large: Boolean) {
+internal fun InitialHeading(initial: String, large: Boolean, besideLeftEdge: Boolean = false) {
     val spoken = if (initial == OTHER_INITIALS) stringResource(R.string.other_initials) else initial
-    Text(
-        text = initial,
-        style = if (large) BreuTheme.typography.initial else BreuTheme.typography.groupInitial,
-        color = if (large) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .semantics {
-                    heading()
-                    contentDescription = spoken
-                }.padding(
-                    top = if (large) BreuTheme.spacing.small else BreuTheme.spacing.medium,
-                    bottom = if (large) BreuTheme.spacing.medium else BreuTheme.spacing.extraSmall
-                )
-    )
+    val space = BreuTheme.spacing
+    if (large) {
+        BreuLetterInFocus(
+            initial,
+            spoken,
+            Modifier.fillMaxWidth().padding(top = space.small, bottom = space.medium),
+            besideLeftEdge
+        )
+    } else {
+        Text(
+            text = initial,
+            style = BreuTheme.typography.groupInitial,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        heading()
+                        contentDescription = spoken
+                    }.padding(top = space.medium, bottom = space.extraSmall)
+        )
+    }
 }
 
 @Composable
@@ -358,21 +369,34 @@ internal fun AppRow(
     longClickLabel = stringResource(R.string.open_menu),
     onClick = onClick,
     onLongClick = onLongClick,
-    start = { AppStart(app, icons, style, place, named) },
+    start = { AppStart(app, icons, style, place, named, inFocus) },
     mark = if (marked) ({ Mark(R.drawable.ic_pinned, stringResource(R.string.pinned)) }) else null,
     modifier = modifier,
     inFocus = inFocus
 )
 
-/** What the [style] has before the name of an app. */
+/** What the [style] has before the name of an app. The other parameters are those of [ListRow]. */
 @Composable
-internal fun AppStart(app: App, icons: AppIconSource, style: AppStyle, place: RowPlace, named: Boolean = true) =
-    when (style) {
-        AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy, iconSize(place, named))
-        AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()), iconSize(place, named))
-        AppStyle.TextOnly -> Unit
-        AppStyle.Dots, AppStyle.GrayDots -> AppMarker(app, icons, style.markerColors)
+internal fun AppStart(
+    app: App,
+    icons: AppIconSource,
+    style: AppStyle,
+    place: RowPlace,
+    named: Boolean = true,
+    inFocus: (() -> Float)? = null
+) = when (style) {
+    AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy, iconSize(place, named))
+
+    AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()), iconSize(place, named))
+
+    AppStyle.TextOnly -> Unit
+
+    AppStyle.Dots, AppStyle.GrayDots -> {
+        // A larger one goes beyond the start of the list, where a module on a page is cut.
+        val grows = inFocus.takeIf { place == RowPlace.AllApps }
+        AppMarker(app, icons, style.markerColors, grows ?: { 0f })
     }
+}
 
 /** In color only when the style is. */
 internal val AppStyle.markerColors: ColorPolicy
@@ -532,7 +556,7 @@ private fun AppIcon(app: App, icons: AppIconSource, colorPolicy: ColorPolicy, si
 
 /** Leaves its place empty until the color is read. An icon without a color, or that cannot be read, has a gray marker. */
 @Composable
-internal fun AppMarker(app: App, icons: AppIconSource, colorPolicy: ColorPolicy) {
+internal fun AppMarker(app: App, icons: AppIconSource, colorPolicy: ColorPolicy, inFocus: () -> Float = { 0f }) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val read by produceState(initialValue = icons.cachedMainColor(app), app, icons, lifecycle) {
         lifecycle.untilOnScreen()
@@ -543,7 +567,7 @@ internal fun AppMarker(app: App, icons: AppIconSource, colorPolicy: ColorPolicy)
         is DataResult.Ok -> Color(result.value)
         DataResult.Missing, DataResult.Invalid -> null
     }
-    BreuAppMarker(color, colorPolicy = colorPolicy)
+    BreuAppMarker(color, colorPolicy = colorPolicy, inFocus = inFocus)
 }
 
 /** A page that is ready beside the one on screen reads no icon. */

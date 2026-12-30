@@ -158,6 +158,44 @@ class AppMarkerTest {
         }
     }
 
+    /** Its place stays the same, so the name beside it does too. */
+    @Test
+    fun onlyTheLargeDotGetsLargerForTheAppInFocus() {
+        var marker by mutableStateOf(SlitMarker.id)
+        var closeness by mutableStateOf(0f)
+        compose.setContent {
+            BreuTheme(appMarker = marker) {
+                BreuScreen(Modifier.fillMaxSize()) {
+                    Box(Modifier.padding(BreuTheme.spacing.medium)) {
+                        BreuAppMarker(Color.Green, Modifier.testTag("marker"), inFocus = { closeness })
+                    }
+                }
+            }
+        }
+        fun drawnWidth(): Int {
+            compose.waitForIdle()
+            val image = compose.screenImage()
+            val columns = (0 until image.width).filter { x ->
+                (0 until image.height).any { y -> image.getPixel(x, y) != Color.Black.toArgb() }
+            }
+            image.recycle()
+            return columns.last() - columns.first() + 1
+        }
+        for (variant in BuiltInSlots.appMarker) {
+            marker = variant.id
+            val widths = listOf(0f, 0.5f, 1f).map {
+                closeness = it
+                drawnWidth()
+            }
+            if (variant == LargeDotMarker) {
+                assertEquals("14, 20 and 26 dp", listOf(28, 40, 52), widths)
+                compose.onNodeWithTag("marker").assertWidthIsEqualTo(20.dp).assertHeightIsEqualTo(20.dp)
+            } else {
+                assertEquals(variant.id, 1, widths.distinct().size)
+            }
+        }
+    }
+
     @Test
     fun theThemeChoosesTheMarkerUntilTheUserDoes() {
         var theme by mutableStateOf(DefaultTheme)

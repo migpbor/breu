@@ -93,6 +93,9 @@ class LibrarySource(
     suspend fun cover(cover: LibraryCover.Saved): Bitmap? =
         coverInMemory(cover) ?: withContext(dispatcher) { cache.cover(cover.id) }
 
+    /** Does [work] where the covers are read, for what a theme makes of one. */
+    suspend fun inBackground(work: () -> Unit) = withContext(dispatcher) { work() }
+
     /**
      * @param progress the file where KOReader keeps the progress of the book, or null when there is no folder for it.
      * @param edited the same for what the user changed about the book.

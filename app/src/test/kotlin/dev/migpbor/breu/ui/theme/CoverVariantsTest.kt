@@ -9,16 +9,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.nav.ScreenLayer
+import dev.migpbor.breu.screenImage
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -125,6 +136,202 @@ class CoverVariantsTest {
         assertEquals("Fresta has no dots", PlainCover, shown())
         assertEquals(listOf(false, true, false), BuiltInThemes.map { it.redrawsCovers })
     }
+
+    /** The same part of it that a normal cover shows. */
+    @Test
+    fun aHalftoneThatFillsItsPlaceLeavesOutTheSidesOfAWideCover() {
+        // Red at both sides, with a green square in the middle.
+        val wide = Bitmap.createBitmap(120, 60, Bitmap.Config.ARGB_8888)
+        Canvas(wide).run {
+            drawColor(0xFFE05050.toInt())
+            drawRect(40f, 0f, 80f, 60f, Paint().apply { color = 0xFF50E050.toInt() })
+        }
+        fun colors(look: HalftoneLook) = halftoneOf(wide, look).let { image ->
+            (0 until 4).map { image.dot(it, 2).second }.distinct()
+        }
+        assertEquals(2, colors(look({ dark })).size)
+        assertEquals(listOf(Color(0xFF50E050)), colors(look({ dark }).copy(fillsPlace = true)))
+        // And above and below in a tall one.
+        val tall = flat(0xFFE05050, 0xFF50E050, 0xFF50E050, 0xFFE05050)
+        val square = halftoneOf(tall, look({ dark }).copy(columns = 4, rows = 2, fillsPlace = true))
+        assertEquals(listOf(Color(0xFF50E050)), (0 until 2).map { square.dot(1, it).second }.distinct())
+    }
+
+    /** What a list asks to be drawn, which waits until the test lets it. */
+    private class Waiting : CoverWork {
+        val works = mutableListOf<Pair<() -> Unit, CompletableDeferred<Unit>>>()
+
+        override suspend fun run(work: () -> Unit) {
+            val done = CompletableDeferred<Unit>()
+            works += work to done
+            done.await()
+        }
+
+        fun finish() = works.removeAt(0).let { (work, done) ->
+            work()
+            done.complete(Unit)
+        }
+    }
+
+    @Test
+    fun aListDrawsEachHalftoneOnceAndOutsideTheMainThread() {
+        val drawn = mutableListOf<HalftoneLook>()
+        val dots = HalftoneCover(
+            Halftones { cover, look ->
+                drawn += look
+                halftoneOf(cover, look)
+            }
+        )
+        val registry = BuiltInSlots.copy(cover = listOf(PlainCover, dots))
+        val cover = flat(0xFF2E9E8F)
+        val waiting = Waiting()
+        var width by mutableStateOf(80.dp)
+        var shown by mutableStateOf(true)
+        compose.setContent {
+            BreuTheme(theme = Reticula, registry = registry) {
+                BreuScreen(Modifier.fillMaxSize()) {
+                    // The same book below two tags.
+                    Row {
+                        if (shown) repeat(2) { BreuCoverInList(cover, null, waiting, Modifier.size(width, 120.dp)) }
+                    }
+                }
+            }
+        }
+
+        fun colors(): Set<Int> {
+            val image = compose.screenImage()
+            val pixels = IntArray(image.width * image.height)
+            image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+            image.recycle()
+            return pixels.toSet()
+        }
+        val ink = 0xFF2E9E8F.toInt()
+        assertEquals("Nothing is drawn by the list itself", emptyList<HalftoneLook>(), drawn)
+        assertTrue("Its place is there", colors().size > 1 && ink !in colors())
+        compose.runOnIdle { waiting.finish() }
+        assertTrue(ink in colors())
+        assertEquals("Both have it", 0, waiting.works.size)
+        assertEquals(1, drawn.size)
+
+        shown = false
+        compose.waitForIdle()
+        assertFalse(ink in colors())
+        shown = true
+        assertTrue("There at once", ink in colors())
+        assertEquals(0 to 1, waiting.works.size to drawn.size)
+
+        // Another size needs another one, and shows it too.
+        width = 100.dp
+        assertFalse(ink in colors())
+        compose.runOnIdle { waiting.finish() }
+        assertTrue(ink in colors())
+        assertEquals(2, drawn.size)
+    }
+
+    /** [leave] and [comeBack] change whether the page is on screen. */
+    private fun assertDrawnOnlyOnScreen(
+        page: @Composable (content: @Composable () -> Unit) -> Unit,
+        leave: () -> Unit,
+        comeBack: () -> Unit
+    ) {
+        val drawn = mutableListOf<HalftoneLook>()
+        val dots = HalftoneCover(
+            Halftones { cover, look ->
+                drawn += look
+                halftoneOf(cover, look)
+            }
+        )
+        val covers = listOf(flat(0xFF2E9E8F), flat(0xFFB03A2E))
+        val waiting = Waiting()
+        var dark by mutableStateOf(true)
+        compose.setContent {
+            BreuTheme(
+                darkTheme = dark,
+                theme = Reticula,
+                registry = BuiltInSlots.copy(cover = listOf(PlainCover, dots))
+            ) {
+                page { Row { covers.forEach { BreuCoverInList(it, null, waiting, Modifier.size(80.dp, 120.dp)) } } }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals("The second waits for the first", 1, waiting.works.size)
+
+        compose.runOnIdle(leave)
+        compose.runOnIdle { waiting.finish() }
+        compose.waitForIdle()
+        assertEquals("The one that waited is not drawn", 0, waiting.works.size)
+        dark = false
+        compose.waitForIdle()
+        assertEquals("Nor are those of another look", 0, waiting.works.size)
+
+        drawn.clear()
+        compose.runOnIdle(comeBack)
+        repeat(covers.size) { compose.runOnIdle { waiting.finish() } }
+        compose.waitForIdle()
+        assertEquals(0, waiting.works.size)
+        assertEquals("Each once, on paper", List(2) { Reticula.paper.background }, drawn.map { it.background })
+    }
+
+    @Test
+    fun aPageThatIsLeftDrawsNoMoreHalftones() {
+        var onScreen by mutableStateOf(true)
+        assertDrawnOnlyOnScreen(
+            page = { ScreenLayer(onScreen, visible = { true }, content = it) },
+            leave = { onScreen = false },
+            comeBack = { onScreen = true }
+        )
+    }
+
+    @Test
+    fun noHalftoneIsDrawnWhileBreuIsLeft() {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        assertDrawnOnlyOnScreen(
+            page = { CompositionLocalProvider(LocalLifecycleOwner provides owner, content = it) },
+            leave = { owner.lifecycle.currentState = Lifecycle.State.CREATED },
+            comeBack = { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        )
+    }
+
+    /** In the size of the covers and in the one of the list, with a book that has none and one that is still read. */
+    private fun captureInList(variant: CoverVariant, theme: String) {
+        compose.setContent {
+            BreuTheme(
+                darkTheme = theme == "dark",
+                theme = Reticula.copy(slots = Reticula.slots.copy(cover = variant.id))
+            ) {
+                BreuScreen(Modifier.fillMaxSize()) {
+                    val space = BreuTheme.spacing.medium
+                    val now = CoverWork { it() }
+                    val cover = flat(0xFFF5EFE0, 0xFFB03A2E)
+                    Column(Modifier.padding(space), verticalArrangement = Arrangement.spacedBy(space)) {
+                        for (size in listOf(DpSize(92.dp, 138.dp), DpSize(38.dp, 57.dp))) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(space)) {
+                                BreuCoverInList(cover, null, now, Modifier.size(size))
+                                if (size.width > 60.dp) {
+                                    BreuCoverInList(null, "Memórias póstumas", now, Modifier.size(size))
+                                } else {
+                                    BreuCoverInList(cover, null, now, Modifier.size(size), inGray)
+                                }
+                                BreuCoverInList(null, null, now, Modifier.size(size))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.captureScreen("slot_cover_${variant.id}_in_list_$theme")
+    }
+
+    @Test fun plainInListDark() = captureInList(PlainCover, "dark")
+
+    @Test fun plainInListLight() = captureInList(PlainCover, "light")
+
+    @Test fun dotsInListDark() = captureInList(DotsCover, "dark")
+
+    @Test fun dotsInListLight() = captureInList(DotsCover, "light")
 
     private fun capture(variant: CoverVariant, theme: String) {
         compose.setContent {

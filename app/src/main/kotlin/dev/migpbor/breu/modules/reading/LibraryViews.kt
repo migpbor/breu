@@ -1,7 +1,6 @@
 package dev.migpbor.breu.modules.reading
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,8 +37,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -53,6 +50,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withStarted
@@ -66,25 +64,26 @@ import dev.migpbor.breu.data.library.LibraryCover
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.ui.settings.choice
 import dev.migpbor.breu.ui.theme.BreuCheckbox
+import dev.migpbor.breu.ui.theme.BreuCoverInList
 import dev.migpbor.breu.ui.theme.BreuDivider
 import dev.migpbor.breu.ui.theme.BreuFilter
-import dev.migpbor.breu.ui.theme.BreuPlainCover
 import dev.migpbor.breu.ui.theme.BreuSlatOfRow
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CheckboxKind
-import dev.migpbor.breu.ui.theme.ColorContent
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.CoverWork
 import dev.migpbor.breu.ui.theme.ProgressSize
-import dev.migpbor.breu.ui.theme.coverOutline
+import dev.migpbor.breu.ui.theme.filterGap
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.pageEdgesPadding
+import dev.migpbor.breu.ui.theme.progressIsWide
 import dev.migpbor.breu.ui.theme.textScale
 import dev.migpbor.breu.ui.theme.toPageEdges
 import kotlin.math.roundToInt
 
-/** Where the covers come from, and whether they show color. */
+/** Where the covers come from, whether they show color, and where a theme does what takes long. */
 @Immutable
-internal data class Covers(val source: LibrarySource, val colorPolicy: ColorPolicy)
+internal data class Covers(val source: LibrarySource, val colorPolicy: ColorPolicy, val work: CoverWork)
 
 /** @param onChangeView shows the books in the other view. */
 @Composable
@@ -119,7 +118,7 @@ internal fun LibraryTitle(inList: Boolean, onChangeView: () -> Unit) = Row(
 @Composable
 internal fun LibraryFilters(chosen: ReadingStage?, onChoose: (ReadingStage?) -> Unit) = FlowRow(
     modifier = Modifier.selectableGroup(),
-    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium + BreuTheme.spacing.extraSmall)
+    horizontalArrangement = Arrangement.spacedBy(filterGap)
 ) {
     BreuFilter(stringResource(R.string.library_all), chosen == null, onChoose = { onChoose(null) })
     ReadingStage.entries.forEach { stage ->
@@ -173,7 +172,7 @@ internal fun CoverGrid(groups: List<BookGroup>, view: String, covers: Covers, on
         val narrowest = if (LocalDensity.current.textScale() < LARGE_TEXT) NarrowestBook else NarrowestBookInLargeText
         val gap = BreuTheme.spacing.medium
         val columns = ((maxWidth + gap) / (narrowest + gap)).toInt().coerceAtLeast(2)
-        val besideCover = with(LocalDensity.current) { BesideCover.toPx() }
+        val besideCover = with(LocalDensity.current) { besideCover.toPx() }
         val rows = remember(groups, columns) { groups.lines(columns) }
         val headings = remember(groups, rows) { rows.headingsOf(groups) }
         key(view) {
@@ -229,23 +228,27 @@ private fun LazyGridState.heightOfRow(row: Int): Int =
     layoutInfo.visibleItemsInfo.filter { it.row == row }.maxOfOrNull { it.size.height } ?: 0
 
 @Composable
-private fun BookInGrid(book: LibraryBook, covers: Covers, modifier: Modifier) =
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)) {
+private fun BookInGrid(book: LibraryBook, covers: Covers, modifier: Modifier) {
+    val progressBelow = progressIsWide
+    val gap = if (progressBelow) BreuTheme.spacing.small else BreuTheme.spacing.extraSmall
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        val known = book.progress as? BookProgress.Known
         Box {
             Cover(
                 book,
                 covers,
                 titled = true,
-                Modifier.padding(start = BesideCover).fillMaxWidth().aspectRatio(COVER_RATIO)
+                Modifier.padding(start = besideCover).fillMaxWidth().aspectRatio(COVER_RATIO)
             )
-            (book.progress as? BookProgress.Known)?.let {
-                Box(Modifier.matchParentSize()) { BookProgressDrawing(it, ProgressSize.Beside) }
+            if (known != null && !progressBelow) {
+                Box(Modifier.matchParentSize()) { BookProgressDrawing(known, ProgressSize.Beside) }
             }
         }
+        if (known != null && progressBelow) BookProgressDrawing(known, ProgressSize.Compact)
         val colors = MaterialTheme.colorScheme
         val stage = book.progress.stage
-        Column(Modifier.padding(start = BesideCover)) {
-            val spoken = (book.progress as? BookProgress.Known)?.let { progressText(it) }
+        Column(Modifier.padding(start = besideCover)) {
+            val spoken = known?.let { progressText(it) }
             val (title, subtitle) = remember(book.title) { book.title.splitTitle() }
             Text(
                 text = title,
@@ -264,6 +267,7 @@ private fun BookInGrid(book: LibraryBook, covers: Covers, modifier: Modifier) =
             }
         }
     }
+}
 
 /** What is unusual about the progress. */
 @Composable
@@ -381,27 +385,16 @@ private fun BookInList(book: LibraryBook, covers: Covers, modifier: Modifier) = 
  * @param titled whether a book without a cover has its title there.
  */
 @Composable
-internal fun Cover(book: LibraryBook, covers: Covers, titled: Boolean, modifier: Modifier) =
-    when (val cover = book.cover) {
-        is LibraryCover.Saved -> {
-            val image = coverImage(cover, covers.source)
-            if (image == null) {
-                BreuPlainCover(title = null, modifier)
-            } else {
-                Image(
-                    bitmap = remember(image) { image.asImageBitmap() },
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = covers.colorPolicy.imageFilter(ColorContent.BookCover),
-                    modifier = modifier.coverOutline()
-                )
-            }
-        }
-
-        LibraryCover.NotRead -> BreuPlainCover(title = null, modifier)
-
-        LibraryCover.None -> BreuPlainCover(book.title.splitTitle().first.takeIf { titled }, modifier)
-    }
+internal fun Cover(book: LibraryBook, covers: Covers, titled: Boolean, modifier: Modifier) {
+    val cover = book.cover
+    BreuCoverInList(
+        cover = if (cover is LibraryCover.Saved) coverImage(cover, covers.source) else null,
+        title = if (titled && cover == LibraryCover.None) book.title.splitTitle().first else null,
+        work = covers.work,
+        modifier = modifier,
+        colorPolicy = covers.colorPolicy
+    )
+}
 
 /** Null until it is read, which waits until its page is on screen. */
 @Composable
@@ -419,8 +412,10 @@ private fun coverImage(cover: LibraryCover.Saved, source: LibrarySource): Bitmap
 
 internal const val COVER_RATIO = 2 / 3f
 
-/** The progress on the left of a cover, with the gap between them. */
-private val BesideCover = 8.dp
+/** The progress on the left of a cover, with the gap between them, in a theme that has it there. */
+private val besideCover: Dp
+    @Composable
+    get() = if (progressIsWide) 0.dp else 8.dp
 
 /** With the progress. Three of them are side by side on a phone, or two with large text. */
 private val NarrowestBook = 80.dp

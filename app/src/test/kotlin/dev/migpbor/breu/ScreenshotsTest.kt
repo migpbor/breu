@@ -113,6 +113,8 @@ class ScreenshotsTest {
             setOf("alphabet_index_error", "app_list_error"),
             // The letters are hidden, and the margin of Fresta has room for them at the left.
             setOf("alphabet_index_left_rest", "alphabet_index_rest"),
+            // The same in Reticula, whose margin begins outside the letters.
+            setOf("reticula_letters_left_rest", "reticula_letters_rest"),
             // With large text a menu is as wide as the screen.
             setOf("app_menu_bottom_left_large_text_pt", "app_menu_bottom_right_large_text_pt"),
             setOf("app_menu_top_left_large_text_pt", "app_menu_top_right_large_text_pt"),

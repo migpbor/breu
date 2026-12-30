@@ -133,5 +133,7 @@ data class SlotIds(
     val pageArrangement: String,
     val appMarker: String,
     val numbers: String,
-    val cover: String
+    val cover: String,
+    val letters: String,
+    val filter: String
 )

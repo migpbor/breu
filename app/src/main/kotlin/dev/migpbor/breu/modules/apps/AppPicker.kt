@@ -179,7 +179,7 @@ class AppPicker(apps: AppsSource, private val icons: AppIconSource) {
                         query.isNotBlank() -> Found(query, installed.value, row)
 
                         else -> Below(beforeScroll, before) {
-                            BelowLetter(byLetter, look.style) { endSpace ->
+                            BelowLetter(byLetter, look.style, look.edge) { endSpace ->
                                 Box(Modifier.fillMaxSize()) {
                                     AppLines(
                                         installed.value,
@@ -227,7 +227,7 @@ class AppPicker(apps: AppsSource, private val icons: AppIconSource) {
         named = true,
         place = place,
         inFocus = inFocus,
-        start = { AppStart(app, icons, style, place) },
+        start = { AppStart(app, icons, style, place, inFocus = inFocus) },
         mark = markOf(chosen, kind),
         modifier = Modifier.fillMaxWidth().choice(chosen, kind, onClick)
     )

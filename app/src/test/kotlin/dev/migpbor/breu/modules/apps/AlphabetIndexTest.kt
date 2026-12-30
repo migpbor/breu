@@ -73,6 +73,7 @@ import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.Persiana
+import dev.migpbor.breu.ui.theme.Reticula
 import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.brightParts
 import java.io.File
@@ -137,7 +138,8 @@ class AlphabetIndexTest {
         apps: List<String> = someApps,
         navigation: NavigationStyle = NavigationStyle.Pages,
         context: Context = this.context,
-        theme: Theme = DefaultTheme
+        theme: Theme = DefaultTheme,
+        style: AppStyle = AppStyle.ColorIcons
     ) {
         val installed = apps.map { App("com.$it", "com.$it.Main", it) }
         installed.forEach { installApp(it, ColorDrawable(0xFF1E88E5.toInt())) }
@@ -152,7 +154,7 @@ class AlphabetIndexTest {
         compose.setContent {
             view = LocalView.current
             BreuTheme(darkTheme = darkTheme, theme = theme) {
-                index.Around(shownEdge, navigation, AppStyle.ColorIcons, open, onOpen = { open = true }) { strip ->
+                index.Around(shownEdge, navigation, style, open, onOpen = { open = true }) { strip ->
                     NavigationHost(
                         layout = Layout(pages = pages, navigation = navigation),
                         registry = registry,
@@ -341,6 +343,59 @@ class AlphabetIndexTest {
 
     @Test
     fun theOpenAppInPersianaLight() = capturePersiana("light")
+
+    /** At rest, at the first letter, in the middle, at the last one and with the finger lifted. */
+    private fun captureReticula(theme: String, edge: IndexEdge) {
+        pageId = "block"
+        show(edge, darkTheme = theme == "dark", theme = Reticula, style = AppStyle.Dots)
+        val name = if (edge == IndexEdge.Left) "reticula_letters_left" else "reticula_letters"
+        compose.captureScreen("${name}_rest_$theme")
+        touch("A")
+        for (letter in listOf("A", "M", "Z")) {
+            slideTo(letter)
+            assertFingerIsOn(letter)
+            compose.captureScreen("${name}_${letter.lowercase()}_$theme")
+        }
+        slideTo("M")
+        lift()
+        compose.waitForIdle()
+        assertEquals("Mapas", appInFocus())
+        compose.captureScreen("${name}_lifted_$theme")
+    }
+
+    @Test
+    fun reticulaRightDark() = captureReticula("dark", IndexEdge.Right)
+
+    @Test
+    fun reticulaRightLight() = captureReticula("light", IndexEdge.Right)
+
+    @Test
+    fun reticulaLeftDark() = captureReticula("dark", IndexEdge.Left)
+
+    @Test
+    fun reticulaLeftLight() = captureReticula("light", IndexEdge.Left)
+
+    @Test
+    @Config(qualifiers = "+pt", fontScale = 2f)
+    fun reticulaInLargeText() {
+        show(theme = Reticula, style = AppStyle.Dots, navigation = NavigationStyle.Tabs)
+        val index = compose.onAllNodesWithContentDescription("Letras na borda")[0]
+        index.performTouchInput { slideFrom("M") }
+        compose.captureScreen("reticula_letters_large_text_pt_dark")
+        index.performTouchInput { up() }
+    }
+
+    /** The circles move the letters that are drawn, and never where the finger finds them. */
+    @Test
+    fun inReticulaEveryLetterIsWhereItIsInTheOtherThemes() {
+        show(theme = Reticula, style = AppStyle.Dots)
+        touch(letters.first())
+        for (letter in letters) {
+            slideTo(letter)
+            assertFingerIsOn(letter)
+        }
+        lift()
+    }
 
     /** One app after the other, although a slat that opens moves the ones below it. */
     @Test

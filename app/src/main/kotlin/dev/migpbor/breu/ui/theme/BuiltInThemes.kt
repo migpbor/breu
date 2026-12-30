@@ -65,7 +65,9 @@ private val Fresta =
                 pageArrangement = AllOpen.id,
                 appMarker = SlitMarker.id,
                 numbers = TextNumbers.id,
-                cover = PlainCover.id
+                cover = PlainCover.id,
+                letters = TextLetters.id,
+                filter = LineFilter.id
             )
     )
 
@@ -88,7 +90,11 @@ internal val Reticula =
                 bookTitle = TypeToken(size = 26f, lineHeight = 29f, weight = 400),
                 articleTitle = TypeToken(size = 20f, lineHeight = 24f, weight = 400),
                 bookProgress = TypeToken(size = 30f, lineHeight = 35f, weight = 300),
+                groupInitial = TypeToken(size = 24f, lineHeight = 31f, weight = 400),
+                firstAppName = TypeToken(size = 24f, lineHeight = 31f, weight = 400),
                 favoriteName = TypeToken(size = 16f, lineHeight = 21f, weight = 400),
+                filter = TypeToken(size = 14f, lineHeight = 20f, weight = 400),
+                chosenFilter = TypeToken(size = 14f, lineHeight = 20f, weight = 600),
                 label = TypeToken(size = 15f, lineHeight = 20f, weight = 600)
             ),
         slots =
@@ -102,7 +108,9 @@ internal val Reticula =
                 pageArrangement = AllOpen.id,
                 appMarker = LargeDotMarker.id,
                 numbers = DotNumbers.id,
-                cover = DotsCover.id
+                cover = DotsCover.id,
+                letters = DotLetters.id,
+                filter = PillFilter.id
             )
     )
 
@@ -152,7 +160,9 @@ internal val Persiana =
                 pageArrangement = OneOpen.id,
                 appMarker = LyingSlitMarker.id,
                 numbers = TextNumbers.id,
-                cover = PlainCover.id
+                cover = PlainCover.id,
+                letters = TextLetters.id,
+                filter = WeightFilter.id
             )
     )
 
