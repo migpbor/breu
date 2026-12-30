@@ -166,6 +166,23 @@ class LayoutRestoreTest {
         assertFalse(EarlierDefaultLayout.isDefault())
     }
 
+    /** Swiping to the tasks changes nothing of what the user would lose. */
+    @Test
+    fun theOtherModuleOfAStackMayBeVisibleInTheDefaultLayout() {
+        change(Layout::restoringDefault)
+        val tasks = saved().instances.single { it.moduleId == "tasks" }
+        change { it.showing(tasks.id) }
+        assertTrue(saved().instances.single { it.id == tasks.id }.shown)
+        assertTrue(saved().isDefault())
+        change(Layout::restoringDefault)
+        assertEquals("The one of the user is still kept", mine, saved().previous)
+
+        val apart = saved().run {
+            copy(pages = pages.map { page -> page.copy(modules = page.modules.map { it.copy(stack = null) }) })
+        }
+        assertFalse("Out of their stack", apart.isDefault())
+    }
+
     private companion object {
         val held = SetupAnswer("held")
     }

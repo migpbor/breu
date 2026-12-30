@@ -1,0 +1,691 @@
+package dev.migpbor.breu.modules.calendar
+
+import android.Manifest
+import android.app.Application
+import android.content.Intent
+import android.os.Looper
+import android.provider.CalendarContract
+import android.provider.CalendarContract.Instances
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.UiTestSources
+import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleInstance
+import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.core.module.fitted
+import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.core.nav.OpenModules
+import dev.migpbor.breu.data.calendar.CalendarSource
+import dev.migpbor.breu.data.calendar.EventRow
+import dev.migpbor.breu.data.calendar.FakeCalendars
+import dev.migpbor.breu.data.calendar.allDay
+import dev.migpbor.breu.data.calendar.millis
+import dev.migpbor.breu.data.calendar.timed
+import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.data.permissions.PermissionSource
+import dev.migpbor.breu.isMenuOpen
+import dev.migpbor.breu.screenImage
+import dev.migpbor.breu.ui.theme.AllClosed
+import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Persiana
+import dev.migpbor.breu.ui.theme.Reticula
+import dev.migpbor.breu.ui.theme.Theme
+import java.io.File
+import java.util.TimeZone
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowContentResolver
+
+/** The module on a real page as wide as the one of the S25, on top of a made up calendar provider. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-rUS-w360dp-h780dp-xhdpi")
+class CalendarModuleTest {
+    @get:Rule(order = 0)
+    val temporary = TemporaryFolder()
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val calendars = FakeCalendars()
+    private val originalZone = TimeZone.getDefault()
+    private var now = "2026-12-28T08:00-03:00"
+    private var pageId by mutableStateOf<String?>(null)
+    private val open = OpenModules()
+    private val setUp = mutableListOf<String>()
+
+    @Before
+    fun prepare() {
+        TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"))
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CALENDAR)
+        calendars.install()
+    }
+
+    @After
+    fun restore() = TimeZone.setDefault(originalZone)
+
+    private fun show(
+        theme: String = "dark",
+        look: Theme = DefaultTheme,
+        rows: Int = 21,
+        settings: ModuleSettings = ModuleSettings(),
+        layout: Layout? = null
+    ) {
+        Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
+        val clock = ClockSource(app) { millis(now) }
+        val permissions = PermissionSource(app, File(temporary.root, "permissions.json"), UiTestSources.scope())
+        val registry =
+            ModuleRegistry(listOf(CalendarModule(CalendarSource(app, UiTestSources.dispatcher), clock, permissions)))
+        val calendar = ModuleInstance("calendar_1", "calendar", settings, ModuleSize(rows))
+        val pages = layout?.repaired()?.migrated()?.fitted(registry)
+            ?: Layout(pages = listOf(Page("1", modules = listOf(calendar)), Page("2")))
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark", theme = look, registry = AllClosed.registry) {
+                NavigationHost(
+                    layout = pages,
+                    registry = registry,
+                    pageId = pageId,
+                    onPageChange = { pageId = it },
+                    onSearch = {},
+                    onEdit = {},
+                    onSetUp = { setUp += it.moduleId },
+                    openModules = open
+                )
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun showRead(theme: String = "dark", look: Theme = DefaultTheme) {
+        show(theme, look)
+        compose.waitForCalendar()
+    }
+
+    private fun waitFor(what: String, condition: () -> Boolean) = compose.waitUntil(what, timeoutMillis = 5_000) {
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.waitForIdle()
+        condition()
+    }
+
+    private fun isThere(what: SemanticsMatcher) = compose.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
+
+    private fun waitForText(text: String) = waitFor(text) { isThere(hasText(text)) }
+
+    private val isDay = SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and
+        SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)
+
+    /** What screen readers say of each day of the grid, in order. */
+    private fun days() = compose.onAllNodes(isDay).fetchSemanticsNodes()
+        .map { it.config[SemanticsProperties.ContentDescription].single() }
+
+    private fun selected() = compose.onAllNodes(isDay).fetchSemanticsNodes()
+        .single { it.config[SemanticsProperties.Selected] }
+        .config[SemanticsProperties.ContentDescription].single()
+
+    /** @param date with the day of the week, as "Thursday, December 31, 2026". */
+    private fun day(date: String) = compose.onNode(isDay and hasContentDescription(date, substring = true))
+
+    private fun tapDay(date: String) {
+        day(date).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun press(button: String) {
+        val it = if (button == TODAY) hasText(button) else hasContentDescription(button)
+        compose.onNode(it).performClick()
+        compose.waitForIdle()
+    }
+
+    /** What the list of the day shows, from the top down: the time and the title of each event. */
+    private fun events(): List<String> = compose.onAllNodes(isEvent).fetchSemanticsNodes()
+        // The one that did not fit was measured all the same.
+        .filter { it.layoutInfo.isPlaced }
+        .sortedBy { it.positionInRoot.y }
+        .map { node -> node.config[SemanticsProperties.Text].joinToString(" ") { it.text } }
+
+    private fun color(value: Long) = Instances.EVENT_COLOR to value.toInt()
+
+    /** The month of docs/design/calendar/month-marks. */
+    private fun addTheDrawing() {
+        fun hour(id: Long, title: String, day: Int, hour: String, color: Long) = timed(
+            id,
+            title,
+            "2026-12-%02dT$hour-03:00".format(day),
+            "2026-12-%02dT23:00-03:00".format(day),
+            color(color)
+        )
+        calendars.events = listOf(
+            hour(1, "Reunião", 1, "09:00", BLUE),
+            hour(2, "Renovar o seguro", 1, "14:00", BLUE),
+            allDay(3, "Aniversário Ana", "2026-12-03", "2026-12-03", color(PURPLE)),
+            hour(4, "Prova BD", 7, "08:00", RED),
+            hour(5, "Prova Redes", 7, "10:00", RED),
+            hour(6, "Estudar", 7, "15:00", GREEN),
+            hour(7, "Prova Estatística", 9, "08:00", RED),
+            hour(8, "Prova MDD", 11, "08:00", RED),
+            hour(9, "Entregar", 11, "15:00", GREEN),
+            hour(10, "Trabalho", 14, "15:00", GREEN),
+            hour(11, "Entrega", 16, "08:00", RED),
+            hour(12, "Relatório", 16, "15:00", GREEN),
+            hour(13, "Cinema", 18, "20:00", ORANGE),
+            hour(14, "Curso", 22, "10:00", GREEN),
+            allDay(15, "Natal", "2026-12-25", "2026-12-25", color(PURPLE)),
+            hour(16, "Dentista", 28, "09:30", BLUE),
+            hour(17, "Jantar com o grupo", 28, "19:00", ORANGE),
+            hour(18, "Pagar a conta", 30, "10:00", YELLOW),
+            allDay(19, "Aniversário", "2026-12-31", "2026-12-31", color(PURPLE)),
+            hour(20, "Fazer a mala", 31, "16:00", ORANGE),
+            allDay(21, "Ano-novo", "2027-01-01", "2027-01-01", color(PURPLE))
+        )
+    }
+
+    /** Every text and every number of a day is whole, and inside the screen. */
+    private fun assertNothingIsCut() {
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val texts = compose.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+            useUnmergedTree = true
+        ).fetchSemanticsNodes()
+            .filter { it.layoutInfo.isPlaced }
+        assertTrue(texts.isNotEmpty())
+        for (node in texts) {
+            val results = mutableListOf<TextLayoutResult>()
+            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+            val layout = results.single()
+            val text = layout.layoutInput.text.text
+            assertTrue(
+                "$text is cut",
+                !layout.didOverflowHeight && (0 until layout.lineCount).none(layout::isLineEllipsized)
+            )
+            assertTrue(
+                "$text is wider than its place",
+                layout.lineCount > 1 || layout.multiParagraph.maxIntrinsicWidth <= layout.size.width + 1
+            )
+            assertEquals("$text is cut by its module", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+            // The bounds of a node end at the margins, although the page is only cut at the edges of the screen.
+            val right = node.positionInRoot.x + node.size.width
+            assertTrue("$text leaves the screen", node.positionInRoot.x >= 0 && right <= screen.right)
+        }
+        // And no number reaches the next day.
+        val numbers = texts.filter { node -> node.config[SemanticsProperties.Text].single().text.toIntOrNull() != null }
+            .groupBy { it.positionInRoot.y }.values
+        for (week in numbers) {
+            week.sortedBy { it.positionInRoot.x }.zipWithNext { day, next ->
+                assertTrue(day.positionInRoot.x + day.size.width < next.positionInRoot.x)
+            }
+        }
+    }
+
+    private fun captureTheDrawing(name: String, theme: String, look: Theme = DefaultTheme) {
+        addTheDrawing()
+        showRead(theme, look)
+        assertNothingIsCut()
+        compose.captureScreen("calendar_${name}_today_$theme")
+        tapDay("31 de dezembro")
+        waitForText("Aniversário")
+        assertNothingIsCut()
+        compose.captureScreen("calendar_${name}_other_day_$theme")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun theDrawingDark() = captureTheDrawing("pt", "dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun theDrawingLight() = captureTheDrawing("pt", "light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun reticulaDark() = captureTheDrawing("reticula_pt", "dark", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun reticulaLight() = captureTheDrawing("reticula_pt", "light", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun persianaDark() = captureTheDrawing("persiana_pt", "dark", Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun persianaLight() = captureTheDrawing("persiana_pt", "light", Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun largeTextDark() = captureTheDrawing("large_text_pt", "dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun largeTextLight() = captureTheDrawing("large_text_pt", "light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun largeTextInReticula() = captureTheDrawing("reticula_large_text_pt", "dark", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun largeTextInPersiana() = captureTheDrawing("persiana_large_text_pt", "dark", Persiana)
+
+    private fun captureGray(theme: String) {
+        addTheDrawing()
+        show(theme, settings = ModuleSettings().with(CalendarModule.itemColor, false))
+        compose.waitForCalendar()
+        compose.captureScreen("calendar_gray_$theme")
+        val pixels = compose.screenImage().run {
+            IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+        }
+        assertTrue("Only grays", pixels.distinct().all { (it shr 16 and 0xFF) - (it and 0xFF) in -8..8 })
+    }
+
+    @Test
+    fun grayDark() = captureGray("dark")
+
+    @Test
+    fun grayLight() = captureGray("light")
+
+    /** February, September and August of 2026, in weeks from Sunday. */
+    private fun captureMonths(theme: String) {
+        now = "2026-02-10T08:00-03:00"
+        showRead(theme)
+        for ((month, weeks) in listOf("February" to 4, "September" to 5, "August" to 6)) {
+            val steps = mapOf("February" to 0, "September" to 7, "August" to -1).getValue(month)
+            repeat(steps) { press(NEXT) }
+            if (steps < 0) press(PREVIOUS)
+            compose.onNodeWithText(month).assertIsDisplayed()
+            assertEquals(month, weeks * 7, days().size)
+            compose.waitForCalendar()
+            assertNothingIsCut()
+            compose.captureScreen("calendar_${weeks}_weeks_$theme")
+        }
+    }
+
+    @Test
+    fun monthsOfEverySizeDark() = captureMonths("dark")
+
+    @Test
+    fun monthsOfEverySizeLight() = captureMonths("light")
+
+    /** The week starts on another day in the United Kingdom. */
+    @Test
+    @Config(qualifiers = "+en-rGB")
+    fun theWeekStartsAsInTheCountryOfThePhone() {
+        now = "2026-02-10T08:00-03:00"
+        showRead()
+        // From Monday, January 26, to Sunday, March 1.
+        assertEquals(35, days().size)
+        assertTrue(days().first(), "26 January 2026" in days().first() && "1 March 2026" in days().last())
+        compose.captureScreen("calendar_from_monday_dark")
+    }
+
+    /** What keeps the events away is one line, and the days can still be used. */
+    private fun captureLine(name: String, theme: String, line: String) {
+        show(theme)
+        waitForText(line)
+        assertEquals("The grid stays", 35, days().size)
+        assertNothingIsCut()
+        compose.captureScreen("calendar_${name}_$theme")
+        press(NEXT)
+        waitForText(line)
+        compose.onNodeWithText("January 2027").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyDark() = captureLine("empty", "dark", NO_EVENTS)
+
+    @Test
+    fun emptyLight() = captureLine("empty", "light", NO_EVENTS)
+
+    private fun captureNotAllowed(theme: String) {
+        shadowOf(app).denyPermissions(Manifest.permission.READ_CALENDAR)
+        captureLine("not_allowed", theme, NOT_ALLOWED)
+        assertEquals(0, calendars.queries.size)
+        compose.onNodeWithText(NOT_ALLOWED).performClick()
+        assertEquals(listOf("calendar"), setUp)
+    }
+
+    @Test
+    fun notAllowedDark() = captureNotAllowed("dark")
+
+    @Test
+    fun notAllowedLight() = captureNotAllowed("light")
+
+    /** As on a phone without a calendar app, whose provider has no calendars or is not there. */
+    private fun captureNoCalendars(theme: String) {
+        calendars.calendars = emptyList()
+        captureLine("none", theme, NO_CALENDARS)
+    }
+
+    @Test
+    fun noCalendarsDark() = captureNoCalendars("dark")
+
+    @Test
+    fun noCalendarsLight() = captureNoCalendars("light")
+
+    @Test
+    fun aPhoneThatKeepsNoCalendarsShowsTheSameLine() {
+        ShadowContentResolver.reset()
+        show()
+        waitForText(NO_CALENDARS)
+    }
+
+    private fun captureUnreadable(theme: String) {
+        calendars.isSilent = true
+        captureLine("error", theme, UNREADABLE)
+    }
+
+    @Test
+    fun unreadableDark() = captureUnreadable("dark")
+
+    @Test
+    fun unreadableLight() = captureUnreadable("light")
+
+    private fun captureClosed(name: String, theme: String, summary: String) {
+        show(theme, AllClosed.theme)
+        waitForText(summary)
+        compose.captureScreen("calendar_closed_${name}_$theme")
+    }
+
+    private fun captureClosedWithEvents(theme: String) {
+        addTheDrawing()
+        captureClosed("next", theme, "09:30 Dentista")
+        now = "2026-12-28T09:31-03:00"
+        app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        waitForText("19:00 Jantar com o grupo")
+        now = "2026-12-28T23:30-03:00"
+        app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        waitForText("Nothing else today")
+    }
+
+    @Test
+    fun closedDark() = captureClosedWithEvents("dark")
+
+    @Test
+    fun closedLight() = captureClosedWithEvents("light")
+
+    @Test
+    fun closedAndEmptyDark() = captureClosed("empty", "dark", "Nothing else today")
+
+    @Test
+    fun closedAndEmptyLight() = captureClosed("empty", "light", "Nothing else today")
+
+    @Test
+    fun closedAndUnreadableDark() {
+        calendars.isSilent = true
+        captureClosed("error", "dark", UNREADABLE)
+    }
+
+    @Test
+    fun closedAndUnreadableLight() {
+        calendars.isSilent = true
+        captureClosed("error", "light", UNREADABLE)
+    }
+
+    @Test
+    fun aDayOfTheMonthIsSelectedAndADimmedOneAlsoGoesToItsMonth() {
+        addTheDrawing()
+        showRead()
+        assertTrue(selected(), selected().startsWith("Monday, December 28, 2026, today"))
+        compose.onNodeWithText("Today, 28").assertIsDisplayed()
+        assertTrue("Nothing to go back to", !isThere(hasText(TODAY)))
+        assertEquals(listOf("09:30 Dentista", "19:00 Jantar com o grupo"), events())
+
+        tapDay("December 18, 2026")
+        compose.onNodeWithText("Friday, 18").assertIsDisplayed()
+        assertEquals(listOf("20:00 Cinema"), events())
+        assertEquals("Friday, December 18, 2026, 1 item", selected())
+
+        tapDay("January 1, 2027")
+        compose.onNodeWithText("January 2027").assertIsDisplayed()
+        compose.onNodeWithText("Friday, 1").assertIsDisplayed()
+        waitFor("The events of that month") { events() == listOf("all day Ano-novo") }
+        // December 27 is now one of the dimmed ones.
+        tapDay("December 28, 2026")
+        compose.onNodeWithText("December").assertIsDisplayed()
+        compose.onNodeWithText("Today, 28").assertIsDisplayed()
+    }
+
+    @Test
+    fun theButtonsGoToAnotherMonthAndBackToToday() {
+        showRead()
+        press(NEXT)
+        compose.onNodeWithText("January 2027").assertIsDisplayed()
+        assertTrue(selected().startsWith("Friday, January 1, 2027"))
+        press(PREVIOUS)
+        compose.onNodeWithText("December").assertIsDisplayed()
+        assertTrue("Today in its own month", selected().startsWith("Monday, December 28, 2026, today"))
+        press(PREVIOUS)
+        compose.onNodeWithText("November").assertIsDisplayed()
+        assertTrue(selected().startsWith("Sunday, November 1, 2026"))
+        press(TODAY)
+        compose.onNodeWithText("December").assertIsDisplayed()
+        assertTrue(selected().startsWith("Monday, December 28, 2026, today"))
+        assertTrue(!isThere(hasText(TODAY)))
+    }
+
+    @Test
+    fun homeBringsBackTodayAndTheCalendarAppDoesNot() {
+        showRead()
+        tapDay("December 18, 2026")
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        assertTrue("It stays", selected().startsWith("Friday, December 18"))
+        compose.runOnUiThread(open::reset)
+        compose.waitForIdle()
+        assertTrue(selected().startsWith("Monday, December 28, 2026, today"))
+        // Another day can be chosen again.
+        tapDay("December 18, 2026")
+        assertTrue(selected().startsWith("Friday, December 18"))
+    }
+
+    /** With the message of the clock, and no timer. */
+    @Test
+    fun theDayChangesAtMidnight() {
+        now = "2026-12-31T23:59-03:00"
+        addTheDrawing()
+        showRead()
+        compose.onNodeWithText("Today, 31").assertIsDisplayed()
+        now = "2027-01-01T00:00-03:00"
+        app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        waitForText("Today, 1")
+        compose.onNodeWithText("January").assertIsDisplayed()
+        assertTrue(selected().startsWith("Friday, January 1, 2027, today"))
+        waitFor("The events of the new day") { events() == listOf("all day Ano-novo") }
+    }
+
+    @Test
+    fun allDayEventsComeFirstAndTheOthersByTime() {
+        calendars.events = listOf(
+            timed(1, "Late", "2026-12-28T19:00-03:00", "2026-12-28T20:00-03:00"),
+            timed(2, null, "2026-12-28T07:05-03:00", "2026-12-28T08:00-03:00"),
+            allDay(3, "Holiday", "2026-12-28")
+        )
+        showRead()
+        assertEquals(listOf("all day Holiday", "07:05 No title", "19:00 Late"), events())
+    }
+
+    @Test
+    fun aTapOpensTheEventInTheCalendarAppAndALongPressTheMenu() {
+        addTheDrawing()
+        showRead()
+        compose.onNodeWithText("Dentista").performTouchInput { longClick() }
+        assertTrue(compose.isMenuOpen())
+        assertEquals(null, shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun aTapOpensTheEventOrSaysThatItCouldNot() {
+        addTheDrawing()
+        showRead()
+        compose.onNodeWithText("Dentista").performClick()
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals("content://com.android.calendar/events/16", intent.dataString)
+        assertEquals(millis("2026-12-28T09:30-03:00"), intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0))
+        assertTrue(!isThere(hasText(NOT_OPENED)))
+
+        shadowOf(app).checkActivities(true)
+        compose.onNodeWithText("Dentista").performClick()
+        waitForText(NOT_OPENED)
+        tapDay("December 18, 2026")
+        assertTrue("It was about the other day", !isThere(hasText(NOT_OPENED)))
+    }
+
+    /** A day of the grid takes most of the module, so it must not take the menu of the module away. */
+    @Test
+    fun aLongPressOnADayOpensTheMenu() {
+        showRead()
+        day("December 9, 2026").performTouchInput { longClick() }
+        assertTrue(compose.isMenuOpen())
+        assertTrue(selected().startsWith("Monday, December 28"))
+    }
+
+    @Test
+    fun aSwipeOnTheMonthChangesThePage() {
+        showRead()
+        day("December 9, 2026").performTouchInput { swipeLeft(startX = right, endX = right - 500f) }
+        waitFor("The other page") { pageId == "2" }
+    }
+
+    /** Whole events only, and the line of the day says how many are not there. */
+    @Test
+    fun aDayWithTooManyEventsSaysHowMany() {
+        calendars.events = (10..21).map {
+            timed(it.toLong(), "Event $it", "2026-12-28T$it:00-03:00", "2026-12-28T$it:30-03:00")
+        }
+        showRead()
+        val shown = events().size
+        assertTrue("$shown", shown in 3..11)
+        assertEquals("10:00 Event 10", events().first())
+        compose.onNodeWithContentDescription("${12 - shown} more events").assertIsDisplayed()
+        compose.onNodeWithText("+${12 - shown}").assertIsDisplayed()
+        assertNothingIsCut()
+        compose.captureScreen("calendar_many_events_dark")
+    }
+
+    /** On the default page of the S25, where a month of six weeks of the usual height leaves room for one. */
+    @Test
+    @Config(qualifiers = "+w360dp-h731dp")
+    fun theDaysGetLowerBeforeADayLosesItsEvents() {
+        now = "2026-08-12T08:00-03:00"
+        calendars.events = (10..12).map {
+            timed(it.toLong(), "Event $it", "2026-08-12T$it:00-03:00", "2026-08-12T$it:30-03:00")
+        }
+        show(rows = 19)
+        compose.waitForCalendar()
+        assertEquals(42, days().size)
+        assertEquals("As many as the lowest days leave room for", 2, events().size)
+        compose.onNodeWithText("+1").assertIsDisplayed()
+        val bounds = day("August 12, 2026").getUnclippedBoundsInRoot()
+        assertTrue("$bounds", bounds.bottom - bounds.top in 36.dp..45.dp)
+        assertNothingIsCut()
+        compose.captureScreen("calendar_low_days_dark")
+    }
+
+    private fun assertMonthIs(look: Theme, left: Dp, right: Dp) {
+        showRead(look = look)
+        val bounds = days().map { day(it).getUnclippedBoundsInRoot() }
+        assertEquals("From $left", left.value, bounds.minOf { it.left }.value, 1f)
+        assertEquals("To $right", right.value, bounds.maxOf { it.right }.value, 1f)
+        assertTrue("At least as in the drawing", bounds.all { it.bottom - it.top >= 44.dp })
+        // And a finger reaches the part in the margin.
+        day("December 5, 2026").performTouchInput {
+            down(
+                centerRight.copy(
+                    x =
+                        right.value * 2 - bounds[6].left.value * 2 - 4
+                )
+            )
+            up()
+        }
+        compose.waitForIdle()
+        assertTrue(selected().startsWith("Saturday, December 5"))
+    }
+
+    @Test
+    fun theMonthGoesIntoTheMarginsAsInTheDrawingOfFresta() = assertMonthIs(DefaultTheme, 56.dp, 352.dp)
+
+    @Test
+    fun theMonthGoesIntoTheMarginsAsInTheDrawingOfPersiana() = assertMonthIs(Persiana, 20.dp, 338.dp)
+
+    /** The mark is drawn in the margin too, where a module is cut by default. */
+    @Test
+    fun theLineOfADayInTheMarginIsNotCut() {
+        showRead()
+        tapDay("December 27, 2026")
+        val bounds = day("December 27, 2026").getUnclippedBoundsInRoot()
+        val image = compose.screenImage()
+        val y = ((bounds.top + bounds.bottom).value).toInt()
+        assertEquals(DefaultTheme.dark.text.toArgb(), image.getPixel((bounds.left.value * 2).toInt() + 2, y))
+    }
+
+    /** The layout of the first version has the module on its Day page since before the module existed. */
+    @Test
+    fun theFirstLayoutShowsTheModuleWithoutEditingAnything() {
+        addTheDrawing()
+        pageId = "day"
+        show(layout = Layout.fromJson(checkNotNull(javaClass.getResource("/layout/version_1.json")).readText()))
+        compose.waitForCalendar()
+        compose.onNodeWithText("December").assertIsDisplayed()
+        assertEquals("09:30 Dentista", events().first())
+        compose.captureScreen("calendar_first_layout_dark")
+    }
+
+    private companion object {
+        const val NEXT = "Next month"
+        const val PREVIOUS = "Previous month"
+        const val TODAY = "Today"
+        const val NO_EVENTS = "No events."
+        const val NOT_ALLOWED = "Tap to show your events."
+        const val NO_CALENDARS = "No calendar on this phone."
+        const val UNREADABLE = "Events not readable."
+        const val NOT_OPENED = "The event could not be opened."
+        const val BLUE = 0xFF3F78E0
+        const val PURPLE = 0xFF8C5BD6
+        const val RED = 0xFFD0383F
+        const val GREEN = 0xFF34A06A
+        const val ORANGE = 0xFFE0782D
+        const val YELLOW = 0xFFD9A514
+    }
+}

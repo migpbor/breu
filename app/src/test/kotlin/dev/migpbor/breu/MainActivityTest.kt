@@ -78,10 +78,13 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Without the tasks, so that the Day page has nothing to show yet, as with a module of a later version. */
+/** With only a module of a later version on the Day page, which then has nothing to show. */
 private val OldLayout = EarlierDefaultLayout.copy(
     pages = EarlierDefaultLayout.pages.map { page ->
-        page.copy(modules = page.modules.filterNot { it.moduleId == "tasks" })
+        page.copy(
+            modules = page.modules.filterNot { it.moduleId == "tasks" }
+                .map { if (it.moduleId == "calendar") it.copy(moduleId = "from_the_future") else it }
+        )
     }
 )
 

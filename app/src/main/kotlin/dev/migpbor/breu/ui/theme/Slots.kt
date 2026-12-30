@@ -270,6 +270,22 @@ interface CalendarDayVariant : SlotVariant {
      */
     @Composable
     fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier)
+
+    /** How far the days of a month go past the content of the page, into its margins, so that each one is wider. */
+    val monthBeyond: PageMargins
+        get() = PageMargins(0.dp, 0.dp)
+
+    /** How tall a day of a month is where there is room for it. */
+    val monthCellHeight: Dp
+        get() = 46.dp
+
+    /** What a day of a month needs besides the height of its number, for a place with less room. */
+    val leastBesideNumber: Dp
+        get() = 20.dp
+
+    /** Whether the number is in the middle of its day, and so the letter of the day of the week above it. */
+    val isCentered: Boolean
+        get() = false
 }
 
 /** How many items of a day have a mark of their own. */

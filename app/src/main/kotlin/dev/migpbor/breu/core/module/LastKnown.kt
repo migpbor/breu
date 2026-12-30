@@ -63,6 +63,12 @@ fun Loading(modifier: Modifier = Modifier) {
 internal val LocalPlaceHeight = staticCompositionLocalOf<(() -> Int)?> { null }
 
 /**
+ * How many times the user went Home since the app started. What a module keeps from a visit, such as the day that was
+ * chosen in a calendar, ends when this is another number.
+ */
+val LocalTimesHome = compositionLocalOf { 0 }
+
+/**
  * False on a page that is ready beside the one on screen, or below another screen. Its lifecycle is not started either,
  * so what is collected with it reads nothing. This is for what does not follow a lifecycle, such as a view.
  */

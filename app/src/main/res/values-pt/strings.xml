@@ -226,6 +226,34 @@
         <item quantity="many">%1$d tarefas continuam, sem lista.</item>
         <item quantity="other">%1$d tarefas continuam, sem lista.</item>
     </plurals>
+    <string name="calendar">Calendário</string>
+    <string name="calendar_description">Um mês com seus eventos, e os de cada dia.</string>
+    <string name="calendar_access">Acesso ao calendário</string>
+    <string name="calendar_access_why">O Breu mostra os eventos dos calendários deste celular. Para isso, precisa da sua permissão para lê-los, e nunca os altera.</string>
+    <string name="calendar_allowed">O Breu pode ler seus eventos.</string>
+    <string name="calendar_not_allowed">O Breu não pode ler seus eventos.</string>
+    <string name="calendar_not_allowed_tap">Toque para mostrar seus eventos.</string>
+    <string name="no_calendars">Nenhum calendário neste celular.</string>
+    <string name="calendar_unreadable">Eventos ilegíveis.</string>
+    <string name="no_events">Nenhum evento.</string>
+    <string name="no_next_event">Nada mais hoje</string>
+    <string name="event_not_opened">Não foi possível abrir o evento.</string>
+    <string name="event_without_title">Sem título</string>
+    <string name="open_event">Abrir no app de calendário</string>
+    <string name="all_day">dia todo</string>
+    <string name="go_to_today">Hoje</string>
+    <string name="calendar_day_heading">%1$s, %2$d</string>
+    <string name="calendar_this_day">Hoje</string>
+    <string name="more_events_short">+%1$d</string>
+    <plurals name="more_events">
+        <item quantity="one">mais %1$d evento</item>
+        <item quantity="many">mais %1$d eventos</item>
+        <item quantity="other">mais %1$d eventos</item>
+    </plurals>
+    <string name="show_calendar_color">Mostrar eventos e tarefas em cores</string>
+    <string name="calendar_in_color">Em cores</string>
+    <string name="calendar_in_gray">Em cinza</string>
+    <string name="calendar_items">Eventos e tarefas do calendário</string>
     <string name="calendar_day_today">hoje</string>
     <string name="calendar_day_empty">nenhum item</string>
     <plurals name="calendar_day_items">

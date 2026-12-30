@@ -88,6 +88,13 @@ interface BreuModule {
     val bringsItsColors: Boolean
         get() = false
 
+    /**
+     * Whether what the module draws may go past the sides of its place, into the margins of the page, as the days of a
+     * month do. Only for one that always has the full width. The page cuts any other module at its place.
+     */
+    val drawsInMargins: Boolean
+        get() = false
+
     /** How small the module can be on its page, and how large it starts. */
     val sizes: ModuleSizes
 

@@ -7,6 +7,8 @@ import android.content.IntentFilter
 import android.text.format.DateFormat
 import android.util.Log
 import dev.migpbor.breu.data.DataResult
+import java.time.Instant
+import java.time.LocalDateTime
 import java.util.TimeZone
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -15,7 +17,11 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 
 /** A moment as the phone shows it. */
-data class ClockTime(val millis: Long, val timeZone: String, val is24Hour: Boolean)
+data class ClockTime(val millis: Long, val timeZone: String, val is24Hour: Boolean) {
+    /** The date and the time on the clock of the phone. */
+    fun toLocal(): LocalDateTime =
+        Instant.ofEpochMilli(millis).atZone(TimeZone.getTimeZone(timeZone).toZoneId()).toLocalDateTime()
+}
 
 /** The phone's time. Reads nothing in the background, so it needs no scope: the results arrive on the main thread. */
 class ClockSource(private val context: Context, private val currentMillis: () -> Long = System::currentTimeMillis) {

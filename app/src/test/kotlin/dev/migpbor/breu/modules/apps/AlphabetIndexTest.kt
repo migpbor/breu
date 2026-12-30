@@ -28,6 +28,7 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -175,7 +176,7 @@ class AlphabetIndexTest {
         get() = compose.onNodeWithContentDescription("Letters on the edge")
 
     private val fingerLetter
-        get() = compose.onNodeWithTag("letter beside the finger")
+        get() = compose.onNodeWithTag(FINGER)
 
     private fun heading(letter: String) =
         compose.onNode(hasContentDescription(if (letter == "#") "Numbers and symbols" else letter) and isHeading())
@@ -541,9 +542,26 @@ class AlphabetIndexTest {
         compose.waitForIdle()
         val index = column.getUnclippedBoundsInRoot()
         val page = compose.onNodeWithTag("block").getUnclippedBoundsInRoot()
-        // 60 pixels are 30 dp here, and the letters also react to the 24 dp beside them.
-        val expected = if (edge == IndexEdge.Right) 306f to 360f else 0f to 54f
+        // What screen readers find stays in the margin of the page, because it hides from them what is below it.
+        val expected = if (edge == IndexEdge.Right) 336f to 360f else 0f to 54f
         assertEquals(expected, index.left.value to index.right.value)
+        // 60 pixels are 30 dp here, and the letters also react to the 24 dp beside them, and no further.
+        for ((x, reacts) in if (edge ==
+            IndexEdge.Right
+        ) {
+            listOf(305 to false, 307 to true)
+        } else {
+            listOf(55 to false, 53 to true)
+        }) {
+            compose.onRoot().performTouchInput {
+                down(Offset(x.dp.toPx(), centerY))
+                moveBy(Offset(0f, viewConfiguration.touchSlop + 1))
+            }
+            compose.waitForIdle()
+            assertEquals("At $x", if (reacts) 1 else 0, compose.onAllNodesWithTag(FINGER).fetchSemanticsNodes().size)
+            compose.onRoot().performTouchInput { up() }
+            if (reacts) compose.runOnIdle { open = false }
+        }
         // The letters are hidden, so the page keeps its own margins.
         assertEquals(60f to 336f, page.left.value to page.right.value)
         touch("K")
@@ -773,4 +791,8 @@ class AlphabetIndexTest {
     @Test
     @Config(qualifiers = "+pt", fontScale = 2f)
     fun largeTextLight() = captureLargeText(darkTheme = false)
+
+    private companion object {
+        const val FINGER = "letter beside the finger"
+    }
 }

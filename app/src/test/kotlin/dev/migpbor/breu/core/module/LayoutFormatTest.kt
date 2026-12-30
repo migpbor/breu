@@ -7,7 +7,9 @@ import dev.migpbor.breu.modules.apps.AppListModule
 import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.FavoritesModule
+import dev.migpbor.breu.modules.calendar.CalendarModule
 import dev.migpbor.breu.modules.reading.RecentBooksModule
+import dev.migpbor.breu.modules.tasks.TasksModule
 import dev.migpbor.breu.ui.theme.ContentPosition
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.SpaceChoice
@@ -401,7 +403,9 @@ class LayoutFormatTest {
                     "clock_1" to ModuleSize(6),
                     "current_book_1" to ModuleSize(9),
                     "favorites_1" to ModuleSize(9),
-                    "tasks_1" to ModuleSize(15)
+                    // The two share what the page has.
+                    "calendar_1" to ModuleSize(18),
+                    "tasks_1" to ModuleSize(12)
                 )
             ),
             read.fitted(registry)
@@ -436,7 +440,7 @@ class LayoutFormatTest {
             val settings = mapOf("height" to JsonPrimitive("large"), "widget_id" to JsonPrimitive("$it"))
             ModuleInstance("widget_$it", "widget", ModuleSettings(settings))
         }
-        val unknown = ModuleInstance("calendar_1", "calendar", ModuleSettings(mapOf("view" to JsonPrimitive("week"))))
+        val unknown = ModuleInstance("news_1", "news", ModuleSettings(mapOf("view" to JsonPrimitive("week"))))
         val list = ModuleInstance("app_list_1", "app_list", style("text"))
         val long = widgets.take(7) + unknown + widgets.drop(7) + list
         val old = Layout(version = 2, pages = listOf(Page("day", name = "Dia", modules = long), Page("page_1")))
@@ -463,6 +467,11 @@ class LayoutFormatTest {
         assertEquals(
             listOf(AppStyle.Dots, AppStyle.TextOnly),
             placed.map { AppStyle.of(it.instance.settings[AppStyle.setting]) }
+        )
+        // They were saved before both modules existed.
+        assertEquals(
+            listOf(CalendarModule::class, TasksModule::class),
+            registry.resolve(Layout.fromJson(fixture(1)).repaired().pages[2]).map { it.module::class }
         )
     }
 
@@ -506,6 +515,7 @@ class LayoutFormatTest {
                 "cover_color" to emptyList()
             ),
             "gesture_tips" to emptyMap(),
+            "calendar" to mapOf("item_color" to emptyList()),
             "tasks" to mapOf("list_color" to emptyList()),
             "notes" to emptyMap(),
             "widget" to mapOf(
@@ -584,7 +594,7 @@ class LayoutFormatTest {
             listOf(
                 "library" to listOf("library"),
                 "reading" to listOf("clock", "current_book", "recent_books", "favorites"),
-                "everyday" to listOf("tasks", "favorites", "gesture_tips")
+                "everyday" to listOf("calendar", "tasks", "favorites", "gesture_tips")
             ),
             DefaultLayout.ids()
         )

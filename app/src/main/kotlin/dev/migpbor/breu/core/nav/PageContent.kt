@@ -76,6 +76,7 @@ import dev.migpbor.breu.ui.theme.PageMargins
 import dev.migpbor.breu.ui.theme.Spaces
 import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.closesModules
+import dev.migpbor.breu.ui.theme.cutInMargins
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.pageContent
 import dev.migpbor.breu.ui.theme.textScale
@@ -209,7 +210,7 @@ private fun PlacedModules(
     val openHeight = remember { mutableIntStateOf(0) }
     val typing = remember { mutableMapOf<String, TypingPlace>() }
     Layout(
-        modifier = modifier.clipToBounds(),
+        modifier = modifier.cutInMargins(margins),
         content = {
             // Behind the modules. A long press on the room around them is one on a module that leaves it.
             cells.filter { it.id in spreading && it.id in contents }.forEach { cell ->
@@ -276,7 +277,12 @@ private fun PlacedModules(
                         val framed = @Composable {
                             // Inside the frame, which may draw in the gap between the modules. A slat cuts at its own
                             // edges, so that a list inside can reach them.
-                            Box(if (slats) Modifier else Modifier.clipToBounds()) {
+                            val cut = when {
+                                slats -> Modifier
+                                stacks.shownIn(cell).module.drawsInMargins -> Modifier.cutInMargins(margins)
+                                else -> Modifier.clipToBounds()
+                            }
+                            Box(cut) {
                                 if (cell.isStack) {
                                     // Its place is of all its modules, so its lines stay as the theme has them.
                                     BreuSpaces(Spaces(modules = LocalSpaces.current.modules)) {

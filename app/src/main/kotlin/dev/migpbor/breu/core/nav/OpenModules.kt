@@ -1,6 +1,9 @@
 package dev.migpbor.breu.core.nav
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.setValue
 
 /**
  * What the user opened on each screen, for a theme that does not show every module open. It is only in memory, so a
@@ -17,6 +20,13 @@ class OpenModules {
         places[screenId] = placeId
     }
 
-    /** Every screen goes back to how it starts. */
-    fun reset() = places.clear()
+    /** How many times [reset] ran, for what the modules themselves keep until then. */
+    internal var resets by mutableIntStateOf(0)
+        private set
+
+    /** Every screen goes back to how it starts, as on Home. */
+    fun reset() {
+        places.clear()
+        resets++
+    }
 }

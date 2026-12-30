@@ -24,8 +24,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -35,6 +38,8 @@ import kotlin.math.roundToInt
 /** Today is in a solid block. The selected day has a thin line on its left. */
 internal object LineCalendarDay : CalendarDayVariant {
     override val id = "line"
+    override val monthBeyond = PageMargins(left = 4.dp, right = 16.dp)
+    override val monthCellHeight = 46.dp
 
     @Composable
     override fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier) {
@@ -42,7 +47,7 @@ internal object LineCalendarDay : CalendarDayVariant {
         NumberAndMarks(
             day = day,
             marks = marks,
-            modifier = modifier.heightIn(min = 46.dp).drawBehind {
+            modifier = modifier.heightIn(min = monthCellHeight).drawBehind {
                 // It ends as far above the next week as the one of the drawing.
                 if (day.isSelected) drawBar(bright, 0.dp, 1.dp, 3.dp.toPx(), size.height - 6.dp.toPx())
             }
@@ -53,6 +58,9 @@ internal object LineCalendarDay : CalendarDayVariant {
 /** Today is in a solid block. The selected day has a line above it, as wide as the day. */
 internal object SlatCalendarDay : CalendarDayVariant {
     override val id = "slat"
+    override val monthBeyond = PageMargins(left = 4.dp, right = 2.dp)
+    override val monthCellHeight = 47.dp
+    override val leastBesideNumber = 22.dp
 
     @Composable
     override fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier) {
@@ -60,7 +68,7 @@ internal object SlatCalendarDay : CalendarDayVariant {
         NumberAndMarks(
             day = day,
             marks = marks,
-            modifier = modifier.heightIn(min = 47.dp).drawBehind {
+            modifier = modifier.heightIn(min = monthCellHeight).drawBehind {
                 if (day.isSelected) drawBar(bright, 0.dp, 1.dp, size.width - 1.dp.toPx(), 2.dp.toPx())
             }.padding(top = 4.dp)
         )
@@ -70,26 +78,44 @@ internal object SlatCalendarDay : CalendarDayVariant {
 /** A dot that is larger the more items the day has, above the number, with a ring around the one of the selected day. */
 internal object DotsCalendarDay : CalendarDayVariant {
     override val id = "dots"
+    override val monthCellHeight = 62.dp
+    override val leastBesideNumber = 26.dp
+    override val isCentered = true
 
     @Composable
     override fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier) {
         val bright = MaterialTheme.colorScheme.onBackground
         val dot = marks.firstOrNull() ?: MaterialTheme.colorScheme.outlineVariant
-        Box(
-            modifier = modifier.fillMaxWidth().heightIn(min = 62.dp).drawBehind {
-                // The ring is wider than the day, as in the drawing. On a narrow screen everything is smaller.
-                val scale = (size.width / CellWidth.toPx()).coerceAtMost(1f)
-                val middle = Offset(size.width / 2, DotMiddle.toPx())
-                val radius = dotSize(day.items.size).toPx() * scale / 2
-                drawCircle(dot, radius, middle)
-                if (day.isSelected) {
-                    val line = RingLine.toPx()
-                    drawCircle(bright, radius + RingGap.toPx() * scale + line / 2, middle, style = Stroke(line))
-                }
-            }.padding(top = 44.dp),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            DayNumber(day, dayInk(day), if (day.isToday) TextDecoration.Underline else null)
+        Layout(
+            modifier = modifier.fillMaxWidth().heightIn(min = monthCellHeight),
+            content = {
+                Spacer(
+                    Modifier.drawBehind {
+                        // The ring is wider than the day, as in the drawing. In a smaller day everything is smaller.
+                        val whole = DotHeight.toPx()
+                        // The place is in whole pixels, and the dot is not.
+                        val height = if (size.height > whole - 1) whole else size.height
+                        val scale = minOf(size.width / CellWidth.toPx(), height / whole, 1f)
+                        val middle = Offset(size.width / 2, height / 2)
+                        val radius = dotSize(day.items.size).toPx() * scale / 2
+                        drawCircle(dot, radius, middle)
+                        if (day.isSelected) {
+                            val line = RingLine.toPx()
+                            val ring = radius + RingGap.toPx() * scale + line / 2
+                            drawCircle(bright, ring, middle, style = Stroke(line))
+                        }
+                    }
+                )
+                DayNumber(day, dayInk(day), if (day.isToday) TextDecoration.Underline else null)
+            }
+        ) { (dots, number), constraints ->
+            val text = number.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val above = (constraints.maxHeight - text.height).coerceIn(0, DotHeight.roundToPx())
+            val area = dots.measure(Constraints.fixed(constraints.maxWidth, above))
+            layout(constraints.maxWidth, constraints.constrainHeight(above + text.height)) {
+                area.place(0, 0)
+                text.place(((constraints.maxWidth - text.width) / 2f).roundToInt(), above)
+            }
         }
     }
 
@@ -102,7 +128,7 @@ internal object DotsCalendarDay : CalendarDayVariant {
     }
 
     private val CellWidth = 44.dp
-    private val DotMiddle = 22.dp
+    private val DotHeight = 44.dp
     private val RingGap = 4.dp
     private val RingLine = 2.dp
 }

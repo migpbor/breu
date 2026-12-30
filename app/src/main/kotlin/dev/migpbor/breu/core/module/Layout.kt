@@ -20,6 +20,7 @@ object ModuleIds {
     const val CURRENT_BOOK = "current_book"
     const val CLOCK = "clock"
     const val TASKS = "tasks"
+    const val CALENDAR = "calendar"
 }
 
 /**

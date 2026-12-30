@@ -3,18 +3,21 @@ package dev.migpbor.breu.core.module
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.calendar.CalendarSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.data.library.OwnOrderSource
+import dev.migpbor.breu.data.permissions.PermissionSource
 import dev.migpbor.breu.data.tasks.ReminderPermissions
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AppListModule
 import dev.migpbor.breu.modules.apps.FavoritesModule
+import dev.migpbor.breu.modules.calendar.CalendarModule
 import dev.migpbor.breu.modules.clock.ClockModule
 import dev.migpbor.breu.modules.reading.CurrentBookModule
 import dev.migpbor.breu.modules.reading.LibraryModule
@@ -60,7 +63,9 @@ fun appModules(
     koreader: KoreaderApp,
     tips: GestureTipsSource,
     tasks: TasksSource,
-    reminders: ReminderPermissions
+    reminders: ReminderPermissions,
+    calendar: CalendarSource,
+    permissions: PermissionSource
 ): ModuleRegistry = ModuleRegistry(
     listOf(
         FavoritesModule(apps, icons, favorites),
@@ -69,6 +74,7 @@ fun appModules(
         CurrentBookModule(folders, books, koreader),
         RecentBooksModule(folders, books, koreader),
         LibraryModule(folders, library, libraryOrder, koreader),
+        CalendarModule(calendar, clock, permissions),
         TasksModule(tasks, clock, reminders),
         NotesModule(tasks),
         WidgetModule(widgets),

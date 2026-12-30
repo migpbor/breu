@@ -404,6 +404,22 @@ class CalendarSourceTest {
         assertTrue("2026-12-25" in titlesIn(checkNotNull(shown.last)))
     }
 
+    /** Which one of an event that repeats is only in the times. */
+    @Test
+    fun anEventIsOpenedInTheCalendarApp() {
+        calendars.events = listOf(timed(7, "Class", "2026-12-10T10:00-03:00", "2026-12-10T11:00-03:00"))
+        val event = ((read() as DataResult.Ok).value as CalendarDays.Events).on(day("2026-12-10")).single()
+        assertEquals(DataResult.Ok(Unit), source.open(event))
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("content://com.android.calendar/events/7", intent.dataString)
+        assertEquals(event.begin, intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0))
+        assertEquals(event.end, intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, 0))
+
+        shadowOf(app).checkActivities(true)
+        assertEquals("No app opens it", DataResult.Missing, source.open(event))
+    }
+
     private companion object {
         /** December 2026 with the days that complete its rows, in weeks from Sunday. */
         val DECEMBER = "2026-11-29" to "2027-01-02"
