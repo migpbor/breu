@@ -168,6 +168,73 @@ class TasksSourceTest {
     }
 
     @Test
+    fun aChangeOfANoteKeepsItsChecklist() {
+        val trip = Note("Trip", "Leave early", listOf(ChecklistItem("Bag", isDone = true), ChecklistItem("Book")), 1)
+        val changed = trip.copy(title = "Travel", text = "Leave late")
+        assertSaved(nothing.copy(notes = DataResult.Ok(listOf(changed)))) { source ->
+            source.add(trip.copy(id = 0))
+            assertTrue(source.changeNote(1) { it.copy(title = "Travel") })
+            assertTrue(source.changeNote(1) { it.copy(text = "Leave late") })
+            assertFalse(source.changeNote(2) { it.copy(title = "Gone") })
+        }
+    }
+
+    /** The letters after the first one come before the note has an id. */
+    @Test
+    fun aNewNoteIsAddedOnceHoweverFastItIsWritten(): Unit =
+        assertSaved(nothing.copy(notes = DataResult.Ok(listOf(Note("Trip", "Early", id = 1))))) { source ->
+            val new = NewNote()
+            val saves = coroutineScope {
+                listOf("T" to "", "Tr" to "", "Trip" to "", "Trip" to "Early")
+                    .map { (title, text) ->
+                        async(start = CoroutineStart.UNDISPATCHED) { source.write(new, title, text) }
+                    }
+                    .awaitAll()
+            }
+            assertEquals(List(4) { true }, saves)
+            assertEquals(1L, new.id)
+        }
+
+    @Test
+    fun aNewNoteWithNothingInItIsNotKept() {
+        val new = NewNote()
+        assertSaved(nothing) {
+            assertTrue(it.write(new, "", " \n"))
+            assertEquals(DataResult.Missing, it.notes.first())
+            assertTrue(it.write(new, "T", ""))
+            assertTrue(it.write(new, "", ""))
+            assertEquals(0L, new.id)
+        }
+        assertSaved(nothing.copy(notes = DataResult.Ok(listOf(Note("Again", id = 2))))) {
+            assertTrue(it.write(new, "Again", ""))
+        }
+    }
+
+    @Test
+    fun aDeletedNewNoteIsNotWrittenAgain(): Unit = assertSaved(nothing) {
+        val new = NewNote()
+        assertTrue(it.write(new, "Trip", ""))
+        assertTrue(it.deleteNote(new))
+        assertTrue(new.isDeleted)
+        assertFalse(it.write(new, "Trip", "Early"))
+    }
+
+    /** What was saved of it is in the damaged copy, and the rest of the writing goes on in the new database. */
+    @Test
+    fun aNewNoteGoesOnInANewDatabaseAfterDamage() {
+        use { source ->
+            val new = NewNote()
+            source.add(Note("Before"))
+            assertTrue(source.write(new, "Trip", ""))
+            file.writeText("This is not a database. ".repeat(400))
+            assertFalse("This one finds the damage", source.write(new, "Trip", "E"))
+            assertTrue(source.write(new, "Trip", "Early"))
+            assertEquals(DataResult.Ok(listOf(Note("Trip", "Early", id = 1))), source.notes.first())
+        }
+        assertTrue(copy.exists())
+    }
+
+    @Test
     fun whatIsGoneIsNotChanged(): Unit = assertSaved(nothing) {
         assertFalse(it.changeTask(1) { task -> task })
         assertFalse(it.changeList(1) { list -> list })
@@ -342,6 +409,11 @@ class TasksSourceTest {
             assertFalse(source.changeTask(1) { it.copy(title = "Changed") })
             assertFalse(source.changeList(1) { it.copy(name = "Changed") })
             assertFalse(source.change(Note("Changed", id = 1)))
+            assertFalse(source.changeNote(1) { it.copy(title = "Changed") })
+            val new = NewNote()
+            assertFalse(source.write(new, "New", ""))
+            assertEquals(0L, new.id)
+            assertFalse(source.deleteNote(NewNote(1)))
             assertFalse(source.deleteTask(1))
             assertFalse(source.deleteList(1))
             assertFalse(source.deleteNote(1))

@@ -188,6 +188,25 @@
     <string name="delete_question">Excluir %1$s?</string>
     <string name="delete_task">Excluir tarefa</string>
     <string name="delete_task_note">Não dá para desfazer.</string>
+    <string name="notes">Notas</string>
+    <string name="notes_description">Suas notas mais recentes, e um lugar para escrever mais.</string>
+    <string name="new_note">Nova nota</string>
+    <string name="all_notes">Todas as notas</string>
+    <string name="no_notes">Nenhuma nota. Escreva uma acima.</string>
+    <string name="notes_unreadable">Notas ilegíveis. Escreva uma nova.</string>
+    <string name="no_notes_closed">Nenhuma</string>
+    <plurals name="notes_and_latest">
+        <item quantity="one">%1$d nota: %2$s</item>
+        <item quantity="many">%1$d notas: %2$s</item>
+        <item quantity="other">%1$d notas: %2$s</item>
+    </plurals>
+    <string name="empty_note">Nota vazia</string>
+    <string name="open_note">Abrir</string>
+    <string name="note_title">Título</string>
+    <string name="note_text">Texto</string>
+    <string name="delete_note">Excluir nota</string>
+    <string name="delete_note_question">Excluir esta nota?</string>
+    <string name="delete_note_note">Não dá para desfazer.</string>
     <string name="delete_list">Excluir lista</string>
     <string name="delete_empty_list_note">Ela não tem tarefas.</string>
     <plurals name="delete_list_note">

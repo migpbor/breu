@@ -507,6 +507,7 @@ class LayoutFormatTest {
             ),
             "gesture_tips" to emptyMap(),
             "tasks" to mapOf("list_color" to emptyList()),
+            "notes" to emptyMap(),
             "widget" to mapOf(
                 "color" to emptyList(),
                 "widget_id" to emptyList()

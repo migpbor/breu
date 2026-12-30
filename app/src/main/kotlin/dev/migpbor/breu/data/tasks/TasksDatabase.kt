@@ -183,6 +183,13 @@ internal interface TasksDao {
         return changed
     }
 
+    @Transaction
+    @Query("SELECT * FROM notes WHERE id = :id")
+    suspend fun note(id: Long): NoteWithChecklist?
+
+    @Transaction
+    suspend fun changeNote(id: Long, edit: (Note) -> Note): Int = note(id)?.let { change(edit(it.toNote())) } ?: 0
+
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteNote(id: Long)
 }

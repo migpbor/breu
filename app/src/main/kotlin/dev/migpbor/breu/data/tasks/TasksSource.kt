@@ -86,8 +86,43 @@ class TasksSource(private val context: Context, private val file: File, private 
      */
     suspend fun change(note: Note): Boolean = change { it.change(note) > 0 } == true
 
+    /** As [changeTask], for a note. What [change] leaves as it is stays, such as the checklist. */
+    suspend fun changeNote(id: Long, change: (Note) -> Note): Boolean = change { it.changeNote(id, change) > 0 } == true
+
+    /**
+     * Saves what the user wrote so far in the [new] note: adds it the first time, also when the next letters come before
+     * that ends, and then changes the same one. One with nothing in it is not kept. False when it could not be saved.
+     */
+    suspend fun write(new: NewNote, title: String, text: String): Boolean {
+        val isEmpty = title.isBlank() && text.isBlank()
+        return change(isNew = !isEmpty) { dao ->
+            when {
+                new.isDeleted -> false
+
+                isEmpty -> {
+                    if (new.id != 0L) dao.deleteNote(new.id)
+                    new.id = 0
+                    true
+                }
+
+                else -> {
+                    // It is also gone when a new database is in the place of a damaged one.
+                    val changed = new.id != 0L && dao.changeNote(new.id) { it.copy(title = title, text = text) } > 0
+                    if (!changed) new.id = dao.add(Note(title, text))
+                    true
+                }
+            }
+        } == true
+    }
+
     /** With its checklist. False when it could not be deleted. */
     suspend fun deleteNote(id: Long): Boolean = change { it.deleteNote(id) } != null
+
+    /** Also what is still being saved of it. False when it could not be deleted. */
+    suspend fun deleteNote(new: NewNote): Boolean = change {
+        if (new.id != 0L) it.deleteNote(new.id)
+        new.isDeleted = true
+    } != null
 
     /** Only the tests, which open the same file again. In the app, the database is open until the process ends. */
     @VisibleForTesting
