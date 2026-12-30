@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -62,14 +63,12 @@ import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.library.LibraryBook
 import dev.migpbor.breu.data.library.LibraryCover
 import dev.migpbor.breu.data.library.LibrarySource
-import dev.migpbor.breu.ui.settings.choice
-import dev.migpbor.breu.ui.theme.BreuCheckbox
+import dev.migpbor.breu.data.library.TagFilter
 import dev.migpbor.breu.ui.theme.BreuCoverInList
 import dev.migpbor.breu.ui.theme.BreuDivider
 import dev.migpbor.breu.ui.theme.BreuFilter
 import dev.migpbor.breu.ui.theme.BreuSlatOfRow
 import dev.migpbor.breu.ui.theme.BreuTheme
-import dev.migpbor.breu.ui.theme.CheckboxKind
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.CoverWork
 import dev.migpbor.breu.ui.theme.ProgressSize
@@ -85,23 +84,41 @@ import kotlin.math.roundToInt
 @Immutable
 internal data class Covers(val source: LibrarySource, val colorPolicy: ColorPolicy, val work: CoverWork)
 
-/** @param onChangeView shows the books in the other view. */
+/**
+ * @param filter null hides the button that organizes the books, when there is none.
+ * @param onChangeView shows the books in the other view.
+ */
 @Composable
-internal fun LibraryTitle(inList: Boolean, onChangeView: () -> Unit) = Row(
-    verticalAlignment = Alignment.CenterVertically
-) {
+internal fun LibraryTitle(
+    inList: Boolean,
+    onChangeView: () -> Unit,
+    filter: TagFilter?,
+    onOrganize: () -> Unit,
+    modifier: Modifier = Modifier
+) = Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    val title = stringResource(R.string.library)
+    val style = BreuTheme.typography.moduleTitle
     Text(
-        text = stringResource(R.string.library),
-        style = BreuTheme.typography.moduleTitle,
+        text = title,
+        style = style,
+        // In large text there may be no room for it beside the buttons.
+        autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize / 4, maxFontSize = style.fontSize),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f).semantics { heading() }
+        modifier = Modifier.weight(1f).padding(end = BreuTheme.spacing.small).semantics { heading() }
     )
+    val buttonSize = LocalMinimumInteractiveComponentSize.current
+    if (filter != null) {
+        val texts = rememberTextMeasurer()
+        val titleWidth = remember(texts, title, style) { texts.measure(title, style, maxLines = 1).size.width }
+        val beside = with(LocalDensity.current) { (buttonSize + BreuTheme.spacing.small).roundToPx() }
+        OrganizeButton(filter, widthBeside = titleWidth + beside, onClick = onOrganize)
+    }
     val label = stringResource(if (inList) R.string.show_as_covers else R.string.show_as_list)
     Box(
         modifier =
             Modifier
-                .size(LocalMinimumInteractiveComponentSize.current)
+                .size(buttonSize)
                 .clickable(role = Role.Button, onClick = onChangeView)
                 .semantics { contentDescription = label },
         contentAlignment = Alignment.CenterEnd
@@ -126,33 +143,14 @@ internal fun LibraryFilters(chosen: ReadingStage?, onChoose: (ReadingStage?) -> 
     }
 }
 
-/** Below the filters, and as tall as they are. */
+/** The name of a tag or of an author, and how many books are below it. */
 @Composable
-internal fun TagsCheckbox(checked: Boolean, onChange: (Boolean) -> Unit) = Row(
-    modifier =
-        Modifier
-            .fillMaxWidth()
-            .choice(checked, CheckboxKind.OnOff, onClick = { onChange(!checked) })
-            .heightIn(min = LocalMinimumInteractiveComponentSize.current),
-    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
-    verticalAlignment = Alignment.CenterVertically
-) {
-    Text(
-        text = stringResource(R.string.library_by_tags),
-        style = BreuTheme.typography.filter,
-        modifier = Modifier.weight(1f)
-    )
-    BreuCheckbox(checked, CheckboxKind.OnOff)
-}
-
-/** The name of a tag, and how many books are below it. */
-@Composable
-internal fun TagHeading(heading: BookHeading.Tag, modifier: Modifier = Modifier) = Row(
+internal fun SectionHeading(heading: BookHeading.Section, modifier: Modifier = Modifier) = Row(
     modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
     horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)
 ) {
     Text(
-        text = heading.tag ?: stringResource(R.string.library_no_tag),
+        text = heading.name ?: stringResource(heading.unnamed),
         style = BreuTheme.typography.sectionTitle,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -192,11 +190,11 @@ internal fun CoverGrid(groups: List<BookGroup>, view: String, covers: Covers, on
                 contentPadding = pageEdgesPadding(top = if (slats) gap else 0.dp, bottom = gap)
             ) {
                 groups.forEachIndexed { place, group ->
-                    val heading = group.heading as? BookHeading.Tag
+                    val heading = group.heading as? BookHeading.Section
                     if (heading != null) {
                         item(key = group.id, span = { GridItemSpan(maxLineSpan) }, contentType = BookHeading::class) {
                             // With the gap above it.
-                            TagHeading(
+                            SectionHeading(
                                 heading,
                                 Modifier.padding(top = if (place == 0) 0.dp else BreuTheme.spacing.extraSmall)
                             )
@@ -312,7 +310,7 @@ internal fun BookList(groups: List<BookGroup>, view: String, covers: Covers, onO
                                     .padding(top = if (place == 0) space.small else space.large, bottom = space.small)
                             )
 
-                            is BookHeading.Tag -> TagHeading(
+                            is BookHeading.Section -> SectionHeading(
                                 heading,
                                 Modifier.padding(top = if (place == 0) 0.dp else space.large, bottom = space.small)
                             )

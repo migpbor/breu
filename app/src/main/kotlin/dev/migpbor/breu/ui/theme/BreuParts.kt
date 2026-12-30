@@ -176,14 +176,36 @@ internal fun BreuLetters(
     modifier = modifier
 )
 
-/** One of the things that a list can be limited to. */
+/**
+ * One of the things that a list can be limited to, or one of the ways to put it in order.
+ *
+ * @param group the name of the choice that it is one of the options of, which screen readers say too, because the same
+ * word can be in two of them. Null for the parts of a list.
+ */
 @Composable
-fun BreuFilter(label: String, chosen: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier) {
+fun BreuFilter(
+    label: String,
+    chosen: Boolean,
+    onChoose: () -> Unit,
+    modifier: Modifier = Modifier,
+    group: String? = null
+) {
     val least = LocalMinimumInteractiveComponentSize.current
     Box(
         modifier =
             modifier
-                .selectable(selected = chosen, role = Role.Tab, onClick = onChoose)
+                .selectable(
+                    selected = chosen,
+                    role = if (group ==
+                        null
+                    ) {
+                        Role.Tab
+                    } else {
+                        Role.RadioButton
+                    },
+                    onClick = onChoose
+                )
+                .semantics { if (group != null) contentDescription = listOf(label, group).joinToString() }
                 // Unlike Material's own modifier, a short label stays at the start, in line with what is above it.
                 .sizeIn(minWidth = least, minHeight = least),
         contentAlignment = Alignment.CenterStart

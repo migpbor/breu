@@ -25,10 +25,26 @@ sealed interface SavedValue<T> {
 data class SetupAnswer(override val key: String) : SavedValue<String?> {
     override val default = null
 
-    override fun decode(json: JsonElement): String? = (json as? JsonPrimitive)?.takeIf { it.isString }?.content
+    override fun decode(json: JsonElement): String? = json.asText()
 
-    override fun encode(value: String?): JsonElement = value?.let(::JsonPrimitive) ?: JsonNull
+    override fun encode(value: String?): JsonElement = value.asJson()
 }
+
+/**
+ * What the user chose on the page itself among things that only the content of the module knows, such as the tags of the
+ * books. Null until then. The settings screen cannot list them, so it does not show it.
+ */
+data class ChoiceOnPage(override val key: String) : SavedValue<String?> {
+    override val default = null
+
+    override fun decode(json: JsonElement): String? = json.asText()
+
+    override fun encode(value: String?): JsonElement = value.asJson()
+}
+
+private fun JsonElement.asText(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+private fun String?.asJson(): JsonElement = this?.let(::JsonPrimitive) ?: JsonNull
 
 /** One entry of a module's settings schema. */
 sealed interface Setting<T> : SavedValue<T> {
@@ -90,6 +106,15 @@ value class ModuleSettings(private val values: Map<String, JsonElement> = emptyM
 
     /** For a migration: keeps the saved value when there is one. */
     internal fun withDefault(key: String, value: JsonElement) = ModuleSettings(mapOf(key to value) + values)
+
+    /**
+     * For a migration: without the setting [old], and with [new] in its place when it was [oldValue]. Keeps the saved
+     * value of [new] when there is one.
+     */
+    internal fun replacing(old: String, oldValue: JsonElement, new: String, newValue: JsonElement): ModuleSettings {
+        val kept = ModuleSettings(values - old)
+        return if (values[old] == oldValue) kept.withDefault(new, newValue) else kept
+    }
 
     /** Replaces only the [answers] that [from] has. */
     internal fun withAnswers(answers: List<SetupAnswer>, from: ModuleSettings): ModuleSettings {

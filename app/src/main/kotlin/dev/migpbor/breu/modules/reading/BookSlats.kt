@@ -56,7 +56,7 @@ import dev.migpbor.breu.ui.theme.toPageEdges
 // The lists of books in a theme of slats, as in docs/design/persiana.
 
 /**
- * The library with one line for each book, and the one in focus open. The name of a tag is between two slats, in the
+ * The library with one line for each book, and the one in focus open. The name of a section is between two slats, in the
  * colors of the page.
  *
  * @param view each one starts at the top.
@@ -74,11 +74,11 @@ internal fun BookSlats(groups: List<BookGroup>, view: String, covers: Covers, on
             contentPadding = PaddingValues(bottom = BreuTheme.spacing.medium)
         ) {
             groups.forEachIndexed { place, group ->
-                val heading = group.heading as? BookHeading.Tag
+                val heading = group.heading as? BookHeading.Section
                 if (heading != null) {
                     item(key = group.id, contentType = BookHeading::class) {
                         val space = BreuTheme.spacing
-                        TagHeading(
+                        SectionHeading(
                             heading,
                             Modifier.lineBelow().insidePageEdges().padding(top = space.medium, bottom = space.small)
                         )

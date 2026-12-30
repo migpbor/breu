@@ -500,7 +500,8 @@ class LayoutFormatTest {
             ),
             "library" to mapOf(
                 "view" to listOf("covers", "list"),
-                "by_tags" to emptyList(),
+                "order" to listOf("recent", "title", "author"),
+                "separate_by" to listOf("nothing", "tag", "author"),
                 "cover_color" to emptyList()
             ),
             "gesture_tips" to emptyMap(),
@@ -514,6 +515,32 @@ class LayoutFormatTest {
             module.id to module.settings.associate { it.key to it.options() } + answers
         }
         assertEquals(expected, registered)
+    }
+
+    /** The library had an on or off choice for its tags. It moves wherever a layout is kept, and only once. */
+    @Test
+    fun theLibraryThatWasSeparatedByTagsStillIs() {
+        fun page(library: String) = """{"id":"p","modules":[{"id":"l","moduleId":"library","settings":$library}]}"""
+        fun layout(library: String) = Layout.fromJson(
+            """{"version":14,"pages":[${page(library)}],"previous":{"version":14,"pages":[${page(library)}]},
+            "removed":{"key":"k","page":${page(library)}}}"""
+        ).migrated()
+
+        fun Layout.settings() = listOfNotNull(pages, previous?.pages, removed?.page?.let(::listOf))
+            .map { it.single().modules.single().settings }
+
+        fun assertBecomes(expected: String, saved: String) = assertEquals(
+            List(3) { Layout.fromJson("""{"pages":[${page(expected)}]}""").instances.single().settings },
+            layout(saved).settings()
+        )
+        assertBecomes("""{"view":"list","separate_by":"tag"}""", """{"view":"list","by_tags":true}""")
+        assertBecomes("""{"view":"list"}""", """{"view":"list","by_tags":false}""")
+        assertBecomes("""{"separate_by":"author"}""", """{"separate_by":"author","by_tags":true}""")
+        val separateBy = checkNotNull(registry.find("library")).settings.filterIsInstance<Setting.Choice>()
+            .single { it.key == "separate_by" }
+        val moved = layout("""{"by_tags":true}""")
+        assertEquals("tag", moved.instances.single().settings[separateBy])
+        assertEquals("Opening it again changes nothing", moved, Layout.fromJson(moved.toJson()).migrated())
     }
 
     /** Add new shared settings and options here. Never rename or remove one without a migration. */

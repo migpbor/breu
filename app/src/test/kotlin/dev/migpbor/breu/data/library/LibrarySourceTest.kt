@@ -423,6 +423,25 @@ class LibrarySourceTest {
         assertEquals("No file twice", emptyList<String>(), phone.opened.filter { it.startsWith("Books/") })
     }
 
+    /** Its tags are only in the file of KOReader, so until that was read nobody may say that it has none. */
+    @Test
+    fun theTagsOfAFileThatIsNotAnEpubAreUnknownUntilTheyAreRead() {
+        phone.write("Books/Mapa.pdf", "A map".encodeToByteArray())
+        phone.write("Books/Mapa.sdr/custom_metadata.lua", edited("Mapas").encodeToByteArray())
+        phone.write("Books/Planta.pdf", "A plan".encodeToByteArray())
+        phone.write("Books/Lido.pdf", "Read".encodeToByteArray())
+        phone.write("Books/Lido.sdr/metadata.pdf.lua", progress(0.5).encodeToByteArray())
+        choose()
+        fun DataResult<Library>.maps() = (this as DataResult.Ok).value.books.associate { it.title to it.tags }
+            .filterKeys { it.endsWith(".pdf") }
+        val read = mapOf("Mapa.pdf" to listOf("Mapas"), "Planta.pdf" to emptyList(), "Lido.pdf" to emptyList())
+
+        val visit = visit()
+        assertEquals(read + ("Mapa.pdf" to null) + ("Lido.pdf" to null), visit.first().maps())
+        assertEquals(read, visit.last().maps())
+        assertEquals("Known from the last visit", read, visit(newSource()).first().maps())
+    }
+
     /** Written by KOReader v2026.07.1 on an emulator, after an edit of the keywords of a made-up book. */
     @Test
     fun theTagsThatKoreaderSavedAreRead() {

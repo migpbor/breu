@@ -1,14 +1,21 @@
 package dev.migpbor.breu.modules.reading
 
+import androidx.annotation.StringRes
+import dev.migpbor.breu.R
+import dev.migpbor.breu.data.library.BookSection
+import dev.migpbor.breu.data.library.BookSeparation
 import dev.migpbor.breu.data.library.LibraryBook
-import dev.migpbor.breu.data.library.byTag
 
 /** What is above some books of the library. */
 internal sealed interface BookHeading {
     data class Stage(val stage: ReadingStage) : BookHeading
 
-    /** @param tag null above the books that have none. */
-    data class Tag(val tag: String?, val books: Int) : BookHeading
+    /**
+     * A tag or an author.
+     *
+     * @param name null above the books that have none, which [unnamed] says.
+     */
+    data class Section(val name: String?, @param:StringRes val unnamed: Int, val books: Int) : BookHeading
 }
 
 /**
@@ -28,9 +35,10 @@ internal fun List<LibraryBook>.groupedByStage() = groupBy { it.progress.stage }.
     BookGroup(stage.name, BookHeading.Stage(stage), books)
 }
 
-/** Empty when no book has a tag. */
-internal fun List<LibraryBook>.groupedByTag() = byTag().map { (tag, books) ->
-    BookGroup(if (tag == null) "untagged" else "tag $tag", BookHeading.Tag(tag, books.size), books)
+/** Of books that are separated [by] something. */
+internal fun List<BookSection>.toGroups(by: BookSeparation) = map { (name, books) ->
+    val unnamed = if (by == BookSeparation.Author) R.string.library_no_author else R.string.library_no_tag
+    BookGroup(if (name == null) "none" else "name $name", BookHeading.Section(name, unnamed, books.size), books)
 }
 
 /**
