@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -44,6 +46,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import dev.migpbor.breu.R
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /**
  * How much of a book was read. It is full when the book counts as finished, by the same rule as [bookProgressText].
@@ -333,6 +337,42 @@ internal fun markColor(color: Color?, colorPolicy: ColorPolicy, isText: Boolean 
                 .seenOn(colors.background, if (isText) TEXT_CONTRAST else MARK_CONTRAST)
         }
     }
+}
+
+/**
+ * A [day] in the grid of a month, as wide as its place. The colors of its items get lighter or darker where they would not
+ * be seen. Screen readers read the whole date, whether it is today or selected, and how many items it has.
+ *
+ * @param modifier also has what a tap does.
+ */
+@Composable
+fun BreuCalendarDay(day: CalendarDay, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) {
+    val colors = MaterialTheme.colorScheme
+    val marks = remember(day.items, colorPolicy, colors.background, colors.outline) {
+        day.items.take(MOST_DAY_MARKS).map { color ->
+            (color?.let { colorPolicy.flatColor(ColorContent.CalendarItem, it) } ?: colors.outline)
+                .seenOn(colors.background)
+        }
+    }
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(day.date, locale) {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(day.date)
+    }
+    val today = if (day.isToday) stringResource(R.string.calendar_day_today) else null
+    val count = day.items.size
+    val items = if (count == 0) {
+        stringResource(R.string.calendar_day_empty)
+    } else {
+        pluralStringResource(R.plurals.calendar_day_items, count, count)
+    }
+    BreuTheme.slots.calendarDay.MonthCell(
+        day,
+        marks,
+        modifier.clearAndSetSemantics {
+            contentDescription = listOfNotNull(date, today, items).joinToString()
+            selected = day.isSelected
+        }
+    )
 }
 
 /**

@@ -10,6 +10,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
 
 /**
  * One way to draw a part of the interface, or to arrange a page. A variant only draws: what a screen reader says comes
@@ -245,6 +246,35 @@ interface ShortcutButtonVariant : SlotVariant {
     fun Button(tap: Color, swipeUp: Color, scale: Float, swiped: () -> Float, modifier: Modifier)
 }
 
+/**
+ * One day of a calendar, as [BreuCalendarDay] shows it.
+ *
+ * @property isInOtherMonth whether it only completes the first or the last week of the month on screen.
+ * @property items the color of each thing on that day, in the order of the day. Null for one without a color, which is gray.
+ */
+@Immutable
+data class CalendarDay(
+    val date: LocalDate,
+    val isToday: Boolean = false,
+    val isSelected: Boolean = false,
+    val isInOtherMonth: Boolean = false,
+    val items: List<Color?> = emptyList()
+)
+
+interface CalendarDayVariant : SlotVariant {
+    /**
+     * A day in the grid of a month, as wide as its place. Today must look different from the selected day, and one day can
+     * be both.
+     *
+     * @param marks the colors of the first [MOST_DAY_MARKS] items of the [day], already seen on the background.
+     */
+    @Composable
+    fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier)
+}
+
+/** How many items of a day have a mark of their own. */
+internal const val MOST_DAY_MARKS = 3
+
 /** What a page arrangement knows about a module, or about the visible one of a stack. */
 @Immutable
 data class ArrangedModule(val id: String, val neverCloses: Boolean, val asksToStartOpen: Boolean)
@@ -279,7 +309,8 @@ data class SlotVariants(
     val cover: CoverVariant,
     val letters: LettersVariant,
     val filter: FilterVariant,
-    val shortcutButton: ShortcutButtonVariant
+    val shortcutButton: ShortcutButtonVariant,
+    val calendarDay: CalendarDayVariant
 ) {
     /** Whether no variant needs another one that is not here. */
     internal val workTogether: Boolean
@@ -301,7 +332,8 @@ data class SlotRegistry(
     val cover: List<CoverVariant>,
     val letters: List<LettersVariant>,
     val filter: List<FilterVariant>,
-    val shortcutButton: List<ShortcutButtonVariant>
+    val shortcutButton: List<ShortcutButtonVariant>,
+    val calendarDay: List<CalendarDayVariant>
 ) {
     /** Null when any of [ids] is not registered in its slot. */
     fun find(ids: SlotIds): SlotVariants? {
@@ -318,7 +350,8 @@ data class SlotRegistry(
             cover = cover.withId(ids.cover) ?: return null,
             letters = letters.withId(ids.letters) ?: return null,
             filter = filter.withId(ids.filter) ?: return null,
-            shortcutButton = shortcutButton.withId(ids.shortcutButton) ?: return null
+            shortcutButton = shortcutButton.withId(ids.shortcutButton) ?: return null,
+            calendarDay = calendarDay.withId(ids.calendarDay) ?: return null
         )
     }
 
@@ -341,5 +374,6 @@ val BuiltInSlots =
         cover = listOf(PlainCover, DotsCover),
         letters = listOf(TextLetters, DotLetters),
         filter = listOf(LineFilter, WeightFilter, PillFilter),
-        shortcutButton = listOf(SlitsButton, DotsButton, SlatsButton)
+        shortcutButton = listOf(SlitsButton, DotsButton, SlatsButton),
+        calendarDay = listOf(LineCalendarDay, DotsCalendarDay, SlatCalendarDay)
     )

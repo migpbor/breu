@@ -140,5 +140,6 @@ data class SlotIds(
     val cover: String,
     val letters: String,
     val filter: String,
-    val shortcutButton: String
+    val shortcutButton: String,
+    val calendarDay: String
 )
