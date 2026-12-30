@@ -111,15 +111,16 @@ internal class Checklist(items: List<Item>) {
         fun of(saved: List<ChecklistItem>) =
             Checklist(saved.mapIndexed { index, item -> Item(index, TextFieldState(item.text), item.isDone) })
 
+        /** The count comes first because Compose does not save an empty list, and then the saved items would be back. */
         val Saver: Saver<Checklist, Any> = listSaver(
             save = { checklist ->
-                checklist.items.flatMap { item ->
+                listOf(checklist.items.size) + checklist.items.flatMap { item ->
                     listOf(item.id, item.isDone, with(TextFieldState.Saver) { save(item.text) })
                 }
             },
             restore = { saved ->
                 Checklist(
-                    saved.chunked(PARTS).map { (id, isDone, text) ->
+                    saved.drop(1).chunked(PARTS).map { (id, isDone, text) ->
                         Item(
                             id as Int,
                             checkNotNull(TextFieldState.Saver.restore(checkNotNull(text))),

@@ -488,6 +488,7 @@ class NotesTest {
             emptyField.performTextInput("Bag")
             checkbox("Bag").performClick()
             field("Bag").performImeAction()
+            waitForChecklist(ChecklistItem("Bag", isDone = true))
             recreate()
             waitForTheNote()
             assertEquals(listOf("Bag", "New item"), itemsOnScreen())
@@ -511,6 +512,31 @@ class NotesTest {
             allowSaves()
             moveToState(Lifecycle.State.RESUMED)
             waitForChecklist(ChecklistItem("Bag", isDone = true))
+        }
+    }
+
+    /** With no item left, the screen must not go back to the checklist that is saved. */
+    @Test
+    fun removingTheLastItemIsTriedAgainAfterAndroidClosesBreu() {
+        save(Note("Trip", checklist = listOf(ChecklistItem("Bag"))))
+        launch {
+            open("Trip")
+            refuseEverySave()
+            field("Bag").performClick()
+            button("Remove Bag").performClick()
+            waitForText(SAVE_FAILED)
+            tap("Delete")
+            tap("Cancel")
+            waitForTheNote()
+            assertEquals("After the question", emptyList<String>(), itemsOnScreen())
+            recreate()
+            waitForTheNote()
+            assertEquals("After Android closed Breu", emptyList<String>(), itemsOnScreen())
+            assertEquals(listOf(ChecklistItem("Bag")), saved().single().checklist)
+            moveToState(Lifecycle.State.CREATED)
+            allowSaves()
+            moveToState(Lifecycle.State.RESUMED)
+            waitForChecklist()
         }
     }
 
@@ -770,6 +796,17 @@ class NotesTest {
     fun closedWithNotesInPersiana() {
         saveTwo()
         captureClosedInPersiana("few", "2 notes: Idea")
+    }
+
+    /** It is not empty, so the closed line must not say that it is. */
+    @Test
+    fun closedWithOnlyAChecklist() {
+        save(Note("", checklist = listOf(ChecklistItem("Bag"))))
+        val modules = listOf(ModuleInstance("tasks_1", "tasks", size = ModuleSize(15)), notesOf(rows = 15))
+        launch("persiana", modules) {
+            waitFor("The closed line") { isThere(hasText("1 note: Checklist", substring = true)) }
+            assertTrue("It is closed", !isThere(hasText("New note")))
+        }
     }
 
     @Test
