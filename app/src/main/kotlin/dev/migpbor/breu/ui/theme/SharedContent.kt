@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -26,10 +29,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 
 // What modules show that is drawn in the same way in every theme, with its tokens. It has no slot.
 
@@ -100,6 +106,37 @@ fun BreuPanel(modifier: Modifier = Modifier, strongBorder: Boolean = false, cont
 @Composable
 fun BreuPanelGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.surfaceContainer, content = content)
+
+/** What opens from the bottom of the screen, as wide as it, with the line and the corners of a [BreuPanel] at its top. */
+@Composable
+fun BreuBottomPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val line = BreuTheme.themeSpacing.line
+    val none = CornerSize(0.dp)
+    Box(modifier.clipToBounds(), propagateMinConstraints = true) {
+        Surface(
+            // The line of the other sides is outside.
+            modifier = Modifier.layout { measurable, constraints ->
+                val outside = line.roundToPx()
+                val panel = measurable.measure(constraints.offset(horizontal = 2 * outside, vertical = outside))
+                layout(panel.width - 2 * outside, panel.height - outside) { panel.place(-outside, 0) }
+            },
+            shape = BreuTheme.shapes.other.copy(bottomStart = none, bottomEnd = none),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(line, MaterialTheme.colorScheme.outline)
+        ) {
+            Box(Modifier.padding(horizontal = line)) { content() }
+        }
+    }
+}
+
+/** Over a corner of an icon, when what it opens has something chosen. Screen readers need it in words. */
+@Composable
+fun BreuIconMark(modifier: Modifier = Modifier) = Box(
+    modifier
+        .offset(x = 2.dp, y = (-2).dp)
+        .size(6.dp)
+        .background(MaterialTheme.colorScheme.onBackground, BreuTheme.shapes.button)
+)
 
 /** One line over whatever is open that says what was just done, in inverted colors so that it stands out. */
 @Composable

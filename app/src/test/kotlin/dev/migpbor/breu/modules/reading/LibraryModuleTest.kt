@@ -2,26 +2,41 @@ package dev.migpbor.breu.modules.reading
 
 import android.app.Application
 import android.content.Intent
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -30,9 +45,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.migpbor.breu.R
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.edit.ModuleSettingsForm
+import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.DefaultPages
 import dev.migpbor.breu.core.module.IndexEdge
@@ -41,9 +58,12 @@ import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
+import dev.migpbor.breu.core.module.ModuleSizes
+import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.nav.IndexStrip
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.data.DataResult
@@ -59,9 +79,13 @@ import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.koreader.inKoreaderProvider
 import dev.migpbor.breu.data.koreader.installKoreader
+import dev.migpbor.breu.data.library.BookOrder
+import dev.migpbor.breu.data.library.BookSeparation
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.data.library.MadeUpBook
+import dev.migpbor.breu.data.library.TagFilter
 import dev.migpbor.breu.data.library.add
+import dev.migpbor.breu.data.library.edited
 import dev.migpbor.breu.data.library.everything
 import dev.migpbor.breu.data.library.opened
 import dev.migpbor.breu.data.library.progress
@@ -116,6 +140,9 @@ class LibraryModuleTest {
     private var pageId by mutableStateOf<String?>(null)
     private var setups = 0
 
+    /** Of a module above this one, or 0 for a library that fills the page. */
+    private var rowsAbove = 0
+
     /** Those of the drawings, and more states. */
     private val books = listOf(
         MadeUpBook("Memórias Póstumas de Brás Cubas", "Machado de Assis", progress(0.15), 0xFF1F3A5F.toInt()),
@@ -167,7 +194,8 @@ class LibraryModuleTest {
 
     private fun show(theme: String = "dark") {
         compose.setContent {
-            val instance = ModuleInstance("library", module.id, settings, ModuleSize(PAGE_ROWS))
+            val instance = ModuleInstance("library", module.id, settings, ModuleSize(PAGE_ROWS - rowsAbove))
+            val above = if (rowsAbove == 0) null else ModuleInstance("above", Above.id, size = ModuleSize(rowsAbove))
             BreuTheme(
                 darkTheme = theme == "dark",
                 theme = when {
@@ -180,8 +208,8 @@ class LibraryModuleTest {
                 coversInDots = coversInDots
             ) {
                 NavigationHost(
-                    layout = Layout(pages = listOf(Page("1", modules = listOf(instance)), Page("2"))),
-                    registry = ModuleRegistry(listOf(if (closed) module.thatCanClose() else module)),
+                    layout = Layout(pages = listOf(Page("1", modules = listOfNotNull(above, instance)), Page("2"))),
+                    registry = ModuleRegistry(listOf(if (closed) module.thatCanClose() else module, Above)),
                     pageId = pageId,
                     onPageChange = { pageId = it },
                     onEdit = {},
@@ -614,14 +642,55 @@ class LibraryModuleTest {
         show(theme)
     }
 
-    private fun checkbox() = compose.onNodeWithText("Separate by tags")
+    /** The button, whatever it says about a filter. */
+    private fun organizeButton() = compose.onNodeWithContentDescription("Organize")
+
+    private fun filterSaid() =
+        organizeButton().fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+
+    private fun option(name: String, group: String) = compose.onNodeWithContentDescription("$name, $group")
+
+    private fun openPanel() {
+        organizeButton().performClick()
+        compose.waitForIdle()
+        assertLine("Show only")
+    }
+
+    /** The panel has a window of its own, which gets the keys and the taps outside it. */
+    private fun inPanelWindow(action: (View) -> Unit) {
+        val panel = (compose.onNode(isPopup()).fetchSemanticsNode().root as ViewRootForTest).view.rootView
+        compose.runOnUiThread { action(panel) }
+        compose.waitForIdle()
+    }
+
+    private fun pressBack() = inPanelWindow { panel ->
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            panel.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_BACK))
+        }
+    }
+
+    private fun tapAbovePanel() = inPanelWindow { panel ->
+        val now = SystemClock.uptimeMillis()
+        panel.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 10f, -20f, 0))
+    }
+
+    /** On the screen, as the places in the page. */
+    private fun panelTop(): Int {
+        val panel = compose.onNode(isPopup()).fetchSemanticsNode().root as ViewRootForTest
+        return IntArray(2).also(panel.view::getLocationOnScreen)[1]
+    }
+
+    private fun isPanelOpen() = shown("Show only")
+
+    private fun organize(change: (Organization) -> Organization) {
+        settings = change(Organization.of(settings)).saveIn(settings)
+        compose.waitForIdle()
+    }
 
     /** In covers and in a list, on the top and at the end, with what each theme does with the item in focus. */
     private fun captureTags(name: String, theme: String) {
         showTagged(theme)
-        checkbox().assertIsOff().performClick()
-        assertTrue("It is saved", settings[LibraryModule.byTags])
-        checkbox().assertIsOn()
+        organize { it.copy(separation = BookSeparation.Tag) }
         for (view in listOf("covers", "list")) {
             settings = settings.with(LibraryModule.view, view)
             compose.waitForIdle()
@@ -666,19 +735,17 @@ class LibraryModuleTest {
         captureTags("persiana_library", "light")
     }
 
-    /** The books stay below the line that says what to do. */
+    /** The panel says what to do, and the page shows the books as if nothing separated them. */
     private fun captureNoTags(name: String, theme: String) {
+        organize { it.copy(separation = BookSeparation.Tag) }
         showTagged(theme, tagged.map { MadeUpBook(it.title, it.author, it.progress, it.color) })
-        checkbox().performClick()
-        for (view in listOf("covers", "list")) {
-            settings = settings.with(LibraryModule.view, view)
-            compose.waitForIdle()
-            assertLine(NO_TAGS)
-            assertLine("Dom Casmurro")
-            compose.captureScreen("${name}_no_tags_${view}_$theme")
-        }
-        choose("Read")
-        compose.onNodeWithText(NO_TAGS).assertDoesNotExist()
+        assertFalse(shown(NO_TAGS))
+        openPanel()
+        assertLine(NO_TAGS)
+        assertLine("Dom Casmurro")
+        option("Everything", "Show only").assertIsSelected()
+        option("No tag", "Show only").assertDoesNotExist()
+        compose.captureScreen("${name}_no_tags_$theme")
     }
 
     @Test
@@ -702,7 +769,7 @@ class LibraryModuleTest {
     @Test
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)
     fun tagsInLargeText() {
-        settings = settings.with(LibraryModule.byTags, true)
+        organize { it.copy(separation = BookSeparation.Tag) }
         showTagged("dark")
         for (view in listOf("covers", "list")) {
             settings = settings.with(LibraryModule.view, view)
@@ -711,24 +778,313 @@ class LibraryModuleTest {
         }
     }
 
+    /** With the panel, what it chose, and the button that says it. The tags are the ones of the drawing. */
+    private fun captureOrganize(name: String, theme: String) {
+        showTagged(theme)
+        openPanel()
+        compose.captureScreen("${name}_organize_$theme")
+        option("Tag", "Separate by").performClick()
+        option("Title", "Order").performClick()
+        option("Clássicos", "Show only").performClick()
+        compose.waitForIdle()
+        assertTrue("A choice leaves it open", isPanelOpen())
+        compose.captureScreen("${name}_organize_chosen_$theme")
+        pressBack()
+        assertFalse(isPanelOpen())
+        assertEquals("Showing only Clássicos", filterSaid())
+        assertFalse("Only the section of the filter", shown("Romance indianista"))
+        assertFalse(shown("O Guarani"))
+        compose.captureScreen("${name}_filtered_$theme")
+    }
+
     @Test
-    fun theOtherFiltersHaveNoTags() {
-        settings = settings.with(LibraryModule.byTags, true)
+    fun organizeDark() = captureOrganize("library", "dark")
+
+    @Test
+    fun organizeLight() = captureOrganize("library", "light")
+
+    @Test
+    fun organizeInReticulaDark() {
+        inReticula = true
+        captureOrganize("reticula_library", "dark")
+    }
+
+    @Test
+    fun organizeInReticulaLight() {
+        inReticula = true
+        captureOrganize("reticula_library", "light")
+    }
+
+    @Test
+    fun organizeInPersianaDark() {
+        inPersiana = true
+        captureOrganize("persiana_library", "dark")
+    }
+
+    @Test
+    fun organizeInPersianaLight() {
+        inPersiana = true
+        captureOrganize("persiana_library", "light")
+    }
+
+    private fun captureOrganizeInLargeText(name: String, theme: String) {
+        showTagged(theme)
+        compose.onNodeWithContentDescription("Organizar").performClick()
+        compose.waitForIdle()
+        compose.captureScreen("${name}_organize_large_text_pt_$theme")
+        val option = compose.onNodeWithContentDescription("Romance indianista, Mostrar só")
+        option.performScrollTo().performClick()
+        compose.waitForIdle()
+        pressBack()
+        compose.captureScreen("${name}_filtered_large_text_pt_$theme")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun organizeInLargeTextDark() = captureOrganizeInLargeText("library", "dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun organizeInLargeTextLight() = captureOrganizeInLargeText("library", "light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun organizeInLargeTextInReticulaDark() {
+        inReticula = true
+        captureOrganizeInLargeText("reticula_library", "dark")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun organizeInLargeTextInReticulaLight() {
+        inReticula = true
+        captureOrganizeInLargeText("reticula_library", "light")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun organizeInLargeTextInPersianaDark() {
+        inPersiana = true
+        captureOrganizeInLargeText("persiana_library", "dark")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun organizeInLargeTextInPersianaLight() {
+        inPersiana = true
+        captureOrganizeInLargeText("persiana_library", "light")
+    }
+
+    /** More than fit, and one that is wider than the screen. */
+    private val manyTags = List(40) {
+        MadeUpBook("Livro ${it + 100}", color = null, tags = listOf("Assunto ${it + 100}"))
+    } + MadeUpBook("Longo", color = null, tags = listOf(LONG_TAG))
+
+    @Test
+    fun manyTagsScrollInsideThePanelBelowTheTitle() {
+        showTagged("dark", manyTags)
+        fun viewButton() = compose.onNodeWithContentDescription("Show as a list").fetchSemanticsNode().boundsInRoot
+        val view = viewButton()
+        openPanel()
+        val title = compose.onNodeWithText("Library").fetchSemanticsNode().boundsInWindow
+        val top = panelTop()
+        assertTrue("$top is above the end of $title", top >= title.bottom)
+        compose.captureScreen("library_organize_many_tags_dark")
+        option("No tag", "Show only").performScrollTo().assertIsDisplayed()
+        option(LONG_TAG, "Show only").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.captureScreen("library_organize_many_tags_end_dark")
+        pressBack()
+        compose.captureScreen("library_filtered_long_tag_dark")
+        // The name takes only the room between the title and the other button.
+        assertEquals(view, viewButton())
+        assertTrue(shown("Library"))
+    }
+
+    /** Below other modules, where there is less room under the title than the panel would take. */
+    @Test
+    fun aLowLibraryKeepsItsTitleToo() {
+        rowsAbove = 12
+        showTagged("dark", manyTags)
+        openPanel()
+        val title = compose.onNodeWithText("Library").fetchSemanticsNode().boundsInWindow
+        val top = panelTop()
+        assertTrue("It is in the lower part", title.top > 200)
+        assertTrue("$top is above the end of $title", top >= title.bottom)
+    }
+
+    @Test
+    fun aTapOutsideBackAndHomeCloseThePanel() {
         showTagged("dark")
+        openPanel()
+        tapAbovePanel()
+        assertFalse("A tap outside", isPanelOpen())
+        assertNull("and the book below it stays closed", shadowOf(app).nextStartedActivity)
+        openPanel()
+        pressBack()
+        assertFalse("Back", isPanelOpen())
+        openPanel()
+        // Home pauses Breu before it brings it back.
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        assertFalse("Home", isPanelOpen())
+    }
+
+    @Test
+    fun theButtonAndEveryOptionAreLargeEnoughAndSayWhatTheyAre() {
+        showTagged("dark")
+        for (theme in listOf<() -> Unit>({}, { inReticula = true }, {
+            inReticula = false
+            inPersiana = true
+        })) {
+            theme()
+            compose.waitForIdle()
+            organizeButton().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+            openPanel()
+            val groups = mapOf(
+                "Order" to listOf("Recent", "Title", "Author"),
+                "Separate by" to listOf("Nothing", "Tag", "Author"),
+                "Show only" to listOf("Everything", "Clássicos", "Romance indianista", "No tag")
+            )
+            for ((group, names) in groups) {
+                compose.onNode(hasText(group) and isHeading()).assertIsDisplayed()
+                names.forEachIndexed { index, name ->
+                    val option = option(name, group)
+                    option.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+                    val said = option.fetchSemanticsNode().config
+                    assertEquals("$name, $group", index == 0, said[SemanticsProperties.Selected])
+                    assertEquals("$name, $group", Role.RadioButton, said[SemanticsProperties.Role])
+                }
+            }
+            pressBack()
+        }
+    }
+
+    /** The line of the checkbox was as tall as a filter, and between the filters and the books. */
+    @Test
+    fun theBooksBeginRightBelowTheFilters() {
+        showTagged("dark")
+        compose.onNodeWithText("Separate by tags").assertDoesNotExist()
+        val filters = compose.onNodeWithText("All").fetchSemanticsNode().boundsInRoot
+        val books = compose.onNode(hasScrollToIndexAction()).fetchSemanticsNode().boundsInRoot
+        assertEquals(8.dp.value * 2, books.top - filters.bottom, 1f)
+    }
+
+    private fun titlesInOrder(vararg titles: String) = titles.map {
+        val bounds = compose.onAllNodesWithText(it)[0].fetchSemanticsNode().boundsInRoot
+        it to bounds
+    }.sortedWith(compareBy({ it.second.top }, { it.second.left })).map { it.first }
+
+    /** The same choices also with the filters by reading state, which had no tags before. */
+    @Test
+    fun theChoicesCountInEveryFilterByState() {
+        showTagged("dark")
+        organize { it.copy(separation = BookSeparation.Tag) }
         assertEquals("In two sections", 2, compose.onAllNodesWithText("Iracema").fetchSemanticsNodes().size)
         choose("Reading")
-        checkbox().assertDoesNotExist()
-        assertFalse(shown("Clássicos"))
-        assertEquals(1, compose.onAllNodesWithText("Iracema").fetchSemanticsNodes().size)
-        choose("All")
-        checkbox().assertIsOn()
         assertTrue(shown("Clássicos"))
+        assertEquals(2, compose.onAllNodesWithText("Iracema").fetchSemanticsNodes().size)
+        assertFalse(shown("Helena"))
+        organize { it.copy(filter = TagFilter.Untagged) }
+        assertTrue(shown("O Cortiço"))
+        assertFalse(shown("Iracema") || shown("Senhora"))
+        choose("Read")
+        assertLine("No books here.")
+        assertEquals("The button still says why", "Showing only No tag", filterSaid())
+    }
+
+    @Test
+    fun theListKeepsItsHeadingsByStateWithTheOrderBelowEach() {
+        settings = settings.with(LibraryModule.view, "list")
+        showTagged("dark")
+        assertEquals(
+            listOf("Dom Casmurro", "Iracema", "O Cortiço"),
+            titlesInOrder("O Cortiço", "Iracema", "Dom Casmurro")
+        )
+        organize { it.copy(order = BookOrder.Author) }
+        // Its heading is below the filter with the same name.
+        assertEquals(2, compose.onAllNodesWithText("Reading").fetchSemanticsNodes().size)
+        assertEquals(2, compose.onAllNodesWithText("Not read").fetchSemanticsNodes().size)
+        assertEquals(
+            listOf("O Cortiço", "Iracema", "Dom Casmurro", "Lucíola"),
+            titlesInOrder("Lucíola", "O Cortiço", "Iracema", "Dom Casmurro")
+        )
+        compose.captureScreen("library_list_by_author_order_dark")
+    }
+
+    @Test
+    fun authorsAreSectionsToo() {
+        showTagged("dark", tagged + MadeUpBook("Anônimo", author = "", color = null))
+        openPanel()
+        option("Author", "Separate by").performClick()
+        pressBack()
+        assertLine("Aluísio Azevedo")
+        assertLine("José de Alencar")
+        compose.captureScreen("library_authors_covers_dark")
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(12)
+        assertLine("No author")
+    }
+
+    /** What the panel changed is what a new start of Breu reads from the layout. */
+    @Test
+    fun theThreeChoicesAreSavedWithTheLayout() {
+        showTagged("dark")
+        openPanel()
+        option("Author", "Order").performClick()
+        option("Tag", "Separate by").performClick()
+        option("Clássicos", "Show only").performClick()
+        compose.waitForIdle()
+        val expected = Organization(BookOrder.Author, BookSeparation.Tag, TagFilter.Tagged("Clássicos"))
+        assertEquals(expected, Organization.of(afterRestart(settings)))
+        option("No tag", "Show only").performClick()
+        compose.waitForIdle()
+        assertEquals(TagFilter.Untagged, Organization.of(afterRestart(settings)).filter)
+        option("Everything", "Show only").performClick()
+        compose.waitForIdle()
+        assertEquals(TagFilter.Everything, Organization.of(afterRestart(settings)).filter)
+    }
+
+    private fun afterRestart(settings: ModuleSettings): ModuleSettings {
+        val instance = ModuleInstance("library", module.id, settings)
+        val saved = Layout(pages = listOf(Page("1", modules = listOf(instance)))).toJson()
+        return Layout.fromJson(saved).migrated().instances.single().settings
+    }
+
+    @Test
+    fun aValueThatBreuDoesNotKnowIsTheDefault() = listOf("\"by_hand\"", "5", "null", "{}").forEach { value ->
+        val saved = """{"pages":[{"id":"1","modules":[{"id":"l","moduleId":"library","settings":
+            {"order":$value,"separate_by":$value,"show_only":$value}}]}]}"""
+        assertEquals(
+            value,
+            Organization(BookOrder.Recent, BookSeparation.Nothing, TagFilter.Everything),
+            Organization.of(Layout.fromJson(saved).instances.single().settings)
+        )
+    }
+
+    /** It stays saved, so it counts again when a book gets the tag back. */
+    @Test
+    fun aFilterWhoseTagIsGoneShowsEveryBook() {
+        organize { it.copy(filter = TagFilter.Tagged("Poesia")) }
+        showTagged("dark")
+        assertTrue(shown("Dom Casmurro"))
+        assertNull(filterSaid())
+        openPanel()
+        option("Everything", "Show only").assertIsSelected()
+        option("Title", "Order").performClick()
+        compose.waitForIdle()
+        assertEquals(TagFilter.Tagged("Poesia"), Organization.of(settings).filter)
+        pressBack()
+        leaveAndComeBack { phone.write(tagged[0].editedPath, edited("Poesia").encodeToByteArray()) }
+        assertTrue(shown("Dom Casmurro"))
+        assertFalse(shown("Iracema"))
+        assertEquals("Showing only Poesia", filterSaid())
     }
 
     /** A tag with one more row, so that the names are at other places than whole rows of a plain grid. */
     @Test
     fun theFocusGoesDownTheTagsInOrder() {
-        settings = settings.with(LibraryModule.byTags, true)
+        organize { it.copy(separation = BookSeparation.Tag) }
         showTagged("dark", List(40) { MadeUpBook("Livro ${it + 100}", color = null, tags = listOf("Tag ${it / 5}")) })
         for (view in listOf("covers", "list")) {
             settings = settings.with(LibraryModule.view, view)
@@ -764,10 +1120,28 @@ class LibraryModuleTest {
         compose.onAllNodesWithText("Can use more battery.").assertCountEquals(2)
     }
 
+    /** What is above a library that does not fill its page. */
+    private object Above : BreuModule {
+        override val id = "above"
+        override val name = R.string.clock
+        override val description = R.string.clock
+        override val settings = emptyList<Setting<*>>()
+        override val sizes = ModuleSizes(minimum = ModuleSize(3), default = ModuleSize(3))
+        override val permissions = emptySet<String>()
+
+        @Composable
+        override fun Content(settings: ModuleSettings, modifier: Modifier) =
+            Text("Above", modifier, style = BreuTheme.typography.body)
+
+        @Composable
+        override fun summary(settings: ModuleSettings): ModuleSummary = ModuleSummary.NameOnly
+    }
+
     private companion object {
         const val UNREADABLE = "Books not readable. Tap to check folders."
         const val NO_TAGS =
             "No book has a tag. In calibre, save them inside the books with “Embed metadata”."
+        const val LONG_TAG = "Uma tag muito mais longa do que qualquer linha da tela de um telefone consegue mostrar"
         const val CENTRAL = """return { ["document_metadata_folder"] = "dir" }"""
     }
 }

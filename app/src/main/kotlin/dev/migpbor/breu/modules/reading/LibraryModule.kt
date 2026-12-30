@@ -16,10 +16,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.ContentColor
@@ -39,6 +43,7 @@ import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
 import dev.migpbor.breu.data.koreader.BookStatus
 import dev.migpbor.breu.data.koreader.KoreaderApp
+import dev.migpbor.breu.data.library.BookOrganizer
 import dev.migpbor.breu.data.library.LibraryBook
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.ui.settings.labelOf
@@ -55,9 +60,9 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
     override val id = "library"
     override val name = R.string.library
     override val description = R.string.library_description
-    override val settings = listOf(view, byTags, coverColor)
+    override val settings = listOf(view, Organization.bookOrder, Organization.separateBy, coverColor)
 
-    /** The title, the filters, the checkbox below them and the top of a row of covers. */
+    /** The title, the filters and a row of covers. */
     override val sizes = ModuleSizes(minimum = ModuleSize(15), default = ModuleSize(PAGE_ROWS))
 
     /** A list that fills its page, as the app list. */
@@ -80,6 +85,14 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
     override fun Content(settings: ModuleSettings, modifier: Modifier) {
         val inList = settings[view] == LIST_ID
         val change = LocalChangeSettings.current
+        val known = states.last
+        val organizer = remember(known) { (known as? ReadingState.Ready)?.value?.let { BookOrganizer(it.books) } }
+        val saved = Organization.of(settings)
+        val organization = saved.copy(filter = organizer?.filterInUse(saved.filter) ?: saved.filter)
+        // Without books there is nothing to organize.
+        val canOrganize = known == null || organizer != null
+        var organizing by remember { mutableStateOf(false) }
+        var titlePlace by remember { mutableStateOf(IntRect.Zero) }
         ReadingContent(
             states = states,
             koreader = koreader,
@@ -89,19 +102,32 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
                 Column(modifier.fillMaxHeight()) {
                     LibraryTitle(
                         inList,
-                        onChangeView = { change { it.with(view, if (inList) COVERS_ID else LIST_ID) } }
+                        onChangeView = { change { it.with(view, if (inList) COVERS_ID else LIST_ID) } },
+                        filter = organization.filter.takeIf { canOrganize },
+                        onOrganize = { organizing = true },
+                        modifier = Modifier.onGloballyPositioned { titlePlace = it.boundsInWindow().roundToIntRect() }
                     )
                     content()
+                    if (organizing && canOrganize) {
+                        OrganizePanel(
+                            organizer = organizer,
+                            chosen = organization,
+                            title = { titlePlace },
+                            onChange = { choice -> change { choice(Organization.of(it)).saveIn(it) } },
+                            onClose = { organizing = false }
+                        )
+                    }
                 }
             }
         ) { shown, _ ->
             // The other books can still open, so what went wrong with a tap does not take their place.
             var problem by remember { mutableStateOf<Int?>(null) }
+            if (organizer == null) return@ReadingContent
             Books(
                 books = shown.books,
+                organizer = organizer,
+                organization = organization,
                 inList = inList,
-                byTags = settings[byTags],
-                onByTagsChange = { on -> change { it.with(byTags, on) } },
                 covers = Covers(library, coverPolicy(inColor = settings[coverColor]), coverWork),
                 problem = problem,
                 onOpen = { book ->
@@ -143,10 +169,6 @@ class LibraryModule(folders: FoldersSource, private val library: LibrarySource, 
             note = R.string.library_view_note
         )
 
-        /** Only for the filter that shows every book. */
-        val byTags =
-            Setting.Toggle(key = "by_tags", label = R.string.library_by_tags, default = false, batteryImpact = false)
-
         /** Has battery impact because color costs more on an OLED screen. */
         val coverColor =
             Setting.Toggle(key = "cover_color", label = R.string.covers_color, default = true, batteryImpact = true)
@@ -172,15 +194,15 @@ internal val BookProgress.stage: ReadingStage
     }
 
 /**
- * @param byTags whether the books are separated by their tags when all of them are shown.
+ * @param organization with the filter that is in use.
  * @param problem what went wrong with the last tap, or null.
  */
 @Composable
 private fun Books(
     books: List<LibraryBook>,
+    organizer: BookOrganizer,
+    organization: Organization,
     inList: Boolean,
-    byTags: Boolean,
-    onByTagsChange: (Boolean) -> Unit,
     covers: Covers,
     @StringRes problem: Int?,
     onOpen: (LibraryBook) -> Unit
@@ -190,15 +212,7 @@ private fun Books(
 ) {
     // Null shows every book.
     var stage by rememberSaveable { mutableStateOf<ReadingStage?>(null) }
-    Column {
-        LibraryFilters(stage, onChoose = { stage = it })
-        if (stage == null) TagsCheckbox(byTags, onByTagsChange)
-    }
-    val tagged = remember(books) { books.groupedByTag() }
-    // A book that was not read yet may still have some.
-    if (stage == null && byTags && tagged.isEmpty() && books.none { it.tags == null }) {
-        SmallText(stringResource(R.string.library_no_tags))
-    }
+    LibraryFilters(stage, onChoose = { stage = it })
     // Once for the whole library, because the reason is the same for every book.
     if (books.any { it.progress == BookProgress.InCentralFolder }) {
         SmallText(stringResource(R.string.progress_in_central_folder))
@@ -208,15 +222,17 @@ private fun Books(
         if (it == R.string.library_book_not_opened) SetupLine(stringResource(it)) else SmallText(stringResource(it))
     }
     if (modulesAreSlats) Spacer(Modifier.fillMaxWidth().height(BreuTheme.spacing.small).toPageEdges().lineBelow())
-    val shown = remember(books, stage) { if (stage == null) books else books.filter { it.progress.stage == stage } }
+    val (order, separation, filter) = organization
+    val shown = remember(organizer, books, stage, order, filter) {
+        organizer.shown(if (stage == null) books else books.filter { it.progress.stage == stage }, order, filter)
+    }
     val slats = modulesAreSlats
-    val groups = remember(shown, tagged, stage, byTags, inList, slats) {
+    val groups = remember(organizer, shown, separation, filter, stage, inList, slats) {
+        val sections = organizer.sections(shown, separation, filter)
         when {
-            stage != null -> shown.together()
+            sections.isNotEmpty() -> sections.toGroups(separation)
 
-            byTags && tagged.isNotEmpty() -> tagged
-
-            !inList -> shown.together()
+            stage != null || !inList -> shown.together()
 
             // The same order, but a heading would be a slat without a book.
             slats -> shown.sortedBy { it.progress.stage }.together()
@@ -225,7 +241,7 @@ private fun Books(
         }
     }
     // Each of them starts at the top.
-    val view = "$stage $byTags"
+    val view = "$stage $organization"
     when {
         shown.isEmpty() ->
             SmallText(stringResource(R.string.library_none_here), Modifier.padding(vertical = BreuTheme.spacing.small))

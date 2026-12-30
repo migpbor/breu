@@ -126,12 +126,23 @@ data class Layout(
      * This layout as the current version saves it. Before version 7 a page had 10 rows, each now [LINE_ROWS] of them, a
      * module without a size had the default of then, and the recent books always had covers. So nothing on screen
      * changes. The version of [previous] is not read, because it is saved in the format of the layout around it.
+     *
+     * A setting that has another key now is moved in every version, because only the module knows that it changed.
      */
-    internal fun migrated(): Layout = if (version in 1 until 7) {
-        withFinerRows().copy(previous = previous?.withFinerRows())
-    } else {
-        this
+    internal fun migrated(): Layout {
+        val sized = if (version in 1 until 7) {
+            withFinerRows().copy(previous = previous?.withFinerRows())
+        } else {
+            this
+        }
+        return sized.withSeparateBy()
     }
+
+    private fun withSeparateBy(): Layout = copy(
+        pages = pages.map { it.withSeparateBy() },
+        previous = previous?.withSeparateBy(),
+        removed = removed?.let { it.copy(page = it.page.withSeparateBy()) }
+    )
 
     private fun withFinerRows() = copy(
         version = CURRENT_VERSION,
@@ -190,6 +201,19 @@ private fun ModuleInstance.withFinerRows(): ModuleInstance {
         settings = if (moduleId == "recent_books") settings.withDefault("style", JsonPrimitive("covers")) else settings
     )
 }
+
+/** The library had only an on or off choice for its tags, which are now one of the things that separate the books. */
+private fun Page.withSeparateBy() = copy(
+    modules = modules.map {
+        if (it.moduleId == "library") {
+            it.copy(
+                settings = it.settings.replacing("by_tags", JsonPrimitive(true), "separate_by", JsonPrimitive("tag"))
+            )
+        } else {
+            it
+        }
+    }
+)
 
 /** Of the modules that have another default now. */
 private val DefaultRowsBeforeVersion7 = mapOf("current_book" to 3, "recent_books" to 5)

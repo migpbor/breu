@@ -188,7 +188,17 @@ class LibrarySource(
         val progress = files.associateWith { it.progress?.let(cache::lastProgress) }.toMutableMap()
         val edited = files.associateWith { it.edited?.let(cache::lastEdited)?.tags }.toMutableMap()
 
-        fun shown(file: BookFile) = file.toBook(books[file], progress[file].orWhenNotSaved(nothingSaved), edited[file])
+        // Only KOReader knows the tags of a file that is not an EPUB. The cache has one of these two when it was read.
+        val unread = files.filter {
+            !it.isEpub && it.edited?.let(cache::lastEdited) == null && it.edited != null && progress[it] == null
+        }.toMutableSet()
+
+        fun shown(file: BookFile) = file.toBook(
+            books[file],
+            progress[file].orWhenNotSaved(nothingSaved),
+            edited[file],
+            isUnread = file in unread
+        )
         fun sorted() = files.map { it to shown(it) }.sortedWith(
             compareBy<Pair<BookFile, LibraryBook>> { (file, _) -> places[file.path] ?: Int.MAX_VALUE }
                 .thenBy(Collator.getInstance()) { (_, book) -> book.title }
@@ -203,6 +213,7 @@ class LibrarySource(
                 progress[it] = readProgress(it)
                 edited[it] = readEditedTags(it)
             }
+            unread.clear()
             show(inOrder)
             var read = 0
             for (file in inOrder.filter { it.isEpub && books[it]?.tags == null }) {
@@ -229,19 +240,21 @@ class LibrarySource(
     private fun BookProgress?.orWhenNotSaved(nothingSaved: BookProgress) =
         if (this == null || this == BookProgress.NotSaved) nothingSaved else this
 
-    private fun BookFile.toBook(read: SavedBook?, progress: BookProgress, edited: List<String>?) = LibraryBook(
-        uri = entry.uri,
-        type = entry.type,
-        title = read?.title ?: if (read == null && isEpub) entry.name.substringBeforeLast('.') else entry.name,
-        author = read?.author,
-        cover = when {
-            read?.cover != null -> LibraryCover.Saved(read.cover)
-            read == null && isEpub -> LibraryCover.NotRead
-            else -> LibraryCover.None
-        },
-        progress = progress,
-        tags = edited ?: if (isEpub) read?.tags else emptyList()
-    )
+    /** @param isUnread whether nothing is known yet about the tags of a file that is not an EPUB. */
+    private fun BookFile.toBook(read: SavedBook?, progress: BookProgress, edited: List<String>?, isUnread: Boolean) =
+        LibraryBook(
+            uri = entry.uri,
+            type = entry.type,
+            title = read?.title ?: if (read == null && isEpub) entry.name.substringBeforeLast('.') else entry.name,
+            author = read?.author,
+            cover = when {
+                read?.cover != null -> LibraryCover.Saved(read.cover)
+                read == null && isEpub -> LibraryCover.NotRead
+                else -> LibraryCover.None
+            },
+            progress = progress,
+            tags = edited ?: if (isEpub) read?.tags else emptyList<String>().takeUnless { isUnread }
+        )
 
     /** A book that cannot be opened now is shown as a damaged one, and the next visit tries again. */
     private suspend fun readBook(file: BookFile): SavedBook = reading.withLock {

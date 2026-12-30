@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -79,7 +80,9 @@ internal object PillFilter : FilterVariant {
                 Text(
                     text = label,
                     style = if (chosen) BreuTheme.typography.chosenFilter else BreuTheme.typography.filter,
-                    maxLines = 1
+                    maxLines = 1,
+                    // Only a name from a book is this long.
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -98,5 +101,7 @@ private fun FilterText(label: String, chosen: Boolean, modifier: Modifier = Modi
     text = label,
     style = if (chosen) BreuTheme.typography.chosenFilter else BreuTheme.typography.filter,
     color = if (chosen) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
     modifier = modifier
 )

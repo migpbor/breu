@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.Flow
  * what is true now. Create one per module and keep it.
  */
 class LastKnown<T : Any>(private val values: Flow<T>) {
-    private var last by mutableStateOf<T?>(null)
+    /** The same as [value], for a part of the module beside the one that reads. Reads nothing by itself. */
+    var last by mutableStateOf<T?>(null)
+        private set
 
     /** Null until something was read. Reads only while the module is on screen, again each time it comes back. */
     @Composable
