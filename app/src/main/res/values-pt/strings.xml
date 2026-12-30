@@ -362,6 +362,20 @@
     <string name="back">Voltar</string>
     <string name="go_back">Voltar</string>
     <string name="appearance">Aparência</string>
+    <string name="position_and_space">Posição e espaço</string>
+    <string name="position">Posição</string>
+    <string name="position_left">Esquerda</string>
+    <string name="position_center">Centro</string>
+    <string name="position_right">Direita</string>
+    <string name="space_between_modules">Espaço entre módulos</string>
+    <string name="space_between_lines">Espaço entre linhas</string>
+    <string name="space_tight">Junto</string>
+    <string name="space_as_theme">Do tema</string>
+    <string name="space_loose">Solto</string>
+    <!-- Below the choice of loose, when a page has too little room for it. -->
+    <string name="space_limited">Nem toda página tem lugar para isso. Essas usam o máximo que cabe.</string>
+    <string name="everything_as_theme">Como no tema</string>
+    <string name="position_or_space_chosen">Escolhidos por você</string>
     <string name="apps">Apps</string>
     <string name="help">Ajuda</string>
     <string name="apps_subjects">Favoritos, pastas, letras e busca</string>

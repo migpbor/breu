@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
+import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.WideLine
 
 /** One feature on screen. The user places it on a page, as many times as they want. */
@@ -27,6 +28,13 @@ interface BreuModule {
      */
     val sharedSettings: List<Setting.Choice>
         get() = emptyList()
+
+    /**
+     * The one of [sharedSettings] that moves the content of the module to another side, made with [positionSetting], or
+     * null when it has only one place. The settings of Breu show it with the ones of the other modules.
+     */
+    val position: Setting.Choice?
+        get() = null
 
     /**
      * Whether [setting], one of [settings][BreuModule.settings] or of [sharedSettings], changes anything in an instance
@@ -98,6 +106,14 @@ interface BreuModule {
      */
     @Composable
     fun usefulHeight(settings: ModuleSettings): ((width: Int) -> Int)? = null
+
+    /**
+     * For a module that knows how much of its height it can spare, or how much more it needs with other spaces: what an
+     * instance with these [settings] does with the height of its place. A page asks it only when the user chose loose
+     * spacing, and without an answer the module keeps the height that it has with the spacing of the theme.
+     */
+    @Composable
+    fun heightUse(settings: ModuleSettings): HeightUse? = null
 
     /** The fewest rows that a page with too little room gives an instance with these [settings]. */
     fun minimumRows(settings: ModuleSettings): Int = sizes.minimum.rows
@@ -176,6 +192,21 @@ interface BreuModule {
      */
     @Composable
     fun summary(settings: ModuleSettings): ModuleSummary
+}
+
+/** What a module does with the height of its place, in pixels. */
+interface HeightUse {
+    /**
+     * The least height that shows everything that [place] shows with the spacing of the theme, when the module is drawn
+     * with [spacing]. Zero for a module that hides itself.
+     */
+    fun least(place: IntSize, spacing: Spacing): Int
+
+    /**
+     * How tall its content is in [place], with the spacing of the theme, for a module that leaves the rest to the page.
+     * Null for one that uses its whole place.
+     */
+    fun used(place: IntSize): Int? = null
 }
 
 /**

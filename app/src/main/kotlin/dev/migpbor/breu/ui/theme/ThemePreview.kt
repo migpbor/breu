@@ -70,7 +70,7 @@ private enum class SampleModule(val neverCloses: Boolean = false, val asksToStar
 @Composable
 private fun SamplePage() {
     val margins = BreuTheme.margins
-    val space = BreuTheme.spacing
+    val space = BreuTheme.themeSpacing
     val slats = modulesAreSlats
     val inMargins = Modifier.absolutePadding(left = margins.left, right = margins.right)
     val open = openModules(SampleModule.entries.map { ArrangedModule(it.name, it.neverCloses, it.asksToStartOpen) })
@@ -140,7 +140,7 @@ private fun OpenSample(module: SampleModule) = when (module) {
         listOf(R.string.sample_first_app, R.string.sample_second_app).forEach { name ->
             Row(
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small),
+                horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.small),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BreuAppMarker(color = null)
@@ -151,9 +151,9 @@ private fun OpenSample(module: SampleModule) = when (module) {
 }
 
 @Composable
-private fun SampleBook() = Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+private fun SampleBook() = Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.medium)) {
     val title = stringResource(R.string.sample_book)
-    Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.medium)) {
         val cover = if (progressIsWide) LowCover else SampleCover
         if (coversAreRedrawn) {
             BreuCover(sampleCover, Modifier.size(cover))
@@ -174,7 +174,7 @@ private fun SampleBook() = Column(verticalArrangement = Arrangement.spacedBy(Bre
 
 @Composable
 private fun SampleRow(title: String, fraction: Double) = Row(
-    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.medium),
     verticalAlignment = Alignment.CenterVertically
 ) {
     Text(title, style = BreuTheme.typography.listTitle, maxLines = 1, modifier = Modifier.weight(1f))

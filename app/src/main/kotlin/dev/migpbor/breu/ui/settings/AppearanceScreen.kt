@@ -40,6 +40,7 @@ fun AppearanceScreen(
     motionRemoved: Boolean,
     onMotionChange: (Motion) -> Unit,
     onOpenThemes: () -> Unit,
+    onOpenPosition: () -> Unit,
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
     saveFailures: Int,
     onClose: () -> Unit,
@@ -73,6 +74,17 @@ fun AppearanceScreen(
                     label = stringResource(R.string.motion),
                     value = stringResource(if (motionRemoved) R.string.motion_none else motion.label),
                     onClick = { choosingMotion = true }
+                )
+                OpenEntry(
+                    label = stringResource(R.string.position_and_space),
+                    value = stringResource(
+                        if (layout.hasOwnPositions(registry)) {
+                            R.string.position_or_space_chosen
+                        } else {
+                            R.string.everything_as_theme
+                        }
+                    ),
+                    onClick = onOpenPosition
                 )
                 val colors = layout.colors(registry)
                 if (colors.isNotEmpty()) {

@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.LastKnown
@@ -27,6 +28,7 @@ import dev.migpbor.breu.data.koreader.KoreaderBook
 import dev.migpbor.breu.ui.theme.BreuProgress
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.ContentPosition
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.bookProgressText
 import dev.migpbor.breu.ui.theme.shortBookProgress
@@ -109,6 +111,7 @@ private fun <T> DataResult<T>.toState(): ReadingState<T> = when (this) {
  *
  * Every reading module lacks KOReader or the folders at the same time, so only the first one on the page says so.
  *
+ * @param position of the line.
  * @param frame is around whatever is shown, and gone with a module that hides itself.
  * @param notReady replaces the line about either of them. It gets whether KOReader is installed.
  */
@@ -118,6 +121,7 @@ internal fun <T> ReadingContent(
     koreader: KoreaderApp,
     texts: ReadingTexts,
     modifier: Modifier = Modifier,
+    position: ContentPosition = ContentPosition.Left,
     frame: @Composable (content: @Composable () -> Unit) -> Unit = { it() },
     notReady: @Composable (koreaderInstalled: Boolean) -> Unit = { installed ->
         if (installed) {
@@ -136,7 +140,7 @@ internal fun <T> ReadingContent(
     val lacksSetup = current == ReadingState.NoKoreader || current == ReadingState.NoFolders
     if (refused == null && lacksSetup && LocalSetupAsked.current) return
     frame {
-        Shown(current, koreader, texts, modifier, notReady, { refused = it }, ready)
+        Shown(current, koreader, texts, modifier, position, notReady, { refused = it }, ready)
     }
 }
 
@@ -147,6 +151,7 @@ private fun <T> Shown(
     koreader: KoreaderApp,
     texts: ReadingTexts,
     modifier: Modifier,
+    position: ContentPosition,
     notReady: @Composable (koreaderInstalled: Boolean) -> Unit,
     onRefused: (ReadingState<T>?) -> Unit,
     ready: @Composable (value: T, onOpen: (KoreaderBook) -> Unit) -> Unit
@@ -158,12 +163,12 @@ private fun <T> Shown(
 
         ReadingState.NoFolders -> notReady(true)
 
-        ReadingState.NoBook -> QuietLine(stringResource(texts.nothing), modifier)
+        ReadingState.NoBook -> QuietLine(stringResource(texts.nothing), modifier, position)
 
-        ReadingState.NotInFolders -> SetupLine(stringResource(texts.notInFolders), modifier)
+        ReadingState.NotInFolders -> SetupLine(stringResource(texts.notInFolders), modifier, position)
 
         // Often a folder that Breu lost its access to, and the setup tells which one.
-        ReadingState.Unreadable -> SetupLine(stringResource(texts.unreadable), modifier)
+        ReadingState.Unreadable -> SetupLine(stringResource(texts.unreadable), modifier, position)
 
         is ReadingState.Ready -> ready(state.value) { book ->
             onRefused(
@@ -235,12 +240,18 @@ internal fun BookProgressDrawing(progress: BookProgress.Known, size: ProgressSiz
 }
 
 @Composable
-private fun QuietLine(text: String, modifier: Modifier = Modifier) =
-    SmallText(text, modifier.padding(vertical = BreuTheme.spacing.small))
+private fun QuietLine(text: String, modifier: Modifier = Modifier, position: ContentPosition = ContentPosition.Left) =
+    SmallText(text, modifier.padding(vertical = BreuTheme.spacing.small), textAlign = position.textAlign)
 
 @Composable
-internal fun SmallText(text: String, modifier: Modifier = Modifier, maxLines: Int = Int.MAX_VALUE) = Text(
+internal fun SmallText(
+    text: String,
+    modifier: Modifier = Modifier,
+    maxLines: Int = Int.MAX_VALUE,
+    textAlign: TextAlign = TextAlign.Unspecified
+) = Text(
     text = text,
+    textAlign = textAlign,
     style = BreuTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     maxLines = maxLines,

@@ -14,6 +14,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
@@ -55,6 +57,7 @@ import dev.migpbor.breu.core.module.PAGE_ROWS
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.core.nav.OpenModules
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.apps.AppIconSource
@@ -91,10 +94,13 @@ import dev.migpbor.breu.modules.widget.WidgetModule
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.BuiltInThemes
+import dev.migpbor.breu.ui.theme.ContentPosition
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.LinedReticula
 import dev.migpbor.breu.ui.theme.Persiana
 import dev.migpbor.breu.ui.theme.Reticula
+import dev.migpbor.breu.ui.theme.SpaceChoice
 import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.dottedDividerTops
 import dev.migpbor.breu.ui.theme.dottedDividers
@@ -1381,6 +1387,262 @@ class ModuleSizesTest {
         installedApps.take(8).forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
         compose.onNodeWithText(installedApps[8].label).assertIsNotDisplayed()
     }
+
+    private var layout by mutableStateOf(DefaultLayout)
+    private var look by mutableStateOf<Theme>(DefaultTheme)
+    private var openPlace by mutableStateOf<String?>(null)
+
+    /** The first page of [layout] in [look], which a test then changes. */
+    private fun showLayout(theme: String = "dark") {
+        Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark", theme = look) {
+                val open = remember(openPlace) { OpenModules().apply { openPlace?.let { open("reading/0", it) } } }
+                NavigationHost(layout, registry, "reading", {}, {}, {}, {}, openModules = open)
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun change(new: Layout.() -> Layout) {
+        layout = layout.new()
+        compose.waitForIdle()
+    }
+
+    private fun Layout.at(position: ContentPosition, vararg moduleIds: String) = copy(
+        shared = moduleIds.fold(shared) { settings, id ->
+            val setting = checkNotNull(registry.find(id)?.position)
+            settings.with(setting, setting.options[position.ordinal].id)
+        }
+    )
+
+    private fun Layout.spaced(space: SpaceChoice) = copy(moduleSpace = space, lineSpace = space)
+
+    /** The first acceptance criterion of issue 185. */
+    private fun captureCenteredClock(theme: String, size: String = "") {
+        showLayout(theme)
+        for (theTheme in BuiltInThemes) {
+            look = theTheme
+            layout = DefaultLayout
+            compose.waitForIdle()
+            val shown = shownTexts()
+            change { at(ContentPosition.Center, "clock") }
+            for (space in listOf(SpaceChoice.Tight, SpaceChoice.Loose)) {
+                change { spaced(space) }
+                // Tight slats leave room for one more line of favorites.
+                assertTrue("${theTheme.id} $space", shownTexts().toSet().containsAll(shown))
+                compose.captureScreen("space_${theTheme.id}_${space.name.lowercase()}${size}_$theme")
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun aCenteredClockWithTightAndLooseSpacingDark() = captureCenteredClock("dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun aCenteredClockWithTightAndLooseSpacingLight() = captureCenteredClock("light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 1.5f)
+    fun aCenteredClockWithTightAndLooseSpacingInLargeTextDark() = captureCenteredClock("dark", "_large_text_pt")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 1.5f)
+    fun aCenteredClockWithTightAndLooseSpacingInLargeTextLight() = captureCenteredClock("light", "_large_text_pt")
+
+    /** Every module that moves, in the center and then at the right. */
+    private fun capturePositions(theme: String) {
+        showLayout(theme)
+        for (theTheme in BuiltInThemes) {
+            look = theTheme
+            for (position in listOf(ContentPosition.Center, ContentPosition.Right)) {
+                change { at(position, "clock", "current_book", "favorites") }
+                compose.captureScreen("position_${theTheme.id}_${position.name.lowercase()}_$theme")
+            }
+        }
+    }
+
+    @Test
+    fun positionsDark() = capturePositions("dark")
+
+    @Test
+    fun positionsLight() = capturePositions("light")
+
+    private fun boundsOf(text: String): Rect = texts().first { it.text == text }.bounds
+
+    /** The content of Fresta begins at the right of its line, so its center is not the one of the screen. */
+    @Test
+    fun theCenterIsTheOneOfTheContent() {
+        showLayout()
+        for (theTheme in listOf(DefaultTheme, Reticula)) {
+            look = theTheme
+            change { at(ContentPosition.Left, "clock") }
+            val date = texts().first { "September" in it.text }.text
+            val left = boundsOf(date).left
+            change { at(ContentPosition.Right, "clock") }
+            val right = boundsOf(date).right
+            change { at(ContentPosition.Center, "clock") }
+            assertEquals(theTheme.id, (left + right) / 2, boundsOf(date).center.x, 1f)
+            val screen = compose.onRoot().fetchSemanticsNode().size.width / 2f
+            if (theTheme == DefaultTheme) assertTrue("Right of the line", boundsOf(date).center.x > screen + 1)
+        }
+    }
+
+    /** On a page with room for all of it. */
+    @Test
+    fun eachChoiceOfSpaceChangesItsOwnDistances() {
+        fun boundsOf(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+        fun topOf(text: String) = boundsOf(text).top
+        fun bottomOf(text: String) = boundsOf(text).bottom
+        layout = full(sized("clock", 6), sized("current_book", 15))
+        showLayout()
+        val date = shownTexts().first { "September" in it }
+        val betweenModules = SpaceChoice.entries.map { space ->
+            change { copy(moduleSpace = space) }
+            topOf("Continue") - bottomOf(date)
+        }
+        assertEquals(betweenModules.sorted().distinct(), betweenModules)
+        change { copy(moduleSpace = SpaceChoice.AsTheme) }
+        val betweenLines = SpaceChoice.entries.map { space ->
+            change { copy(lineSpace = space) }
+            topOf("Ramalho Ortigão") - bottomOf("Continue")
+        }
+        assertEquals(betweenLines.sorted().distinct(), betweenLines)
+    }
+
+    /** What someone reads on the screen, also the closed modules, whose line is one text for screen readers. */
+    private fun shownTexts(): List<String> = compose
+        .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .filter { it.boundsInRoot.height > 0 }
+        .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+        .sorted()
+
+    /** Every text that is not whole. */
+    private fun cutTexts(): Set<String> = texts()
+        .filter { (_, _, layout) ->
+            layout.didOverflowHeight || (0 until layout.lineCount).any(layout::isLineEllipsized)
+        }
+        .onEach {
+            println(
+                "CUT ${it.text} ${it.bounds} ${it.layout.multiParagraph.maxIntrinsicWidth} ${it.layout.size} ${it.layout.layoutInput.constraints}"
+            )
+        }
+        .map { it.text }
+        .toSet()
+
+    private fun lowestTouch(): Float = compose
+        .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick), useUnmergedTree = true)
+        .fetchSemanticsNodes()
+        .filter { it.boundsInRoot.height > 0 }
+        .minOf { it.size.height / compose.density.density }
+
+    private fun full(vararg modules: ModuleInstance) =
+        Layout(pages = listOf(Page("reading", modules = modules.toList())))
+
+    private fun sized(id: String, rows: Int, width: ModuleWidth = ModuleWidth.Full, stack: String? = null) =
+        ModuleInstance("${id}_$rows", id, size = ModuleSize(rows, width), stack = stack)
+
+    /** Pages without a row to spare, in each form of their modules. */
+    private val fullPages: Map<String, Layout>
+        get() {
+            val covers = ModuleSettings().with(RecentBooksModule.style, "covers").with(RecentBooksModule.count, "1")
+            val text = ModuleSettings().with(AppStyle.setting, AppStyle.TextOnly.id)
+            return mapOf(
+                "default" to DefaultLayout,
+                "halves" to full(
+                    sized("clock", 6, ModuleWidth.Half),
+                    sized("favorites", 6, ModuleWidth.Half),
+                    sized("current_book", 15),
+                    sized("recent_books", 9).copy(settings = covers)
+                ),
+                "compact" to full(
+                    sized("current_book", 6),
+                    sized("clock", 6),
+                    sized("recent_books", 9),
+                    sized("favorites", 9).copy(settings = text)
+                ),
+                "stack" to full(
+                    sized("clock", 12, stack = "one"),
+                    sized("current_book", 12, stack = "one"),
+                    sized("recent_books", 9),
+                    sized("favorites", 9)
+                ),
+                "app_list" to full(sized("clock", 6), sized("current_book", 9), sized("app_list", 15))
+            )
+        }
+
+    /**
+     * The last acceptance criterion of issue 185: with every choice, each page shows the same texts as with the ones of
+     * the theme, none is cut that was whole, nothing overlaps and nothing gets too low for a finger.
+     */
+    private fun assertEveryChoiceShowsTheSame(theTheme: Theme, opened: String? = null) {
+        look = theTheme
+        showLayout()
+        for ((name, page) in fullPages) {
+            openPlace = opened
+            layout = page
+            compose.waitForIdle()
+            // A list that scrolls may show fewer apps, and the one in focus has a larger name than its place.
+            val scrolls = name == "app_list"
+            val before = shownTexts() - if (scrolls) installedApps.map { it.label }.toSet() else emptySet()
+            val cut = if (scrolls) emptySet() else cutTexts()
+            val touch = lowestTouch()
+            for (position in ContentPosition.entries) {
+                for (modules in SpaceChoice.entries) {
+                    for (lines in SpaceChoice.entries) {
+                        val case = "${theTheme.id} $name $position, modules $modules, lines $lines"
+                        change {
+                            at(position, "clock", "current_book", "favorites")
+                                .copy(moduleSpace = modules, lineSpace = lines)
+                        }
+                        // Tight slats leave room for more.
+                        val gone = before - shownTexts().toSet()
+                        assertTrue("$case lacks $gone", gone.isEmpty())
+                        if (!scrolls) {
+                            val alsoCut = cutTexts() - cut
+                            assertTrue("$case cuts $alsoCut", alsoCut.isEmpty())
+                            assertNoLettersOverlap()
+                        }
+                        val lowest = lowestTouch()
+                        assertTrue("$case: $lowest dp, $touch before", lowest >= minOf(touch, 48f) - 0.5f)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun everyChoiceShowsTheSameInFresta() = assertEveryChoiceShowsTheSame(DefaultTheme)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun everyChoiceShowsTheSameInReticula() = assertEveryChoiceShowsTheSame(Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun everyChoiceShowsTheSameInPersiana() = assertEveryChoiceShowsTheSame(Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun everyChoiceShowsTheSameWithTheRecentBooksOpenInPersiana() =
+        assertEveryChoiceShowsTheSame(Persiana, opened = "recent_books_1")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 1.5f)
+    fun everyChoiceShowsTheSameInLargeTextInFresta() = assertEveryChoiceShowsTheSame(DefaultTheme)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 1.5f)
+    fun everyChoiceShowsTheSameInLargeTextInReticula() = assertEveryChoiceShowsTheSame(Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 1.5f)
+    fun everyChoiceShowsTheSameInLargeTextInPersiana() = assertEveryChoiceShowsTheSame(Persiana)
 
     private companion object {
         const val PROGRESS_UNREADABLE = "The progress could not be read."

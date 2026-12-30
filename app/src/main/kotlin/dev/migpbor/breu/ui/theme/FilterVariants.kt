@@ -27,8 +27,8 @@ internal object LineFilter : FilterVariant {
     @Composable
     override fun Filter(label: String, chosen: Boolean) {
         val color = MaterialTheme.colorScheme.onBackground
-        val line = BreuTheme.spacing.line * 2
-        val gap = BreuTheme.spacing.extraSmall
+        val line = BreuTheme.themeSpacing.line * 2
+        val gap = BreuTheme.themeSpacing.extraSmall
         FilterText(
             label,
             chosen,
@@ -54,7 +54,7 @@ internal object WeightFilter : FilterVariant {
 internal object PillFilter : FilterVariant {
     override val id = "pill"
     override val gap: Dp
-        @Composable get() = BreuTheme.spacing.small
+        @Composable get() = BreuTheme.themeSpacing.small
 
     @Composable
     override fun Filter(label: String, chosen: Boolean) {
@@ -63,14 +63,17 @@ internal object PillFilter : FilterVariant {
             shape = BreuTheme.shapes.button,
             color = if (chosen) colors.onBackground else colors.background,
             contentColor = if (chosen) colors.background else colors.onBackground,
-            border = BorderStroke(BreuTheme.spacing.line, if (chosen) colors.onBackground else colors.outlineVariant)
+            border = BorderStroke(
+                BreuTheme.themeSpacing.line,
+                if (chosen) colors.onBackground else colors.outlineVariant
+            )
         ) {
             Box(
                 Modifier
                     // As wide as what reacts to the touch, so that the gaps between them are all the same.
                     .widthIn(min = LocalMinimumInteractiveComponentSize.current)
                     .heightIn(min = Height)
-                    .padding(horizontal = SidePadding, vertical = BreuTheme.spacing.extraSmall),
+                    .padding(horizontal = SidePadding, vertical = BreuTheme.themeSpacing.extraSmall),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -88,7 +91,7 @@ internal object PillFilter : FilterVariant {
 
 private val TextGap: Dp
     @Composable
-    get() = BreuTheme.spacing.medium + BreuTheme.spacing.extraSmall
+    get() = BreuTheme.themeSpacing.medium + BreuTheme.themeSpacing.extraSmall
 
 @Composable
 private fun FilterText(label: String, chosen: Boolean, modifier: Modifier = Modifier) = Text(

@@ -136,7 +136,7 @@ internal fun StackMarks(count: Int, current: Int, description: String?, modifier
         current = current,
         description = description,
         size = PageIndicatorSize.Stack,
-        modifier = modifier.fillMaxWidth().height(BreuTheme.spacing.small)
+        modifier = modifier.fillMaxWidth().height(BreuTheme.themeSpacing.small)
     )
 
 /** The names of the modules in this place. */

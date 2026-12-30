@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.LocalSharedSettings
 import dev.migpbor.breu.core.module.MenuItem
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -211,24 +212,27 @@ fun NavigationHost(
                         savedState.SaveableStateProvider(screen.id) {
                             // Each page has its own, which comes and goes with it.
                             BreuPageBackground {
-                                PageContent(
-                                    cells = screen.cells,
-                                    rows = rows,
-                                    spaceBelow = { bar },
-                                    stacks = stacks,
-                                    onSetUp = onSetUp,
-                                    menuOf = menuOf,
-                                    changeOf = changeOf,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .opensMenu { pageMenu }
-                                            .semantics { customActions = listOf(search) },
-                                    roomOnLeft = strip.left,
-                                    opened = openModules.on(screen.id),
-                                    onOpen = { openModules.open(screen.id, it) },
-                                    onSetupEntry = onSetupEntry
-                                )
+                                CompositionLocalProvider(LocalSharedSettings provides layout.shared) {
+                                    PageContent(
+                                        cells = screen.cells,
+                                        rows = rows,
+                                        spaceBelow = { bar },
+                                        stacks = stacks,
+                                        onSetUp = onSetUp,
+                                        menuOf = menuOf,
+                                        changeOf = changeOf,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .opensMenu { pageMenu }
+                                                .semantics { customActions = listOf(search) },
+                                        roomOnLeft = strip.left,
+                                        opened = openModules.on(screen.id),
+                                        onOpen = { openModules.open(screen.id, it) },
+                                        onSetupEntry = onSetupEntry,
+                                        spaces = layout.spaces
+                                    )
+                                }
                             }
                         }
                     }

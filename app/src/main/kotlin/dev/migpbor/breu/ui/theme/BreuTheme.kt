@@ -12,10 +12,13 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 
 private val LocalTypography = staticCompositionLocalOf { DefaultTheme.type.toTypography() }
 private val LocalMargins = staticCompositionLocalOf { DefaultTheme.margins }
-private val LocalSpacing = staticCompositionLocalOf { DefaultTheme.spacing }
+private val LocalThemeSpacing = staticCompositionLocalOf { DefaultTheme.spacing }
+internal val LocalSpacing = staticCompositionLocalOf { DefaultTheme.spacing }
+internal val LocalSpaces = staticCompositionLocalOf { Spaces() }
 private val LocalShapes = staticCompositionLocalOf { DefaultTheme.corners.toShapes() }
 private val LocalSlots = staticCompositionLocalOf { BuiltInSlots.variantsOf(DefaultTheme) }
 private val LocalVersions = staticCompositionLocalOf { DefaultTheme.versions(darkTheme = true) }
@@ -27,9 +30,20 @@ object BreuTheme {
         @Composable @ReadOnlyComposable
         get() = LocalTypography.current
 
+    /** On a page, with the space between lines that the user chose. Inside a line, [themeSpacing] keeps its width. */
     val spacing: Spacing
         @Composable @ReadOnlyComposable
         get() = LocalSpacing.current
+
+    /** Without the choice of the user: for what is beside something else, and for the parts of the theme. */
+    val themeSpacing: Spacing
+        @Composable @ReadOnlyComposable
+        get() = LocalThemeSpacing.current
+
+    /** Between two modules of a page, with the space that the user chose. */
+    val moduleGap: Dp
+        @Composable @ReadOnlyComposable
+        get() = LocalThemeSpacing.current.gapBetweenModules(LocalSpaces.current.modules)
 
     val margins: PageMargins
         @Composable @ReadOnlyComposable
@@ -92,7 +106,9 @@ fun BreuTheme(
     ) {
         CompositionLocalProvider(
             LocalTypography provides typography,
+            LocalThemeSpacing provides shown.spacing,
             LocalSpacing provides shown.spacing,
+            LocalSpaces provides Spaces(),
             LocalMargins provides shown.margins,
             LocalShapes provides shapes,
             LocalSlots provides slots,

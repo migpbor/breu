@@ -112,7 +112,9 @@ internal fun OpenFolder(name: String, onEdit: () -> Unit, onClose: () -> Unit, c
     ) {
         val (width, height) = with(density) { area.width.toDp() to area.height.toDp() }
         BreuPanel(Modifier.width(width).heightIn(max = height).followsPress().semantics { paneTitle = name }) {
-            Column(Modifier.padding(horizontal = BreuTheme.spacing.medium, vertical = BreuTheme.spacing.small)) {
+            Column(
+                Modifier.padding(horizontal = BreuTheme.themeSpacing.medium, vertical = BreuTheme.themeSpacing.small)
+            ) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = name,

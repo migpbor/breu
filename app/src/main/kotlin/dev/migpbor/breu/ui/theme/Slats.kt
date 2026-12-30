@@ -31,13 +31,16 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import kotlin.math.ceil
 
 // The slats of Persiana, for the modules of a page and for the items of a list. In any other theme there is none: the
 // modifiers here change nothing and the lists keep their own rows.
@@ -59,7 +62,7 @@ internal object SlatModuleFrame : ModuleFrameVariant {
     override fun Frame(state: ModuleState, keepsColors: Boolean, content: @Composable () -> Unit) {
         val open = state == ModuleState.Open
         // The gap that a module leaves in the other themes is inside its slat, half above it and half below.
-        val space = if (open) BreuTheme.spacing.small else 0.dp
+        val space = if (open) openSlatSpace(BreuTheme.themeSpacing, BreuTheme.moduleGap) else 0.dp
         BreuSlat(
             open = open && !keepsColors,
             modifier = if (open && keepsColors) Modifier.linesAround() else Modifier,
@@ -69,6 +72,9 @@ internal object SlatModuleFrame : ModuleFrameVariant {
         )
     }
 }
+
+/** Above and below the content of an open slat, for this [gap] between modules. */
+internal fun openSlatSpace(theme: Spacing, gap: Dp): Dp = theme.small + (gap - theme.medium) / 2
 
 /** How far the edges of the screen are from the content, on both sides. Zero in a theme without slats. */
 private val LocalPageEdges = staticCompositionLocalOf { PageMargins(0.dp, 0.dp) }
@@ -147,7 +153,7 @@ internal fun BreuSlat(
 @Composable
 internal fun Modifier.lineBelow(): Modifier {
     val color = BreuTheme.separator
-    val line = BreuTheme.spacing.line
+    val line = BreuTheme.themeSpacing.line
     return drawBehind {
         val height = line.toPx()
         drawRect(color, Offset(0f, size.height - height), Size(size.width, height))
@@ -158,7 +164,7 @@ internal fun Modifier.lineBelow(): Modifier {
 @Composable
 private fun Modifier.linesAround(): Modifier {
     val color = MaterialTheme.colorScheme.onBackground
-    val line = BreuTheme.spacing.line * 2
+    val line = BreuTheme.themeSpacing.line * 2
     return drawBehind {
         // Nothing around a module that hides itself.
         if (size.height == 0f) return@drawBehind
@@ -174,23 +180,61 @@ private fun Modifier.linesAround(): Modifier {
  * @param main at the left: what the module is about, or its name.
  * @param aside at the right, quiet.
  * @param large for a [main] that is read from afar, such as the time.
+ * @param position in the center both texts are together there, and at the right they change sides.
  */
 @Immutable
-data class WideLine(val main: String, val aside: String? = null, val large: Boolean = false)
+data class WideLine(
+    val main: String,
+    val aside: String? = null,
+    val large: Boolean = false,
+    val position: ContentPosition = ContentPosition.Left
+)
 
 /** Always in one line. It says nothing to screen readers. */
 @Composable
 internal fun ClosedSlatText(line: WideLine, modifier: Modifier = Modifier) {
-    val space = BreuTheme.spacing
+    val space = BreuTheme.themeSpacing
+    val room = closedSlatRoom(line.large, space, BreuTheme.moduleGap)
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = if (line.large) LargeSlat else SmallSlat)
-                .padding(vertical = if (line.large) space.small + space.extraSmall else space.small),
+                .heightIn(min = room.height)
+                .padding(vertical = room.padding),
         propagateMinConstraints = true
     ) {
         TwoTexts(line, gap = space.small + space.extraSmall, Modifier.clearAndSetSemantics {})
+    }
+}
+
+/** The least [height] of a closed slat, and the [padding] above and below its texts. */
+private class ClosedSlatRoom(val height: Dp, val padding: Dp)
+
+/** Closed slats have no gap between them, so what the [gap] between modules has more or less than the theme is inside. */
+private fun closedSlatRoom(large: Boolean, theme: Spacing, gap: Dp): ClosedSlatRoom {
+    val more = gap - theme.medium
+    return ClosedSlatRoom(
+        height = ((if (large) LargeSlat else SmallSlat) + more).coerceAtLeast(LowestSlat),
+        padding = (if (large) theme.small + theme.extraSmall else theme.small) + more / 2
+    )
+}
+
+/** How tall a [ClosedSlatText] with a [large] text or a small one is with this gap between modules, in pixels. */
+@Composable
+internal fun closedSlatHeight(): (large: Boolean, gap: Dp) -> Int {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val type = BreuTheme.typography
+    val theme = BreuTheme.themeSpacing
+    return remember(measurer, density, type, theme) {
+        { large, gap ->
+            val text = measurer.measure("0", if (large) type.clock else type.listTitle).size.height
+            val aside = measurer.measure("0", if (large) type.filter else type.bodySmall).size.height
+            val room = closedSlatRoom(large, theme, gap)
+            with(density) {
+                maxOf(room.height.toPx(), maxOf(text, aside) + room.padding.toPx() * 2).let(::ceil).toInt()
+            }
+        }
     }
 }
 
@@ -230,16 +274,35 @@ private fun TwoTexts(line: WideLine, gap: Dp, modifier: Modifier) = Layout(
     layout(constraints.maxWidth, height) {
         // The time stands at the bottom, as what is above it on the first slat is the edge of the screen.
         val top = if (line.large) height - ofMain.height else (height - ofMain.height) / 2
-        ofMain.place(0, top)
         val baseline = top + ofMain[FirstBaseline]
         val beside = if (line.aside == null) 0 else baseline - ofAside[FirstBaseline]
-        ofAside.place(constraints.maxWidth - ofAside.width, beside)
+        val end = constraints.maxWidth - ofAside.width
+        when (line.position) {
+            ContentPosition.Left -> {
+                ofMain.place(0, top)
+                ofAside.place(end, beside)
+            }
+
+            ContentPosition.Center -> {
+                val start = (constraints.maxWidth - ofMain.width - between - ofAside.width) / 2
+                ofMain.place(start, top)
+                ofAside.place(start + ofMain.width + between, beside)
+            }
+
+            ContentPosition.Right -> {
+                ofAside.place(0, beside)
+                ofMain.place(constraints.maxWidth - ofMain.width, top)
+            }
+        }
     }
 }
 
 /** The heights in docs/design/persiana. The one of the time is without the status bar, which is above it there. */
 private val SmallSlat = 54.dp
 private val LargeSlat = 96.dp
+
+/** What a finger needs. */
+private val LowestSlat = 48.dp
 
 /**
  * One item of a row of a grid, whose rows are slats. The band of an [open] one is as wide as the grid lets it be, so the

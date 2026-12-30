@@ -37,9 +37,13 @@ import dev.migpbor.breu.ui.theme.BreuCover
 import dev.migpbor.breu.ui.theme.BreuNumber
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.ContentPosition
 import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.Spacing
+import dev.migpbor.breu.ui.theme.inPlaceFor
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.numbersAreDrawn
+import dev.migpbor.breu.ui.theme.spacedBy
 import dev.migpbor.breu.ui.theme.textScale
 import kotlin.math.roundToInt
 
@@ -48,16 +52,59 @@ import kotlin.math.roundToInt
 
 /** Whether the theme has slats and there is room for this form. A lower one has the compact form of every theme. */
 @Composable
-internal fun BoxWithConstraintsScope.hasRoomForSlat() =
-    modulesAreSlats && maxHeight >= LowestSlatHeight * LocalDensity.current.textScale() && maxWidth >= SlatWidth
+internal fun BoxWithConstraintsScope.hasRoomForSlat() = modulesAreSlats && maxWidth >= SlatWidth &&
+    maxHeight >= lowestSlat(LocalDensity.current.textScale(), BreuTheme.spacing, BreuTheme.themeSpacing)
+
+/** @param theme the spacing that the measures of the drawing have. */
+private fun lowestSlat(textScale: Float, spacing: Spacing, theme: Spacing): Dp {
+    fun gaps(spacing: Spacing) = SlatRoom(spacing, hasDrawing = true, hasButton = true).run { above + below }
+    return LowestSlatHeight * textScale + (gaps(spacing) - gaps(theme)).coerceAtLeast(0.dp)
+}
+
+/** What is above and below the cover. With the space of the slat and of the module, the 20 dp and 32 dp of the drawing. */
+private class SlatRoom(spacing: Spacing, hasDrawing: Boolean, hasButton: Boolean) {
+    val between = spacing.medium + spacing.extraSmall
+    val above = spacing.extraSmall
+    val below = (if (hasButton) between + SlatButton else 0.dp) + (if (hasDrawing) between + SlatDrawing else 0.dp)
+    private val mostAtBottom = spacing.medium
+
+    fun forCover(height: Dp) = height - above - below
+
+    /** As tall as the texts beside the cover, in a place of this [height]. */
+    fun texts(height: Dp, textScale: Float) =
+        (SlatCoverHeight * textScale).coerceIn(LowestCover, maxOf(LowestCover, forCover(height)))
+
+    fun atBottom(height: Dp, textScale: Float) =
+        (forCover(height) - texts(height, textScale)).coerceIn(0.dp, mostAtBottom)
+}
+
+/** How the form uses its place, or null where it is too small for it. */
+internal class SlatHeight(
+    width: Dp,
+    private val height: Dp,
+    private val textScale: Float,
+    private val theme: Spacing,
+    private val hasDrawing: Boolean,
+    private val hasButton: Boolean
+) {
+    val fits = width >= SlatWidth && height >= lowestSlat(textScale, theme, theme)
+    private val room = SlatRoom(theme, hasDrawing, hasButton)
+    private val texts = room.texts(height, textScale)
+
+    val used get() = room.above + texts + room.below + room.atBottom(height, textScale)
+
+    fun least(spacing: Spacing): Dp = SlatRoom(spacing, hasDrawing, hasButton)
+        .run { maxOf(above + texts + below, lowestSlat(textScale, spacing, theme)) }
+}
 
 @Composable
-internal fun BoxWithConstraintsScope.BookSlat(book: KoreaderBook, colorPolicy: ColorPolicy) {
+internal fun BoxWithConstraintsScope.BookSlat(book: KoreaderBook, colorPolicy: ColorPolicy, position: ContentPosition) {
     val (title, subtitle) = remember(book.title) { book.title.splitTitle() }
     val problem = problemOf(book.progress)
     val known = book.progress as? BookProgress.Known
     SlatForm(
         title = title,
+        position = position,
         whole = book.title,
         subtitle = subtitle,
         // Why there is no progress says more than the author.
@@ -73,16 +120,20 @@ internal fun BoxWithConstraintsScope.BookSlat(book: KoreaderBook, colorPolicy: C
                 Box(modifier.widthIn(max = SlatCoverWidth)) { BreuCover(book.cover, colorPolicy = colorPolicy) }
             }
         },
-        drawing = known?.takeIf { it.fraction != null || it.status == BookStatus.Finished }
+        drawing = known?.takeIf { it.hasDrawing }
             ?.let { { BookProgressDrawing(it, ProgressSize.Full, Modifier.heightIn(max = SlatDrawing)) } },
         button = stringResource(R.string.continue_reading)
     )
 }
 
+internal val BookProgress.Known.hasDrawing: Boolean
+    get() = fraction != null || status == BookStatus.Finished
+
 /** The place of the book before there can be one. */
 @Composable
-internal fun BoxWithConstraintsScope.NoBookSlat(koreaderInstalled: Boolean) = SlatForm(
+internal fun BoxWithConstraintsScope.NoBookSlat(koreaderInstalled: Boolean, position: ContentPosition) = SlatForm(
     title = stringResource(R.string.no_book_yet),
+    position = position,
     detail = if (koreaderInstalled) null else stringResource(R.string.koreader_missing),
     detailLines = PROBLEM_LINES,
     cover = { BreuCover(null, it.width(SlatCoverWidth)) },
@@ -98,6 +149,7 @@ internal fun BoxWithConstraintsScope.NoBookSlat(koreaderInstalled: Boolean) = Sl
 @Composable
 private fun BoxWithConstraintsScope.SlatForm(
     title: String,
+    position: ContentPosition,
     detail: String?,
     detailLines: Int,
     cover: @Composable (Modifier) -> Unit,
@@ -110,35 +162,38 @@ private fun BoxWithConstraintsScope.SlatForm(
     drawing: (@Composable () -> Unit)? = null
 ) {
     val spacing = BreuTheme.spacing
-    val between = spacing.medium + spacing.extraSmall
-    val buttonHeight = SlatButton
-    val below =
-        (if (button == null) 0.dp else between + buttonHeight) + (if (drawing == null) 0.dp else between + SlatDrawing)
-    // With the space of the slat and of the module, the 20 dp and 32 dp of the drawing.
-    val room = maxHeight - spacing.extraSmall - below
-    val height = (SlatCoverHeight * LocalDensity.current.textScale()).coerceIn(LowestCover, maxOf(LowestCover, room))
-    val width = maxWidth - SlatCoverWidth - between
+    val room = SlatRoom(spacing, hasDrawing = drawing != null, hasButton = button != null)
+    val between = room.between
+    val beside = BreuTheme.themeSpacing.run { medium + extraSmall }
+    val textScale = LocalDensity.current.textScale()
+    val height = room.texts(maxHeight, textScale)
+    val width = maxWidth - SlatCoverWidth - beside
     val shownSubtitle = subtitle?.takeIf {
         fitsBeside(listOfNotNull(it, detail), title, hasProgress = progress != null, width, height)
     }
-    Column(Modifier.padding(top = spacing.extraSmall, bottom = (room - height).coerceIn(0.dp, spacing.medium))) {
-        Row(horizontalArrangement = Arrangement.spacedBy(between)) {
+    Column(Modifier.padding(top = room.above, bottom = room.atBottom(maxHeight, textScale))) {
+        Row(Modifier.inPlaceFor(position), horizontalArrangement = position.spacedBy(beside)) {
             cover(Modifier.height(minOf(height, SlatCoverHeight)))
-            Column(Modifier.weight(1f).height(height), verticalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f, fill = false)) {
+            Column(
+                modifier = Modifier.weight(1f, fill = position == ContentPosition.Left).height(height),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = position.alignment
+            ) {
+                Column(Modifier.weight(1f, fill = false), horizontalAlignment = position.alignment) {
                     val spoken = if (subtitle != null && shownSubtitle == null) Modifier.spokenAs(whole) else Modifier
                     Title(
                         title,
                         Modifier
                             .weight(1f, fill = false)
                             .compactLines(BreuTheme.typography.bookTitle)
-                            .then(spoken)
+                            .then(spoken),
+                        position.textAlign
                     )
-                    shownSubtitle?.let { SmallText(it, maxLines = 1) }
-                    detail?.let { SmallText(it, maxLines = detailLines) }
+                    shownSubtitle?.let { SmallText(it, maxLines = 1, textAlign = position.textAlign) }
+                    detail?.let { SmallText(it, maxLines = detailLines, textAlign = position.textAlign) }
                 }
                 if (progress != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.small)) {
                         val compact = if (numbersAreDrawn) {
                             Modifier
                         } else {
@@ -157,7 +212,7 @@ private fun BoxWithConstraintsScope.SlatForm(
         drawing?.let { Box(Modifier.padding(top = between)) { it() } }
         button?.let {
             Box(Modifier.padding(top = between), contentAlignment = Alignment.Center) {
-                BreuButtonLabel(it, Modifier.fillMaxWidth().heightIn(min = buttonHeight), large = true)
+                BreuButtonLabel(it, Modifier.fillMaxWidth().heightIn(min = SlatButton), large = true)
             }
         }
     }

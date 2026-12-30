@@ -8,7 +8,10 @@ import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.FavoritesModule
 import dev.migpbor.breu.modules.reading.RecentBooksModule
+import dev.migpbor.breu.ui.theme.ContentPosition
 import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.SpaceChoice
+import dev.migpbor.breu.ui.theme.Spaces
 import dev.migpbor.breu.ui.theme.themeWithId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -259,6 +262,63 @@ class LayoutFormatTest {
         assertEquals(read, thirteen.inDots().copy(previous = thirteen.previous?.inDots()))
     }
 
+    /** Every module was at the left, with the spaces of the theme. */
+    @Test
+    fun versionThirteenOpensUnchangedWithThePositionsAndSpacesOfTheTheme() {
+        val read = Layout.fromJson(fixture(13))
+        assertEquals(Spaces(), read.spaces)
+        registry.modules.mapNotNull { it.position }.forEach {
+            assertEquals(ContentPosition.Left, read.shared.positionOf(it))
+        }
+        assertEquals(read, read.migrated().repaired().fitted(registry))
+
+        val fourteen = Layout.fromJson(fixture(14))
+        assertEquals(SpaceChoice.Loose to SpaceChoice.Tight, fourteen.moduleSpace to fourteen.lineSpace)
+        assertEquals(
+            listOf(ContentPosition.Center, ContentPosition.Right, ContentPosition.Center),
+            listOf("clock", "current_book", "favorites").map { id ->
+                fourteen.shared.positionOf(checkNotNull(registry.find(id)?.position))
+            }
+        )
+        fun Layout.asTheme(before: Layout?) =
+            copy(version = 13, moduleSpace = SpaceChoice.AsTheme, lineSpace = SpaceChoice.AsTheme)
+                .copy(shared = checkNotNull(before).shared)
+        assertEquals(read, fourteen.asTheme(read).copy(previous = fourteen.previous?.asTheme(read.previous)))
+    }
+
+    @Test
+    fun aDamagedSpaceOnlyGivesTheOneOfTheTheme() = (damagedValues + "\"Huge\"").forEach { value ->
+        val whole = Layout.fromJson(fixture(Layout.CURRENT_VERSION))
+        assertEquals(
+            value,
+            whole.copy(
+                moduleSpace = SpaceChoice.AsTheme,
+                previous = whole.previous?.copy(moduleSpace = SpaceChoice.AsTheme)
+            ),
+            Layout.fromJson(withThemeValue("moduleSpace", value))
+        )
+    }
+
+    /** The spaces are a look, as the theme is. The positions are settings of the modules that come and go. */
+    @Test
+    fun goingBackToTheDefaultPagesKeepsTheSpacesOfNow() {
+        val read = Layout.fromJson(fixture(Layout.CURRENT_VERSION))
+        val restored = read.restoringDefault()
+        assertEquals(read.spaces, restored.spaces)
+        assertEquals(ModuleSettings(), restored.shared)
+        assertEquals(read.shared, restored.undoingRestore().shared)
+        val changed = restored.copy(moduleSpace = SpaceChoice.Tight, lineSpace = SpaceChoice.Loose)
+        assertEquals(changed.spaces, changed.undoingRestore().spaces)
+    }
+
+    @Test
+    fun anotherThemeKeepsThePositionsAndTheSpaces() {
+        val read = Layout.fromJson(fixture(Layout.CURRENT_VERSION))
+        val other = Layout.fromJson(read.copy(themeId = "reticula", theme = ThemeStyle.Dark).toJson())
+        assertEquals(read.spaces, other.spaces)
+        assertEquals(read.shared, other.shared)
+    }
+
     @Test
     fun aDamagedChoiceOfCoversInDotsOnlyGivesDots() =
         listOf("null", "5", "\"false\"", "{}", "[false]").forEach { value ->
@@ -460,8 +520,14 @@ class LayoutFormatTest {
     @Test
     fun everySharedSettingKeyAndOptionIsKnown() {
         val marker = mapOf("app_marker" to listOf("theme", "slit", "beam", "diamond", "square", "dot"))
+        fun position(key: String) = mapOf(key to listOf("left", "center", "right"))
         assertEquals(
-            mapOf("favorites" to marker, "app_list" to marker),
+            mapOf(
+                "favorites" to position("favorites_position") + marker,
+                "app_list" to marker,
+                "clock" to position("clock_position"),
+                "current_book" to position("current_book_position")
+            ),
             registry.modules.filter { it.sharedSettings.isNotEmpty() }
                 .associate { module -> module.id to module.sharedSettings.associate { it.key to it.options() } }
         )

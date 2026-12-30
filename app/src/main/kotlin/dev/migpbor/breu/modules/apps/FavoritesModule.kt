@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.HeightUse
 import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.LocalStartSetupEntry
@@ -26,11 +27,15 @@ import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.SetupLine
 import dev.migpbor.breu.core.module.fillsPlace
+import dev.migpbor.breu.core.module.position
+import dev.migpbor.breu.core.module.positionSetting
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.Favorite
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.ui.theme.BreuSpaces
+import dev.migpbor.breu.ui.theme.Spaces
 
 /**
  * The pinned apps and the folders, in the order of the user. A folder opens over the page, and Back, Home, a tap outside
@@ -45,7 +50,8 @@ class FavoritesModule(
     override val name = R.string.favorites
     override val description = R.string.favorites_description
     override val settings = listOf(AppStyle.setting)
-    override val sharedSettings = listOf(AppMarkerChoice.setting)
+    override val position = positionSetting(key = "favorites_position")
+    override val sharedSettings = listOf(position, AppMarkerChoice.setting)
     override val sizes = ModuleSizes(minimum = ModuleSize(6, ModuleWidth.Half), default = ModuleSize(9))
     override val permissions = emptySet<String>()
 
@@ -62,10 +68,20 @@ class FavoritesModule(
         // Null until the favorites are read. Stops listening while the module is not on screen.
         when (val current = entries.value()) {
             null -> Loading(whole)
-            DataResult.Missing -> QuietLine(stringResource(R.string.no_favorites), whole)
-            DataResult.Invalid -> SetupLine(stringResource(R.string.favorites_unreadable_tap), whole)
+
+            DataResult.Missing -> QuietLine(stringResource(R.string.no_favorites), whole, position.position())
+
+            DataResult.Invalid ->
+                SetupLine(stringResource(R.string.favorites_unreadable_tap), whole, position.position())
+
             is DataResult.Ok -> FavoriteRows(current.value, AppStyle.of(settings[AppStyle.setting]), whole)
         }
+    }
+
+    @Composable
+    override fun heightUse(settings: ModuleSettings): HeightUse? {
+        val shown = (entries.value() as? DataResult.Ok)?.value ?: return null
+        return rememberFavoriteSizes(shown, AppStyle.of(settings[AppStyle.setting]).hasIcon)
     }
 
     override fun hasEffect(setting: Setting<*>, settings: ModuleSettings) = AppStyle.hasEffect(setting, settings)
@@ -108,7 +124,11 @@ class FavoritesModule(
         val pinned = entries.filterIsInstance<Favorite.Pinned>().map { it.app }
         Column(modifier) {
             if (change.failed) QuietLine(stringResource(R.string.save_failed))
-            FavoriteColumns(entries, canHideNames = style.hasIcon) { favorite, named, rowModifier ->
+            FavoriteColumns(entries, canHideNames = style.hasIcon, position.position()) {
+                    favorite,
+                    named,
+                    rowModifier
+                ->
                 when (favorite) {
                     is Favorite.Pinned -> AppRow(
                         app = favorite.app,
@@ -140,10 +160,13 @@ class FavoritesModule(
                                 },
                                 onClose = { openFolder = null }
                             ) {
-                                if (favorite.apps.isEmpty()) {
-                                    QuietLine(stringResource(R.string.empty_folder))
-                                } else {
-                                    AppColumn(favorite.apps, icons, style, pinned, apps, favorites)
+                                // Over the page, so the spaces that the user chose for it are not here.
+                                BreuSpaces(Spaces()) {
+                                    if (favorite.apps.isEmpty()) {
+                                        QuietLine(stringResource(R.string.empty_folder))
+                                    } else {
+                                        AppColumn(favorite.apps, icons, style, pinned, apps, favorites)
+                                    }
                                 }
                             }
                         }

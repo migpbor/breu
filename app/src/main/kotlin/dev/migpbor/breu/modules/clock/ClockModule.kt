@@ -24,28 +24,37 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.HeightUse
 import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.LocalMarksAbove
+import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.ModuleSizes
 import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.ModuleWidth
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.core.module.position
+import dev.migpbor.breu.core.module.positionSetting
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.clock.ClockTime
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTime
 import dev.migpbor.breu.ui.theme.BreuTypography
+import dev.migpbor.breu.ui.theme.ContentPosition
+import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.WideLine
+import dev.migpbor.breu.ui.theme.inPlaceFor
 import dev.migpbor.breu.ui.theme.numbersAreDrawn
 import dev.migpbor.breu.ui.theme.tallestTime
 import kotlin.math.ceil
@@ -54,10 +63,12 @@ import kotlin.math.roundToInt
 
 /** The time and the date, in the phone's language and 12 or 24 hour format. */
 class ClockModule(clock: ClockSource) : BreuModule {
-    override val id = "clock"
+    override val id = ModuleIds.CLOCK
     override val name = R.string.clock
     override val description = R.string.clock_description
     override val settings = listOf(showDate)
+    override val position = positionSetting(key = "clock_position")
+    override val sharedSettings = listOf(position)
     override val sizes = ModuleSizes(minimum = ModuleSize(6, ModuleWidth.Half), default = ModuleSize(6))
     override val permissions = emptySet<String>()
 
@@ -80,6 +91,26 @@ class ClockModule(clock: ClockSource) : BreuModule {
         }
     }
 
+    @Composable
+    override fun heightUse(settings: ModuleSettings): HeightUse? {
+        val shown = (time.value() as? DataResult.Ok)?.value ?: return null
+        val locale = LocalConfiguration.current.locales[0]
+        val text = remember(shown, locale) { shown.toText(locale) }
+        val hasDate = settings[showDate]
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val styles = BreuTheme.typography
+        val theme = BreuTheme.themeSpacing
+        val tallest = if (numbersAreDrawn) tallestTime() else null
+        return remember(text, hasDate, measurer, density, styles, theme, tallest == null) {
+            if (tallest == null) {
+                ClockHeight(text, hasDate, measurer, density, styles, theme)
+            } else {
+                DrawnClockHeight(text.date.takeIf { hasDate }, measurer, density, styles, tallest)
+            }
+        }
+    }
+
     private val time = LastKnown(clock.time)
 
     @Composable
@@ -89,15 +120,16 @@ class ClockModule(clock: ClockSource) : BreuModule {
             null -> Loading(modifier)
 
             is DataResult.Ok -> if (numbersAreDrawn) {
-                DrawnClock(current.value, settings[showDate], modifier)
+                DrawnClock(current.value, settings[showDate], position.position(), modifier)
             } else {
-                Clock(current.value, settings[showDate], modifier)
+                Clock(current.value, settings[showDate], position.position(), modifier)
             }
 
             DataResult.Missing, DataResult.Invalid -> Text(
                 text = stringResource(R.string.clock_unreadable),
                 style = BreuTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = position.position().textAlign,
                 modifier = modifier.padding(vertical = BreuTheme.spacing.small)
             )
         }
@@ -117,7 +149,10 @@ class ClockModule(clock: ClockSource) : BreuModule {
             is DataResult.Ok -> {
                 val text = remember(current.value, locale) { current.value.toText(locale) }
                 val date = text.shortDate.takeIf { settings[showDate] }
-                ModuleSummary.Line(text.time, wide = WideLine(text.time, date, large = true))
+                ModuleSummary.Line(
+                    text.time,
+                    wide = WideLine(text.time, date, large = true, position = position.position())
+                )
             }
 
             DataResult.Missing, DataResult.Invalid -> ModuleSummary.Line(stringResource(R.string.clock_unreadable))
@@ -135,7 +170,7 @@ class ClockModule(clock: ClockSource) : BreuModule {
  * to a limit, so that they keep away from what is over the module and are not far from what is below it.
  */
 @Composable
-private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modifier) =
+private fun Clock(time: ClockTime, showDate: Boolean, position: ContentPosition, modifier: Modifier = Modifier) =
     BoxWithConstraints(modifier.padding(vertical = BreuTheme.spacing.small)) {
         val locale = LocalConfiguration.current.locales[0]
         val density = LocalDensity.current
@@ -161,7 +196,11 @@ private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modif
             val content = timeStyle.digitsHeight(density) + (date?.let { it.size.height + gap.roundToPx() } ?: 0)
             (constraints.maxHeight - content).toDp().coerceIn(0.dp, mostAbove)
         }
-        Column(modifier = Modifier.padding(top = above), verticalArrangement = Arrangement.spacedBy(gap)) {
+        Column(
+            modifier = Modifier.padding(top = above).inPlaceFor(position),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            horizontalAlignment = position.alignment
+        ) {
             Text(
                 text = text.styledTime(styles),
                 style = timeStyle,
@@ -169,14 +208,14 @@ private fun Clock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modif
                 softWrap = false,
                 modifier = Modifier.asTallAsDigits(timeStyle)
             )
-            date?.let { Date(text.date, it) }
+            date?.let { Date(text.date, it, position) }
         }
     }
 
 /** For a theme that draws the numbers itself, as wide as the module. The date takes the space it needs first. */
 @Composable
-private fun DrawnClock(time: ClockTime, showDate: Boolean, modifier: Modifier = Modifier) =
-    BoxWithConstraints(modifier.padding(top = if (LocalMarksAbove.current) BreuTheme.spacing.small else 0.dp)) {
+private fun DrawnClock(time: ClockTime, showDate: Boolean, position: ContentPosition, modifier: Modifier = Modifier) =
+    BoxWithConstraints(modifier.padding(top = if (LocalMarksAbove.current) BreuTheme.themeSpacing.small else 0.dp)) {
         val locale = LocalConfiguration.current.locales[0]
         val density = LocalDensity.current
         val measurer = rememberTextMeasurer()
@@ -187,20 +226,64 @@ private fun DrawnClock(time: ClockTime, showDate: Boolean, modifier: Modifier = 
             if (showDate) measurer.fitDate(text.date, styles, constraints.maxWidth) else null
         }
         val left = with(density) { maxHeight - (date?.let { it.size.height.toDp() + gap } ?: 0.dp) }
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            BreuTime(text.time, Modifier.heightIn(max = left.coerceAtLeast(0.dp)), text.dayPeriod)
-            date?.let { Date(text.date, it) }
+        Column(
+            modifier = Modifier.inPlaceFor(position),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            horizontalAlignment = position.alignment
+        ) {
+            BreuTime(text.time, Modifier.heightIn(max = left.coerceAtLeast(0.dp)), text.dayPeriod, position)
+            date?.let { Date(text.date, it, position) }
         }
     }
 
 @Composable
-private fun Date(date: String, layout: TextLayoutResult) = Text(
+private fun Date(date: String, layout: TextLayoutResult, position: ContentPosition) = Text(
     text = date,
     style = layout.layoutInput.style,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     maxLines = DATE_LINES,
-    overflow = TextOverflow.Ellipsis
+    overflow = TextOverflow.Ellipsis,
+    textAlign = position.textAlign
 )
+
+/** The digits may give a little of their size, which still fills the module, and what is above them. */
+private class ClockHeight(
+    private val text: ClockText,
+    private val showDate: Boolean,
+    private val measurer: TextMeasurer,
+    private val density: Density,
+    private val styles: BreuTypography,
+    private val theme: Spacing
+) : HeightUse {
+    override fun least(place: IntSize, spacing: Spacing): Int = with(density) {
+        fun gapOf(spacing: Spacing) = (spacing.small + spacing.extraSmall).roundToPx()
+        val date = if (showDate) measurer.fitDate(text.date, styles, place.width).size.height else null
+        val room = place.height - 2 * theme.small.roundToPx()
+        val beside = room - (date?.let { it + gapOf(theme) } ?: 0)
+        val style = measurer.fitTime(text, styles, this, place.width, minOf(beside, (room * DIGITS_SHARE).toInt()))
+        // One more, because the font has whole sizes.
+        val digits = ceil(style.digitsHeight(this) * LEAST_DIGITS).toInt() + 1
+        val withDate = digits + (date?.let { it + gapOf(spacing) } ?: 0)
+        maxOf(withDate, ceil(digits / DIGITS_SHARE).toInt()) + 2 * spacing.small.roundToPx()
+    }
+}
+
+/** The digits keep their size. Only the row of dots above them may go. */
+private class DrawnClockHeight(
+    private val date: String?,
+    private val measurer: TextMeasurer,
+    private val density: Density,
+    private val styles: BreuTypography,
+    private val tallest: (width: Int) -> Float
+) : HeightUse {
+    override fun least(place: IntSize, spacing: Spacing): Int {
+        fun below(gap: Dp) = date?.let {
+            measurer.fitDate(it, styles, place.width).size.height + with(density) { gap.roundToPx() }
+        } ?: 0
+        val drawn = minOf(place.height - below(0.dp), ceil(tallest(place.width) * ROWS_WITHOUT_ONE).toInt() + 1)
+        return drawn + below(spacing.extraSmall)
+    }
+}
 
 /** AM and PM are smaller than the digits, in the same proportion at every size. */
 private fun ClockText.styledTime(styles: BreuTypography, prefix: String = "") = buildAnnotatedString {
@@ -258,3 +341,9 @@ private const val DIGIT_HEIGHT = 0.76f
 private const val DIGITS_SHARE = 0.55f
 private const val TIME_DIGITS = 4
 private const val DATE_LINES = 2
+
+/** What the digits keep of their size on a page that needs room for looser spaces. */
+private const val LEAST_DIGITS = 0.85f
+
+/** Of the eleven rows that the dots have at most. */
+private const val ROWS_WITHOUT_ONE = 10 / 11f

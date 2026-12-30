@@ -128,7 +128,8 @@ class SlotsTest {
         override fun Marker(color: Color, inFocus: () -> Float, modifier: Modifier) = Text("marker", modifier)
 
         @Composable
-        override fun Time(time: String, dayPeriod: IntRange, modifier: Modifier) = Text("time $time", modifier)
+        override fun Time(time: String, dayPeriod: IntRange, modifier: Modifier, position: ContentPosition) =
+            Text("time $time", modifier)
 
         @Composable
         override fun Number(text: String, modifier: Modifier) = Text("number $text", modifier)

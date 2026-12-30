@@ -20,6 +20,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -31,6 +32,7 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.SettingNote
 import dev.migpbor.breu.ui.theme.BreuCheckbox
+import dev.migpbor.breu.ui.theme.BreuChoiceButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CheckboxKind
 
@@ -98,6 +100,28 @@ internal fun SettingOptions(
         }
     }
     if (setting.batteryImpact) Note(stringResource(R.string.battery_note))
+}
+
+/** What one of the [ChoiceButtons] is for. */
+internal class Choice(val label: String, val selected: Boolean, val onSelect: () -> Unit)
+
+/** A few short choices beside each other. Large text has no room for that, so there each one has its own line. */
+@Composable
+internal fun ChoiceButtons(choices: List<Choice>, modifier: Modifier = Modifier) {
+    val gap = Arrangement.spacedBy(BreuTheme.spacing.small)
+    val group = modifier.fillMaxWidth().selectableGroup()
+    val button = @Composable { choice: Choice, place: Modifier ->
+        BreuChoiceButton(
+            label = choice.label,
+            chosen = choice.selected,
+            modifier = place.choice(choice.selected, CheckboxKind.OneOfSeveral, choice.onSelect)
+        )
+    }
+    if (LocalDensity.current.fontScale >= LARGE_TEXT) {
+        Column(group, verticalArrangement = gap) { choices.forEach { button(it, Modifier.fillMaxWidth()) } }
+    } else {
+        Row(group, horizontalArrangement = gap) { choices.forEach { button(it, Modifier.weight(1f)) } }
+    }
 }
 
 /** The name of the chosen option. */

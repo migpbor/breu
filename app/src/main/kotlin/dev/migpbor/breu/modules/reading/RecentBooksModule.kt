@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
 import dev.migpbor.breu.core.module.ContentColor
+import dev.migpbor.breu.core.module.HeightUse
 import dev.migpbor.breu.core.module.LastKnownByKey
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.ModuleSettings
@@ -63,7 +64,9 @@ import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ProgressSize
+import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.WideLine
+import dev.migpbor.breu.ui.theme.extraRow
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.progressIsWide
 import kotlin.math.ceil
@@ -93,7 +96,7 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
     @Composable
     override fun neededHeight(settings: ModuleSettings, width: Int): (ModuleSettings) -> Int {
         val room = rememberBookRoom()
-        val above = heightAbove(booksOf(settings), width)
+        val above = heightAbove(booksOf(settings))(width, BreuTheme.spacing)
         return { above + room.neededFor(it.books, it.hasCovers) }
     }
 
@@ -106,7 +109,10 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         val books = (state as? ReadingState.Ready)?.value ?: return null
         // An open slat is not limited to the height of the module.
         if (modulesAreSlats) return null
-        val fitting = rememberBookRoom().fittingIn(place.height - heightAbove(books, place.width), settings.hasCovers)
+        val fitting = rememberBookRoom().fittingIn(
+            place.height - heightAbove(books)(place.width, BreuTheme.spacing),
+            settings.hasCovers
+        )
         return when {
             minOf(fitting, books.size) >= settings.books -> null
 
@@ -116,6 +122,32 @@ class RecentBooksModule(folders: FoldersSource, books: KoreaderBooksSource, priv
             )
 
             else -> SettingNote(pluralStringResource(R.plurals.recent_books_that_exist, books.size, books.size))
+        }
+    }
+
+    @Composable
+    override fun heightUse(settings: ModuleSettings): HeightUse? {
+        val books = booksOf(settings) ?: return null
+        val theme = BreuTheme.themeSpacing
+        if (modulesAreSlats) return rememberRecentSlatHeight(books, settings.hasCovers)
+        val roomWith = rememberBookRooms()
+        val above = heightAbove(books)
+        val touch = with(LocalDensity.current) { LocalMinimumInteractiveComponentSize.current.roundToPx() }
+        return remember(books.size, settings.hasCovers, roomWith, above, touch, theme) {
+            object : HeightUse {
+                override fun least(place: IntSize, spacing: Spacing): Int {
+                    val height = place.height - above(place.width, theme)
+                    val room = roomWith(theme)
+                    val looser = roomWith(spacing)
+                    val shown = room.fittingIn(height, settings.hasCovers).coerceAtMost(books.size.coerceAtLeast(1))
+                    val each = if (settings.hasCovers && height >= room.withCover) {
+                        looser.withCover
+                    } else {
+                        maxOf(minOf(height / shown, touch), room.line) + looser.line - room.line
+                    }
+                    return above(place.width, spacing) + shown * each
+                }
+            }
         }
     }
 
@@ -254,7 +286,9 @@ private fun Books(
             val shown = room.fittingIn(constraints.maxHeight, covers = false).coerceAtMost(books.size.coerceAtLeast(1))
             // In whole pixels, because rounding up would leave no room for the last book.
             val share = with(LocalDensity.current) { (constraints.maxHeight / shown).toDp() }
-            val height = share.coerceIn(lowest, maxOf(lowest, LocalMinimumInteractiveComponentSize.current))
+            val tallest = LocalMinimumInteractiveComponentSize.current +
+                BreuTheme.spacing.extraRow(BreuTheme.themeSpacing)
+            val height = share.coerceIn(lowest, maxOf(lowest, tallest))
             WholeItems(books.take(shown), key) { book ->
                 BookLine(book, onOpen = { onOpen(book) }, Modifier.height(height))
             }
@@ -266,12 +300,22 @@ internal fun List<KoreaderBook>.haveProgressElsewhere() = any { it.progress == B
 
 /** How much of the module the line about the progress of these [books] takes, in pixels. */
 @Composable
-private fun heightAbove(books: List<KoreaderBook>?, width: Int): Int {
-    if (books?.haveProgressElsewhere() != true) return 0
+private fun heightAbove(books: List<KoreaderBook>?): (width: Int, spacing: Spacing) -> Int {
+    val tells = books?.haveProgressElsewhere() == true
     val text = stringResource(R.string.progress_in_central_folder)
-    val space = with(LocalDensity.current) { BreuTheme.spacing.small.roundToPx() * 2 }
+    val density = LocalDensity.current
     val style = BreuTheme.typography.bodySmall
-    return rememberTextMeasurer().measure(text, style, constraints = Constraints(maxWidth = width)).size.height + space
+    val measurer = rememberTextMeasurer()
+    return remember(tells, text, density, style, measurer) {
+        { width, spacing ->
+            if (tells) {
+                measurer.measure(text, style, constraints = Constraints(maxWidth = width)).size.height +
+                    with(density) { spacing.small.roundToPx() * 2 }
+            } else {
+                0
+            }
+        }
+    }
 }
 
 /**
@@ -292,25 +336,36 @@ private class BookRoom(val line: Int, val withCover: Int, val texts: Int, val ti
 
 @Composable
 private fun rememberBookRoom(): BookRoom {
+    val spacing = BreuTheme.spacing
+    val roomWith = rememberBookRooms()
+    return remember(roomWith, spacing) { roomWith(spacing) }
+}
+
+/** The one for each spacing. */
+@Composable
+private fun rememberBookRooms(): (Spacing) -> BookRoom {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val typography = BreuTheme.typography
-    val spacing = BreuTheme.spacing
-    return remember(measurer, density, typography, spacing) {
-        with(density) {
-            fun heightOf(lines: Int, style: TextStyle) = measurer.measure("\n".repeat(lines - 1), style).size.height
-            // Two lines of the title, one with the author and the progress, and the drawing of the progress.
-            val texts = maxOf(
-                CoverHeight.roundToPx(),
-                heightOf(2, typography.articleTitle) + heightOf(1, typography.bodySmall) +
-                    spacing.extraSmall.roundToPx() * 2
-            )
-            BookRoom(
-                line = ceil(maxOf(LowestLine, typography.bodySmall.fontSize.toDp() * TWO_LINES).toPx()).toInt(),
-                withCover = texts + spacing.small.roundToPx() * 2,
-                texts = texts,
-                titleLine = heightOf(1, typography.articleTitle)
-            )
+    val theme = BreuTheme.themeSpacing
+    return remember(measurer, density, typography, theme) {
+        { spacing ->
+            with(density) {
+                fun heightOf(lines: Int, style: TextStyle) = measurer.measure("\n".repeat(lines - 1), style).size.height
+                // Two lines of the title, one with the author and the progress, and the drawing of the progress.
+                val texts = maxOf(
+                    CoverHeight.roundToPx(),
+                    heightOf(2, typography.articleTitle) + heightOf(1, typography.bodySmall) +
+                        spacing.extraSmall.roundToPx() * 2
+                )
+                BookRoom(
+                    line = ceil(maxOf(LowestLine, typography.bodySmall.fontSize.toDp() * TWO_LINES).toPx()).toInt() +
+                        ceil(spacing.extraRow(theme).toPx()).toInt(),
+                    withCover = texts + spacing.small.roundToPx() * 2,
+                    texts = texts,
+                    titleLine = heightOf(1, typography.articleTitle)
+                )
+            }
         }
     }
 }
@@ -319,7 +374,7 @@ private fun rememberBookRoom(): BookRoom {
 @Composable
 private fun BookLine(book: KoreaderBook, onOpen: () -> Unit, modifier: Modifier) = Row(
     modifier = modifier.opens(onOpen).fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.medium),
     verticalAlignment = Alignment.CenterVertically
 ) {
     LineTitle(book.title, Modifier.weight(1f))
@@ -401,7 +456,7 @@ private fun BookRow(book: KoreaderBook, colorPolicy: ColorPolicy, room: BookRoom
             .opens(onOpen)
             .heightIn(min = with(LocalDensity.current) { room.withCover.toDp() })
             .padding(vertical = BreuTheme.spacing.small),
-    horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium),
+    horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.medium),
     verticalAlignment = Alignment.CenterVertically
 ) {
     Cover(book.cover, colorPolicy)
@@ -422,7 +477,7 @@ private fun BookRow(book: KoreaderBook, colorPolicy: ColorPolicy, room: BookRoom
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.extraSmall)
             ) {
-                book.author?.let { SmallText(it, Modifier.padding(end = BreuTheme.spacing.small), maxLines = 1) }
+                book.author?.let { SmallText(it, Modifier.padding(end = BreuTheme.themeSpacing.small), maxLines = 1) }
                 when (book.progress) {
                     is BookProgress.Known -> progressText(book.progress)?.let { SmallText(it) }
 

@@ -128,9 +128,12 @@ interface NumbersVariant : SlotVariant {
     /** How tall the time can get when it is this wide, in pixels. Only for one that is drawn. */
     fun tallestTime(width: Float): Float = 0f
 
-    /** @param dayPeriod where [time] has its AM or PM; empty in the 24 hour format. */
+    /**
+     * @param dayPeriod where [time] has its AM or PM; empty in the 24 hour format.
+     * @param position of the numbers in their place.
+     */
     @Composable
-    fun Time(time: String, dayPeriod: IntRange, modifier: Modifier)
+    fun Time(time: String, dayPeriod: IntRange, modifier: Modifier, position: ContentPosition)
 
     /** @param text a percentage, or a word in its place. */
     @Composable

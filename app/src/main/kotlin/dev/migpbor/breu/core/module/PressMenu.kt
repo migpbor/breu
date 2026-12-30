@@ -149,12 +149,12 @@ internal fun Modifier.followsPress(): Modifier {
  * another one on the [left] and on the [right].
  */
 @Composable
-internal fun popupArea(left: Dp = BreuTheme.spacing.medium, right: Dp = BreuTheme.spacing.medium): IntRect {
+internal fun popupArea(left: Dp = BreuTheme.themeSpacing.medium, right: Dp = BreuTheme.themeSpacing.medium): IntRect {
     val density = LocalDensity.current
     val screen = LocalWindowInfo.current.containerSize
     val insets = WindowInsets.safeDrawing
     val direction = LocalLayoutDirection.current
-    val space = BreuTheme.spacing.medium
+    val space = BreuTheme.themeSpacing.medium
     val margin = with(density) { space.roundToPx() }
     return IntRect(
         left = insets.getLeft(density, direction) + with(density) { left.roundToPx() },

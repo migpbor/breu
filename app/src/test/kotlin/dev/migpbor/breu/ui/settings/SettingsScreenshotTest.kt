@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -25,6 +26,7 @@ import dev.migpbor.breu.assertHasTheFrame
 import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.edit.EditScreen
 import dev.migpbor.breu.core.edit.PagesScreen
+import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
@@ -47,7 +49,9 @@ import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.AppsScreen
 import dev.migpbor.breu.modules.apps.SearchChoices
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.Persiana
 import dev.migpbor.breu.ui.theme.Reticula
+import dev.migpbor.breu.ui.theme.Theme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -325,6 +329,7 @@ class SettingsScreenshotTest {
                 motionRemoved = removed,
                 onMotionChange = {},
                 onOpenThemes = {},
+                onOpenPosition = {},
                 onChange = { change, _ -> layout = change(layout) },
                 saveFailures = 0,
                 onClose = {}
@@ -356,6 +361,65 @@ class SettingsScreenshotTest {
     @Test
     @Config(qualifiers = LARGE, fontScale = 2f)
     fun appearanceInLargeTextLight() = captureAppearance("light", LARGE_TEXT_PT, removed = true)
+
+    /** Everything as in the theme, and then the clock in the center of loose pages, which have too little room. */
+    private fun capturePosition(theme: String, language: String = "") {
+        layout = DefaultLayout
+        show(theme) {
+            PositionScreen(
+                layout = layout,
+                registry = registry,
+                hasButton = true,
+                onChange = { layout = it(layout) },
+                saveFailures = 0,
+                onClose = {}
+            )
+        }
+        val portuguese = language.isNotEmpty()
+        capture("settings_position$language", theme, marksOne = true)
+        compose.onAllNodesWithText(if (portuguese) "Centro" else "Center").onFirst().performClick()
+        val loose = compose.onAllNodesWithText(if (portuguese) "Solto" else "Loose")
+        for (index in 0..1) loose[index].performScrollTo().performClick()
+        // The preview is at the top.
+        compose.onNodeWithText(if (portuguese) "Posição e espaço" else "Position and space").performScrollTo()
+        compose.waitForIdle()
+        capture("settings_position_loose$language", theme, marksOne = true)
+    }
+
+    @Test fun positionDark() = capturePosition("dark")
+
+    @Test fun positionLight() = capturePosition("light")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun positionInPortuguese() = capturePosition("dark", "_pt")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun positionInLargeTextDark() = capturePosition("dark", LARGE_TEXT_PT)
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun positionInLargeTextLight() = capturePosition("light", LARGE_TEXT_PT)
+
+    /** The preview and the buttons are drawn by the theme. */
+    private fun capturePositionInOtherThemes(theme: String) {
+        var look by mutableStateOf<Theme>(Reticula)
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark", theme = look) {
+                PositionScreen(DefaultLayout, registry, hasButton = true, onChange = {}, saveFailures = 0, onClose = {})
+            }
+        }
+        for (other in listOf(Reticula, Persiana)) {
+            look = other
+            compose.waitForIdle()
+            compose.captureScreen("${other.id}_settings_position_$theme")
+        }
+    }
+
+    @Test fun positionInOtherThemesDark() = capturePositionInOtherThemes("dark")
+
+    @Test fun positionInOtherThemesLight() = capturePositionInOtherThemes("light")
 
     /** The screen and each of its choices. Large text also has a phone that cannot search the web. */
     private fun captureApps(theme: String, language: String = "") {

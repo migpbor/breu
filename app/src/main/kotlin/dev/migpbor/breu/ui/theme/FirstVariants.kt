@@ -57,20 +57,20 @@ internal object LineProgress : ProgressVariant {
 
     @Composable
     private fun Horizontal(fraction: Float, modifier: Modifier) = Box(
-        modifier = modifier.fillMaxWidth().height(BreuTheme.spacing.extraSmall),
+        modifier = modifier.fillMaxWidth().height(BreuTheme.themeSpacing.extraSmall),
         contentAlignment = Alignment.CenterStart
     ) {
         val colors = MaterialTheme.colorScheme
-        Box(Modifier.fillMaxWidth().height(BreuTheme.spacing.line).background(colors.outlineVariant))
+        Box(Modifier.fillMaxWidth().height(BreuTheme.themeSpacing.line).background(colors.outlineVariant))
         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(colors.onSurface))
     }
 
     @Composable
     private fun Vertical(fraction: Float, modifier: Modifier) {
         val colors = MaterialTheme.colorScheme
-        val least = BreuTheme.spacing.extraSmall
+        val least = BreuTheme.themeSpacing.extraSmall
         Box(
-            modifier.width(BreuTheme.spacing.line * BESIDE_LINE).fillMaxHeight().drawBehind {
+            modifier.width(BreuTheme.themeSpacing.line * BESIDE_LINE).fillMaxHeight().drawBehind {
                 drawRect(colors.outlineVariant)
                 // So that a book that was only started shows too.
                 val read = if (fraction > 0) maxOf(size.height * fraction, least.toPx()) else 0f
@@ -94,9 +94,9 @@ internal object SquareCheckbox : CheckboxVariant {
         val shape = if (kind == CheckboxKind.OnOff) RectangleShape else StandingSquare
         Box(
             modifier
-                .size(BreuTheme.spacing.medium)
+                .size(BreuTheme.themeSpacing.medium)
                 .background(if (checked) ink else Color.Transparent, shape)
-                .border(BreuTheme.spacing.line, ink, shape)
+                .border(BreuTheme.themeSpacing.line, ink, shape)
         )
     }
 
@@ -110,7 +110,7 @@ internal object LineDivider : DividerVariant {
     @Composable
     override fun Divider(modifier: Modifier) = HorizontalDivider(
         modifier = modifier,
-        thickness = BreuTheme.spacing.line,
+        thickness = BreuTheme.themeSpacing.line,
         color = BreuTheme.separator
     )
 }
@@ -122,8 +122,8 @@ internal object LinesPageIndicator : PageIndicatorVariant {
     @Composable
     override fun Row(count: Int, current: Int, size: PageIndicatorSize, modifier: Modifier) {
         val tallest = when (size) {
-            PageIndicatorSize.Page -> BreuTheme.spacing.medium
-            PageIndicatorSize.Stack -> BreuTheme.spacing.small
+            PageIndicatorSize.Page -> BreuTheme.themeSpacing.medium
+            PageIndicatorSize.Stack -> BreuTheme.themeSpacing.small
         }
         LayoutRow(
             modifier = modifier,
@@ -136,10 +136,10 @@ internal object LinesPageIndicator : PageIndicatorVariant {
 
     @Composable
     override fun Tab(current: Boolean, modifier: Modifier) = Box(
-        modifier = modifier.height(BreuTheme.spacing.small),
+        modifier = modifier.height(BreuTheme.themeSpacing.small),
         contentAlignment = Alignment.Center
     ) {
-        Line(current = current, tallest = BreuTheme.spacing.small)
+        Line(current = current, tallest = BreuTheme.themeSpacing.small)
     }
 
     @Composable
@@ -147,7 +147,7 @@ internal object LinesPageIndicator : PageIndicatorVariant {
         val colors = MaterialTheme.colorScheme
         Box(
             Modifier
-                .size(width = BreuTheme.spacing.line * 2, height = if (current) tallest else tallest / 2)
+                .size(width = BreuTheme.themeSpacing.line * 2, height = if (current) tallest else tallest / 2)
                 .background(if (current) colors.onBackground else colors.outlineVariant)
         )
     }
@@ -179,7 +179,7 @@ internal object LinePageBackground : PageBackgroundVariant {
     override fun Background(marks: PageMarks, content: @Composable () -> Unit) {
         val plain = MaterialTheme.colorScheme.outlineVariant
         val bright = MaterialTheme.colorScheme.onBackground
-        val spacing = BreuTheme.spacing
+        val spacing = BreuTheme.themeSpacing
         // In a layer of its own, so that the page is not drawn again with it while the focus of a list moves.
         val lines = Modifier.graphicsLayer().drawBehind {
             val page = marks.content ?: return@drawBehind

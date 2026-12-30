@@ -129,10 +129,10 @@ internal object DotCheckbox : CheckboxVariant {
     @Composable
     override fun Checkbox(checked: Boolean, kind: CheckboxKind, modifier: Modifier) {
         val ink = MaterialTheme.colorScheme.onBackground
-        val line = BreuTheme.spacing.line
-        val inside = BreuTheme.spacing.small
+        val line = BreuTheme.themeSpacing.line
+        val inside = BreuTheme.themeSpacing.small
         Spacer(
-            modifier.size(BreuTheme.spacing.medium).drawBehind {
+            modifier.size(BreuTheme.themeSpacing.medium).drawBehind {
                 when (kind) {
                     CheckboxKind.OnOff ->
                         if (checked) {
@@ -178,7 +178,7 @@ internal object DotsModuleFrame : ModuleFrameVariant {
         val page = LocalPageMarks.current
         val place = LocalModulePlace.current ?: return content()
         val dots = dividerDots()
-        val usual = BreuTheme.spacing.medium
+        val usual = BreuTheme.themeSpacing.medium
         val divider = Modifier.drawBehind {
             // Where the page put its lines, which only changes what is drawn.
             val told = place.gapAbove
@@ -200,8 +200,8 @@ private class DividerDots(val size: Dp, val pitch: Dp, val color: Color)
 
 @Composable
 private fun dividerDots() = DividerDots(
-    size = BreuTheme.spacing.line * 2,
-    pitch = BreuTheme.spacing.line * 2 + BreuTheme.spacing.extraSmall,
+    size = BreuTheme.themeSpacing.line * 2,
+    pitch = BreuTheme.themeSpacing.line * 2 + BreuTheme.themeSpacing.extraSmall,
     color = MaterialTheme.colorScheme.outline
 )
 
@@ -236,8 +236,8 @@ internal object DotsPageIndicator : PageIndicatorVariant {
 
     @Composable
     override fun Tab(current: Boolean, modifier: Modifier) =
-        Box(modifier.size(BreuTheme.spacing.small), contentAlignment = Alignment.Center) {
-            Dot(current, large = BreuTheme.spacing.small, small = 3.dp)
+        Box(modifier.size(BreuTheme.themeSpacing.small), contentAlignment = Alignment.Center) {
+            Dot(current, large = BreuTheme.themeSpacing.small, small = 3.dp)
         }
 
     @Composable

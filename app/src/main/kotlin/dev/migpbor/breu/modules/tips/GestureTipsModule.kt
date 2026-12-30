@@ -8,13 +8,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
+import dev.migpbor.breu.core.module.HeightUse
 import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.Loading
 import dev.migpbor.breu.core.module.LocalPressMenu
@@ -27,6 +30,7 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.Spacing
 
 /**
  * One quiet line about one gesture at a time. Making the gesture, or a tap on the line, goes on to the next one, and
@@ -44,6 +48,16 @@ class GestureTipsModule(private val tips: GestureTipsSource) : BreuModule {
     override val canBeAdded = false
 
     private val next = LastKnown(tips.next)
+
+    @Composable
+    override fun heightUse(settings: ModuleSettings): HeightUse {
+        val hidden = (next.value() as? DataResult.Ok)?.value == null
+        return remember(hidden) {
+            object : HeightUse {
+                override fun least(place: IntSize, spacing: Spacing) = if (hidden) 0 else place.height
+            }
+        }
+    }
 
     @Composable
     override fun Content(settings: ModuleSettings, modifier: Modifier) {

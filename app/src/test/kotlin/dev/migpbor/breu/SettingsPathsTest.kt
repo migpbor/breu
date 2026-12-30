@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -29,6 +30,7 @@ import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.reading.CurrentBookModule
+import dev.migpbor.breu.ui.theme.SpaceChoice
 import java.io.File
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
@@ -120,6 +122,39 @@ class SettingsPathsTest {
         fromTheMenu("Breu settings")
         click("Appearance")
         inAppearance.performScrollTo().assertIsOn()
+    }
+
+    /** Also after a restart and in another theme. */
+    @Test
+    fun thePositionOfAModuleIsOneAnswerInBothPlaces() {
+        val setting = checkNotNull(app.modules.find(ModuleIds.CURRENT_BOOK)?.position)
+        fun Layout.position() = shared[setting]
+        fromTheMenu("Breu settings")
+        click("Appearance")
+        waitForText("As in the theme")
+        click("Position and space")
+        // The clock has the first one.
+        compose.onAllNodesWithText("Center")[1].performScrollTo().performClick()
+        compose.onAllNodesWithText("Tight").onFirst().performScrollTo().performClick()
+        waitForSaved("From Appearance") { it.position() == "center" && it.moduleSpace == SpaceChoice.Tight }
+        pressBack()
+        waitForText("Chosen by you")
+        click("Theme")
+        click("Persiana")
+        waitForSaved("The theme") { it.themeId == "persiana" }
+        pressBack(times = 3)
+
+        compose.activityRule.scenario.recreate()
+        openModule("Current book")
+        click("Position")
+        compose.onNodeWithText("Center").assertIsSelected()
+        click("Right")
+        waitForSaved("From the module") { it.position() == "right" }
+        // As the next start reads it.
+        val read = checkNotNull(Layout.fromJson(File(app.filesDir, "layout.json").readText()))
+        assertEquals("right", read.position())
+        assertEquals(SpaceChoice.Tight, read.moduleSpace)
+        assertEquals("persiana", read.themeId)
     }
 
     @Test
@@ -301,6 +336,11 @@ class SettingsPathsTest {
         click("Theme")
         compose.activityRule.scenario.recreate()
         waitForText("Persiana")
+        pressBack()
+        compose.onNodeWithText("Make everything gray").assertExists()
+        click("Position and space")
+        compose.activityRule.scenario.recreate()
+        waitForText("Space between lines")
         pressBack()
         compose.onNodeWithText("Make everything gray").assertExists()
         // The name of the screen before does the same as Back.

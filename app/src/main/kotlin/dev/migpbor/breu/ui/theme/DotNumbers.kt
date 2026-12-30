@@ -28,8 +28,12 @@ internal object TextNumbers : NumbersVariant {
     override val id = "text"
 
     @Composable
-    override fun Time(time: String, dayPeriod: IntRange, modifier: Modifier) =
-        Text(text = time, style = BreuTheme.typography.clock, modifier = modifier)
+    override fun Time(time: String, dayPeriod: IntRange, modifier: Modifier, position: ContentPosition) = Text(
+        text = time,
+        style = BreuTheme.typography.clock,
+        textAlign = position.textAlign,
+        modifier = if (position == ContentPosition.Left) modifier else modifier.fillMaxWidth()
+    )
 
     @Composable
     override fun Number(text: String, modifier: Modifier) = Text(
@@ -52,57 +56,58 @@ internal object DotNumbers : NumbersVariant {
     override fun tallestTime(width: Float): Float = width / TIME_COLUMNS * TALLEST_GRID
 
     @Composable
-    override fun Time(time: String, dayPeriod: IntRange, modifier: Modifier) = BoxWithConstraints(modifier) {
-        val measurer = rememberTextMeasurer()
-        val style = BreuTheme.typography.label
-        val density = LocalDensity.current
-        val bright = MaterialTheme.colorScheme.onBackground
-        val faint = MaterialTheme.colorScheme.outlineVariant
-        val width = constraints.maxWidth.toFloat()
-        val height = if (constraints.hasBoundedHeight) constraints.maxHeight.toFloat() else Float.POSITIVE_INFINITY
-        val written = time.substring(dayPeriod).trim()
-        val grid = remember(time, dayPeriod, width, height, style, density) {
-            // Measured large, because the size of a font is not always followed to the pixel.
-            val periodWidth = if (written.isEmpty()) {
-                0f
-            } else {
-                measurer.period(written, style, 100f, density).size.width /
-                    100f
-            }
-            TimeGrid(time, dayPeriod, periodWidth, width, height)
-        }
-        val period = remember(grid, written, style, density) {
-            if (written.isEmpty()) null else measurer.period(written, style, grid.pitch * PERIOD_SIZE, density)
-        }
-        Spacer(
-            Modifier
-                .fillMaxWidth()
-                .height(with(density) { (grid.rows * grid.pitch).toDp() })
-                .drawWithCache {
-                    fun centers(rows: IntRange, bright: Boolean) = rows.flatMap { row ->
-                        (0 until grid.columns)
-                            .filter { grid.isBright(it, row) == bright && !grid.isPeriod(it, row) }
-                            .map { Offset((it + 0.5f) * grid.pitch, (row + 0.5f) * grid.pitch) }
-                    }
-
-                    val digits = centers(0 until grid.rows, bright = true)
-                    val behind = centers(0 until grid.firstBelow, bright = false)
-                    val below = (grid.firstBelow until grid.rows).map { centers(it..it, bright = false) }
-                    onDrawBehind {
-                        drawDots(behind, faint, grid.pitch * SMALL_DOT)
-                        below.forEachIndexed { index, row ->
-                            drawDots(row, faint, grid.pitch * (SMALL_DOT + (index + 1) * GROWTH))
-                        }
-                        drawDots(digits, bright, grid.pitch * LARGE_DOT)
-                        if (period != null) {
-                            // On the line below the digits, which is the edge of their lowest dots.
-                            val top = grid.firstBelow * grid.pitch - period.firstBaseline
-                            drawText(period, bright, Offset(grid.periodColumn * grid.pitch, top))
-                        }
-                    }
+    override fun Time(time: String, dayPeriod: IntRange, modifier: Modifier, position: ContentPosition) =
+        BoxWithConstraints(modifier) {
+            val measurer = rememberTextMeasurer()
+            val style = BreuTheme.typography.label
+            val density = LocalDensity.current
+            val bright = MaterialTheme.colorScheme.onBackground
+            val faint = MaterialTheme.colorScheme.outlineVariant
+            val width = constraints.maxWidth.toFloat()
+            val height = if (constraints.hasBoundedHeight) constraints.maxHeight.toFloat() else Float.POSITIVE_INFINITY
+            val written = time.substring(dayPeriod).trim()
+            val grid = remember(time, dayPeriod, width, height, style, density, position) {
+                // Measured large, because the size of a font is not always followed to the pixel.
+                val periodWidth = if (written.isEmpty()) {
+                    0f
+                } else {
+                    measurer.period(written, style, 100f, density).size.width /
+                        100f
                 }
-        )
-    }
+                TimeGrid(time, dayPeriod, periodWidth, width, height, position)
+            }
+            val period = remember(grid, written, style, density) {
+                if (written.isEmpty()) null else measurer.period(written, style, grid.pitch * PERIOD_SIZE, density)
+            }
+            Spacer(
+                Modifier
+                    .fillMaxWidth()
+                    .height(with(density) { (grid.rows * grid.pitch).toDp() })
+                    .drawWithCache {
+                        fun centers(rows: IntRange, bright: Boolean) = rows.flatMap { row ->
+                            (0 until grid.columns)
+                                .filter { grid.isBright(it, row) == bright && !grid.isPeriod(it, row) }
+                                .map { Offset((it + 0.5f) * grid.pitch, (row + 0.5f) * grid.pitch) }
+                        }
+
+                        val digits = centers(0 until grid.rows, bright = true)
+                        val behind = centers(0 until grid.firstBelow, bright = false)
+                        val below = (grid.firstBelow until grid.rows).map { centers(it..it, bright = false) }
+                        onDrawBehind {
+                            drawDots(behind, faint, grid.pitch * SMALL_DOT)
+                            below.forEachIndexed { index, row ->
+                                drawDots(row, faint, grid.pitch * (SMALL_DOT + (index + 1) * GROWTH))
+                            }
+                            drawDots(digits, bright, grid.pitch * LARGE_DOT)
+                            if (period != null) {
+                                // On the line below the digits, which is the edge of their lowest dots.
+                                val top = grid.firstBelow * grid.pitch - period.firstBaseline
+                                drawText(period, bright, Offset(grid.periodColumn * grid.pitch, top))
+                            }
+                        }
+                    }
+            )
+        }
 
     @Composable
     override fun Number(text: String, modifier: Modifier) {
@@ -142,8 +147,16 @@ internal object DotNumbers : NumbersVariant {
  * has it on.
  *
  * @param periodWidth how wide the AM or PM is, compared with the size of its font. Zero without one.
+ * @param position of the time between the first column and the last one.
  */
-internal class TimeGrid(time: String, dayPeriod: IntRange, periodWidth: Float, width: Float, height: Float) {
+internal class TimeGrid(
+    time: String,
+    dayPeriod: IntRange,
+    periodWidth: Float,
+    width: Float,
+    height: Float,
+    position: ContentPosition = ContentPosition.Left
+) {
     private val glyphs = timeGlyphs(if (dayPeriod.isEmpty()) time else time.removeRange(dayPeriod))
     private val isPeriodFirst = !dayPeriod.isEmpty() && time.indexOfFirst(Char::isDigit) > dayPeriod.first
 
@@ -159,7 +172,18 @@ internal class TimeGrid(time: String, dayPeriod: IntRange, periodWidth: Float, w
     private val above = (rows - GLYPH_ROWS - ROWS_BELOW).coerceAtLeast(0)
     val firstBelow = above + GLYPH_ROWS
 
-    private val digitsStart = if (isPeriodFirst) ceil(periodColumns).toInt() else 0
+    /** The empty columns before the time, which moves by whole dots. */
+    private val before: Int = run {
+        val used = glyphs.sumOf { it.columns + 1 } - 1 + ceil(periodColumns).toInt()
+        val left = (columns - used).coerceAtLeast(0)
+        when (position) {
+            ContentPosition.Left -> 0
+            ContentPosition.Center -> left / 2
+            ContentPosition.Right -> left
+        }
+    }
+
+    private val digitsStart = before + if (isPeriodFirst) ceil(periodColumns).toInt() else 0
     private val digits: Set<Pair<Int, Int>>
     private val digitsEnd: Int
 
@@ -171,7 +195,7 @@ internal class TimeGrid(time: String, dayPeriod: IntRange, periodWidth: Float, w
         digitsEnd = start - 1
     }
 
-    val periodColumn = if (isPeriodFirst) 0 else digitsEnd + 1
+    val periodColumn = if (isPeriodFirst) before else digitsEnd + 1
 
     fun isBright(column: Int, row: Int) = column to row in digits
 

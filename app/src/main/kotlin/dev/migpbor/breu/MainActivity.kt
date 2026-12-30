@@ -75,6 +75,7 @@ import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.AppearanceScreen
 import dev.migpbor.breu.ui.settings.ButtonSettingsScreen
 import dev.migpbor.breu.ui.settings.HelpScreen
+import dev.migpbor.breu.ui.settings.PositionScreen
 import dev.migpbor.breu.ui.settings.RestoreScreen
 import dev.migpbor.breu.ui.settings.SettingsScreen
 import dev.migpbor.breu.ui.settings.ThemeScreen
@@ -131,6 +132,10 @@ open class MainActivity : ComponentActivity() {
 
     /** Null until it is read. */
     private var button by mutableStateOf<ShortcutButton?>(null)
+
+    /** Whether it is below the pages. */
+    private val hasButton
+        get() = (button ?: ShortcutButton()).side != ButtonSide.Off
 
     /** Null until the saved layout is read. */
     private var layout by mutableStateOf<Layout?>(null)
@@ -325,7 +330,7 @@ open class MainActivity : ComponentActivity() {
         onOpenSettings = onOpenSettings,
         onClose = onClose,
         openModuleId = openModuleId,
-        hasButton = (button ?: ShortcutButton()).side != ButtonSide.Off
+        hasButton = hasButton
     )
 
     /** The screens of the settings of Breu. Each one has its own way back. */
@@ -383,6 +388,7 @@ open class MainActivity : ComponentActivity() {
                 motionRemoved = motionRemoved,
                 onMotionChange = { motion -> saveChoice { motionSource.choose(motion) } },
                 onOpenThemes = { openInSettings(SettingsPage.Themes) },
+                onOpenPosition = { openInSettings(SettingsPage.PositionAndSpace) },
                 onChange = ::change,
                 saveFailures = saveFailures,
                 onClose = leave
@@ -395,6 +401,15 @@ open class MainActivity : ComponentActivity() {
                 onCoversInDotsChange = { inDots -> change({ it.copy(coversInDots = inDots) }) },
                 style = layout.theme,
                 onStyleChange = { style -> change({ it.copy(theme = style) }) },
+                saveFailures = saveFailures,
+                onClose = leave
+            )
+
+            SettingsPage.PositionAndSpace -> PositionScreen(
+                layout = layout,
+                registry = modules,
+                hasButton = hasButton,
+                onChange = { change(it) },
                 saveFailures = saveFailures,
                 onClose = leave
             )

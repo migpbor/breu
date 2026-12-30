@@ -25,8 +25,8 @@ val DefaultLayout = Layout(
         Page(
             DefaultPages.READING,
             modules = listOf(
-                first("clock", rows = 6),
-                first("current_book", rows = 12),
+                first(ModuleIds.CLOCK, rows = 6),
+                first(ModuleIds.CURRENT_BOOK, rows = 12),
                 first("recent_books", rows = 4, settings = RecentBooks),
                 first(ModuleIds.FAVORITES, rows = 8)
             )
@@ -44,7 +44,7 @@ val DefaultLayout = Layout(
  */
 val EarlierDefaultLayout = Layout(
     pages = listOf(
-        Page(DefaultPages.READING, modules = listOf(first("clock"), first("current_book", rows = 9))),
+        Page(DefaultPages.READING, modules = listOf(first(ModuleIds.CLOCK), first(ModuleIds.CURRENT_BOOK, rows = 9))),
         Page(DefaultPages.APPS, modules = listOf(first(ModuleIds.FAVORITES))),
         Page(DefaultPages.DAY, modules = listOf(first("calendar"), first("tasks")))
     )
@@ -78,7 +78,8 @@ private fun List<Page>.withoutModuleIds() =
     map { page -> page.copy(modules = page.modules.map { it.copy(id = "", heightChosen = false) }) }
 
 /**
- * The default layout, with this one kept in [Layout.previous] in place of an older one. The theme is not part of it.
+ * The default layout, with this one kept in [Layout.previous] in place of an older one. The theme and the spaces are not
+ * part of it.
  * Changes nothing when this is already the default, so that restoring twice does not lose what was kept.
  */
 fun Layout.restoringDefault(): Layout {
@@ -100,8 +101,13 @@ fun Layout.restoringDefault(): Layout {
 }
 
 /**
- * Brings back the layout that [restoringDefault] kept, with the look of now: the theme, dark or paper, and its covers. What changed since
- * then is lost.
+ * Brings back the layout that [restoringDefault] kept, with the look of now: the theme, dark or paper, its covers and the
+ * spaces. What changed since then is lost.
  */
-fun Layout.undoingRestore(): Layout =
-    previous?.copy(theme = theme, themeId = themeId, coversInDots = coversInDots) ?: this
+fun Layout.undoingRestore(): Layout = previous?.copy(
+    theme = theme,
+    themeId = themeId,
+    coversInDots = coversInDots,
+    moduleSpace = moduleSpace,
+    lineSpace = lineSpace
+) ?: this

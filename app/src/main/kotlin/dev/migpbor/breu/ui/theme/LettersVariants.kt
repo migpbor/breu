@@ -52,14 +52,15 @@ internal object TextLetters : LettersVariant {
         val top = (maxHeight - place.spacing * place.letters.size) / 2
         OverSlats(openSlat) { Column(place, Modifier.absoluteOffset(y = top).fillMaxWidth()) }
         val size =
-            with(LocalDensity.current) { BreuTheme.typography.indexLetter.lineHeight.toDp() } + BreuTheme.spacing.medium
+            with(LocalDensity.current) { BreuTheme.typography.indexLetter.lineHeight.toDp() } +
+                BreuTheme.themeSpacing.medium
         val lowest = (maxHeight - size).coerceAtLeast(0.dp)
         IndexLetter(
             letter = place.letters[place.chosen],
             modifier =
                 Modifier
                     .align(place.side)
-                    .fromEdge(maxOf(BlockFromEdge, place.reach + BreuTheme.spacing.small), place.right)
+                    .fromEdge(maxOf(BlockFromEdge, place.reach + BreuTheme.themeSpacing.small), place.right)
                     .absoluteOffset(
                         y = (top + place.spacing * (place.chosen + 0.5f) - size / 2).coerceIn(0.dp, lowest)
                     )
@@ -94,7 +95,7 @@ internal object TextLetters : LettersVariant {
                     Modifier
                         .align(place.side)
                         .absoluteOffset(y = spacing * index + (spacing - line) / 2)
-                        .fromEdge(near?.fromEdge ?: BreuTheme.spacing.medium, place.right)
+                        .fromEdge(near?.fromEdge ?: BreuTheme.themeSpacing.medium, place.right)
             )
         }
     }
@@ -187,7 +188,7 @@ internal object DotLetters : LettersVariant {
         for (circle in circles.near) {
             val isChosen = circle.index == place.chosen
             val fromEdge = if (isChosen) {
-                maxOf(circle.fromEdge, place.reach + BreuTheme.spacing.small)
+                maxOf(circle.fromEdge, place.reach + BreuTheme.themeSpacing.small)
             } else {
                 circle.fromEdge
             }

@@ -95,6 +95,7 @@ class ArchitectureTest {
                 "EditScreen",
                 "HelpScreen",
                 "PagesScreen",
+                "PositionScreen",
                 "RestoreScreen",
                 "SettingsScreen",
                 "SetupScreen",

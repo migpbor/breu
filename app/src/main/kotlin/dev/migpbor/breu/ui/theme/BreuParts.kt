@@ -108,10 +108,20 @@ fun tallestTime(): (width: Int) -> Float {
  * The [time] in the largest numbers of the theme. Screen readers read it as text.
  *
  * @param dayPeriod where it has its AM or PM; empty in the 24 hour format.
+ * @param position of the numbers. What the theme draws around them stays as wide as the place.
  */
 @Composable
-fun BreuTime(time: String, modifier: Modifier = Modifier, dayPeriod: IntRange = IntRange.EMPTY) =
-    BreuTheme.slots.numbers.Time(time, dayPeriod, modifier.clearAndSetSemantics { text = AnnotatedString(time) })
+fun BreuTime(
+    time: String,
+    modifier: Modifier = Modifier,
+    dayPeriod: IntRange = IntRange.EMPTY,
+    position: ContentPosition = ContentPosition.Left
+) = BreuTheme.slots.numbers.Time(
+    time,
+    dayPeriod,
+    modifier.clearAndSetSemantics { text = AnnotatedString(time) },
+    position
+)
 
 /** A large percentage, or the word in its place, that screen readers read as [spoken]. */
 @Composable
@@ -325,7 +335,7 @@ fun openModules(modules: List<ArrangedModule>, opened: String? = null): Set<Stri
 fun BreuOpenState(name: String, modifier: Modifier = Modifier) {
     val open = stringResource(R.string.module_open)
     Box(
-        modifier.fillMaxWidth().height(BreuTheme.spacing.small).semantics {
+        modifier.fillMaxWidth().height(BreuTheme.themeSpacing.small).semantics {
             contentDescription = name
             stateDescription = open
         }
@@ -361,7 +371,7 @@ fun BreuClosedLine(name: String, summary: String?, modifier: Modifier = Modifier
                 .semantics(mergeDescendants = true) { stateDescription = closed }
                 .fillMaxWidth()
                 .heightIn(min = LocalMinimumInteractiveComponentSize.current)
-                .padding(vertical = BreuTheme.spacing.small),
+                .padding(vertical = BreuTheme.themeSpacing.small),
         contentAlignment = Alignment.CenterStart
     ) {
         ClosedText(name, summary)
@@ -370,7 +380,7 @@ fun BreuClosedLine(name: String, summary: String?, modifier: Modifier = Modifier
 
 @Composable
 private fun ClosedText(name: String, summary: String?) =
-    Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.medium)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.medium)) {
         Text(
             text = name,
             style = BreuTheme.typography.label,
