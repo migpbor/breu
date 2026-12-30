@@ -532,6 +532,8 @@ class NotesTest {
             recreate()
             waitForTheNote()
             assertEquals("After Android closed Breu", emptyList<String>(), itemsOnScreen())
+            // The new screen tries at once, and that save must end before the database is changed below.
+            waitForText(SAVE_FAILED)
             assertEquals(listOf(ChecklistItem("Bag")), saved().single().checklist)
             moveToState(Lifecycle.State.CREATED)
             allowSaves()
