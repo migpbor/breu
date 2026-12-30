@@ -42,9 +42,9 @@ enum class ArchitectureRule(private val matches: (packageName: String, code: Str
             OWN_LOOKS.containsMatchIn(code)
     }),
 
-    /** Every screen of settings, of edit mode and of a setup has the one of `ScreenFrame`, with its margins and title. */
+    /** Every screen of settings, of edit mode, of a setup and of a module has the one of `ScreenFrame`, with its margins and title. */
     SettingsShareOneFrame({ packageName, code ->
-        (packageName.isIn("ui.settings", "core.edit", "core.setup") || SETUP.containsMatchIn(code)) &&
+        (packageName.isIn("ui.settings", "core.edit", "core.setup") || SCREENS.containsMatchIn(code)) &&
             FRAME_ITSELF !in code && FRAME.containsMatchIn(code)
     }),
 
@@ -132,7 +132,7 @@ private val OWN_LOOKS =
             """\b(fontSize|lineHeight|letterSpacing)\s*=\s*[\d.]+f?\.(sp|em)\b|""" +
             """\b(\w*[pP]adding|spacedBy)\s*\([^()]*(?<![\w.])(?!0+\.dp)\d[\d.]*\.dp\b"""
     )
-private val SETUP = Regex(""":\s*ModuleSetup\b""")
+private val SCREENS = Regex(""":\s*Module(Setup|Screen)\b""")
 private const val FRAME_ITSELF = "fun ScreenFrame("
 
 /** Backgrounds of a whole screen, the space of the bars of Android, the margins of a page and the style of a title. */

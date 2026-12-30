@@ -76,6 +76,7 @@ import dev.migpbor.breu.ui.theme.pageMarksAreInTheMiddle
  * that menu too. The one of a tab is about its page, which opens only to be edited.
  * @param onSetUp starts the setup of a module that asks for it on the page.
  * @param onSetupEntry starts it at an entry that the menu of the module has, or the module itself.
+ * @param onOpenScreen opens the screen of a module over the page, for what the module says.
  * @param onSearch opens the search. A swipe up calls it, also on the dots or the tabs, because an app list that fills
  * its page keeps every swipe on it.
  * @param onShow saves that a module is now the visible one of its stack.
@@ -107,6 +108,7 @@ fun NavigationHost(
     onSettingsChange: (instanceId: String, change: (ModuleSettings) -> ModuleSettings) -> Unit = { _, _ -> },
     onConfigure: (instanceId: String) -> Unit = {},
     onSetupEntry: (ModuleInstance, SetupEntry) -> Unit = { _, _ -> },
+    onOpenScreen: (ModuleInstance, about: String) -> Unit = { _, _ -> },
     onOpenSettings: () -> Unit = {},
     onMenuOpen: () -> Unit = {},
     button: ShortcutButton = ShortcutButton(),
@@ -242,6 +244,7 @@ fun NavigationHost(
                                         opened = openModules.on(screen.id),
                                         onOpen = { openModules.open(screen.id, it) },
                                         onSetupEntry = onSetupEntry,
+                                        onOpenScreen = onOpenScreen,
                                         spaces = layout.spaces
                                     )
                                 }

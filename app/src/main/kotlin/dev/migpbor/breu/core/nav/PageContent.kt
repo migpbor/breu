@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +45,7 @@ import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.LINE_ROWS
 import dev.migpbor.breu.core.module.LocalChangeSettings
 import dev.migpbor.breu.core.module.LocalContentHeight
+import dev.migpbor.breu.core.module.LocalOpenScreen
 import dev.migpbor.breu.core.module.LocalPlaceHeight
 import dev.migpbor.breu.core.module.LocalPressMenu
 import dev.migpbor.breu.core.module.LocalSetupAsked
@@ -87,6 +89,7 @@ import kotlin.math.roundToInt
  * @param opened the id of the place that the user opened, or null while the page is as it starts.
  * @param onOpen the user opens the place with this id, which closes the other one when the theme shows only one.
  * @param onSetupEntry starts the setup of a module at an entry, such as one of its folders.
+ * @param onOpenScreen a module opens its own screen, for what the second argument says.
  * @param spaces the ones that the user chose. A page without room for loose ones has the largest that fit.
  */
 @Composable
@@ -103,6 +106,7 @@ internal fun PageContent(
     opened: String? = null,
     onOpen: (placeId: String) -> Unit = {},
     onSetupEntry: (ModuleInstance, SetupEntry) -> Unit = { _, _ -> },
+    onOpenScreen: (ModuleInstance, about: String) -> Unit = { _, _ -> },
     spaces: Spaces = Spaces()
 ) {
     val margins = BreuTheme.margins.let { it.copy(left = it.left + roomOnLeft) }
@@ -139,7 +143,8 @@ internal fun PageContent(
                 modifier = place,
                 opened = opened,
                 onOpen = onOpen,
-                onSetupEntry = onSetupEntry
+                onSetupEntry = onSetupEntry,
+                onOpenScreen = onOpenScreen
             )
         }
     }
@@ -169,13 +174,15 @@ private fun PlacedModules(
     modifier: Modifier,
     opened: String?,
     onOpen: (placeId: String) -> Unit,
-    onSetupEntry: (ModuleInstance, SetupEntry) -> Unit
+    onSetupEntry: (ModuleInstance, SetupEntry) -> Unit,
+    onOpenScreen: (ModuleInstance, about: String) -> Unit
 ) {
     val gap = BreuTheme.moduleGap
     val gapBeside = themeGap()
     val slats = modulesAreSlats
     var focused by remember { mutableStateOf<String?>(null) }
     val keyboard = WindowInsets.ime
+    val focus = LocalFocusManager.current
     val systemBars = WindowInsets.systemBars
     val arrangement = arrangementOf(cells, stacks::shownIn, opened)
     val open = arrangement.open
@@ -225,6 +232,13 @@ private fun PlacedModules(
                                 LocalStartSetup provides { onSetUp(instance) },
                                 LocalStartSetupEntry provides remember(onSetupEntry, instance) {
                                     { onSetupEntry(instance, it) }
+                                },
+                                LocalOpenScreen provides remember(onOpenScreen, instance, focus) {
+                                    { about: String ->
+                                        // The page stays below, and what is typed must not go on there.
+                                        focus.clearFocus()
+                                        onOpenScreen(instance, about)
+                                    }
                                 },
                                 LocalChangeSettings provides remember(changeOf, instance.id) { changeOf(instance) },
                                 LocalSetupAsked provides cells.takeWhile { it.id != cell.id }.any {

@@ -130,6 +130,10 @@ interface BreuModule {
     val setup: ModuleSetup?
         get() = null
 
+    /** What the module can open over the page, or null when it has nothing but its place there. */
+    val screen: ModuleScreen?
+        get() = null
+
     /** The size of an instance that has none: a new one, or one with these [settings] from before sizes were saved. */
     fun firstSize(settings: ModuleSettings): ModuleSize = sizes.default
 

@@ -24,7 +24,8 @@ enum class ScreenKind {
     Restore,
     Help,
     Edit,
-    Setup
+    Setup,
+    Module
 }
 
 /** The screens of the settings of Breu. The names are saved while Android rebuilds the launcher. */
@@ -53,10 +54,16 @@ sealed class LauncherScreen(val kind: ScreenKind) {
     data object Edit : LauncherScreen(ScreenKind.Edit)
 
     data class Setup(val placed: PlacedModule) : LauncherScreen(ScreenKind.Setup)
+
+    /** The screen that [placed] opened over the page. */
+    data class Module(val placed: PlacedModule, val about: String) : LauncherScreen(ScreenKind.Module)
 }
 
+/** The screen of a module that is open: which instance opened it, and what for. */
+data class OpenModuleScreen(val instanceId: String, val about: String)
+
 /**
- * Draws [current]. The pages stay ready below the search and the settings, so that they are back at once. Edit mode and
+ * Draws [current]. The pages stay ready below the search, the settings and the screen of a module, so that they are back at once. Edit mode and
  * a setup may show the same widgets, and a widget has only one view, so the pages leave as soon as those are drawn, and
  * come back only when the user goes back to them.
  *
