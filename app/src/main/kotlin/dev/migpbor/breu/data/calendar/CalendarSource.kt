@@ -1,6 +1,7 @@
 package dev.migpbor.breu.data.calendar
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ContentProviderClient
 import android.content.ContentUris
@@ -35,7 +36,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
-/** The events of the calendars that Android syncs. Only reads them, in [dispatcher]. */
+/** The events of the calendars that Android syncs. Only reads them, in [dispatcher], and opens them in the calendar app. */
 class CalendarSource(private val context: Context, private val dispatcher: CoroutineDispatcher) {
     /**
      * The events from [first] to [last], both included, in the time zone of the phone, and again when a calendar or the
@@ -57,6 +58,24 @@ class CalendarSource(private val context: Context, private val dispatcher: Corou
         }
         .distinctUntilChanged()
         .flowOn(dispatcher)
+
+    /** Shows [event] in the calendar app. Missing when no app can do it. */
+    fun open(event: CalendarEvent): DataResult<Unit> = try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId))
+                // Which one, of an event that repeats.
+                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        DataResult.Ok(Unit)
+    } catch (_: ActivityNotFoundException) {
+        Log.w("Breu", "No app shows the events of the calendar")
+        DataResult.Missing
+    } catch (e: RuntimeException) {
+        Log.w("Breu", "The calendar app could not be opened: ${e.javaClass.simpleName}")
+        DataResult.Invalid
+    }
 
     /** The time zone at the start, then on every change. Changes that come during a read count as one. */
     private fun changes(): Flow<ZoneId> = callbackFlow {

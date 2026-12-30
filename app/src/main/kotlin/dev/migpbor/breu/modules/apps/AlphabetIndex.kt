@@ -303,11 +303,14 @@ private fun Letters(
     val height = spacing * initials.size
     val name = stringResource(R.string.letters_on_edge)
     val open = stringResource(R.string.open_all_apps)
+    // Screen readers do not find what is below it, such as the last day of a week, so it stays in the margin. A finger
+    // reaches further.
+    val width = minOf(strip.reach, BreuTheme.margins.run { if (right) this.right else left })
     Box(
         modifier =
             Modifier
                 .align(if (right) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft)
-                .size(strip.reach, height)
+                .size(width, height)
                 .clearAndSetSemantics {
                     contentDescription = name
                     role = Role.Button

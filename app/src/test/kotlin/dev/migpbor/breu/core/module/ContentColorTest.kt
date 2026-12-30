@@ -33,7 +33,7 @@ class ContentColorTest {
             .map { it.id }
             .toSet()
         assertEquals(
-            setOf("current_book", "recent_books", "library", "favorites", "app_list", "tasks", "widget"),
+            setOf("current_book", "recent_books", "library", "favorites", "app_list", "calendar", "tasks", "widget"),
             withColor
         )
         assertEquals(
@@ -110,6 +110,8 @@ class ContentColorTest {
             "recent_books" -> if (saved("style") == "covers") saved("cover_color") != "false" else null
 
             "widget" -> saved("color") == "true"
+
+            "calendar" -> saved("item_color") != "false"
 
             "tasks" -> saved("list_color") != "false"
 

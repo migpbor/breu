@@ -60,6 +60,7 @@ import dev.migpbor.breu.data.apps.disableApp
 import dev.migpbor.breu.data.apps.enableApp
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.apps.updateApp
+import dev.migpbor.breu.data.calendar.CalendarSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.tasks.ReminderPermissions
@@ -157,7 +158,9 @@ class AppModulesTest {
             KoreaderApp(context),
             app.gestureTipsSource,
             app.tasksSource,
-            ReminderPermissions(context, app.permissionSource)
+            ReminderPermissions(context, app.permissionSource),
+            CalendarSource(context, UiTestSources.dispatcher),
+            app.permissionSource
         )
     }
 

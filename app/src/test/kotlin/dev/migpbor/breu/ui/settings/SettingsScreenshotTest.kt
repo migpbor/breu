@@ -368,7 +368,12 @@ class SettingsScreenshotTest {
 
     /** Everything as in the theme, and then the clock in the center of loose pages. */
     private fun capturePosition(theme: String, language: String = "") {
-        layout = DefaultLayout
+        // Without the calendar, because a stack has no room to give to looser spaces.
+        layout = DefaultLayout.copy(
+            pages = DefaultLayout.pages.map { page ->
+                page.copy(modules = page.modules.filterNot { it.moduleId == "calendar" }.map { it.copy(stack = null) })
+            }
+        )
         show(theme) {
             PositionScreen(
                 layout = layout,

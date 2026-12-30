@@ -17,6 +17,7 @@ import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.ShortcutButtonSource
 import dev.migpbor.breu.data.apps.SuggestedAppsSource
 import dev.migpbor.breu.data.books.EpubSource
+import dev.migpbor.breu.data.calendar.CalendarSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
@@ -172,7 +173,9 @@ open class BreuApplication :
             koreader = KoreaderApp(this),
             tips = gestureTipsSource,
             tasks = tasksSource,
-            reminders = ReminderPermissions(this, permissionSource)
+            reminders = ReminderPermissions(this, permissionSource),
+            calendar = CalendarSource(this, sourceDispatcher),
+            permissions = permissionSource
         )
     }
 }

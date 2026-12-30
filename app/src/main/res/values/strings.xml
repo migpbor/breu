@@ -248,6 +248,38 @@
         <item quantity="one">%1$d task stays, without a list.</item>
         <item quantity="other">%1$d tasks stay, without a list.</item>
     </plurals>
+    <!-- The calendar module. -->
+    <string name="calendar">Calendar</string>
+    <string name="calendar_description">A month with your events, and the ones of each day.</string>
+    <string name="calendar_access">Access to the calendar</string>
+    <string name="calendar_access_why">Breu shows the events of the calendars on this phone. It needs your permission to read them, and never changes them.</string>
+    <string name="calendar_allowed">Breu can read your events.</string>
+    <string name="calendar_not_allowed">Breu cannot read your events.</string>
+    <string name="calendar_not_allowed_tap">Tap to show your events.</string>
+    <string name="no_calendars">No calendar on this phone.</string>
+    <string name="calendar_unreadable">Events not readable.</string>
+    <string name="no_events">No events.</string>
+    <!-- The closed calendar, when no event of today is left. -->
+    <string name="no_next_event">Nothing else today</string>
+    <string name="event_not_opened">The event could not be opened.</string>
+    <string name="event_without_title">No title</string>
+    <string name="open_event">Open in the calendar app</string>
+    <string name="all_day">all day</string>
+    <!-- The button that goes back to today. -->
+    <string name="go_to_today">Today</string>
+    <!-- Above the events of a day: its name, or the one of a day of the week, and its number. -->
+    <string name="calendar_day_heading">%1$s, %2$d</string>
+    <string name="calendar_this_day">Today</string>
+    <!-- At the end of that line: how many events have no room. -->
+    <string name="more_events_short">+%1$d</string>
+    <plurals name="more_events">
+        <item quantity="one">%1$d more event</item>
+        <item quantity="other">%1$d more events</item>
+    </plurals>
+    <string name="show_calendar_color">Show events and tasks in color</string>
+    <string name="calendar_in_color">In color</string>
+    <string name="calendar_in_gray">In gray</string>
+    <string name="calendar_items">Events and tasks of the calendar</string>
     <!-- What screen readers say of a day of the calendar, after its whole date. -->
     <string name="calendar_day_today">today</string>
     <string name="calendar_day_empty">no items</string>

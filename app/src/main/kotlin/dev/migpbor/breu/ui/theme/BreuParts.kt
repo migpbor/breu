@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -43,8 +45,10 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -374,6 +378,36 @@ fun BreuCalendarDay(day: CalendarDay, modifier: Modifier = Modifier, colorPolicy
         }
     )
 }
+
+/** The letter of a day of the week, above its days. Screen readers skip it, because each day says its own. */
+@Composable
+fun BreuCalendarWeekday(letter: String, modifier: Modifier = Modifier) {
+    val isCentered = BreuTheme.slots.calendarDay.isCentered
+    Text(
+        text = letter,
+        style = BreuTheme.typography.caption,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = if (isCentered) TextAlign.Center else null,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.clearAndSetSemantics {}.absolutePadding(left = if (isCentered) 0.dp else 4.dp)
+    )
+}
+
+/** How far the days of a month go past the content of the page. */
+val calendarMonthBeyond: PageMargins
+    @Composable @ReadOnlyComposable
+    get() = BreuTheme.slots.calendarDay.monthBeyond
+
+/** How tall a day of a month is at least and at most. */
+val calendarDayHeights: ClosedRange<Dp>
+    @Composable @ReadOnlyComposable
+    get() {
+        val variant = BreuTheme.slots.calendarDay
+        val number = with(LocalDensity.current) { BreuTheme.typography.detail.lineHeight.toDp() }
+        val least = number + variant.leastBesideNumber
+        return least..maxOf(least, variant.monthCellHeight)
+    }
 
 /**
  * What is around the place of a module, or of a stack. It says nothing to screen readers, unlike its [content].

@@ -175,6 +175,19 @@ fun BreuNoticeButton(text: String, onClick: () -> Unit, modifier: Modifier = Mod
 fun BreuListBar(color: ListColor?, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) =
     Bar(color, colorPolicy, MaterialTheme.colorScheme.background, modifier.size(width = 4.dp, height = 18.dp))
 
+/**
+ * The thin bar before an event of the calendar, in its own [color], which gets lighter or darker where it would not be
+ * seen. Screen readers skip it.
+ */
+@Composable
+fun BreuEventBar(color: Color, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) {
+    val background = MaterialTheme.colorScheme.background
+    val seen = remember(color, colorPolicy, background) {
+        colorPolicy.flatColor(ColorContent.CalendarItem, color).seenOn(background)
+    }
+    Box(modifier.size(width = 4.dp, height = 18.dp).background(seen, BreuTheme.shapes.other))
+}
+
 @Composable
 private fun Bar(color: ListColor?, colorPolicy: ColorPolicy, background: Color, modifier: Modifier) {
     val outline = MaterialTheme.colorScheme.outline

@@ -274,6 +274,20 @@ class ModuleSetupTest {
     @Test
     fun movingCleansUpNothingAndDeletingThePageCleansUpEachModuleOnce() {
         twoSlots()
+        // They would leave no room on the Day page.
+        val others = listOf("calendar", "tasks")
+        change {
+            it.copy(
+                pages = it.pages.map { page ->
+                    page.copy(
+                        modules = page.modules.filterNot {
+                            it.moduleId in
+                                others
+                        }
+                    )
+                }
+            )
+        }
         edit("Leitura")
         tap("Favorite")
         tap("Move to another page")

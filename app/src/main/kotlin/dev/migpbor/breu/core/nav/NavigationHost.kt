@@ -42,6 +42,7 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.GridCell
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.LocalSharedSettings
+import dev.migpbor.breu.core.module.LocalTimesHome
 import dev.migpbor.breu.core.module.MenuItem
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -226,7 +227,10 @@ fun NavigationHost(
                         savedState.SaveableStateProvider(screen.id) {
                             // Each page has its own, which comes and goes with it.
                             BreuPageBackground {
-                                CompositionLocalProvider(LocalSharedSettings provides layout.shared) {
+                                CompositionLocalProvider(
+                                    LocalSharedSettings provides layout.shared,
+                                    LocalTimesHome provides openModules.resets
+                                ) {
                                     PageContent(
                                         cells = screen.cells,
                                         rows = rows,

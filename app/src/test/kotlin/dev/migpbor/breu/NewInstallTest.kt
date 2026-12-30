@@ -34,6 +34,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.IndexEdge
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.LayoutStore
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.adding
 import dev.migpbor.breu.core.module.isDefault
@@ -98,6 +99,10 @@ class NewInstallTest {
     @Test
     fun theTasksOfTheEverydayPageStayAfterARestart() {
         openEveryday()
+        // The calendar is the visible one of their stack until then, also after the restart.
+        compose.onNodeWithContentDescription("Next month").assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipeLeft(startX = centerX) }
+        waitFor("The tasks") { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         val field = compose.onNode(hasSetTextAction())
         for (title in listOf("Buy bread", "Call the garage")) {
             field.performTextInput(title)
@@ -158,6 +163,34 @@ class NewInstallTest {
         waitForPage("Page 1 of 3")
         compose.activityRule.scenario.close()
         ActivityScenario.launch(MainActivity::class.java).use { waitForPage("Page 2 of 3") }
+    }
+
+    /** The default pages of the version before this one, on a phone that already has them. */
+    @Test
+    fun theEverydayPageOfBeforeTheCalendarStaysAsItIs() {
+        val before = """{"version":14,"navigation":"Dots","start":"reading","pages":[
+            {"id":"reading","modules":[{"id":"clock_1","moduleId":"clock","size":{"rows":6}}]},
+            {"id":"everyday","modules":[
+                {"id":"tasks_1","moduleId":"tasks","size":{"rows":19}},
+                {"id":"favorites_2","moduleId":"favorites","size":{"rows":8}},
+                {"id":"gesture_tips_1","moduleId":"gesture_tips","size":{"rows":3}}
+            ]}]}"""
+        val earlier = Layout.fromJson(before)
+        assertEquals(listOf("tasks_1", "favorites_2", "gesture_tips_1"), earlier.pages[1].modules.map { it.id })
+        compose.activityRule.scenario.close()
+        // As the next start of the app reads it.
+        val file = File(app.filesDir, "saved_before.json").apply { writeText(before) }
+        val next = LayoutStore(file, { app.modules }, UiTestSources.scope())
+        assertEquals(earlier, runWithMainThread { next.layout.first() })
+        runWithMainThread { app.layoutStore.update { earlier } }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForPage("Page 1 of 2")
+            compose.onRoot().performTouchInput { swipeLeft() }
+            waitForPage("Page 2 of 2")
+            compose.onNode(hasSetTextAction()).assertIsDisplayed()
+            compose.onNodeWithContentDescription("Next month").assertDoesNotExist()
+            assertEquals(earlier, savedLayout())
+        }
     }
 
     /** As in every version before the start page. */

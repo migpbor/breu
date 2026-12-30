@@ -34,7 +34,9 @@ val DefaultLayout = Layout(
         Page(
             DefaultPages.EVERYDAY,
             modules = listOf(
-                first(ModuleIds.TASKS, rows = 19),
+                // In one place, with the calendar visible until the user swipes to the tasks.
+                first(ModuleIds.CALENDAR, rows = 19).copy(stack = "stack_1", shown = true),
+                first(ModuleIds.TASKS, rows = 19).copy(stack = "stack_1"),
                 first(ModuleIds.FAVORITES, "2", rows = 8),
                 first("gesture_tips", rows = 3)
             )
@@ -50,7 +52,7 @@ val EarlierDefaultLayout = Layout(
     pages = listOf(
         Page(DefaultPages.READING, modules = listOf(first(ModuleIds.CLOCK), first(ModuleIds.CURRENT_BOOK, rows = 9))),
         Page(DefaultPages.APPS, modules = listOf(first(ModuleIds.FAVORITES))),
-        Page(DefaultPages.DAY, modules = listOf(first("calendar"), first(ModuleIds.TASKS)))
+        Page(DefaultPages.DAY, modules = listOf(first(ModuleIds.CALENDAR), first(ModuleIds.TASKS)))
     )
 )
 
@@ -72,14 +74,21 @@ private fun first(
 
 /**
  * Whether the pages, the start page, the navigation, the index and the shared settings are the ones of [DefaultLayout],
- * whatever ids its modules have and whoever chose their heights.
+ * whatever ids its modules and stacks have, whoever chose their heights and whichever module of a stack is visible.
  */
 fun Layout.isDefault(): Boolean = navigation == DefaultLayout.navigation && index == DefaultLayout.index &&
     shared == DefaultLayout.shared && startIndex == DefaultLayout.startIndex &&
     pages.withoutModuleIds() == DefaultLayout.pages.withoutModuleIds()
 
-private fun List<Page>.withoutModuleIds() =
-    map { page -> page.copy(modules = page.modules.map { it.copy(id = "", heightChosen = false) }) }
+private fun List<Page>.withoutModuleIds() = map { page ->
+    val stacks = page.modules.mapNotNull { it.stack }.distinct()
+    page.copy(
+        modules = page.modules.map { module ->
+            val stack = module.stack?.let { stacks.indexOf(it).toString() }
+            module.copy(id = "", heightChosen = false, stack = stack, shown = false)
+        }
+    )
+}
 
 /**
  * The default layout, with this one kept in [Layout.previous] in place of an older one. The theme and the spaces are not

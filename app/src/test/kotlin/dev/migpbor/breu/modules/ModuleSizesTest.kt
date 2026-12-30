@@ -1,5 +1,6 @@
 package dev.migpbor.breu.modules
 
+import android.Manifest
 import android.app.Application
 import android.content.Intent
 import android.graphics.Bitmap
@@ -67,6 +68,10 @@ import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.books.epub
 import dev.migpbor.breu.data.books.epubResource
+import dev.migpbor.breu.data.calendar.CalendarSource
+import dev.migpbor.breu.data.calendar.FakeCalendars
+import dev.migpbor.breu.data.calendar.allDay
+import dev.migpbor.breu.data.calendar.timed
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.folders.FakePhone
 import dev.migpbor.breu.data.folders.FolderUse
@@ -87,12 +92,13 @@ import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AppListModule
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.FavoritesModule
+import dev.migpbor.breu.modules.calendar.CalendarModule
+import dev.migpbor.breu.modules.calendar.waitForCalendar
 import dev.migpbor.breu.modules.clock.ClockModule
 import dev.migpbor.breu.modules.reading.CurrentBookModule
 import dev.migpbor.breu.modules.reading.RecentBooksModule
 import dev.migpbor.breu.modules.reading.RecordedProgress
 import dev.migpbor.breu.modules.tasks.TasksModule
-import dev.migpbor.breu.modules.tasks.waitForTasks
 import dev.migpbor.breu.modules.tips.GestureTipsModule
 import dev.migpbor.breu.modules.widget.FakeWidgetHost
 import dev.migpbor.breu.modules.widget.WidgetModule
@@ -191,6 +197,7 @@ class ModuleSizesTest {
         ) = ModuleRegistry(
             listOf(
                 ClockModule(clock),
+                CalendarModule(CalendarSource(app, UiTestSources.dispatcher), clock, permissions),
                 TasksModule(tasks, clock, reminders),
                 CurrentBookModule(folders, books, koreader),
                 RecentBooksModule(folders, books, koreader),
@@ -403,6 +410,21 @@ class ModuleSizesTest {
         assertNoTextIsCut()
     }
 
+    /** A few in the month, and allowed to be read. */
+    private fun addEvents() {
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CALENDAR)
+        val zone = ZoneId.systemDefault()
+        fun at(day: Int, hour: Int) = LocalDateTime.of(2026, 9, day, hour, 0).atZone(zone).toOffsetDateTime().toString()
+        val events = listOf(
+            allDay(1, "Aniversário da Ana", "2026-09-30"),
+            timed(2, "Dentista", at(30, 9), at(30, 10)),
+            timed(3, "Reunião", at(16, 14), at(16, 15)),
+            timed(4, "Cinema", at(16, 20), at(16, 22)),
+            allDay(5, "Viagem", "2026-09-04", "2026-09-07")
+        )
+        FakeCalendars().also { it.events = events }.install()
+    }
+
     private fun showDefault(
         registry: ModuleRegistry,
         pageId: String,
@@ -411,6 +433,7 @@ class ModuleSizesTest {
         layout: Layout = DefaultLayout
     ) {
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
+        if (registry === this.registry) addEvents()
         compose.setContent {
             BreuTheme(darkTheme = theme == "dark", theme = look) {
                 NavigationHost(layout, registry, pageId, {}, {}, { setups += it.moduleId }, {})
@@ -418,7 +441,7 @@ class ModuleSizesTest {
         }
         compose.waitForIdle()
         val page = layout.pages.single { it.id == pageId }
-        if (page.modules.any { it.moduleId == "tasks" }) compose.waitForTasks()
+        if (page.modules.any { it.moduleId == "calendar" }) compose.waitForCalendar()
     }
 
     private fun captureDefault(state: String, registry: ModuleRegistry, pageId: String, theme: String) {
@@ -507,7 +530,7 @@ class ModuleSizesTest {
             assertTrue("$it is below the book", row.top >= book.bottom)
             assertTrue("$it can be touched", row.height >= 40 * compose.density.density)
         }
-        compose.onNodeWithContentDescription("Página 2 de 4").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Página 2 de 5").assertIsDisplayed()
         compose.onRoot().performTouchInput { swipeLeft() }
         compose.waitForIdle()
         installedApps.take(4).forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
@@ -522,6 +545,20 @@ class ModuleSizesTest {
     @Test
     @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
     fun theFirstPageInLargeTextLight() = captureLargeFirstPage("light")
+
+    /** The calendar has a screen of its own there, with the favorites in the next one. */
+    private fun captureLargeEveryday(theme: String) {
+        showDefault(registry, "everyday", theme)
+        compose.captureScreen("default_everyday_large_text_pt_$theme")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun everydayInLargeTextDark() = captureLargeEveryday("dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun everydayInLargeTextLight() = captureLargeEveryday("light")
 
     private fun removeKoreader() = shadowOf(app.packageManager).removeActivity(KOREADER_ACTIVITY)
 
@@ -636,6 +673,7 @@ class ModuleSizesTest {
     private fun captureDefaultInReticula(theme: String) {
         var pageId by mutableStateOf("reading")
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
+        addEvents()
         compose.setContent {
             BreuTheme(darkTheme = theme == "dark", theme = Reticula) {
                 NavigationHost(DefaultLayout, registry, pageId, {}, {}, {}, {})
@@ -645,7 +683,7 @@ class ModuleSizesTest {
         for (page in listOf("reading", "everyday")) {
             pageId = page
             compose.waitForIdle()
-            if (page == "everyday") compose.waitForTasks()
+            if (page == "everyday") compose.waitForCalendar()
             compose.captureScreen("reticula_default_${page}_$theme")
             assertNoTextIsCut()
         }
@@ -1235,9 +1273,9 @@ class ModuleSizesTest {
     fun fewFavoritesAloneAreInTheMiddleOfTheirPage() {
         keepFavorites(4)
         Gesture.entries.forEach(tips::done)
-        // As the page was before the tasks.
+        // As the page was before the tasks and the calendar.
         val alone = DefaultLayout.pages.last()
-        val modules = alone.modules.filterNot { it.moduleId == "tasks" }.map {
+        val modules = alone.modules.filterNot { it.moduleId == "tasks" || it.moduleId == "calendar" }.map {
             if (it.moduleId == "favorites") it.copy(size = ModuleSize(27)) else it
         }
         showDefault(

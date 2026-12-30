@@ -8,7 +8,6 @@ import dev.migpbor.breu.data.clock.ClockTime
 import dev.migpbor.breu.data.tasks.ListColor
 import dev.migpbor.breu.data.tasks.Task
 import dev.migpbor.breu.data.tasks.TaskList
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -70,9 +69,6 @@ internal data class TasksNow(
         copy(tasks = DataResult.Ok(all.filter { it.listId == list.id }))
     }
 }
-
-private fun ClockTime.toLocal(): LocalDateTime =
-    Instant.ofEpochMilli(millis).atZone(java.util.TimeZone.getTimeZone(timeZone).toZoneId()).toLocalDateTime()
 
 /** Whether its day has passed, or today its time. */
 internal fun Task.isLate(now: LocalDateTime): Boolean {
