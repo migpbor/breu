@@ -68,6 +68,8 @@ import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Reticula
+import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.brightParts
 import dev.migpbor.breu.ui.theme.thatCanClose
 import java.io.File
@@ -161,7 +163,8 @@ class AppModulesTest {
         darkTheme: Boolean = true,
         context: Context = this.context,
         pages: Int = 1,
-        closed: Boolean = false
+        closed: Boolean = false,
+        theme: Theme = if (closed) AllClosed.theme else DefaultTheme
     ) {
         val settings = ModuleSettings().with(AppStyle.setting, style.id)
         val first = Page("1", modules = moduleIds.map { ModuleInstance(it, it, settings) })
@@ -187,7 +190,7 @@ class AppModulesTest {
         compose.setContent {
             BreuTheme(
                 darkTheme = darkTheme,
-                theme = if (closed) AllClosed.theme else DefaultTheme,
+                theme = theme,
                 registry = AllClosed.registry
             ) { NavigationHost(layout, registry, null, {}, {}, {}, {}) }
         }
@@ -373,6 +376,30 @@ class AppModulesTest {
 
     @Test
     fun focusLight() = captureFocus("light")
+
+    /** The module is cut at its left edge, where the marker is. */
+    private fun captureFocusInReticula(theme: String) {
+        installApps()
+        show(style = AppStyle.Dots, darkTheme = theme == "dark", theme = Reticula)
+        waitFor("Notas")
+        val row = compose.onNodeWithText("Agenda").fetchSemanticsNode().boundsInRoot
+        val image = compose.screenImage()
+        val background = image.getPixel(0, row.center.y.toInt())
+        // 28 dp, which is less than from there to the name.
+        val drawn = (0 until row.left.toInt() + 56).flatMap { x ->
+            (row.top.toInt() until row.bottom.toInt()).filter { image.getPixel(x, it) != background }.map { x to it }
+        }
+        image.recycle()
+        fun length(of: List<Int>) = of.max() - of.min() + 1
+        assertEquals("Round", length(drawn.map { it.second }), length(drawn.map { it.first }))
+        capture("reticula_app_list_focus_$theme")
+    }
+
+    @Test
+    fun theMarkerInFocusIsWholeInReticulaDark() = captureFocusInReticula("dark")
+
+    @Test
+    fun theMarkerInFocusIsWholeInReticulaLight() = captureFocusInReticula("light")
 
     private fun captureNoApps(theme: String) {
         show(darkTheme = theme == "dark")

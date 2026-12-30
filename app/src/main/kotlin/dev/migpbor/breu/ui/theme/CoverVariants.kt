@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import java.util.WeakHashMap
 import kotlin.math.cbrt
 import kotlin.math.roundToInt
@@ -111,7 +114,8 @@ internal class HalftoneCover(private val halftones: Halftones) : CoverVariant {
     }
 
     /**
-     * Until its halftone is drawn, the place is the same as the one of a missing cover. The size is only known once it
+     * Until its halftone is drawn, the place is the same as the one of a missing cover. Only a page on screen has it
+     * drawn. The size is only known once it
      * is laid out, and one that was already drawn is there in the same frame.
      */
     @Composable
@@ -132,11 +136,15 @@ internal class HalftoneCover(private val halftones: Halftones) : CoverVariant {
         }
         var place by remember { mutableStateOf(IntSize.Zero) }
         var prepared by remember(cover, lookOf) { mutableIntStateOf(0) }
-        LaunchedEffect(cover, lookOf) {
-            snapshotFlow { place }.collectLatest { size ->
-                val look = lookOf(size) ?: return@collectLatest
-                halftones.prepare(cover, look, work)
-                prepared++
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(cover, lookOf, lifecycle) {
+            // Leaving the page or Breu cancels it, also while it waits for another cover.
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                snapshotFlow { place }.collectLatest { size ->
+                    val look = lookOf(size) ?: return@collectLatest
+                    halftones.prepare(cover, look, work)
+                    prepared++
+                }
             }
         }
         Spacer(

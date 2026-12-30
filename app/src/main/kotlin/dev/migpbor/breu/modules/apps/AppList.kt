@@ -386,9 +386,16 @@ internal fun AppStart(
     inFocus: (() -> Float)? = null
 ) = when (style) {
     AppStyle.ColorIcons -> AppIcon(app, icons, BreuTheme.colorPolicy, iconSize(place, named))
+
     AppStyle.GrayIcons -> AppIcon(app, icons, ColorPolicy(inColor = emptySet()), iconSize(place, named))
+
     AppStyle.TextOnly -> Unit
-    AppStyle.Dots, AppStyle.GrayDots -> AppMarker(app, icons, style.markerColors, inFocus ?: { 0f })
+
+    AppStyle.Dots, AppStyle.GrayDots -> {
+        // A larger one goes beyond the start of the list, where a module on a page is cut.
+        val grows = inFocus.takeIf { place == RowPlace.AllApps }
+        AppMarker(app, icons, style.markerColors, grows ?: { 0f })
+    }
 }
 
 /** In color only when the style is. */

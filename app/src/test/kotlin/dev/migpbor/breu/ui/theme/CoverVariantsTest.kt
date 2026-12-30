@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,8 +19,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.nav.ScreenLayer
 import dev.migpbor.breu.screenImage
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -219,6 +226,73 @@ class CoverVariantsTest {
         compose.runOnIdle { waiting.finish() }
         assertTrue(ink in colors())
         assertEquals(2, drawn.size)
+    }
+
+    /** [leave] and [comeBack] change whether the page is on screen. */
+    private fun assertDrawnOnlyOnScreen(
+        page: @Composable (content: @Composable () -> Unit) -> Unit,
+        leave: () -> Unit,
+        comeBack: () -> Unit
+    ) {
+        val drawn = mutableListOf<HalftoneLook>()
+        val dots = HalftoneCover(
+            Halftones { cover, look ->
+                drawn += look
+                halftoneOf(cover, look)
+            }
+        )
+        val covers = listOf(flat(0xFF2E9E8F), flat(0xFFB03A2E))
+        val waiting = Waiting()
+        var dark by mutableStateOf(true)
+        compose.setContent {
+            BreuTheme(
+                darkTheme = dark,
+                theme = Reticula,
+                registry = BuiltInSlots.copy(cover = listOf(PlainCover, dots))
+            ) {
+                page { Row { covers.forEach { BreuCoverInList(it, null, waiting, Modifier.size(80.dp, 120.dp)) } } }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals("The second waits for the first", 1, waiting.works.size)
+
+        compose.runOnIdle(leave)
+        compose.runOnIdle { waiting.finish() }
+        compose.waitForIdle()
+        assertEquals("The one that waited is not drawn", 0, waiting.works.size)
+        dark = false
+        compose.waitForIdle()
+        assertEquals("Nor are those of another look", 0, waiting.works.size)
+
+        drawn.clear()
+        compose.runOnIdle(comeBack)
+        repeat(covers.size) { compose.runOnIdle { waiting.finish() } }
+        compose.waitForIdle()
+        assertEquals(0, waiting.works.size)
+        assertEquals("Each once, on paper", List(2) { Reticula.paper.background }, drawn.map { it.background })
+    }
+
+    @Test
+    fun aPageThatIsLeftDrawsNoMoreHalftones() {
+        var onScreen by mutableStateOf(true)
+        assertDrawnOnlyOnScreen(
+            page = { ScreenLayer(onScreen, visible = { true }, content = it) },
+            leave = { onScreen = false },
+            comeBack = { onScreen = true }
+        )
+    }
+
+    @Test
+    fun noHalftoneIsDrawnWhileBreuIsLeft() {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        assertDrawnOnlyOnScreen(
+            page = { CompositionLocalProvider(LocalLifecycleOwner provides owner, content = it) },
+            leave = { owner.lifecycle.currentState = Lifecycle.State.CREATED },
+            comeBack = { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        )
     }
 
     /** In the size of the covers and in the one of the list, with a book that has none and one that is still read. */
