@@ -184,10 +184,13 @@ class TasksModule(private val tasks: TasksSource, clock: ClockSource, reminders:
             }
         }
         Column(modifier.fillMaxHeight()) {
-            TasksTitle(
-                chosen = list?.name ?: stringResource(R.string.all_task_lists).takeIf { everything != null },
-                canChoose = everything != null && everything.tasks != DataResult.Invalid,
-                onChoose = { choosing = true },
+            // Not while the lists are unknown or cannot be read.
+            val canChoose = everything != null && everything.tasks != DataResult.Invalid
+            TitleWithAction(
+                title = stringResource(R.string.tasks),
+                action = (list?.name ?: stringResource(R.string.all_task_lists)).takeIf { canChoose },
+                actionLabel = stringResource(R.string.choose_task_list),
+                onAction = { choosing = true },
                 modifier = Modifier.onGloballyPositioned { titlePlace = it.boundsInWindow().roundToIntRect() }
             )
             NewTask(
@@ -261,13 +264,19 @@ internal fun listPolicy(settings: ModuleSettings): ColorPolicy =
     if (settings[TasksModule.listColor]) BreuTheme.colorPolicy else ColorPolicy(inColor = emptySet())
 
 /**
- * The name of the module, and at the end of its line the list that it shows, which a tap changes.
+ * The name of the module, and at the end of its line what a tap there leads to, such as the list that it shows.
  *
- * @param chosen null until it is known.
- * @param canChoose false while the lists cannot be read.
+ * @param action null when there is nothing to lead to.
+ * @param actionLabel what the tap does, for screen readers, or null when [action] says it.
  */
 @Composable
-private fun TasksTitle(chosen: String?, canChoose: Boolean, onChoose: () -> Unit, modifier: Modifier) = Row(
+internal fun TitleWithAction(
+    title: String,
+    action: String?,
+    actionLabel: String?,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier
+) = Row(
     modifier =
         modifier
             .fillMaxWidth()
@@ -275,19 +284,18 @@ private fun TasksTitle(chosen: String?, canChoose: Boolean, onChoose: () -> Unit
             .heightIn(min = TitleHeight),
     verticalAlignment = Alignment.CenterVertically
 ) {
-    val title = stringResource(R.string.tasks)
     val style = BreuTheme.typography.sharedPageTitle
     val gap = BreuTheme.themeSpacing.medium
     Text(
         text = title,
         style = style,
-        // In large text there may be no room for it beside the list.
+        // In large text there may be no room for it beside the action.
         autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize / 2, maxFontSize = style.fontSize),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f).semantics { heading() }
     )
-    if (chosen == null || !canChoose) return@Row
+    if (action == null) return@Row
     val texts = rememberTextMeasurer()
     val beside = remember(texts, title, style) { texts.measure(title, style, maxLines = 1).size.width } +
         with(LocalDensity.current) { gap.roundToPx() }
@@ -295,17 +303,13 @@ private fun TasksTitle(chosen: String?, canChoose: Boolean, onChoose: () -> Unit
         modifier =
             Modifier
                 .leavesRoom(beside)
-                .clickable(
-                    onClickLabel = stringResource(R.string.choose_task_list),
-                    role = Role.Button,
-                    onClick = onChoose
-                )
+                .clickable(onClickLabel = actionLabel, role = Role.Button, onClick = onAction)
                 .heightIn(min = TitleHeight)
                 .padding(start = gap),
         contentAlignment = Alignment.CenterEnd
     ) {
         Text(
-            text = chosen,
+            text = action,
             style = BreuTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -460,4 +464,4 @@ private class TasksHeight(
 }
 
 /** As in docs/design/calendar/tasks. */
-private val TitleHeight = 44.dp
+internal val TitleHeight = 44.dp

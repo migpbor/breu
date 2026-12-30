@@ -202,6 +202,28 @@
     <string name="delete_question">Delete %1$s?</string>
     <string name="delete_task">Delete task</string>
     <string name="delete_task_note">It cannot be undone.</string>
+    <string name="notes">Notes</string>
+    <string name="notes_description">Your latest notes, and a place to write more.</string>
+    <string name="new_note">New note</string>
+    <string name="all_notes">All notes</string>
+    <string name="no_notes">No notes. Write one above.</string>
+    <string name="notes_unreadable">Not readable. Write a new one.</string>
+    <!-- The closed module, while there is none. -->
+    <string name="no_notes_closed">None</string>
+    <!-- The closed module: how many there are, and the title of the latest one. -->
+    <plurals name="notes_and_latest">
+        <item quantity="one">%1$d note: %2$s</item>
+        <item quantity="other">%1$d notes: %2$s</item>
+    </plurals>
+    <!-- In place of the title of a note with nothing in it. -->
+    <string name="empty_note">Empty note</string>
+    <!-- What a tap on a note does, for screen readers. -->
+    <string name="open_note">Open</string>
+    <string name="note_title">Title</string>
+    <string name="note_text">Text</string>
+    <string name="delete_note">Delete note</string>
+    <string name="delete_note_question">Delete this note?</string>
+    <string name="delete_note_note">It cannot be undone.</string>
     <string name="delete_list">Delete list</string>
     <string name="delete_empty_list_note">It has no tasks.</string>
     <!-- The finished ones count too. -->

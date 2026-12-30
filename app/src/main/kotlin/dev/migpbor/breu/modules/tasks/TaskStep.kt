@@ -173,7 +173,7 @@ private fun TaskTitle(task: Task, onTurn: () -> Unit, onType: (String) -> Unit) 
 }
 
 /** A long title goes on in the next line, but Enter does not begin one. */
-private object OneParagraph : InputTransformation {
+internal object OneParagraph : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
         for (index in length - 1 downTo 0) {
             if (charAt(index) == '\n') replace(index, index + 1, " ")

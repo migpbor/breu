@@ -69,4 +69,21 @@ data class Note(
     val id: Long = 0
 )
 
+/**
+ * A new note while the user writes it, which is saved from its first letter on. Create one each time that the user
+ * begins a note, and give the same one to [TasksSource.write] until they are done.
+ *
+ * @param id of a note that was already saved, when its screen comes back after Android closed Breu.
+ */
+class NewNote(id: Long = 0) {
+    /** 0 while nothing of it is saved. Changes only as the file does. */
+    @Volatile
+    var id: Long = id
+        internal set
+
+    @Volatile
+    var isDeleted = false
+        internal set
+}
+
 data class ChecklistItem(val text: String, val isDone: Boolean = false)

@@ -19,6 +19,7 @@ import dev.migpbor.breu.modules.clock.ClockModule
 import dev.migpbor.breu.modules.reading.CurrentBookModule
 import dev.migpbor.breu.modules.reading.LibraryModule
 import dev.migpbor.breu.modules.reading.RecentBooksModule
+import dev.migpbor.breu.modules.tasks.NotesModule
 import dev.migpbor.breu.modules.tasks.TasksModule
 import dev.migpbor.breu.modules.tips.GestureTipsModule
 import dev.migpbor.breu.modules.widget.WidgetModule
@@ -69,6 +70,7 @@ fun appModules(
         RecentBooksModule(folders, books, koreader),
         LibraryModule(folders, library, libraryOrder, koreader),
         TasksModule(tasks, clock, reminders),
+        NotesModule(tasks),
         WidgetModule(widgets),
         GestureTipsModule(tips)
     )
