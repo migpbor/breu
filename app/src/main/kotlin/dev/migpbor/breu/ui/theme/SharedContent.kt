@@ -218,7 +218,7 @@ fun BreuListColor(
 }
 
 /** As in docs/design/calendar/task. Null for gray, which each theme has its own of. */
-private val ListColor.shown: Color?
+internal val ListColor.shown: Color?
     get() = when (this) {
         ListColor.Blue -> Color(0xFF3F78E0)
         ListColor.Green -> Color(0xFF34A06A)

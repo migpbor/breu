@@ -246,6 +246,9 @@ interface ShortcutButtonVariant : SlotVariant {
     fun Button(tap: Color, swipeUp: Color, scale: Float, swiped: () -> Float, modifier: Modifier)
 }
 
+/** What a [CalendarItem] is, which a month with titles shows without needing its color. */
+enum class CalendarItemKind { Event, Task, FinishedTask }
+
 /**
  * One thing on a day of a calendar.
  *
@@ -253,7 +256,7 @@ interface ShortcutButtonVariant : SlotVariant {
  * @property title shown only by a month with titles.
  */
 @Immutable
-data class CalendarItem(val color: Color?, val title: String = "")
+data class CalendarItem(val color: Color?, val title: String = "", val kind: CalendarItemKind = CalendarItemKind.Event)
 
 /**
  * One day of a calendar, as [BreuCalendarDay] shows it.

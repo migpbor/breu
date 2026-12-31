@@ -1,4 +1,4 @@
-package dev.migpbor.breu.modules.tasks
+package dev.migpbor.breu.core.module
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable

@@ -74,7 +74,7 @@ fun appModules(
         CurrentBookModule(folders, books, koreader),
         RecentBooksModule(folders, books, koreader),
         LibraryModule(folders, library, libraryOrder, koreader),
-        CalendarModule(calendar, clock, permissions),
+        CalendarModule(calendar, tasks, clock, permissions),
         TasksModule(tasks, clock, reminders),
         NotesModule(tasks),
         WidgetModule(widgets),

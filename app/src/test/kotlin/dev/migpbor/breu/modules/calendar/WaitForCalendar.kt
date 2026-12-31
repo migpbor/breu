@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.test.core.app.ApplicationProvider
 import dev.migpbor.breu.R
@@ -24,9 +25,10 @@ internal fun ComposeTestRule.waitForCalendar() {
         R.string.no_events,
         R.string.no_calendars,
         R.string.calendar_unreadable,
+        R.string.calendar_tasks_unreadable,
         R.string.calendar_not_allowed_tap
     )
-    val read = lines.fold(isEvent) { any, line -> any or hasText(app.getString(line)) }
+    val read = lines.fold(isEvent or isToggleable()) { any, line -> any or hasText(app.getString(line)) }
     waitUntil("The events are read", timeoutMillis = 5_000) {
         shadowOf(Looper.getMainLooper()).idle()
         waitForIdle()

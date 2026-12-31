@@ -15,6 +15,9 @@ internal data class Today(val date: LocalDate, val zone: ZoneId, val is24Hour: B
     fun beginOn(day: LocalDate, event: CalendarEvent): LocalTime? =
         if (event.isAllDay || event.firstDay < day) null else timeOf(event.begin)
 
+    /** In milliseconds, as an event has it. Later than [time] where the clock skips that hour. */
+    fun millisOf(day: LocalDate, time: LocalTime): Long = day.atTime(time).atZone(zone).toInstant().toEpochMilli()
+
     private fun timeOf(millis: Long): LocalTime = Instant.ofEpochMilli(millis).atZone(zone).toLocalTime()
 }
 
@@ -31,12 +34,3 @@ internal fun todayOf(time: DataResult<ClockTime>): Today {
 /** In milliseconds, as an event has them. */
 internal fun millisOf(time: DataResult<ClockTime>): Long =
     (time as? DataResult.Ok)?.value?.millis ?: System.currentTimeMillis()
-
-/**
- * What to say of a day in one line, from its [events] in order: the next one to begin, or else one that goes on, or else
- * one of the whole day. Null when nothing is left at [now].
- */
-internal fun nextOf(events: List<CalendarEvent>, now: Long): CalendarEvent? {
-    val (allDay, timed) = events.partition { it.isAllDay }
-    return timed.find { it.begin >= now } ?: timed.find { it.end > now } ?: allDay.firstOrNull()
-}

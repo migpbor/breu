@@ -3,6 +3,7 @@ package dev.migpbor.breu.modules.calendar
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.calendar.CalendarEvent
 import dev.migpbor.breu.data.clock.ClockTime
+import dev.migpbor.breu.data.tasks.Task
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -24,7 +25,19 @@ class CalendarNowTest {
     private val dinner = event("Dinner", millis(day, 19), millis(day, 21))
 
     private fun nextAt(hour: Int, minute: Int = 0, vararg events: CalendarEvent) =
-        nextOf(events.toList(), millis(day, hour, minute))?.title
+        nextAt(hour, minute, *events, task = null)
+
+    /** The title of what comes next. */
+    private fun nextAt(hour: Int, minute: Int = 0, vararg events: CalendarEvent, task: Task?): String? {
+        val tasks = DatedTasks(mapOf(day to listOfNotNull(task)), emptyMap(), areReadable = true)
+        val next =
+            nextOf(Today(day, ZoneOffset.UTC, true).itemsOf(day, events.toList(), tasks), millis(day, hour, minute))
+        return when (next) {
+            is DayItem.Event -> next.event.title
+            is DayItem.ToDo -> next.task.title
+            null -> null
+        }
+    }
 
     @Test
     fun theNextEventIsTheFirstOneThatHasNotBegun() {
@@ -36,6 +49,22 @@ class CalendarNowTest {
         assertEquals("The whole day is left", "Holiday", nextAt(21, 0, *all))
         assertEquals(null, nextAt(21, 0, dentist, dinner))
         assertEquals(null, nextAt(8))
+    }
+
+    @Test
+    fun anOpenTaskIsNextToo() {
+        val call = Task("Call", date = day, time = LocalTime.of(14, 0))
+        assertEquals("Call", nextAt(10, 0, dentist, dinner, task = call))
+        assertEquals("Its time has passed, and dinner comes", "Dinner", nextAt(15, 0, dentist, dinner, task = call))
+        assertEquals("It is late, and still to do", "Call", nextAt(22, 0, dentist, dinner, task = call))
+        assertEquals("Without a time it is for the whole day", "Call", nextAt(22, 0, task = call.copy(time = null)))
+        assertEquals("Holiday", nextAt(22, 0, holiday, task = call.copy(time = null)))
+        assertEquals(
+            "A finished one never is",
+            "Dinner",
+            nextAt(10, 0, dentist, dinner, task = call.copy(isDone = true))
+        )
+        assertEquals(null, nextAt(8, 0, task = call.copy(isDone = true)))
     }
 
     @Test
