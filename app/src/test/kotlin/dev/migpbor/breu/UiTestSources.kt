@@ -4,7 +4,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 
 /**
  * Where a real source reads in a UI test, so that its results arrive on the main thread. Every UI test that creates a
@@ -24,14 +23,4 @@ object UiTestSources {
 open class UiTestApplication : BreuApplication() {
     override val sourceDispatcher
         get() = UiTestSources.dispatcher
-
-    /**
-     * Robolectric calls it at the end of each test, before it removes the app. A file that is still being read in the
-     * background would then fail, and the failure would reach the main thread in the middle of the next test.
-     */
-    override fun onTerminate() {
-        sourceScope.cancel()
-        saveScope.cancel()
-        super.onTerminate()
-    }
 }

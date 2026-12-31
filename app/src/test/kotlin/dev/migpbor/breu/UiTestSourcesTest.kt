@@ -14,7 +14,6 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -83,15 +82,6 @@ class UiTestSourcesTest {
         assertTrue(runWithMainThread { context.layoutStore.update { it.copy(index = IndexEdge.Off) } })
         assertEquals(IndexEdge.Off, runWithMainThread { context.layoutStore.layout.first() }.index)
         runWithMainThread { reading.join() }
-    }
-
-    /** Else a read that a test left behind fails in the next one, where the app is no longer installed. */
-    @Test
-    fun theWorkOfTheAppEndsWithItsTest() {
-        val works = listOf(context.sourceScope, context.saveScope).map { it.launch { awaitCancellation() } }
-        assertTrue(works.all { it.isActive })
-        context.onTerminate()
-        assertTrue(works.all { it.isCancelled })
     }
 
     @Test
