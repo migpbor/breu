@@ -123,6 +123,8 @@ value class ModuleSettings(private val values: Map<String, JsonElement> = emptyM
         return if (values[old] == oldValue) kept.withDefault(new, newValue) else kept
     }
 
+    internal fun without(answers: List<SetupAnswer>) = ModuleSettings(values - answers.map { it.key }.toSet())
+
     /** Replaces only the [answers] that [from] has. */
     internal fun withAnswers(answers: List<SetupAnswer>, from: ModuleSettings): ModuleSettings {
         val keys = answers.map { it.key }.toSet()

@@ -86,4 +86,7 @@ class NewNote(id: Long = 0) {
         internal set
 }
 
+/** All that is saved, as it was at one moment. The oldest first. */
+data class TasksAndNotes(val tasks: List<Task>, val lists: List<TaskList>, val notes: List<Note>)
+
 data class ChecklistItem(val text: String, val isDone: Boolean = false)

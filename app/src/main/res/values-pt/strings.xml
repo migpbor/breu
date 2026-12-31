@@ -566,6 +566,18 @@
     <string name="undo_restore_note">As que você tinha antes de restaurar o padrão.</string>
     <string name="undo_restore_question">Trazer de volta as páginas anteriores?</string>
     <string name="undo_restore_effect">As páginas e os módulos de antes voltam, com tamanhos e configurações. O que você mudou nas páginas desde então se perde.</string>
+    <string name="export">Exportar</string>
+    <string name="export_note">Salva suas páginas, tema, favoritos, ordem da biblioteca, tarefas e notas em um só arquivo. O arquivo não é criptografado: quem tiver o arquivo pode ler tudo.</string>
+    <string name="export_saved">O arquivo foi salvo.</string>
+    <string name="export_cancelled">Nada foi salvo, porque nenhum lugar foi escolhido.</string>
+    <string name="export_no_picker">Nada foi salvo. Este celular não tem um app para escolher onde ficam os arquivos.</string>
+    <string name="export_failed">Não foi possível salvar o arquivo. Veja se há espaço livre ou escolha outro lugar.</string>
+    <string name="export_failed_file_left">Não foi possível salvar o arquivo, e um incompleto ficou lá. Apague-o e escolha outro lugar.</string>
+    <string name="export_unreadable">Nada foi salvo, porque não foi possível ler: %1$s.</string>
+    <string name="export_layout">páginas e tema</string>
+    <string name="export_favorites">favoritos</string>
+    <string name="export_library_order">ordem da biblioteca</string>
+    <string name="export_tasks_and_notes">tarefas e notas</string>
     <string name="back">Voltar</string>
     <string name="go_back">Voltar</string>
     <string name="appearance">Aparência</string>
@@ -586,7 +598,7 @@
     <string name="apps">Apps</string>
     <string name="help">Ajuda</string>
     <string name="apps_subjects">Favoritos, pastas, letras e busca</string>
-    <string name="restore_subject">Páginas padrão</string>
+    <string name="restore_subject">Páginas padrão e exportação</string>
     <string name="help_subject">Todos os gestos</string>
     <string name="theme_in_dark">%1$s, escuro</string>
     <string name="theme_in_paper">%1$s, papel</string>

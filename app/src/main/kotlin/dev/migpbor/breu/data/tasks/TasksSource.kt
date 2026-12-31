@@ -51,6 +51,11 @@ class TasksSource(private val context: Context, private val file: File, private 
     /** The oldest first. Missing while there is none, and Invalid when they cannot be read. */
     val notes: Flow<DataResult<List<Note>>> = saved { dao -> dao.notes().map { notes -> notes.map { it.toNote() } } }
 
+    /** Everything at once, with every change that was made before. Invalid when any of it cannot be read. */
+    suspend fun all(): DataResult<TasksAndNotes> = scope.async(start = CoroutineStart.UNDISPATCHED) {
+        changes.withLock { async { readAll() }.await() }
+    }.await()
+
     /** Gives the id of the new task, or null when it could not be saved. */
     suspend fun add(task: Task): Long? = change(isNew = true) { it.add(task) }
 
@@ -164,6 +169,19 @@ class TasksSource(private val context: Context, private val file: File, private 
         scope.async(start = CoroutineStart.UNDISPATCHED) {
             changes.withLock { async { save(isNew, change) }.await() }
         }.await()
+
+    /** Only inside [changes]. */
+    private suspend fun readAll(): DataResult<TasksAndNotes> {
+        val opened = current.value
+        if (opened.isDamaged) return DataResult.Invalid
+        return try {
+            DataResult.Ok(opened.database.dao().all())
+        } catch (e: Exception) {
+            report("The tasks and notes could not be read", e)
+            keepIfDamaged(opened, e)
+            DataResult.Invalid
+        }
+    }
 
     /** Only inside [changes]. */
     private suspend fun <T : Any> save(isNew: Boolean, change: suspend (TasksDao) -> T): T? {

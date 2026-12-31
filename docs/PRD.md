@@ -71,7 +71,7 @@ The settings of Breu are a short list of subjects, as in `docs/design/settings`,
 - Apps: the favorites and folders, the style of each app list and favorites module, the marker, the letters on the edge and the search. It says which style the search and the letters also have.
 - Shortcut button.
 - Reading: the reading folders. Each folder that is chosen or removed there is saved at once, also when the other one is still missing.
-- Restore: the default pages, and the way back.
+- Restore: the default pages, and the way back. Also “Export” (see Export below).
 
 **Options without effect.** A setting that changes nothing with the others as they are is not shown: the color of the covers while the recent books are only titles, and the marker while no list of apps has a style with one. Its value is kept for when it counts again.
 
@@ -121,6 +121,8 @@ Back goes to the screen before, one step at a time. A module that arrives later 
 **Position and space.** The clock, the current book and the favorites can each have their content at the left, in the center or at the right. At first it is where the theme has it, at the left. The center is the one of the content: in Fresta right of the line, and in Persiana inside the slat, also of a closed one. The settings of each of these modules have the same answer, and it is one for every module of that kind. The space between modules and the space between lines can each be tight, as in the theme or loose. The choices stay in every theme. Tight spaces never make what a finger touches lower than 48 dp. A page without room for loose spaces uses the largest that fit without hiding anything, and the screen says so. A small preview at the top shows each choice at once.
 
 **Existing layouts.** A layout never changes by itself: a new default reaches only new installs and who asks for it. Restore, in the launcher settings, has “Restore default pages”, which asks first. It replaces the pages, the start page, the modules with their sizes and settings, the app marker, pages or tabs and the edge of the alphabet index; the positions of the modules go back to the theme, and the theme, the spaces, the motion, the favorites, the reading folders and the shortcut button stay. The previous layout is kept until the next restore, also after a restart, and “Bring back previous pages” returns all of it after asking too.
+
+**Export.** “Export”, in Restore, saves one readable file where the user chooses, with the pages and the chosen theme, the favorites, the order that the user gave to the library, and the tasks, lists and notes. It says before that the file is not encrypted and can be read by whoever has it. What is valid only on this phone stays out: which widget a module shows, the reading folders, the permissions, and the pages kept to undo something. When some data cannot be read, it says which and writes nothing. A choice that was given up, a full phone and any other failure each give one line and leave no incomplete file.
 
 ## Non-functional requirements
 

@@ -11,6 +11,7 @@ import android.window.OnBackInvokedDispatcher
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.annotation.StringRes
@@ -68,6 +69,7 @@ import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
+import dev.migpbor.breu.data.export.ExportSource
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.modules.apps.ActionPicker
@@ -89,6 +91,7 @@ import dev.migpbor.breu.ui.settings.ThemeScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.themeWithId
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -116,6 +119,7 @@ open class MainActivity : ComponentActivity() {
     private val foldersSource by lazy { (application as BreuApplication).foldersSource }
     private val motionSource by lazy { (application as BreuApplication).motionSource }
     private val undoOffers by lazy { (application as BreuApplication).undoOffers }
+    private val exportState by lazy { (application as BreuApplication).exportState }
     private val openModules by lazy { (application as BreuApplication).openModules }
     private val setup by lazy {
         SetupState(
@@ -163,6 +167,9 @@ open class MainActivity : ComponentActivity() {
 
     // Each module shows by itself what it cannot do without its permissions.
     private val permissionRequest = registerForActivityResult(RequestMultiplePermissions()) {}
+
+    private val exportRequest =
+        registerForActivityResult(CreateDocument(ExportSource.FILE_TYPE)) { exportState.onChosen(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -499,14 +506,22 @@ open class MainActivity : ComponentActivity() {
                 onClose = leave
             ) { gesture, action, onChoose -> ActionPicker(appPicker, gesture, action, onChoose) }
 
-            SettingsPage.Restore -> RestoreScreen(
-                isDefaultLayout = layout.isDefault(),
-                onRestoreLayout = { replacePages(Layout::restoringDefault) },
-                canUndoRestore = layout.previous != null,
-                onUndoRestore = { replacePages(Layout::undoingRestore) },
-                saveFailures = saveFailures,
-                onClose = leave
-            )
+            SettingsPage.Restore -> {
+                DisposableEffect(Unit) { onDispose { if (!isChangingConfigurations) exportState.forget() } }
+                RestoreScreen(
+                    isDefaultLayout = layout.isDefault(),
+                    onRestoreLayout = { replacePages(Layout::restoringDefault) },
+                    canUndoRestore = layout.previous != null,
+                    onUndoRestore = { replacePages(Layout::undoingRestore) },
+                    exported = exportState.result,
+                    onExport = { exportState.start(::chooseExportFile) },
+                    saveFailures = saveFailures,
+                    onClose = {
+                        exportState.cancelCheck()
+                        leave()
+                    }
+                )
+            }
 
             SettingsPage.Help -> HelpScreen(layout.navigation, layout.index, onClose = leave)
         }
@@ -557,6 +572,11 @@ open class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         isHomeApp = homeRole.isHeld()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        exportState.cancelCheck()
     }
 
     /**
@@ -712,6 +732,15 @@ open class MainActivity : ComponentActivity() {
 
     private fun dismissReset() {
         saveScope.launch { layoutStore.dismissReset() }
+    }
+
+    /** False when the phone has nothing to choose a place with. */
+    private fun chooseExportFile(): Boolean = try {
+        exportRequest.launch(ExportSource.fileName(LocalDate.now()))
+        true
+    } catch (e: ActivityNotFoundException) {
+        Log.w("Breu", "This device has no screen to choose where a file goes", e)
+        false
     }
 
     private fun requestHomeRole() {
