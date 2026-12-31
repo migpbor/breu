@@ -31,7 +31,9 @@ enum class ScreenKind {
     Module,
     Pause,
     FirstRunTheme,
-    FirstRunNavigation
+    FirstRunNavigation,
+    FirstRunApps,
+    FirstRunColor
 }
 
 /** The screens of the settings of Breu. The names are saved while Android rebuilds the launcher. */
@@ -74,6 +76,8 @@ sealed class LauncherScreen(val kind: ScreenKind) {
             when (step) {
                 FirstRunStep.Theme -> ScreenKind.FirstRunTheme
                 FirstRunStep.Navigation -> ScreenKind.FirstRunNavigation
+                FirstRunStep.Apps -> ScreenKind.FirstRunApps
+                FirstRunStep.Color -> ScreenKind.FirstRunColor
             }
         )
 }

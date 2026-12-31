@@ -13,9 +13,17 @@
     <string name="sample_date">seg., 28 de dez.</string>
     <string name="sample_first_app">Mensagens</string>
     <string name="sample_second_app">Câmera</string>
+    <string name="sample_third_app">Música</string>
+    <string name="sample_fourth_app">Mapas</string>
+    <string name="sample_task">Regar as plantas</string>
     <!-- The setup of a new install. -->
     <string name="first_run_theme">Escolha um tema</string>
     <string name="first_run_navigation">Escolha como trocar de página</string>
+    <string name="first_run_apps">Escolha como os apps aparecem</string>
+    <string name="first_run_color">Em cores ou em cinza</string>
+    <string name="first_run_in_color">Em cores</string>
+    <string name="first_run_in_gray">Em tons de cinza</string>
+    <string name="first_run_edit_hint">Segure uma página para editá-la.</string>
     <string name="first_run_note">Dá para mudar tudo isso depois nas configurações do Breu.</string>
     <string name="skip">Pular</string>
     <string name="next">Avançar</string>

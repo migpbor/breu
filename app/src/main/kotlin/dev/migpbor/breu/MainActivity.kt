@@ -79,7 +79,9 @@ import dev.migpbor.breu.modules.apps.ActionPicker
 import dev.migpbor.breu.modules.apps.AppListLook
 import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
+import dev.migpbor.breu.modules.apps.AppStyleChoices
 import dev.migpbor.breu.modules.apps.AppsScreen
+import dev.migpbor.breu.modules.apps.ColorChoices
 import dev.migpbor.breu.modules.apps.FocusScreen
 import dev.migpbor.breu.modules.apps.LocalAppListLook
 import dev.migpbor.breu.modules.apps.PauseScreen
@@ -288,6 +290,8 @@ open class MainActivity : ComponentActivity() {
                     step = screen.step,
                     layout = layout,
                     onChange = { change(it) },
+                    appStyles = { AppStyleChoices(layout, modules, { change(it) }, textBeside = it) },
+                    colors = { ColorChoices(layout, modules, { change(it) }, textBeside = it) },
                     onGoTo = { step -> saveChoice { firstRun.goTo(step) } },
                     onFinish = { saveChoice { firstRun.finish() } },
                     saveFailures = saveFailures

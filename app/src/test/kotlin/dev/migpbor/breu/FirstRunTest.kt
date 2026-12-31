@@ -16,8 +16,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.Layout
+import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.ThemeStyle
+import dev.migpbor.breu.core.module.colors
+import dev.migpbor.breu.modules.apps.AppStyle
 import java.io.File
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
@@ -68,7 +71,22 @@ class FirstRunTest {
         compose.onAllNodesWithContentDescription("Page 2 of 3").fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun assertNoSetup() = listOf(THEMES, NAVIGATION, "Skip").forEach { assertFalse(it, isThere(it)) }
+    private fun waitForApps() = waitFor(APPS) { isThere(APPS) && !isThere(NAVIGATION) }
+
+    private fun waitForColor() = waitFor(COLOR) { isThere(COLOR) && !isThere(APPS) }
+
+    /** From the step about the pages to the end. */
+    private fun goThroughTheRest() {
+        tap("Next")
+        waitForApps()
+        tap("Next")
+        waitForColor()
+        tap("Done")
+    }
+
+    private fun assertNoSetup() = listOf(THEMES, NAVIGATION, APPS, COLOR, "Skip").forEach {
+        assertFalse(it, isThere(it))
+    }
 
     private fun tap(text: String) {
         compose.onNodeWithText(text).performClick()
@@ -108,7 +126,7 @@ class FirstRunTest {
             waitForNavigation()
             compose.onNodeWithText("Swipeable pages").assertIsSelected()
             compose.onNodeWithText("Skip").assertIsDisplayed()
-            tap("Done")
+            goThroughTheRest()
             waitForPages()
         }
         assertEquals(DefaultLayout, Layout.fromJson(layoutFile.readText()))
@@ -134,6 +152,39 @@ class FirstRunTest {
             navigation = NavigationStyle.Tabs
         )
         assertEquals(chosen, Layout.fromJson(layoutFile.readText()))
+    }
+
+    /** The files are read again, as the pages and the settings of the modules do. */
+    @Test
+    fun theAnswersAboutAppsAndColorReachTheModules() {
+        app.firstRunFile.writeText("""{"step":"Apps","isOver":false}""")
+        start { scenario ->
+            waitForApps()
+            compose.onNodeWithText("Color icons").assertIsSelected()
+            choose("Text with a colored marker")
+            waitFor("The style") { AppStyle.chosenIn(savedLayout()) == AppStyle.Dots }
+            tap("Next")
+            waitForColor()
+            compose.onNodeWithText("In color").assertIsSelected()
+            choose("Grayscale")
+            waitFor("The gray") { AppStyle.chosenIn(savedLayout()) == AppStyle.GrayDots }
+            // What to give the color back to is still known after the screen is built again.
+            scenario.recreate()
+            waitForColor()
+            choose("In color")
+            waitFor("The color") { AppStyle.chosenIn(savedLayout()) == AppStyle.Dots }
+            choose("Grayscale")
+            waitFor("The gray again") { AppStyle.chosenIn(savedLayout()) == AppStyle.GrayDots }
+            compose.onNodeWithText("Grayscale").assertIsSelected()
+            tap("Done")
+            waitForPages()
+        }
+        val saved = Layout.fromJson(layoutFile.readText())
+        val favorites = saved.instances.filter { it.moduleId == ModuleIds.FAVORITES }
+        assertEquals(List(2) { AppStyle.GrayDots }, favorites.map { AppStyle.of(it.settings) })
+        val colors = saved.colors(app.modules)
+        assertEquals("The library, the book, the favorites twice, the calendar and the tasks", 6, colors.size)
+        assertTrue(colors.none { it.color.isOn })
     }
 
     @Test
@@ -165,7 +216,7 @@ class FirstRunTest {
             waitForNavigation()
             scenario.recreate()
             waitForNavigation()
-            tap("Done")
+            goThroughTheRest()
             waitForPages()
         }
         assertEquals(chosen, Layout.fromJson(layoutFile.readText()))
@@ -250,6 +301,8 @@ class FirstRunTest {
     private companion object {
         const val THEMES = "Choose a theme"
         const val NAVIGATION = "Choose how to change pages"
+        const val APPS = "Choose how apps look"
+        const val COLOR = "Color or grayscale"
         const val NOT_SAVED = "The change could not be saved. Try again."
     }
 }

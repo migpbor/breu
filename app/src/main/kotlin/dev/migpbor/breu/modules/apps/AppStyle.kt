@@ -27,6 +27,9 @@ enum class AppStyle(val id: String, @get:StringRes val label: Int) {
     val hasMarker: Boolean
         get() = this == Dots || this == GrayDots
 
+    val isInColor: Boolean
+        get() = this == ColorIcons || this == Dots
+
     companion object {
         /** Has battery impact because color costs more on an OLED screen. */
         val setting = Setting.Choice(

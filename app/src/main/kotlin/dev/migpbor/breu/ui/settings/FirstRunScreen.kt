@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,6 +18,7 @@ import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.ThemeStyle
 import dev.migpbor.breu.data.start.FirstRunStep
 import dev.migpbor.breu.ui.theme.BreuDivider
+import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuThemePreview
 import dev.migpbor.breu.ui.theme.themeWithId
 
@@ -24,6 +26,8 @@ import dev.migpbor.breu.ui.theme.themeWithId
  * One [step] of the setup of a new install. What the user chooses is saved in the layout at once, as in the settings, so
  * leaving at any point keeps it.
  *
+ * @param appStyles the choices of [FirstRunStep.Apps], and [colors] the ones of [FirstRunStep.Color], which know how apps
+ * look. Each gets whether the names go beside the previews, or else above them.
  * @param onGoTo opens another step.
  * @param onFinish ends the setup, from its last step or before.
  */
@@ -32,6 +36,8 @@ fun FirstRunScreen(
     step: FirstRunStep,
     layout: Layout,
     onChange: ((Layout) -> Layout) -> Unit,
+    appStyles: @Composable (textBeside: Boolean) -> Unit,
+    colors: @Composable (textBeside: Boolean) -> Unit,
     onGoTo: (FirstRunStep) -> Unit,
     onFinish: () -> Unit,
     saveFailures: Int,
@@ -66,7 +72,17 @@ fun FirstRunScreen(
                         onNavigationChange = { navigation -> onChange { it.copy(navigation = navigation) } },
                         textBeside = besidePreview
                     )
+
+                    FirstRunStep.Apps -> appStyles(besidePreview)
+
+                    FirstRunStep.Color -> colors(besidePreview)
                 }
+            }
+        }
+        // The pages come next, so it must be seen without scrolling.
+        if (next == null) {
+            Box(Modifier.padding(vertical = BreuTheme.spacing.medium)) {
+                Note(stringResource(R.string.first_run_edit_hint))
             }
         }
         // Always on screen, because the choices may be longer than it.
@@ -112,6 +128,8 @@ private val FirstRunStep.title: Int
     get() = when (this) {
         FirstRunStep.Theme -> R.string.first_run_theme
         FirstRunStep.Navigation -> R.string.first_run_navigation
+        FirstRunStep.Apps -> R.string.first_run_apps
+        FirstRunStep.Color -> R.string.first_run_color
     }
 
 internal val NavigationStyle.label: Int

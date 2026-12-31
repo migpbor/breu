@@ -17,7 +17,7 @@ import kotlinx.serialization.json.Json
 
 /** The screens of the first-run setup, in their order. Saved by name, so a name must never change once released. */
 @Serializable
-enum class FirstRunStep { Theme, Navigation }
+enum class FirstRunStep { Theme, Navigation, Apps, Color }
 
 /**
  * How far the setup of a new install went, saved in [file]. What the user chooses there is in the layout. Reads and
