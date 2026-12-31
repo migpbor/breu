@@ -75,6 +75,11 @@ fun SettingsScreen(
                 onClick = { onOpen(SettingsPage.Apps) }
             )
             OpenEntry(
+                label = stringResource(R.string.focus),
+                value = stringResource(R.string.focus_subjects),
+                onClick = { onOpen(SettingsPage.Focus) }
+            )
+            OpenEntry(
                 label = stringResource(R.string.shortcut_button),
                 value = button.inWords(),
                 onClick = { onOpen(SettingsPage.Button) }

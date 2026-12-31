@@ -575,6 +575,7 @@ internal fun ListRow(
  * @param modifier also has what a touch on the row does.
  * @param detail a quiet line below the name, which tells it apart from another one with the same name.
  * @param inFocus how close the row is to the focus of its list, from 0 to 1, or null in a list without one.
+ * @param note a quiet line below the others, which is never cut.
  */
 @Composable
 internal fun ListRow(
@@ -585,7 +586,8 @@ internal fun ListRow(
     modifier: Modifier,
     place: RowPlace = RowPlace.List,
     detail: String? = null,
-    inFocus: (() -> Float)? = null
+    inFocus: (() -> Float)? = null,
+    note: String? = null
 ) = Row(
     modifier =
         modifier
@@ -595,7 +597,7 @@ internal fun ListRow(
                 } else {
                     Modifier.semantics {
                         contentDescription =
-                            listOfNotNull(name, detail).joinToString()
+                            listOfNotNull(name, detail, note).joinToString()
                     }
                 }
             )
@@ -638,7 +640,7 @@ internal fun ListRow(
                         ratio = type.firstAppName.fontSize.value / type.appName.fontSize.value,
                         lines = { nameWidth[0] },
                         room = BreuTheme.themeSpacing.small,
-                        upwards = detail != null,
+                        upwards = detail != null || note != null,
                         closeness = inFocus
                     )
                 }
@@ -651,6 +653,13 @@ internal fun ListRow(
                     maxLines = 1,
                     // Two long ones differ at the end.
                     overflow = TextOverflow.StartEllipsis
+                )
+            }
+            if (note != null) {
+                Text(
+                    text = note,
+                    style = BreuTheme.typography.caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

@@ -590,7 +590,7 @@
     <string name="undo_restore_question">Bring back the previous pages?</string>
     <string name="undo_restore_effect">The pages and modules from before come back, with their sizes and settings. What you changed on the pages since then is lost.</string>
     <string name="export">Export</string>
-    <string name="export_note">Saves your pages, theme, favorites, library order, tasks and notes in one file. The file is not encrypted: whoever has it can read it.</string>
+    <string name="export_note">Saves your pages, theme, favorites, library order, focus apps, tasks and notes in one file. The file is not encrypted: whoever has it can read it.</string>
     <string name="export_saved">The file was saved.</string>
     <string name="export_cancelled">Nothing was saved, because no place was chosen.</string>
     <string name="export_no_picker">Nothing was saved. This phone has no app to choose where files go.</string>
@@ -599,6 +599,7 @@
     <string name="export_unreadable">Nothing was saved, because this could not be read: %1$s.</string>
     <string name="export_layout">pages and theme</string>
     <string name="export_favorites">favorites</string>
+    <string name="export_focus">focus apps</string>
     <string name="export_library_order">library order</string>
     <string name="export_tasks_and_notes">tasks and notes</string>
     <string name="import_file">Import</string>
@@ -610,6 +611,7 @@
         <item quantity="other">%1$d pages, and the theme</item>
     </plurals>
     <string name="import_favorites">The favorites</string>
+    <string name="import_focus">The focus apps</string>
     <string name="import_library_order">The library order</string>
     <plurals name="import_tasks">
         <item quantity="one">%1$d task</item>
@@ -661,6 +663,17 @@
     <string name="position_or_space_chosen">Chosen by you</string>
     <string name="apps">Apps</string>
     <string name="help">Help</string>
+    <string name="focus">Focus</string>
+    <string name="focus_subjects">Essential apps and apps with a pause</string>
+    <string name="focus_unreadable">Apps not readable. Choose again.</string>
+    <string name="no_focus_apps">None yet</string>
+    <string name="essential_apps">Essential apps</string>
+    <string name="essential_apps_note">They stay visible in focus mode.</string>
+    <string name="paused_apps">Apps with a pause</string>
+    <string name="paused_apps_note">They open after a pause.</string>
+    <string name="app_is_essential">Essential</string>
+    <string name="app_is_paused">With a pause</string>
+    <string name="always_essential">Always essential</string>
     <string name="apps_subjects">Favorites, folders, letters and search</string>
     <string name="restore_subject">Default pages, export and import</string>
     <string name="help_subject">Every gesture</string>
@@ -731,6 +744,10 @@
     <plurals name="books_folders_chosen">
         <item quantity="one">%1$d books folder</item>
         <item quantity="other">%1$d books folders</item>
+    </plurals>
+    <plurals name="focus_apps_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
     </plurals>
     <plurals name="favorites_count">
         <item quantity="one">%1$d favorite</item>

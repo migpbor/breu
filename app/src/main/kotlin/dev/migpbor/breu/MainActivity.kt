@@ -79,6 +79,7 @@ import dev.migpbor.breu.modules.apps.AppListLook
 import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.AppsScreen
+import dev.migpbor.breu.modules.apps.FocusScreen
 import dev.migpbor.breu.modules.apps.LocalAppListLook
 import dev.migpbor.breu.modules.apps.SearchChoices
 import dev.migpbor.breu.modules.apps.markerColors
@@ -118,6 +119,8 @@ open class MainActivity : ComponentActivity() {
     private val buttonSource by lazy { (application as BreuApplication).shortcutButtonSource }
     private val icons by lazy { (application as BreuApplication).appIconSource }
     private val favorites by lazy { (application as BreuApplication).favoritesSource }
+    private val focus by lazy { (application as BreuApplication).focusSource }
+    private val focusGroups by lazy { (application as BreuApplication).focusGroups }
     private val foldersSource by lazy { (application as BreuApplication).foldersSource }
     private val motionSource by lazy { (application as BreuApplication).motionSource }
     private val undoOffers by lazy { (application as BreuApplication).undoOffers }
@@ -495,6 +498,14 @@ open class MainActivity : ComponentActivity() {
                 onSuggestAppsChange = { on -> saveChoice { suggestedApps.setEnabled(on) } },
                 onSearchWebChange = { on -> saveChoice { webSearch.setEnabled(on) } },
                 onOpenSearch = home::openSearch,
+                saveFailures = saveFailures,
+                onClose = leave
+            )
+
+            SettingsPage.Focus -> FocusScreen(
+                groups = focusGroups.value(),
+                picker = appPicker,
+                onMark = { app, group -> saveChoice { focus.mark(app, group) } },
                 saveFailures = saveFailures,
                 onClose = leave
             )

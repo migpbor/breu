@@ -567,7 +567,7 @@
     <string name="undo_restore_question">Trazer de volta as páginas anteriores?</string>
     <string name="undo_restore_effect">As páginas e os módulos de antes voltam, com tamanhos e configurações. O que você mudou nas páginas desde então se perde.</string>
     <string name="export">Exportar</string>
-    <string name="export_note">Salva suas páginas, tema, favoritos, ordem da biblioteca, tarefas e notas em um só arquivo. O arquivo não é criptografado: quem tiver o arquivo pode ler tudo.</string>
+    <string name="export_note">Salva suas páginas, tema, favoritos, ordem da biblioteca, apps do foco, tarefas e notas em um só arquivo. O arquivo não é criptografado: quem tiver o arquivo pode ler tudo.</string>
     <string name="export_saved">O arquivo foi salvo.</string>
     <string name="export_cancelled">Nada foi salvo, porque nenhum lugar foi escolhido.</string>
     <string name="export_no_picker">Nada foi salvo. Este celular não tem um app para escolher onde ficam os arquivos.</string>
@@ -576,6 +576,7 @@
     <string name="export_unreadable">Nada foi salvo, porque não foi possível ler: %1$s.</string>
     <string name="export_layout">páginas e tema</string>
     <string name="export_favorites">favoritos</string>
+    <string name="export_focus">apps do foco</string>
     <string name="export_library_order">ordem da biblioteca</string>
     <string name="export_tasks_and_notes">tarefas e notas</string>
     <string name="import_file">Importar</string>
@@ -588,6 +589,7 @@
         <item quantity="other">%1$d páginas e o tema</item>
     </plurals>
     <string name="import_favorites">Os favoritos</string>
+    <string name="import_focus">Os apps do foco</string>
     <string name="import_library_order">A ordem da biblioteca</string>
     <plurals name="import_tasks">
         <item quantity="one">%1$d tarefa</item>
@@ -642,6 +644,17 @@
     <string name="position_or_space_chosen">Escolhidos por você</string>
     <string name="apps">Apps</string>
     <string name="help">Ajuda</string>
+    <string name="focus">Foco</string>
+    <string name="focus_subjects">Apps essenciais e apps com pausa</string>
+    <string name="focus_unreadable">Apps ilegíveis. Escolha de novo.</string>
+    <string name="no_focus_apps">Nenhum ainda</string>
+    <string name="essential_apps">Apps essenciais</string>
+    <string name="essential_apps_note">Continuam visíveis no modo foco.</string>
+    <string name="paused_apps">Apps com pausa</string>
+    <string name="paused_apps_note">Abrem depois de uma pausa.</string>
+    <string name="app_is_essential">Essencial</string>
+    <string name="app_is_paused">Com pausa</string>
+    <string name="always_essential">Sempre essencial</string>
     <string name="apps_subjects">Favoritos, pastas, letras e busca</string>
     <string name="restore_subject">Páginas padrão, exportação e importação</string>
     <string name="help_subject">Todos os gestos</string>
@@ -710,6 +723,11 @@
         <item quantity="one">%1$d pasta de livros</item>
         <item quantity="many">%1$d pastas de livros</item>
         <item quantity="other">%1$d pastas de livros</item>
+    </plurals>
+    <plurals name="focus_apps_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="many">%1$d apps</item>
+        <item quantity="other">%1$d apps</item>
     </plurals>
     <plurals name="favorites_count">
         <item quantity="one">%1$d favorito</item>

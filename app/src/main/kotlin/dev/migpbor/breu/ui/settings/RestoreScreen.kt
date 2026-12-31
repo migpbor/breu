@@ -188,6 +188,7 @@ private val ExportedData.label
         ExportedData.Layout -> R.string.export_layout
         ExportedData.Favorites -> R.string.export_favorites
         ExportedData.LibraryOrder -> R.string.export_library_order
+        ExportedData.Focus -> R.string.export_focus
         ExportedData.TasksAndNotes -> R.string.export_tasks_and_notes
     }
 
@@ -267,6 +268,7 @@ private fun ImportContents.inWords(): List<String> = listOfNotNull(
     pages?.let { pluralStringResource(R.plurals.import_pages, it, it) },
     if (hasFavorites) stringResource(R.string.import_favorites) else null,
     if (hasLibraryOrder) stringResource(R.string.import_library_order) else null,
+    if (hasFocus) stringResource(R.string.import_focus) else null,
     tasks?.let { pluralStringResource(R.plurals.import_tasks, it, it) },
     lists?.let { pluralStringResource(R.plurals.import_lists, it, it) },
     notes?.let { pluralStringResource(R.plurals.import_notes, it, it) }

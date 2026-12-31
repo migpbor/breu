@@ -10,6 +10,7 @@ import dev.migpbor.breu.core.module.toExport
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.focus.FocusSource
 import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.tasks.ChecklistItem
 import dev.migpbor.breu.data.tasks.ListColor
@@ -17,6 +18,7 @@ import dev.migpbor.breu.data.tasks.Note
 import dev.migpbor.breu.data.tasks.Task
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tasks.useTasks
+import dev.migpbor.breu.platform.DefaultApps
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -74,6 +76,7 @@ class ExportSourceTest {
                     },
                     FavoritesSource(AppsSource(app, scope), File(breu.root, "favorites.json"), scope),
                     OwnOrderSource(File(breu.root, "library_order.json"), scope),
+                    FocusSource(AppsSource(app, scope), DefaultApps(app), File(breu.root, "focus.json"), scope),
                     tasks,
                     Dispatchers.IO
                 )
@@ -88,6 +91,7 @@ class ExportSourceTest {
         save("layout.json", LAYOUT)
         save("favorites.json", FAVORITES)
         save("library_order.json", """{"books":["primary:Books/Helena.epub","primary:Books/Iracema.epub"],"gone":[]}""")
+        save("focus.json", FOCUS)
         save("folders.json", """{"koreader":"content://documents/tree/primary%3Asecret","books":[]}""")
         use { _, tasks ->
             tasks.addList("Casa")
@@ -213,6 +217,7 @@ class ExportSourceTest {
             ExportedData.Layout to { File(breu.root, "layout.json").run { delete() && mkdir() } },
             ExportedData.Favorites to { save("favorites.json", "{") },
             ExportedData.LibraryOrder to { save("library_order.json", "[") },
+            ExportedData.Focus to { save("focus.json", "{") },
             ExportedData.TasksAndNotes to { save("tasks.db", "This is not a database. ".repeat(400)) }
         )
         assertEquals(ExportedData.entries, damages.keys.toList())
@@ -255,6 +260,10 @@ class ExportSourceTest {
     }
 
     private companion object {
+        const val FOCUS = """{"marks":[
+            {"app":{"packageName":"com.mapas","activityName":"com.mapas.Main"},"mark":"essential"},
+            {"app":{"packageName":"com.jogo","activityName":"com.jogo.Main"},"mark":"paused"}]}"""
+
         const val FAVORITES = """{"version":2,"entries":[
             {"type":"app","pin":{"packageName":"com.mapas","activityName":"com.mapas.Main"}},
             {"type":"folder","id":"f1","name":"Trabalho","apps":[

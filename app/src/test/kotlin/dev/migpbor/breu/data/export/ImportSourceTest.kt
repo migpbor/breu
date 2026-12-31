@@ -16,6 +16,7 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.SavedChoices
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
+import dev.migpbor.breu.data.focus.FocusSource
 import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.tasks.ChecklistItem
 import dev.migpbor.breu.data.tasks.Note
@@ -24,6 +25,7 @@ import dev.migpbor.breu.data.tasks.Task
 import dev.migpbor.breu.data.tasks.TasksAndNotes
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tasks.useTasks
+import dev.migpbor.breu.platform.DefaultApps
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -36,6 +38,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -78,6 +82,7 @@ class ImportSourceTest {
         val export: ExportSource,
         val layouts: LayoutStore,
         val favorites: FavoritesSource,
+        val focus: FocusSource,
         val tasks: TasksSource,
         val reminders: ReminderSource
     ) {
@@ -85,11 +90,17 @@ class ImportSourceTest {
         suspend fun everything(): Everything = Everything(
             checkNotNull(layouts.saved()),
             favorites.saved(),
+            focus.saved(),
             (tasks.all() as? DataResult.Ok)?.value
         )
     }
 
-    private data class Everything(val layout: Layout, val favorites: DataResult<String>, val tasks: TasksAndNotes?)
+    private data class Everything(
+        val layout: Layout,
+        val favorites: DataResult<String>,
+        val focus: DataResult<String>,
+        val tasks: TasksAndNotes?
+    )
 
     /** As a phone that runs out of space, or a process that ends, right at this part. */
     private class Failing(private val part: SavedChoices, private val fail: () -> Boolean) : SavedChoices by part {
@@ -115,6 +126,7 @@ class ImportSourceTest {
             val layout = LayoutImport(layouts) { app.modules }
             val favorites = FavoritesSource(AppsSource(app, scope), File(breu.root, "favorites.json"), scope)
             val order = OwnOrderSource(File(breu.root, "library_order.json"), scope)
+            val focus = FocusSource(AppsSource(app, scope), DefaultApps(app), File(breu.root, "focus.json"), scope)
             lateinit var import: ImportSource
             val reminders = ReminderSource(
                 app,
@@ -137,6 +149,7 @@ class ImportSourceTest {
                 },
                 Failing(favorites, failing(ExportedData.Favorites)),
                 Failing(order, failing(ExportedData.LibraryOrder)),
+                Failing(focus, failing(ExportedData.Focus)),
                 tasks,
                 reminders,
                 File(breu.root, "import_pending.json"),
@@ -148,17 +161,21 @@ class ImportSourceTest {
                 { layouts.saved()?.let { DataResult.Ok(it.toExport(app.modules)) } ?: DataResult.Invalid },
                 favorites,
                 order,
+                focus,
                 tasks,
                 Dispatchers.IO
             )
             try {
-                block(Breu(import, export, layouts, favorites, tasks, reminders))
+                block(Breu(import, export, layouts, favorites, focus, tasks, reminders))
             } finally {
                 job.cancelAndJoin()
             }
         }
 
     private fun fixture(version: Int) = checkNotNull(javaClass.getResource("/export/version_$version.json")).readText()
+
+    private fun sectionOf(text: String, name: String) =
+        Json.parseToJsonElement(text).jsonObject.getValue("sections").jsonObject.getValue(name).toString()
 
     private fun file(text: String): Uri =
         documents.create("breu.json").also { File(chosen.root, "breu.json").writeText(text) }
@@ -178,6 +195,7 @@ class ImportSourceTest {
             """{"version":2,"entries":[{"type":"app","pin":{"packageName":"com.mine","activityName":"M"}}]}"""
         )
         saveInBreu("library_order.json", """{"books":["primary:Mine.epub"],"gone":[]}""")
+        saveInBreu("focus.json", MY_FOCUS)
         use {
             val list = it.tasks.addList("Minha lista")
             it.tasks.add(Task(SHOWN, date = DAY, time = LocalTime.of(8, 30), listId = list))
@@ -210,18 +228,24 @@ class ImportSourceTest {
             val before = use { it.everything() }
             use {
                 val check = it.import.examine(file(fixture(version))) as ImportCheck.Valid
-                assertEquals(ImportContents(1, true, true, tasks = 2, lists = 2, notes = 2), check.contents)
+                val hasFocus = version >= FIRST_WITH_FOCUS
+                assertEquals(ImportContents(1, true, true, hasFocus, tasks = 2, lists = 2, notes = 2), check.contents)
                 assertEquals("Only read so far", before, it.everything())
                 assertEquals(ReplaceResult.Done, it.import.replaceWith(check))
             }
-            // The next process, and the file is the same but for its version.
+            // The next process, and the file is the same but for its version and what it did not have.
             use {
+                if (version < FIRST_WITH_FOCUS) {
+                    assertEquals(before.focus, it.everything().focus)
+                    assertTrue(it.focus.replace(sectionOf(fixture(FIRST_WITH_FOCUS), "focus")))
+                }
                 assertEquals(ExportResult.Saved, it.export.save(documents.create("again.json")))
                 val current = fixture(ExportSource.VERSION).trimEnd()
                 assertEquals(
                     current.replace("widget_1", "widget_2").replace("tasks_1", "tasks_2"),
                     File(chosen.root, "again.json").readText()
                 )
+                if (version < FIRST_WITH_FOCUS) assertTrue(it.focus.replace(MY_FOCUS))
                 assertEquals(ReplaceResult.Done, it.import.undo())
                 assertEquals(before, it.everything())
             }
@@ -256,6 +280,9 @@ class ImportSourceTest {
             """{"version":0,"sections":{"tasks":[]}}""",
             """{"version":2,"sections":{"favorites":[]}}""",
             """{"version":2,"sections":{"library_order":{"books":7}}}""",
+            """{"version":3,"sections":{"focus":{"marks":7}}}""",
+            """{"version":3,"sections":{"focus":{"marks":[{"mark":"paused"}]}}}""",
+            without("\"mark\": \"paused\"", "\"mark\": \"hidden\""),
             """{"version":2,"sections":{"layout":{}}}""",
             without("\"2026-12-30\"", "\"2026-13-30\""),
             without("\"09:00\"", "\"late\""),
@@ -310,13 +337,17 @@ class ImportSourceTest {
         val saved = files
         for (part in ExportedData.entries - ExportedData.TasksAndNotes) {
             use(failsAt = part) {
-                assertEquals("$part", ReplaceResult.NotSaved(isPutBack = true), it.import(fixture(2)))
+                assertEquals(
+                    "$part",
+                    ReplaceResult.NotSaved(isPutBack = true),
+                    it.import(fixture(ExportSource.VERSION))
+                )
                 assertEquals("$part", before, it.everything())
             }
             assertEquals("$part, and the reminders", saved, files)
         }
         breakNotes()
-        use { assertEquals(ReplaceResult.NotSaved(isPutBack = true), it.import(fixture(2))) }
+        use { assertEquals(ReplaceResult.NotSaved(isPutBack = true), it.import(fixture(ExportSource.VERSION))) }
         assertEquals(before, use { it.everything() })
         assertEquals(saved, files)
         assertEquals("Its notification was never taken away", listOf(SHOWN), notifications)
@@ -327,7 +358,7 @@ class ImportSourceTest {
     fun aFailureOfTheWayBackLeavesTheImport() {
         fill()
         val before = use { it.everything() }
-        use { assertEquals(ReplaceResult.Done, it.import(fixture(2))) }
+        use { assertEquals(ReplaceResult.Done, it.import(fixture(ExportSource.VERSION))) }
         val imported = use { it.everything() }
         for (part in ExportedData.entries - ExportedData.TasksAndNotes) {
             use(failsAt = part) {
@@ -346,9 +377,9 @@ class ImportSourceTest {
     fun theNextStartPutsBackWhatWasHalfway() {
         fill()
         val before = use { it.everything() }
-        use { assertEquals(ReplaceResult.Done, it.import(fixture(2))) }
+        use { assertEquals(ReplaceResult.Done, it.import(fixture(ExportSource.VERSION))) }
         val imported = use { it.everything() }
-        val other = fixture(2).replace("Pagar a conta", "Outra").replace("com.mapas", "com.outra")
+        val other = fixture(ExportSource.VERSION).replace("Pagar a conta", "Outra").replace("com.mapas", "com.outra")
         for (part in ExportedData.entries - ExportedData.TasksAndNotes) {
             for (change in listOf<suspend (Breu) -> Unit>({ it.import(other) }, { it.import.undo() })) {
                 val end = runCatching { use(failsAt = part, ends = true) { change(it) } }.exceptionOrNull()
@@ -373,7 +404,7 @@ class ImportSourceTest {
         val before = use { it.everything() }
         use {
             assertTrue(File(breu.root, "import_kept.json.tmp").mkdir())
-            assertEquals(ReplaceResult.Done, it.import(fixture(2)))
+            assertEquals(ReplaceResult.Done, it.import(fixture(ExportSource.VERSION)))
         }
         val imported = use { it.everything() }
         assertTrue(File(breu.root, "import_kept.json.tmp").deleteRecursively())
@@ -391,7 +422,7 @@ class ImportSourceTest {
         val before = use { it.everything() }
         assertTrue(File(breu.root, "import_pending.json.tmp").mkdir())
         use {
-            assertEquals(ReplaceResult.NotSaved(isPutBack = true), it.import(fixture(2)))
+            assertEquals(ReplaceResult.NotSaved(isPutBack = true), it.import(fixture(ExportSource.VERSION)))
             assertEquals(before, it.everything())
         }
     }
@@ -401,11 +432,14 @@ class ImportSourceTest {
         fill()
         saveInBreu("favorites.json", "{")
         saveInBreu("library_order.json", "[")
+        saveInBreu("focus.json", "{")
         val before = files
         use {
             assertEquals(
-                ReplaceResult.Unreadable(listOf(ExportedData.Favorites, ExportedData.LibraryOrder)),
-                it.import(fixture(2))
+                ReplaceResult.Unreadable(
+                    listOf(ExportedData.Favorites, ExportedData.LibraryOrder, ExportedData.Focus)
+                ),
+                it.import(fixture(ExportSource.VERSION))
             )
             assertEquals("What the file does not have does not matter", ReplaceResult.Done, it.import(ONLY_NOTES))
         }
@@ -422,6 +456,7 @@ class ImportSourceTest {
             assertEquals(ReplaceResult.Done, it.import.replaceWith(check))
             val after = it.everything()
             assertEquals(before.favorites, after.favorites)
+            assertEquals(before.focus, after.focus)
             assertEquals(before.layout, after.layout.copy(imported = null))
             assertEquals(before.tasks?.tasks to before.tasks?.lists, after.tasks?.tasks to after.tasks?.lists)
             assertEquals(listOf("Só uma"), after.tasks?.notes?.map { note -> note.title })
@@ -518,10 +553,10 @@ class ImportSourceTest {
     fun theLogHasNothingOfTheUser() {
         fill()
         use {
-            it.import.examine(file(fixture(2).replace("2026-12-30", "Pagar amanhã")))
-            it.import.examine(file(fixture(2).dropLast(5)))
+            it.import.examine(file(fixture(ExportSource.VERSION).replace("2026-12-30", "Pagar amanhã")))
+            it.import.examine(file(fixture(ExportSource.VERSION).dropLast(5)))
             documents.canOpen = false
-            it.import.examine(file(fixture(2)))
+            it.import.examine(file(fixture(ExportSource.VERSION)))
         }
         val logs = ShadowLog.getLogs().filter { it.tag == "Breu" }
             .map { "${it.msg} ${it.throwable?.stackTraceToString()}" }
@@ -530,6 +565,10 @@ class ImportSourceTest {
     }
 
     private companion object {
+        /** The first version of the file with the focus apps. */
+        const val FIRST_WITH_FOCUS = 3
+        const val MY_FOCUS =
+            """{"marks":[{"app":{"packageName":"com.mine","activityName":"M"},"mark":"paused"}]}"""
         val DAY: LocalDate = LocalDate.of(2026, 12, 28)
         const val SHOWN = "Já avisada"
         const val WAITING = "Ainda espera"

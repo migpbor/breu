@@ -27,6 +27,8 @@ import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.NavigationStyle
 import dev.migpbor.breu.core.module.Page
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.reading.CurrentBookModule
@@ -40,6 +42,7 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Where each choice of the launcher is reached from, and that every place changes the same saved answer. */
 @RunWith(AndroidJUnit4::class)
@@ -59,6 +62,7 @@ class SettingsPathsTest {
                 )
             )
             File(app.filesDir, "layout.json").writeText(Layout(pages = pages).toJson())
+            listOf("Agenda", "Jogo").forEach { installApp(App("com.$it", "com.$it.Main", it)) }
         }
     }
 
@@ -309,6 +313,33 @@ class SettingsPathsTest {
         assertIsOnThePage()
     }
 
+    /** Also while a group is open, whose way back is the screen with both. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theFocusAppsAreSavedAndTheSameAfterARestart() {
+        fromTheMenu("Breu settings")
+        click("Focus")
+        click("Essential apps")
+        waitForText("Agenda")
+        compose.onNode(isToggleable() and hasText("Agenda")).performClick()
+        compose.onNodeWithText("Done").performClick()
+        click("Apps with a pause")
+        compose.onNode(isToggleable() and hasText("Jogo")).performClick()
+        val file = File(app.filesDir, "focus.json")
+        compose.waitUntil("Both are saved", 5_000) {
+            compose.waitForIdle()
+            file.isFile && "essential" in file.readText() && "paused" in file.readText()
+        }
+        compose.activityRule.scenario.recreate()
+        waitForText("They open after a pause.")
+        compose.onNode(isToggleable() and hasText("Jogo")).assertIsOn()
+        compose.onNode(isToggleable() and hasText("Agenda")).assertIsOff()
+        pressBack()
+        assertEquals(2, compose.onAllNodesWithText("1 app").fetchSemanticsNodes().size)
+        pressBack()
+        compose.onNodeWithText("Every gesture").assertExists()
+    }
+
     /** Each screen, with a text that only it has. */
     @Test
     fun backReturnsToTheScreenBeforeAlsoFromEditModeAndAfterARestart() {
@@ -316,6 +347,7 @@ class SettingsPathsTest {
             "Pages" to "New page",
             "Appearance" to "Make everything gray",
             "Apps" to "Letters on the edge",
+            "Focus" to "Essential apps",
             "Shortcut button" to "Left side",
             "Restore" to "Restore default pages",
             "Help" to "Swipe up on a page"
