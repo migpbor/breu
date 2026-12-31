@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.annotation.StringRes
@@ -70,6 +71,7 @@ import dev.migpbor.breu.core.setup.SetupState
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.export.ExportSource
+import dev.migpbor.breu.data.export.ImportSource
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.modules.apps.ActionPicker
@@ -120,6 +122,7 @@ open class MainActivity : ComponentActivity() {
     private val motionSource by lazy { (application as BreuApplication).motionSource }
     private val undoOffers by lazy { (application as BreuApplication).undoOffers }
     private val exportState by lazy { (application as BreuApplication).exportState }
+    private val importState by lazy { (application as BreuApplication).importState }
     private val openModules by lazy { (application as BreuApplication).openModules }
     private val setup by lazy {
         SetupState(
@@ -170,6 +173,8 @@ open class MainActivity : ComponentActivity() {
 
     private val exportRequest =
         registerForActivityResult(CreateDocument(ExportSource.FILE_TYPE)) { exportState.onChosen(it) }
+
+    private val importRequest = registerForActivityResult(OpenDocument()) { importState.onChosen(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -507,17 +512,32 @@ open class MainActivity : ComponentActivity() {
             ) { gesture, action, onChoose -> ActionPicker(appPicker, gesture, action, onChoose) }
 
             SettingsPage.Restore -> {
-                DisposableEffect(Unit) { onDispose { if (!isChangingConfigurations) exportState.forget() } }
+                DisposableEffect(Unit) {
+                    onDispose {
+                        if (!isChangingConfigurations) {
+                            exportState.forget()
+                            importState.forget()
+                        }
+                    }
+                }
                 RestoreScreen(
                     isDefaultLayout = layout.isDefault(),
                     onRestoreLayout = { replacePages(Layout::restoringDefault) },
                     canUndoRestore = layout.previous != null,
                     onUndoRestore = { replacePages(Layout::undoingRestore) },
                     exported = exportState.result,
-                    onExport = { exportState.start(::chooseExportFile) },
+                    onExport = { if (!importState.isReplacing) exportState.start(::chooseExportFile) },
+                    imported = importState.result,
+                    onImport = { if (!exportState.isSaving) importState.start(::chooseImportFile) },
+                    fileToImport = importState.asked?.contents,
+                    onConfirmImport = { replaceAll(importState::confirm) },
+                    onCancelImport = importState::giveUp,
+                    canUndoImport = layout.imported != null,
+                    onUndoImport = { if (!exportState.isSaving) replaceAll(importState::undo) },
                     saveFailures = saveFailures,
                     onClose = {
                         exportState.cancelCheck()
+                        importState.cancelReading()
                         leave()
                     }
                 )
@@ -577,6 +597,7 @@ open class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         exportState.cancelCheck()
+        importState.cancelReading()
     }
 
     /**
@@ -657,6 +678,12 @@ open class MainActivity : ComponentActivity() {
     private fun replacePages(change: (Layout) -> Layout) {
         undoOffers.end()
         change(change, onFailed = {})
+    }
+
+    /** As in [replacePages], also for what was removed from the favorites. */
+    private fun replaceAll(replace: () -> Unit) {
+        undoOffers.end()
+        replace()
     }
 
     private fun startSetup(instance: ModuleInstance, draft: ModuleSettings = ModuleSettings()) {
@@ -740,6 +767,15 @@ open class MainActivity : ComponentActivity() {
         true
     } catch (e: ActivityNotFoundException) {
         Log.w("Breu", "This device has no screen to choose where a file goes", e)
+        false
+    }
+
+    /** False when the phone has nothing to choose a file with. */
+    private fun chooseImportFile(): Boolean = try {
+        importRequest.launch(ImportSource.FileTypes)
+        true
+    } catch (e: ActivityNotFoundException) {
+        Log.w("Breu", "This device has no screen to choose a file", e)
         false
     }
 

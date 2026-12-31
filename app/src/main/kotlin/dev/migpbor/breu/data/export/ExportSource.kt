@@ -135,7 +135,7 @@ class ExportSource(
          * Of the whole file. Raise it, and add a file of the new version to `export` in the test resources, whenever
          * anything in a section changes, also in the ones that have a version of their own. Never change the older files.
          */
-        const val VERSION = 1
+        const val VERSION = 2
 
         const val FILE_TYPE = "application/json"
 

@@ -71,7 +71,7 @@ The settings of Breu are a short list of subjects, as in `docs/design/settings`,
 - Apps: the favorites and folders, the style of each app list and favorites module, the marker, the letters on the edge and the search. It says which style the search and the letters also have.
 - Shortcut button.
 - Reading: the reading folders. Each folder that is chosen or removed there is saved at once, also when the other one is still missing.
-- Restore: the default pages, and the way back. Also “Export” (see Export below).
+- Restore: the default pages, and the way back. Also “Export” and “Import”, with a way back of its own (see Export and Import below).
 
 **Options without effect.** A setting that changes nothing with the others as they are is not shown: the color of the covers while the recent books are only titles, and the marker while no list of apps has a style with one. Its value is kept for when it counts again.
 
@@ -123,6 +123,8 @@ Back goes to the screen before, one step at a time. A module that arrives later 
 **Existing layouts.** A layout never changes by itself: a new default reaches only new installs and who asks for it. Restore, in the launcher settings, has “Restore default pages”, which asks first. It replaces the pages, the start page, the modules with their sizes and settings, the app marker, pages or tabs and the edge of the alphabet index; the positions of the modules go back to the theme, and the theme, the spaces, the motion, the favorites, the reading folders and the shortcut button stay. The previous layout is kept until the next restore, also after a restart, and “Bring back previous pages” returns all of it after asking too.
 
 **Export.** “Export”, in Restore, saves one readable file where the user chooses, with the pages and the chosen theme, the favorites, the order that the user gave to the library, and the tasks, lists and notes. It says before that the file is not encrypted and can be read by whoever has it. What is valid only on this phone stays out: which widget a module shows, the reading folders, the permissions, and the pages kept to undo something. When some data cannot be read, it says which and writes nothing. A choice that was given up, a full phone and any other failure each give one line and leave no incomplete file.
+
+**Import.** “Import”, in Restore, reads and checks a whole exported file, says what it has and asks. Then all that it has takes the place of what is on the phone, without merging, and what it does not have stays as it is. What was there is kept until the next import, also after a restart, and “Undo the import” brings all of it back after asking too. What changed in it since then is lost. A place for a widget asks for its widget again, and the reminders follow the new tasks. A file that is damaged, larger than 16 MB or from a newer Breu changes nothing. Neither does an import when something that it would replace cannot be read, because that could not be kept. When one part cannot be saved, everything is put back, also if the phone stops Breu halfway: the next start does it.
 
 ## Non-functional requirements
 

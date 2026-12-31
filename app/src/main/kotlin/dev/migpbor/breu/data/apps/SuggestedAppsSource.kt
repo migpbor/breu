@@ -93,6 +93,8 @@ class SuggestedAppsSource(
 
     override suspend fun saved(): DataResult<String> = file.saved()
 
+    override fun isValid(saved: String): Boolean = file.isValid(saved)
+
     override suspend fun replace(saved: String): Boolean = file.replace(saved)
 
     companion object {

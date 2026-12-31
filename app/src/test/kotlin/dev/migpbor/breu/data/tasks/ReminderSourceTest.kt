@@ -62,6 +62,7 @@ class ReminderSourceTest {
             tasks,
             isOn,
             scope,
+            settleImport = {},
             openTasks = { Intent("open the tasks") },
             currentMillis = { now }
         )

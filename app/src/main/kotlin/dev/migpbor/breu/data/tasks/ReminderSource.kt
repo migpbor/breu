@@ -29,6 +29,8 @@ import kotlinx.serialization.Serializable
  * one per file.
  *
  * @param isOn whether any page has the tasks. Without them nothing reminds.
+ * @param settleImport puts back or finishes an import that an earlier process left halfway, so that its tasks remind of
+ * nothing before that. Ends in [updatingAfter] when there is one.
  * @param openTasks what a tap on a notification opens.
  */
 class ReminderSource(
@@ -37,6 +39,7 @@ class ReminderSource(
     private val tasks: TasksSource,
     private val isOn: Flow<Boolean>,
     private val scope: CoroutineScope,
+    private val settleImport: suspend () -> Unit,
     openTasks: () -> Intent,
     private val currentMillis: () -> Long = System::currentTimeMillis
 ) {
@@ -50,6 +53,9 @@ class ReminderSource(
     /** Null until it is read. Also has what could not be saved, so that it does not remind twice. */
     private var known: Reminders? = null
 
+    /** Whether the tasks are only halfway replaced, and could not be put back. Changes only inside [updates]. */
+    private var isHalfway = false
+
     private var following: Job? = null
 
     /**
@@ -59,8 +65,9 @@ class ReminderSource(
     fun follow() {
         following?.cancel()
         following = scope.launch {
+            withContext(NonCancellable) { settleImport() }
             combine(tasks.tasks, isOn.distinctUntilChanged()) { _, _ -> }.collect {
-                withContext(NonCancellable) { update() }
+                withContext(NonCancellable) { updateIfWhole(ZoneId.systemDefault()) }
             }
         }
     }
@@ -70,8 +77,30 @@ class ReminderSource(
      *
      * @param zone where the phone is.
      */
-    suspend fun update(zone: ZoneId = ZoneId.systemDefault()): Unit = updates.withLock {
-        val open = if (isOn.first()) openTasks() ?: return@withLock else emptyList()
+    suspend fun update(zone: ZoneId = ZoneId.systemDefault()) {
+        // Before the lock, which it needs too.
+        settleImport()
+        updateIfWhole(zone)
+    }
+
+    private suspend fun updateIfWhole(zone: ZoneId): Unit = updates.withLock { if (!isHalfway) updateIn(zone) }
+
+    /**
+     * Runs [change], which can replace every task, and updates only after it. So nothing that is there only halfway
+     * reminds, and a change that was taken back leaves every reminder as it was.
+     *
+     * @param isWhole whether nothing is halfway after [change]. If not, every update waits for a next one that is.
+     */
+    suspend fun <T> updatingAfter(isWhole: suspend () -> Boolean, change: suspend () -> T): T = updates.withLock {
+        change().also {
+            isHalfway = !isWhole()
+            if (!isHalfway) updateIn(ZoneId.systemDefault())
+        }
+    }
+
+    /** Only inside [updates]. */
+    private suspend fun updateIn(zone: ZoneId) {
+        val open = if (isOn.first()) openTasks() ?: return else emptyList()
         val before = known ?: file.values.first()
         val now = currentMillis()
         val due = mutableListOf<Pair<Task, LocalDateTime>>()

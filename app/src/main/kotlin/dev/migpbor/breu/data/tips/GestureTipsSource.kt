@@ -61,6 +61,8 @@ class GestureTipsSource(file: File, private val scope: CoroutineScope) : SavedCh
     /** With every gesture that was done before. */
     override suspend fun saved(): DataResult<String> = changes.withLock { file.saved() }
 
+    override fun isValid(saved: String): Boolean = file.isValid(saved)
+
     /**
      * What was done before counts only if it is in the new file too. Goes on even if who asked is gone, so that the
      * state always follows the file.

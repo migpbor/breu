@@ -5,6 +5,7 @@ import android.os.Environment
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.EarlierDefaultLayout
 import dev.migpbor.breu.core.module.LayoutEditor
+import dev.migpbor.breu.core.module.LayoutImport
 import dev.migpbor.breu.core.module.LayoutStore
 import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleRegistry
@@ -22,6 +23,7 @@ import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.calendar.CalendarSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.export.ExportSource
+import dev.migpbor.breu.data.export.ImportSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
@@ -41,6 +43,7 @@ import dev.migpbor.breu.modules.apps.AppPicker
 import dev.migpbor.breu.modules.apps.AppSearch
 import dev.migpbor.breu.platform.wasUsedBeforeUpdate
 import dev.migpbor.breu.ui.settings.ExportState
+import dev.migpbor.breu.ui.settings.ImportState
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -163,14 +166,33 @@ open class BreuApplication :
         ExportState(source, saveScope)
     }
 
+    /** Lives here because its files can only have one store per process. */
+    private val importSource by lazy {
+        ImportSource(
+            this,
+            LayoutImport(layoutStore) { modules },
+            favorites = favoritesSource,
+            libraryOrder = ownOrderSource,
+            tasks = tasksSource,
+            reminders = reminderSource,
+            pendingFile = File(filesDir, "import_pending.json"),
+            keptFile = File(filesDir, "import_kept.json"),
+            sourceScope
+        )
+    }
+
+    /** Lives here for the same reasons as [exportState]. */
+    val importState by lazy { ImportState(importSource, saveScope) }
+
     /** Lives here because it also works while no screen is there, and because a file can only have one store. */
-    override val reminderSource by lazy {
+    override val reminderSource: ReminderSource by lazy {
         ReminderSource(
             this,
             File(filesDir, "reminders.json"),
             tasksSource,
             isOn = layoutStore.layout.map { it.pageWith(ModuleIds.TASKS) != null },
             sourceScope,
+            settleImport = { importSource.settle() },
             openTasks = { MainActivity.openingTasks(this) }
         )
     }

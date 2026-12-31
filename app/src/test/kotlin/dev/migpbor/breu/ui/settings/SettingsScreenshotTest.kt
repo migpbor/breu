@@ -47,6 +47,8 @@ import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.apps.installApp
 import dev.migpbor.breu.data.export.ExportResult
 import dev.migpbor.breu.data.export.ExportedData
+import dev.migpbor.breu.data.export.ImportCheck
+import dev.migpbor.breu.data.export.ImportContents
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.modules.apps.AppStyle
@@ -517,6 +519,13 @@ class SettingsScreenshotTest {
                 onUndoRestore = { undos++ },
                 exported = exported,
                 onExport = { exported = ExportResult.Saved },
+                imported = null,
+                onImport = {},
+                fileToImport = null,
+                onConfirmImport = {},
+                onCancelImport = {},
+                canUndoImport = false,
+                onUndoImport = {},
                 saveFailures = 0,
                 onClose = {}
             )
@@ -551,6 +560,13 @@ class SettingsScreenshotTest {
                 onUndoRestore = {},
                 exported = exported,
                 onExport = {},
+                imported = null,
+                onImport = {},
+                fileToImport = null,
+                onConfirmImport = {},
+                onCancelImport = {},
+                canUndoImport = false,
+                onUndoImport = {},
                 saveFailures = 0,
                 onClose = {}
             )
@@ -561,6 +577,134 @@ class SettingsScreenshotTest {
             capture("settings_export_$name$language", theme)
         }
     }
+
+    /** The question about the chosen file, what the screen says after it, and the way back with its own question. */
+    private fun captureImport(theme: String, language: String = "") {
+        val portuguese = language.isNotEmpty()
+        var file by mutableStateOf<ImportContents?>(null)
+        var imported by mutableStateOf<ImportResult?>(null)
+        var canUndo by mutableStateOf(false)
+        show(theme) {
+            RestoreScreen(
+                isDefaultLayout = true,
+                onRestoreLayout = {},
+                canUndoRestore = false,
+                onUndoRestore = {},
+                exported = null,
+                onExport = {},
+                imported = imported,
+                onImport = {
+                    file =
+                        ImportContents(3, hasFavorites = true, hasLibraryOrder = true, tasks = 12, lists = 1, notes = 5)
+                },
+                fileToImport = file,
+                onConfirmImport = {
+                    file = null
+                    imported = ImportResult.Imported
+                    canUndo = true
+                },
+                onCancelImport = { file = null },
+                canUndoImport = canUndo,
+                onUndoImport = {
+                    imported = ImportResult.Undone
+                    canUndo = false
+                },
+                saveFailures = 0,
+                onClose = {}
+            )
+        }
+        val import = if (portuguese) "Importar" else "Import"
+        val undo = if (portuguese) "Desfazer a importação" else "Undo the import"
+        click(import)
+        capture("settings_import_question$language", theme)
+        click(if (portuguese) "Cancelar" else "Cancel")
+        assertEquals("Cancel changes nothing", null, imported)
+        click(import)
+        click(import)
+        compose.onNodeWithText(undo).performScrollTo()
+        capture("settings_import$language", theme)
+        click(import)
+        capture("settings_import_again$language", theme)
+        click(if (portuguese) "Cancelar" else "Cancel")
+        click(undo)
+        capture("settings_undo_import$language", theme)
+        click(undo)
+        compose.onNodeWithText(if (portuguese) "de volta" else "is back", substring = true).performScrollTo()
+        capture("settings_import_undone$language", theme)
+    }
+
+    @Test fun importDark() = captureImport("dark")
+
+    @Test fun importLight() = captureImport("light")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun importInPortugueseDark() = captureImport("dark", "_pt")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun importInPortugueseLight() = captureImport("light", "_pt")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun importInLargeTextDark() = captureImport("dark", LARGE_TEXT_PT)
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun importInLargeTextLight() = captureImport("light", LARGE_TEXT_PT)
+
+    /** What the line says when nothing was replaced, one after the other. */
+    private fun captureFailedImports(theme: String, language: String = "") {
+        val results = mapOf(
+            "cancelled" to ImportResult.Cancelled,
+            "no_picker" to ImportResult.NoPicker,
+            "invalid" to ImportResult.BadFile(ImportCheck.Invalid),
+            "newer" to ImportResult.BadFile(ImportCheck.Newer),
+            "too_large" to ImportResult.BadFile(ImportCheck.TooLarge),
+            "not_opened" to ImportResult.BadFile(ImportCheck.NotOpened),
+            "unreadable" to ImportResult.Unreadable(ExportedData.entries),
+            "failed" to ImportResult.NotSaved(isPutBack = true),
+            "failed_halfway" to ImportResult.NotSaved(isPutBack = false),
+            "nothing_kept" to ImportResult.NothingKept
+        )
+        var imported by mutableStateOf<ImportResult?>(null)
+        show(theme) {
+            RestoreScreen(
+                isDefaultLayout = true,
+                onRestoreLayout = {},
+                canUndoRestore = false,
+                onUndoRestore = {},
+                exported = null,
+                onExport = {},
+                imported = imported,
+                onImport = {},
+                fileToImport = null,
+                onConfirmImport = {},
+                onCancelImport = {},
+                canUndoImport = false,
+                onUndoImport = {},
+                saveFailures = 0,
+                onClose = {}
+            )
+        }
+        for ((name, result) in results) {
+            imported = result
+            compose.waitForIdle()
+            capture("settings_import_$name$language", theme)
+        }
+    }
+
+    @Test fun failedImportsDark() = captureFailedImports("dark")
+
+    @Test fun failedImportsLight() = captureFailedImports("light")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun failedImportsInPortugueseDark() = captureFailedImports("dark", "_pt")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun failedImportsInPortugueseLight() = captureFailedImports("light", "_pt")
 
     @Test fun failedExportsDark() = captureFailedExports("dark")
 

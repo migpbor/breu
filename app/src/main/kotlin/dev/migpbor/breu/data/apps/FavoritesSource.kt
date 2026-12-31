@@ -298,6 +298,8 @@ class FavoritesSource(private val apps: AppsSource, file: File, private val scop
     /** With every change that was asked for before. */
     override suspend fun saved(): DataResult<String> = changes.withLock { file.saved() }
 
+    override fun isValid(saved: String): Boolean = file.isValid(saved)
+
     override suspend fun replace(saved: String): Boolean = changes.withLock {
         file.replace(saved).also { isSaved -> if (isSaved) mutableFailedChange.value = null }
     }

@@ -21,6 +21,9 @@ class FakeDocuments : ContentProvider() {
     var canOpen = true
     var canDelete = true
 
+    /** What happens while a file is being opened. */
+    var onOpen: () -> Unit = {}
+
     /** As the picker, which makes the file before it answers. */
     fun create(name: String): Uri {
         File(root, name).writeText("")
@@ -30,6 +33,7 @@ class FakeDocuments : ContentProvider() {
     private fun fileOf(uri: Uri) = File(root, DocumentsContract.getDocumentId(uri))
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        onOpen()
         if (!canOpen) throw FileNotFoundException("$uri")
         val file = fileOf(uri)
         if (!isFull) return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))

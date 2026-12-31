@@ -115,6 +115,8 @@ class FoldersSource(context: Context, file: File, private val storage: File, pri
 
     override suspend fun saved(): DataResult<String> = file.saved()
 
+    override fun isValid(saved: String): Boolean = file.isValid(saved)
+
     /**
      * Also saves a folder without access, which then shows as one that lost it. Gives up no access, so that the folders
      * from before can be put back. The next [change] or [releaseUnused] does it.

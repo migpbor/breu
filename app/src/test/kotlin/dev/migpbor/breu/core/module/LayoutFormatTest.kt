@@ -19,6 +19,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -288,6 +289,27 @@ class LayoutFormatTest {
         assertEquals(read, fourteen.asTheme(read).copy(previous = fourteen.previous?.asTheme(read.previous)))
     }
 
+    /** There was no import, so there is none to undo. */
+    @Test
+    fun versionFourteenOpensUnchangedWithNothingToUndoOfAnImport() {
+        val read = Layout.fromJson(fixture(14))
+        assertNull(read.imported)
+        assertEquals(read, read.migrated().repaired().fitted(registry))
+
+        val fifteen = Layout.fromJson(fixture(15))
+        assertEquals(
+            read.copy(version = 15, previous = read.previous?.copy(version = 15)),
+            fifteen.copy(imported = null)
+        )
+        val before = checkNotNull(fifteen.imported?.before)
+        assertEquals("Dia", before.pages.single().name)
+        assertEquals("Its own way back is kept too", "Antiga", before.previous?.pages?.single()?.name)
+        val widgets = fifteen.keptInstances.filter {
+            it.moduleId == "widget"
+        }.map { it.settings[SetupAnswer("widget_id")] }
+        assertEquals(listOf("7", "8", "9"), widgets)
+    }
+
     @Test
     fun aDamagedSpaceOnlyGivesTheOneOfTheTheme() = (damagedValues + "\"Huge\"").forEach { value ->
         val whole = Layout.fromJson(fixture(Layout.CURRENT_VERSION))
@@ -540,14 +562,16 @@ class LayoutFormatTest {
         fun page(library: String) = """{"id":"p","modules":[{"id":"l","moduleId":"library","settings":$library}]}"""
         fun layout(library: String) = Layout.fromJson(
             """{"version":14,"pages":[${page(library)}],"previous":{"version":14,"pages":[${page(library)}]},
-            "removed":{"key":"k","page":${page(library)}}}"""
+            "removed":{"key":"k","page":${page(library)}},
+            "imported":{"key":"k","before":{"version":15,"pages":[${page(library)}]}}}"""
         ).migrated()
 
-        fun Layout.settings() = listOfNotNull(pages, previous?.pages, removed?.page?.let(::listOf))
-            .map { it.single().modules.single().settings }
+        fun Layout.settings() =
+            listOfNotNull(pages, previous?.pages, removed?.page?.let(::listOf), imported?.before?.pages)
+                .map { it.single().modules.single().settings }
 
         fun assertBecomes(expected: String, saved: String) = assertEquals(
-            List(3) { Layout.fromJson("""{"pages":[${page(expected)}]}""").instances.single().settings },
+            List(4) { Layout.fromJson("""{"pages":[${page(expected)}]}""").instances.single().settings },
             layout(saved).settings()
         )
         assertBecomes("""{"view":"list","separate_by":"tag"}""", """{"view":"list","by_tags":true}""")
