@@ -1757,7 +1757,7 @@ class ModuleSizesTest {
     private fun forEachScreen(layout: Layout, look: Theme, theme: String, onScreen: (name: String) -> Unit) {
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
         addEvents()
-        runWithMainThread { tasks.add(Task("Pagar a conta de luz", date = LocalDate.of(2026, 9, 29))) }
+        runWithMainThread { tasks.add(Task(TASK, date = LocalDate.of(2026, 9, 29))) }
         var pageId by mutableStateOf(layout.pages.first().id)
         compose.setContent {
             BreuTheme(darkTheme = theme == "dark", theme = look, textSize = layout.textSize) {
@@ -1767,7 +1767,12 @@ class ModuleSizesTest {
         val seen = mutableListOf<String>()
         do {
             compose.waitForIdle()
-            if (pageId == "everyday" && "everyday" !in seen) compose.waitForCalendar()
+            if (pageId == "everyday" && pageId !in seen) {
+                compose.waitForCalendar()
+                // Its events can be there before its tasks.
+                waitForTask(hasContentDescription("29 de setembro de 2026, 1 item", substring = true))
+            }
+            if (pageId == "tasks" && pageId !in seen) waitForTask(hasText(TASK))
             val part = seen.count { it == pageId } + 1
             seen += pageId
             onScreen(if (part == 1) pageId else "${pageId}_$part")
@@ -1780,6 +1785,13 @@ class ModuleSizesTest {
             compose.waitForIdle()
         } while (position() != before)
         assertEquals(layout.pages.map { it.id }, seen.distinct())
+    }
+
+    /** The database answers from threads of its own, which `waitForIdle` does not wait for. */
+    private fun waitForTask(shown: SemanticsMatcher) = compose.waitUntil("The tasks are read", timeoutMillis = 5_000) {
+        shadowOf(Looper.getMainLooper()).idle()
+        compose.waitForIdle()
+        compose.onAllNodes(shown).fetchSemanticsNodes().isNotEmpty()
     }
 
     private fun position() = compose
@@ -1950,6 +1962,7 @@ class ModuleSizesTest {
     fun editModeInTextSizesOnAPhoneWithLargeTextLight() = captureEditModeInTextSizes("light", "_large_text_pt")
 
     private companion object {
+        const val TASK = "Pagar a conta de luz"
         const val PROGRESS_UNREADABLE = "The progress could not be read."
         val TITLES = listOf(
             "Memórias de um coração à toa",
