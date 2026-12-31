@@ -21,9 +21,17 @@
     <string name="sample_other_book" translatable="false">O Alienista</string>
     <string name="sample_first_app">Messages</string>
     <string name="sample_second_app">Camera</string>
+    <string name="sample_third_app">Music</string>
+    <string name="sample_fourth_app">Maps</string>
+    <string name="sample_task">Water the plants</string>
     <!-- The setup of a new install. -->
     <string name="first_run_theme">Choose a theme</string>
     <string name="first_run_navigation">Choose how to change pages</string>
+    <string name="first_run_apps">Choose how apps look</string>
+    <string name="first_run_color">Color or grayscale</string>
+    <string name="first_run_in_color">In color</string>
+    <string name="first_run_in_gray">Grayscale</string>
+    <string name="first_run_edit_hint">Hold a page to edit it.</string>
     <string name="first_run_note">You can change all of this later in the settings of Breu.</string>
     <string name="skip">Skip</string>
     <string name="next">Next</string>
