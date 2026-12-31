@@ -655,6 +655,12 @@
     <string name="app_is_essential">Essencial</string>
     <string name="app_is_paused">Com pausa</string>
     <string name="always_essential">Sempre essencial</string>
+    <string name="pause_length">Duração da pausa</string>
+    <string name="seconds_short">%1$d s</string>
+    <string name="pause_only_from_breu">A pausa só vale para apps abertos pelo Breu, não por uma notificação nem pelos apps recentes.</string>
+    <string name="open_paused_app">Abrir</string>
+    <!-- For screen readers, of the button that opens the app. -->
+    <string name="pause_is_over">Já pode ser aberto</string>
     <string name="apps_subjects">Favoritos, pastas, letras e busca</string>
     <string name="restore_subject">Páginas padrão, exportação e importação</string>
     <string name="help_subject">Todos os gestos</string>
@@ -738,5 +744,22 @@
         <item quantity="one">%1$d pasta</item>
         <item quantity="many">%1$d pastas</item>
         <item quantity="other">%1$d pastas</item>
+    </plurals>
+    <plurals name="pause_before_opening">
+        <item quantity="one">Uma pausa de %1$d segundo antes de abrir.</item>
+        <item quantity="many">Uma pausa de %1$d segundos antes de abrir.</item>
+        <item quantity="other">Uma pausa de %1$d segundos antes de abrir.</item>
+    </plurals>
+    <!-- For screen readers, of the button that opens the app. -->
+    <plurals name="pause_wait">
+        <item quantity="one">Espere %1$d segundo</item>
+        <item quantity="many">Espere %1$d segundos</item>
+        <item quantity="other">Espere %1$d segundos</item>
+    </plurals>
+    <!-- For screen readers, when the screen comes. The second one is the name of the app. -->
+    <plurals name="pause_of_app">
+        <item quantity="one">%2$s: espere %1$d segundo para abrir</item>
+        <item quantity="many">%2$s: espere %1$d segundos para abrir</item>
+        <item quantity="other">%2$s: espere %1$d segundos para abrir</item>
     </plurals>
 </resources>

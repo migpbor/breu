@@ -674,6 +674,12 @@
     <string name="app_is_essential">Essential</string>
     <string name="app_is_paused">With a pause</string>
     <string name="always_essential">Always essential</string>
+    <string name="pause_length">Length of the pause</string>
+    <string name="seconds_short">%1$d s</string>
+    <string name="pause_only_from_breu">The pause works only for apps opened from Breu, not from a notification or from the recent apps.</string>
+    <string name="open_paused_app">Open</string>
+    <!-- For screen readers, of the button that opens the app. -->
+    <string name="pause_is_over">Can be opened now</string>
     <string name="apps_subjects">Favorites, folders, letters and search</string>
     <string name="restore_subject">Default pages, export and import</string>
     <string name="help_subject">Every gesture</string>
@@ -756,5 +762,19 @@
     <plurals name="folders_count">
         <item quantity="one">%1$d folder</item>
         <item quantity="other">%1$d folders</item>
+    </plurals>
+    <plurals name="pause_before_opening">
+        <item quantity="one">A pause of %1$d second before opening.</item>
+        <item quantity="other">A pause of %1$d seconds before opening.</item>
+    </plurals>
+    <!-- For screen readers, of the button that opens the app. -->
+    <plurals name="pause_wait">
+        <item quantity="one">Wait %1$d second</item>
+        <item quantity="other">Wait %1$d seconds</item>
+    </plurals>
+    <!-- For screen readers, when the screen comes. The second one is the name of the app. -->
+    <plurals name="pause_of_app">
+        <item quantity="one">%2$s: wait %1$d second to open it</item>
+        <item quantity="other">%2$s: wait %1$d seconds to open it</item>
     </plurals>
 </resources>

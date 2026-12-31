@@ -36,6 +36,9 @@ import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.core.module.Setting
+import dev.migpbor.breu.data.apps.App
+import dev.migpbor.breu.data.focus.PauseLength
+import dev.migpbor.breu.data.focus.PausedApp
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.ui.theme.BreuTheme
 import org.junit.Assert.assertEquals
@@ -279,6 +282,27 @@ class LauncherScreensTest {
         compose.waitForIdle()
         assertFalse(isThere("Module"))
         assertTrue("The same pages", pages === lifecycles["Pages"] && works("Pages"))
+    }
+
+    /** The way back is as quick as every other one, also to the search. */
+    @Test
+    fun aPauseFadesInAndIsGoneAtOnce() {
+        show(Motion.Subtle)
+        goTo(LauncherScreen.Search)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        val feed = App("com.feed", "com.feed.Main", "Feed")
+        goTo(LauncherScreen.Pause(PausedApp(feed, PauseLength.Medium), indexOpen = false))
+        compose.mainClock.advanceTimeBy(64)
+        assertTrue("Both are there", isThere("Search") && isThere("Pause"))
+        assertFalse("The search rests", works("Search"))
+        compose.mainClock.advanceTimeBy(80)
+        assertFalse(isThere("Search"))
+
+        goTo(LauncherScreen.Search)
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        assertFalse(isThere("Pause"))
+        assertTrue(works("Search"))
     }
 
     @Test

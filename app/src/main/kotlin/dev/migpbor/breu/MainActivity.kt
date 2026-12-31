@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -81,6 +82,7 @@ import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.apps.AppsScreen
 import dev.migpbor.breu.modules.apps.FocusScreen
 import dev.migpbor.breu.modules.apps.LocalAppListLook
+import dev.migpbor.breu.modules.apps.PauseScreen
 import dev.migpbor.breu.modules.apps.SearchChoices
 import dev.migpbor.breu.modules.apps.markerColors
 import dev.migpbor.breu.platform.HomeRole
@@ -120,6 +122,7 @@ open class MainActivity : ComponentActivity() {
     private val icons by lazy { (application as BreuApplication).appIconSource }
     private val favorites by lazy { (application as BreuApplication).favoritesSource }
     private val focus by lazy { (application as BreuApplication).focusSource }
+    private val appPause by lazy { (application as BreuApplication).appPause }
     private val focusGroups by lazy { (application as BreuApplication).focusGroups }
     private val foldersSource by lazy { (application as BreuApplication).foldersSource }
     private val motionSource by lazy { (application as BreuApplication).motionSource }
@@ -250,7 +253,12 @@ open class MainActivity : ComponentActivity() {
         SideEffect { (SettingsPage.entries - home.settings).forEach { states.removeState(it) } }
         val inSetup = setup.moduleIn(layout)
         val ofModule = home.moduleScreen?.let { screenOf(it, layout) }
+        // Also while Breu is stopped, so that a pause that ended then is not drawn when it comes back.
+        val paused by appPause.waiting.collectAsState()
         val current = when {
+            // Over the place where the user opened the app.
+            paused != null -> LauncherScreen.Pause(checkNotNull(paused), home.indexOpen)
+
             inSetup != null -> LauncherScreen.Setup(inSetup)
 
             // Over the settings when it was opened from them.
@@ -286,16 +294,19 @@ open class MainActivity : ComponentActivity() {
                     )
                 }
 
+                is LauncherScreen.Pause ->
+                    PauseScreen(screen.paused, onOpen = appPause::open, onClose = appPause::giveUp)
+
                 is LauncherScreen.Module -> ScreenOfModule(screen, layout, states)
 
                 LauncherScreen.Search -> {
-                    if (home.searchOpen) SearchBackHandler()
+                    if (home.searchOpen && paused == null) SearchBackHandler()
                     PressMenuHost(onEditPage = { edit(layout) }, onOpenSettings = { openSettings() }) {
                         search.Screen(
                             style = AppStyle.chosenIn(layout),
                             onClose = ::leaveSearch,
                             onOpenSettings = { openSettings() },
-                            typing = home.searchOpen
+                            typing = home.searchOpen && paused == null
                         )
                     }
                 }
@@ -506,6 +517,7 @@ open class MainActivity : ComponentActivity() {
                 groups = focusGroups.value(),
                 picker = appPicker,
                 onMark = { app, group -> saveChoice { focus.mark(app, group) } },
+                onPauseChange = { pause -> saveChoice { focus.choosePause(pause) } },
                 saveFailures = saveFailures,
                 onClose = leave
             )
@@ -578,6 +590,7 @@ open class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME) || intent.asksForTasks()) {
+            appPause.giveUp()
             setup.cancel()
             closeSearch()
             home.goHome()
@@ -605,8 +618,10 @@ open class MainActivity : ComponentActivity() {
         isHomeApp = homeRole.isHeld()
     }
 
+    /** Home and turning the screen off end the pause of an app. Turning the phone does not. */
     override fun onPause() {
         super.onPause()
+        if (!isChangingConfigurations) appPause.giveUp()
         exportState.cancelCheck()
         importState.cancelReading()
     }

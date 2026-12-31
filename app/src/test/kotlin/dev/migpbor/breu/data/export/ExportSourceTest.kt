@@ -262,7 +262,7 @@ class ExportSourceTest {
     private companion object {
         const val FOCUS = """{"marks":[
             {"app":{"packageName":"com.mapas","activityName":"com.mapas.Main"},"mark":"essential"},
-            {"app":{"packageName":"com.jogo","activityName":"com.jogo.Main"},"mark":"paused"}]}"""
+            {"app":{"packageName":"com.jogo","activityName":"com.jogo.Main"},"mark":"paused"}],"pause_seconds":20}"""
 
         const val FAVORITES = """{"version":2,"entries":[
             {"type":"app","pin":{"packageName":"com.mapas","activityName":"com.mapas.Main"}},

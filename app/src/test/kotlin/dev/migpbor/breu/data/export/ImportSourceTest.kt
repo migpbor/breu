@@ -17,6 +17,7 @@ import dev.migpbor.breu.data.SavedChoices
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.focus.FocusSource
+import dev.migpbor.breu.data.focus.PauseLength
 import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.tasks.ChecklistItem
 import dev.migpbor.breu.data.tasks.Note
@@ -36,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -237,7 +239,11 @@ class ImportSourceTest {
             use {
                 if (version < FIRST_WITH_FOCUS) {
                     assertEquals(before.focus, it.everything().focus)
-                    assertTrue(it.focus.replace(sectionOf(fixture(FIRST_WITH_FOCUS), "focus")))
+                } else if (version < FIRST_WITH_PAUSE) {
+                    assertEquals(PauseLength.Medium, (it.focus.groups.first() as DataResult.Ok).value.pause)
+                }
+                if (version < FIRST_WITH_PAUSE) {
+                    assertTrue(it.focus.replace(sectionOf(fixture(FIRST_WITH_PAUSE), "focus")))
                 }
                 assertEquals(ExportResult.Saved, it.export.save(documents.create("again.json")))
                 val current = fixture(ExportSource.VERSION).trimEnd()
@@ -283,6 +289,7 @@ class ImportSourceTest {
             """{"version":3,"sections":{"focus":{"marks":7}}}""",
             """{"version":3,"sections":{"focus":{"marks":[{"mark":"paused"}]}}}""",
             without("\"mark\": \"paused\"", "\"mark\": \"hidden\""),
+            without("\"pause_seconds\": 20", "\"pause_seconds\": \"long\""),
             """{"version":2,"sections":{"layout":{}}}""",
             without("\"2026-12-30\"", "\"2026-13-30\""),
             without("\"09:00\"", "\"late\""),
@@ -567,6 +574,9 @@ class ImportSourceTest {
     private companion object {
         /** The first version of the file with the focus apps. */
         const val FIRST_WITH_FOCUS = 3
+
+        /** The first version of the file with how long the pause is. */
+        const val FIRST_WITH_PAUSE = 4
         const val MY_FOCUS =
             """{"marks":[{"app":{"packageName":"com.mine","activityName":"M"},"mark":"paused"}]}"""
         val DAY: LocalDate = LocalDate.of(2026, 12, 28)

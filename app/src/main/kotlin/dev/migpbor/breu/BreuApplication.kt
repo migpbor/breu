@@ -25,6 +25,7 @@ import dev.migpbor.breu.data.calendar.CalendarSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.export.ExportSource
 import dev.migpbor.breu.data.export.ImportSource
+import dev.migpbor.breu.data.focus.AppPause
 import dev.migpbor.breu.data.focus.FocusSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
@@ -84,7 +85,14 @@ open class BreuApplication :
     val oldRemovalEnds: Job by lazy { saveScope.launch { LayoutEditor(layoutStore, modules).endOldRemoval() } }
 
     /** Lives here so that every module shares the same list. */
-    val appsSource by lazy { AppsSource(this, sourceScope) }
+    val appsSource: AppsSource by lazy {
+        AppsSource(this, sourceScope, pause = { app, start -> appPause.before(app, start) })
+    }
+
+    /** Lives here so that turning the phone does not start the wait again. */
+    val appPause: AppPause by lazy {
+        AppPause(focusSource, CoroutineScope(Dispatchers.Main.immediate + SupervisorJob()))
+    }
 
     /** Lives here because a file can only have one store per process. */
     val favoritesSource by lazy { FavoritesSource(appsSource, File(filesDir, "favorites.json"), sourceScope) }
@@ -103,7 +111,9 @@ open class BreuApplication :
     }
 
     /** Lives here because a file can only have one store per process. */
-    val focusSource by lazy { FocusSource(appsSource, DefaultApps(this), File(filesDir, "focus.json"), sourceScope) }
+    val focusSource: FocusSource by lazy {
+        FocusSource(appsSource, DefaultApps(this), File(filesDir, "focus.json"), sourceScope)
+    }
 
     /** Lives here so that the screen is whole at once after the phone turns. */
     val focusGroups by lazy { LastKnown(focusSource.groups) }
