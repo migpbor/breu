@@ -99,6 +99,7 @@ class ArchitectureTest {
                 "AppsScreen",
                 "ButtonSettingsScreen",
                 "EditScreen",
+                "FirstRunScreen",
                 "FocusScreen",
                 "HelpScreen",
                 "PagesScreen",

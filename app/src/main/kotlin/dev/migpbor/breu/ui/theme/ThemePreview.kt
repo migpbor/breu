@@ -38,13 +38,16 @@ import kotlin.math.roundToInt
 /**
  * A small page in [theme], drawn with its real variants. What it shows is always the same and never of the user. It has
  * the same size with large text, as a picture has, and says nothing to screen readers.
+ *
+ * @param withTabs whether the page has tabs at the bottom, or else the marks of pages that the user swipes.
  */
 @Composable
 internal fun BreuThemePreview(
     theme: Theme,
     darkTheme: Boolean,
     modifier: Modifier = Modifier,
-    coversInDots: Boolean = true
+    coversInDots: Boolean = true,
+    withTabs: Boolean = false
 ) = Box(
     modifier
         .width(PreviewWidth)
@@ -56,7 +59,7 @@ internal fun BreuThemePreview(
     val small = Density(LocalDensity.current.density * (PreviewWidth / PageWidth), fontScale = 1f)
     CompositionLocalProvider(LocalDensity provides small) {
         BreuTheme(darkTheme = darkTheme, theme = theme, coversInDots = coversInDots) {
-            BreuPageBackground(Modifier.fillMaxSize()) { SamplePage() }
+            BreuPageBackground(Modifier.fillMaxSize()) { SamplePage(withTabs) }
         }
     }
 }
@@ -70,7 +73,7 @@ private enum class SampleModule(val neverCloses: Boolean = false, val asksToStar
 }
 
 @Composable
-private fun SamplePage() {
+private fun SamplePage(withTabs: Boolean) {
     val margins = BreuTheme.margins
     val space = BreuTheme.themeSpacing
     val slats = modulesAreSlats
@@ -105,13 +108,39 @@ private fun SamplePage() {
                 }
             }
         }
-        BreuPageIndicator(
-            count = 3,
-            current = 0,
-            description = null,
-            size = PageIndicatorSize.Page,
-            modifier = inMargins.fillMaxWidth().padding(vertical = space.medium)
-        )
+        if (withTabs) {
+            SampleTabs()
+        } else {
+            BreuPageIndicator(
+                count = 3,
+                current = 0,
+                description = null,
+                size = PageIndicatorSize.Page,
+                modifier = inMargins.fillMaxWidth().padding(vertical = space.medium)
+            )
+        }
+    }
+}
+
+/** As the bar of the tabs draws them, with the first one open. */
+@Composable
+private fun SampleTabs() = Row(Modifier.fillMaxWidth()) {
+    val colors = MaterialTheme.colorScheme
+    val space = BreuTheme.themeSpacing
+    listOf(R.string.page_reading, R.string.library, R.string.page_everyday).forEachIndexed { index, name ->
+        Column(
+            modifier = Modifier.weight(1f).padding(horizontal = space.extraSmall, vertical = space.small),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(space.extraSmall)
+        ) {
+            BreuTabMark(current = index == 0)
+            Text(
+                text = stringResource(name),
+                style = BreuTheme.typography.label,
+                color = if (index == 0) colors.onBackground else colors.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
     }
 }
 

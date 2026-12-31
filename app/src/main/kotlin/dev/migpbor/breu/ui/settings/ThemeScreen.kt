@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.ThemeStyle
@@ -46,56 +47,86 @@ fun ThemeScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shown = themeWithId(themeId)
     ScreenFrame(saveFailures, modifier) { size ->
-        val besidePreview = size.width / LocalDensity.current.fontScale >= RoomForTextBeside
         BackHandler(onBack = onClose)
         ScreenColumn {
             ScreenHeader(stringResource(R.string.theme), back = stringResource(R.string.appearance), onClose)
-            Column(Modifier.selectableGroup()) {
-                ThemeStyle.entries.forEach {
-                    Option(
-                        label = stringResource(it.label),
-                        selected = it == style,
-                        onSelect = { onStyleChange(it) },
-                        // Light pixels cost battery on an OLED screen.
-                        note = if (it == ThemeStyle.Light) stringResource(R.string.battery_note) else null
-                    )
-                }
-            }
-            Column(Modifier.selectableGroup()) {
-                BuiltInThemes.forEach { theme ->
-                    ThemeChoice(
-                        theme = theme,
-                        style = style,
-                        chosen = theme.id == shown.id,
-                        coversInDots = coversInDots,
-                        textBeside = besidePreview,
-                        onChoose = { onThemeChange(theme.id) }
-                    )
-                    if (theme.id == shown.id && theme.redrawsCovers) {
-                        Toggle(stringResource(R.string.covers_in_dots), coversInDots, onCoversInDotsChange)
-                    }
+            ThemeChoices(
+                themeId = themeId,
+                onThemeChange = onThemeChange,
+                style = style,
+                onStyleChange = onStyleChange,
+                coversInDots = coversInDots,
+                textBeside = hasRoomBesidePreview(size.width)
+            ) { theme ->
+                if (theme.redrawsCovers) {
+                    Toggle(stringResource(R.string.covers_in_dots), coversInDots, onCoversInDotsChange)
                 }
             }
         }
     }
 }
 
-/** @param textBeside whether the name goes beside the preview, or else above it. */
+/**
+ * Dark or paper, and the themes with a small page of each.
+ *
+ * @param textBeside whether the names go beside the previews, or else above them.
+ * @param belowChosen what the chosen theme has to set.
+ */
 @Composable
-private fun ThemeChoice(
-    theme: Theme,
+internal fun ThemeChoices(
+    themeId: String,
+    onThemeChange: (themeId: String) -> Unit,
     style: ThemeStyle,
-    chosen: Boolean,
+    onStyleChange: (ThemeStyle) -> Unit,
     coversInDots: Boolean,
     textBeside: Boolean,
-    onChoose: () -> Unit
+    belowChosen: @Composable (Theme) -> Unit = {}
+) {
+    val shown = themeWithId(themeId)
+    Column(Modifier.selectableGroup()) {
+        ThemeStyle.entries.forEach {
+            Option(
+                label = stringResource(it.label),
+                selected = it == style,
+                onSelect = { onStyleChange(it) },
+                // Light pixels cost battery on an OLED screen.
+                note = if (it == ThemeStyle.Light) stringResource(R.string.battery_note) else null
+            )
+        }
+    }
+    Column(Modifier.selectableGroup()) {
+        BuiltInThemes.forEach { theme ->
+            PreviewChoice(
+                label = stringResource(theme.label),
+                chosen = theme.id == shown.id,
+                textBeside = textBeside,
+                onChoose = { onThemeChange(theme.id) },
+                // Its open slat has the light pixels of the other version.
+                note = if (theme.id == Persiana.id) stringResource(R.string.battery_note) else null
+            ) {
+                BreuThemePreview(theme, darkTheme = style == ThemeStyle.Dark, coversInDots = coversInDots)
+            }
+            if (theme.id == shown.id) belowChosen(theme)
+        }
+    }
+}
+
+/**
+ * One of several values, with a small page that shows it.
+ *
+ * @param textBeside whether the name goes beside the [preview], or else above it.
+ */
+@Composable
+internal fun PreviewChoice(
+    label: String,
+    chosen: Boolean,
+    textBeside: Boolean,
+    onChoose: () -> Unit,
+    note: String? = null,
+    preview: @Composable () -> Unit
 ) {
     val space = BreuTheme.spacing
-    val preview = @Composable {
-        BreuThemePreview(theme, darkTheme = style == ThemeStyle.Dark, coversInDots = coversInDots)
-    }
     Column(
         modifier =
             Modifier
@@ -111,14 +142,17 @@ private fun ThemeChoice(
             BreuCheckbox(checked = chosen, kind = CheckboxKind.OneOfSeveral)
             if (textBeside) preview()
             Column {
-                Text(text = stringResource(theme.label), style = BreuTheme.typography.body)
-                // Its open slat has the light pixels of the other version.
-                if (theme.id == Persiana.id) Note(stringResource(R.string.battery_note))
+                Text(text = label, style = BreuTheme.typography.body)
+                if (note != null) Note(note)
             }
         }
         if (!textBeside) preview()
     }
 }
+
+/** Whether a screen of this [width] has room for a preview and its text side by side. */
+@Composable
+internal fun hasRoomBesidePreview(width: Dp): Boolean = width / LocalDensity.current.fontScale >= RoomForTextBeside
 
 /** Of a built-in theme. */
 internal val Theme.label: Int

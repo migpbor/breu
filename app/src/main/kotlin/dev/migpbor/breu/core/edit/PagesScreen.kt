@@ -39,6 +39,7 @@ import dev.migpbor.breu.ui.settings.ScreenFrame
 import dev.migpbor.breu.ui.settings.ScreenHeader
 import dev.migpbor.breu.ui.settings.ScreenTitle
 import dev.migpbor.breu.ui.settings.Toggle
+import dev.migpbor.breu.ui.settings.label
 import dev.migpbor.breu.ui.theme.BreuButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.MattersNow
@@ -225,12 +226,6 @@ private fun PageList(
         }
     }
 }
-
-private val NavigationStyle.label: Int
-    get() = when (this) {
-        NavigationStyle.Pages -> R.string.navigation_pages
-        NavigationStyle.Tabs -> R.string.navigation_tabs
-    }
 
 /**
  * Asks before deleting a page with modules, which can be undone only for a few seconds.

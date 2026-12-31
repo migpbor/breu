@@ -28,6 +28,8 @@ import kotlinx.coroutines.withContext
  * one screen, is never returned nor saved: it is repaired first. Create only one store per file.
  *
  * @param modules gives the sizes of the modules.
+ * @param beforeFirst runs while there is no file, before the first layout is saved. Two reads at once may both run it, and
+ * so may the next start when that save fails.
  * @param first what to start with while there is no file. It is saved as soon as [layout] is collected, so that a later
  * version with another default never changes it.
  */
@@ -35,6 +37,7 @@ class LayoutStore(
     private val file: File,
     private val modules: () -> ModuleRegistry,
     scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+    private val beforeFirst: suspend () -> Unit = {},
     private val first: () -> Layout = { DefaultLayout }
 ) {
     /**
@@ -104,7 +107,8 @@ class LayoutStore(
 
     /** When it cannot be saved, the next start tries again. */
     private suspend fun saveFirst() {
-        if (withContext(fileContext) { file.exists() }) return
+        val exists = withContext(fileContext) { file.exists().also { if (!it) beforeFirst() } }
+        if (exists) return
         try {
             dataStore.updateData {
                 if (it.version == UNSAVED_VERSION) ready(it).copy(version = Layout.CURRENT_VERSION) else it
