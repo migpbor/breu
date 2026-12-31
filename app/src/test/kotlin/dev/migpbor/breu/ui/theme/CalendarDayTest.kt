@@ -115,6 +115,76 @@ class CalendarDayTest {
         }
     }
 
+    @Test
+    fun everyStateOfAWeekLooksDifferentInEveryTheme() {
+        compose.setContent { part.value() }
+        for (place in places) {
+            for (items in listOf(emptyList(), listOf<Color?>(null))) {
+                // A week has no days of another month.
+                val looks = states(items).filterNot { it.isInOtherMonth }.map { day ->
+                    val image = image(place) { BreuCalendarWeekDay(day, "Q", 44.dp, Modifier.width(44.dp)) }
+                    IntArray(image.width * image.height).also {
+                        image.getPixels(it, 0, image.width, 0, 0, image.width, image.height)
+                        image.recycle()
+                    }.toList()
+                }
+                assertEquals("$place", looks.size, looks.distinct().size)
+            }
+        }
+    }
+
+    /** The measures of docs/design/calendar/week.html, in a day that is 42.3 dp wide there. */
+    @Test
+    fun aDayOfTheWeekInFrestaHasTheMeasuresOfTheDrawing() {
+        compose.setContent { part.value() }
+        val place = Place(DefaultTheme, dark = true, openSlat = false)
+        val colors = listOf(Color(0xFF3F78E0), Color(0xFFE0782D), Color(0xFFD9A514), Color(0xFF34A06A))
+        val lines = mapOf(false to (DefaultTheme.dark.faintOutline to 1), true to (Color.White to 3))
+        for ((isSelected, line) in lines) {
+            val (color, width) = line
+            // Without letters, so that only what is around them is there.
+            val image = image(place) {
+                BreuCalendarWeekDay(day(colors, selected = isSelected), "", 42.dp, Modifier.width(42.dp))
+            }
+            val rows = (0 until image.height).filter { image.getPixel(4 * 2, it) == color.toArgb() }
+            // Android may round a line of text up to a whole pixel.
+            assertEquals("The line is 76 dp tall", 76f * 2, rows.size.toFloat(), 1f)
+            assertEquals("From the top", rows.indices.toList(), rows)
+            assertEquals(listOf(Color.Black to 4 * 2, color to width * 2), image.runs(1.dp))
+            val marks = image.runs(64.dp).filter { it.first in colors }
+            assertEquals("Three marks of 8 dp", colors.take(3).map { it to 16 }, marks)
+            val left = (0 until image.width).first { Color(image.getPixel(it, 64 * 2)) == colors.first() }
+            assertEquals("12 dp from the edge", 12 * 2, left)
+            val below = (0 until image.height).filter { Color(image.getPixel(left, it)) == colors.first() }
+            assertEquals("4 dp tall", 4 * 2, below.size)
+            assertEquals("62 dp from the top", 62f * 2, below.first().toFloat(), 1f)
+            image.recycle()
+        }
+    }
+
+    /** What the marks are seen on is the slat of the day, which the selected one has inverted. */
+    @Test
+    fun theMarksOfTheOpenSlatAreSeenOnIt() {
+        compose.setContent { part.value() }
+        val yellow = Color(0xFFD9A514)
+        for (place in places.filter { it.theme == Persiana }) {
+            for (isSelected in listOf(false, true)) {
+                val image = image(place) {
+                    BreuCalendarWeekDay(day(listOf(yellow), selected = isSelected), "", 44.dp, Modifier.width(44.dp))
+                }
+                val top = if (place.openSlat) openSlatSpace(Persiana.spacing, Persiana.spacing.medium) else 0.dp
+                val edge = if (place.openSlat) 2 * 2 else 2
+                val ground = Color(image.getPixel(edge, ((top + 2.dp).value * 2).toInt()))
+                val isDark = place.dark != place.openSlat != isSelected
+                assertEquals("$place", (if (isDark) Persiana.dark else Persiana.paper).background, ground)
+                val pixels = IntArray(image.width * image.height)
+                    .also { image.getPixels(it, 0, image.width, 0, 0, image.width, image.height) }.toSet()
+                assertTrue("$place, $isSelected", yellow.seenOn(ground).toArgb() in pixels)
+                image.recycle()
+            }
+        }
+    }
+
     /** The colors in the row of pixels at [y], each with how many pixels it takes, without the background at the ends. */
     private fun Bitmap.runs(y: Dp): List<Pair<Color, Int>> {
         val row = List(width) { getPixel(it, (y.value * 2).toInt()) }
@@ -216,6 +286,15 @@ class CalendarDayTest {
                 val (block, bar) = checkNotNull(titles).blocks.map { it.color }
                 asked += Asked(marks, block, bar, colors.background, colors.dimmedText())
             }
+
+            @Composable
+            override fun WeekCell(
+                day: CalendarDay,
+                letter: String,
+                width: Dp,
+                marks: @Composable () -> List<Color>,
+                modifier: Modifier
+            ) = error("Only a month here")
         }
         val levels = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
         val colors = levels.flatMap { red -> levels.flatMap { green -> levels.map { Color(red, green, it) } } } + null
@@ -297,8 +376,8 @@ class CalendarDayTest {
         assertEquals(listOf(green to 3 * 2), rowOf(CalendarItemKind.FinishedTask))
     }
 
-    private fun spoken(place: Place, shown: CalendarDay, titles: DayTitles?): Map<String, Any?> {
-        part.value = { Shown(place) { BreuCalendarDay(shown, Modifier.width(44.dp), titles = titles) } }
+    private fun spoken(place: Place, content: @Composable () -> Unit): Map<String, Any?> {
+        part.value = { Shown(place, content) }
         compose.waitForIdle()
         // Nothing below the day has anything to say, not even its number as text.
         val day = compose.onNode(keyIsDefined(SemanticsProperties.ContentDescription))
@@ -314,7 +393,10 @@ class CalendarDayTest {
                     SemanticsProperties.ContentDescription.name to listOf(text),
                     SemanticsProperties.Selected.name to day.isSelected
                 )
-                assertEquals("$place, $titles", says, spoken(place, day, titles))
+                val spoken = spoken(place) { BreuCalendarDay(day, Modifier.width(44.dp), titles = titles) }
+                assertEquals("$place, $titles", says, spoken)
+                val inWeek = spoken(place) { BreuCalendarWeekDay(day, "Q", 44.dp, Modifier.width(44.dp)) }
+                assertEquals("$place, in a week", says, inWeek)
             }
         }
     }
@@ -462,6 +544,61 @@ class CalendarDayTest {
     @Test
     @Config(qualifiers = "+h980dp")
     fun slatWithTitlesLight() = capture("slat_titles", Persiana, "light", onPageAndInSlat, DayTitles.Whole)
+
+    /** In Fresta. The days of the other themes are wider, and all have room for whole numbers. */
+    private val weekDayWidth = 42.dp
+
+    /** The week of the drawing: today is selected, then another day is, and then today is in another week. */
+    @Composable
+    private fun Weeks() = Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        for ((today, selected) in listOf(1 to 1, 1 to 4, -1 to 3)) {
+            Row(Modifier.fillMaxWidth().wider(calendarWeekBeyond)) {
+                "DSTQQSS".forEachIndexed { index, letter ->
+                    val date = LocalDate.of(2026, 12, 27).plusDays(index.toLong())
+                    val day = CalendarDay(date, index == today, index == selected, items = items[27 + index].orEmpty())
+                    BreuCalendarWeekDay(day, letter.toString(), weekDayWidth, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+
+    private fun captureWeeks(name: String, theme: Theme, version: String, states: List<ModuleState> = onPage) {
+        compose.setContent {
+            BreuTheme(darkTheme = version == "dark", theme = theme) {
+                BreuScreen(Modifier.fillMaxSize()) {
+                    BreuPageEdges(theme.margins) {
+                        val margins = theme.margins.run {
+                            if (modulesAreSlats) Modifier else Modifier.absolutePadding(left = left, right = right)
+                        }
+                        Column(margins.padding(vertical = 16.dp)) {
+                            states.forEach { state -> BreuModuleFrame(state) { Weeks() } }
+                        }
+                    }
+                }
+            }
+        }
+        compose.captureScreen("slot_calendar_week_${name}_$version")
+    }
+
+    @Test
+    fun weekOfLinesDark() = captureWeeks("line", DefaultTheme, "dark")
+
+    @Test
+    fun weekOfLinesLight() = captureWeeks("line", DefaultTheme, "light")
+
+    @Test
+    fun weekOfDotsDark() = captureWeeks("dots", Reticula, "dark")
+
+    @Test
+    fun weekOfDotsLight() = captureWeeks("dots", Reticula, "light")
+
+    @Test
+    @Config(qualifiers = "+h640dp")
+    fun weekOfSlatsDark() = captureWeeks("slat", Persiana, "dark", onPageAndInSlat)
+
+    @Test
+    @Config(qualifiers = "+h640dp")
+    fun weekOfSlatsLight() = captureWeeks("slat", Persiana, "light", onPageAndInSlat)
 
     /** The texts below the number of the day, from the top down. */
     private fun textsOf(place: Place, day: CalendarDay, titles: DayTitles): List<String> {

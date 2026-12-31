@@ -60,7 +60,11 @@ data class BreuTypography(
     val coverTitle: TextStyle,
     val caption: TextStyle,
     /** An event inside a day of the month, where there is room for a few letters. */
-    val dayTitle: TextStyle
+    val dayTitle: TextStyle,
+    /** The number of a day in the view of one week. */
+    val weekDay: TextStyle,
+    /** The same for today. */
+    val strongWeekDay: TextStyle
 )
 
 internal fun TypeScale.toTypography() = BreuTypography(
@@ -91,7 +95,9 @@ internal fun TypeScale.toTypography() = BreuTypography(
     strongDetail = strongDetail.style(R.font.inter),
     coverTitle = coverTitle.style(R.font.literata),
     caption = caption.style(R.font.inter),
-    dayTitle = dayTitle.style(R.font.inter)
+    dayTitle = dayTitle.style(R.font.inter),
+    weekDay = weekDay.style(R.font.inter),
+    strongWeekDay = weekDay.copy(weight = 600).style(R.font.inter)
 )
 
 /** Material components pick their own slots, so each slot gets the closest Inter style. */

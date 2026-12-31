@@ -54,4 +54,31 @@ class MonthGridTest {
         assertEquals(LocalDate.of(2027, 1, 1), dayIn(YearMonth.of(2027, 1), today))
         assertEquals(LocalDate.of(2025, 12, 1), dayIn(YearMonth.of(2025, 12), today))
     }
+
+    private fun assertWeek(day: String, firstDay: DayOfWeek, first: String, last: String) {
+        val week = MonthGrid.weekOf(LocalDate.parse(day), firstDay)
+        assertEquals(listOf(LocalDate.parse(first), LocalDate.parse(last)), listOf(week.first, week.last))
+        assertEquals(week.first.datesUntil(week.last.plusDays(1)).toList(), week.days)
+        assertEquals("The month of the day", YearMonth.from(LocalDate.parse(day)), week.month)
+    }
+
+    @Test
+    fun aWeekStartsOnTheFirstDayAndGoesOnIntoAnotherMonthAndYear() {
+        assertWeek("2026-12-27", DayOfWeek.SUNDAY, "2026-12-27", "2027-01-02")
+        assertWeek("2026-12-28", DayOfWeek.SUNDAY, "2026-12-27", "2027-01-02")
+        assertWeek("2027-01-02", DayOfWeek.SUNDAY, "2026-12-27", "2027-01-02")
+        assertWeek("2027-01-02", DayOfWeek.MONDAY, "2026-12-28", "2027-01-03")
+        assertWeek("2026-08-31", DayOfWeek.SATURDAY, "2026-08-29", "2026-09-04")
+    }
+
+    @Test
+    fun aWeekOpensOnItsFirstDayAndTheOneOfTodayOnToday() {
+        val today = LocalDate.of(2026, 12, 28)
+        val first = LocalDate.of(2026, 12, 27)
+        assertEquals(today, dayInWeek(first, today))
+        assertEquals("Its first day", first, dayInWeek(first, first))
+        assertEquals("Its last day", first.plusDays(6), dayInWeek(first, first.plusDays(6)))
+        assertEquals(first.plusWeeks(1), dayInWeek(first.plusWeeks(1), today))
+        assertEquals(first.minusWeeks(1), dayInWeek(first.minusWeeks(1), today))
+    }
 }

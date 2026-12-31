@@ -178,6 +178,8 @@
     <string name="no_date">No date</string>
     <string name="previous_month">Previous month</string>
     <string name="next_month">Next month</string>
+    <string name="previous_week">Previous week</string>
+    <string name="next_week">Next week</string>
     <string name="task_time">Time</string>
     <string name="choose_time">Choose time</string>
     <string name="no_time">No time</string>
@@ -250,7 +252,7 @@
     </plurals>
     <!-- The calendar module. -->
     <string name="calendar">Calendar</string>
-    <string name="calendar_description">A month with your events and dated tasks, and the ones of each day.</string>
+    <string name="calendar_description">A month or a week with your events and dated tasks, and the ones of each day.</string>
     <string name="calendar_access">Access to the calendar</string>
     <string name="calendar_access_why">Breu shows the events of the calendars on this phone. It needs your permission to read them, and never changes them.</string>
     <string name="calendar_allowed">Breu can read your events.</string>
@@ -282,7 +284,11 @@
         <item quantity="one">%1$d more item</item>
         <item quantity="other">%1$d more items</item>
     </plurals>
-    <string name="show_day_titles">Show titles inside the days</string>
+    <string name="calendar_view">View</string>
+    <string name="calendar_view_month">Month</string>
+    <string name="calendar_view_week">Week</string>
+    <!-- Only the view of a month has them. -->
+    <string name="show_day_titles">Show titles inside the days of the month</string>
     <string name="show_calendar_color">Show events and tasks in color</string>
     <string name="calendar_in_color">In color</string>
     <string name="calendar_in_gray">In gray</string>

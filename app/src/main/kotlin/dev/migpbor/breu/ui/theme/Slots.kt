@@ -285,12 +285,27 @@ interface CalendarDayVariant : SlotVariant {
     @Composable
     fun MonthCell(day: CalendarDay, marks: List<Color>, titles: DayBlocks?, modifier: Modifier)
 
+    /**
+     * A day in the only row of a week, as wide as its place. It never has titles. Its height is the same for every day of
+     * the week, whatever the [day] has. Today and the selected day are as different as in [MonthCell].
+     *
+     * @param letter of the day of the week, which goes above the number.
+     * @param width of the place, the same for every day, which decides how large the numbers can be.
+     * @param marks as in [MonthCell], seen on the background of the place where this is called.
+     */
+    @Composable
+    fun WeekCell(day: CalendarDay, letter: String, width: Dp, marks: @Composable () -> List<Color>, modifier: Modifier)
+
     /** How far the days of a month go past the content of the page, into its margins, so that each one is wider. */
     val monthBeyond: PageMargins
         get() = PageMargins(0.dp, 0.dp)
 
     /** The same for a month with titles. */
     val titledMonthBeyond: PageMargins
+        get() = monthBeyond
+
+    /** The same for the days of a week. */
+    val weekBeyond: PageMargins
         get() = monthBeyond
 
     /** The room above the number of a day with titles. */

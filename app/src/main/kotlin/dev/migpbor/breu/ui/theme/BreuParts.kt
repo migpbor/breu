@@ -356,13 +356,45 @@ fun BreuCalendarDay(
     colorPolicy: ColorPolicy = BreuTheme.colorPolicy,
     titles: DayTitles? = null
 ) {
+    BreuTheme.slots.calendarDay.MonthCell(
+        day,
+        marksOf(day, colorPolicy),
+        titles?.let { blocksOf(day, it, colorPolicy) },
+        modifier.describes(day)
+    )
+}
+
+/**
+ * A [day] in the only row of a week, as wide as its place, with the [letter] of its day of the week. Its marks and what
+ * screen readers say are those of [BreuCalendarDay].
+ *
+ * @param width of the place, the same for every day of the week although pixels may make one a little wider.
+ * @param modifier also has what a tap does.
+ */
+@Composable
+fun BreuCalendarWeekDay(
+    day: CalendarDay,
+    letter: String,
+    width: Dp,
+    modifier: Modifier = Modifier,
+    colorPolicy: ColorPolicy = BreuTheme.colorPolicy
+) = BreuTheme.slots.calendarDay.WeekCell(day, letter, width, { marksOf(day, colorPolicy) }, modifier.describes(day))
+
+/** The colors of the first items of the [day], seen on the background around the caller. */
+@Composable
+private fun marksOf(day: CalendarDay, colorPolicy: ColorPolicy): List<Color> {
     val colors = MaterialTheme.colorScheme
-    val marks = remember(day.items, colorPolicy, colors.background, colors.outline) {
+    return remember(day.items, colorPolicy, colors.background, colors.outline) {
         day.items.take(MOST_DAY_MARKS).map { item ->
             (item.color?.let { colorPolicy.flatColor(ColorContent.CalendarItem, it) } ?: colors.outline)
                 .seenOn(colors.background)
         }
     }
+}
+
+/** The whole date for screen readers, whether it is today or selected, and how many items it has. */
+@Composable
+private fun Modifier.describes(day: CalendarDay): Modifier {
     val locale = LocalConfiguration.current.locales[0]
     val date = remember(day.date, locale) {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale).format(day.date)
@@ -374,15 +406,10 @@ fun BreuCalendarDay(
     } else {
         pluralStringResource(R.plurals.calendar_day_items, count, count)
     }
-    BreuTheme.slots.calendarDay.MonthCell(
-        day,
-        marks,
-        titles?.let { blocksOf(day, it, colorPolicy) },
-        modifier.clearAndSetSemantics {
-            contentDescription = listOfNotNull(date, today, items).joinToString()
-            selected = day.isSelected
-        }
-    )
+    return clearAndSetSemantics {
+        contentDescription = listOfNotNull(date, today, items).joinToString()
+        selected = day.isSelected
+    }
 }
 
 /** The letter of a day of the week, above its days. Screen readers skip it, because each day says its own. */
@@ -405,6 +432,11 @@ fun BreuCalendarWeekday(letter: String, modifier: Modifier = Modifier, titles: D
 @ReadOnlyComposable
 fun calendarMonthBeyond(titles: DayTitles?): PageMargins =
     BreuTheme.slots.calendarDay.run { if (titles == null) monthBeyond else titledMonthBeyond }
+
+/** How far the days of a week go past the content of the page. */
+val calendarWeekBeyond: PageMargins
+    @Composable @ReadOnlyComposable
+    get() = BreuTheme.slots.calendarDay.weekBeyond
 
 /** How tall a day of a month is at least and at most. */
 @Composable
