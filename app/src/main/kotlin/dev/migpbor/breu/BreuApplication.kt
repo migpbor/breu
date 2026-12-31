@@ -184,17 +184,15 @@ open class BreuApplication :
     /** Lives here for the same reasons as [exportState]. */
     val importState by lazy { ImportState(importSource, saveScope) }
 
-    /** Runs once. Puts everything back when Android stopped Breu in the middle of an import. */
-    val oldImportEnds: Job by lazy { saveScope.launch { importSource.settle() } }
-
     /** Lives here because it also works while no screen is there, and because a file can only have one store. */
-    override val reminderSource by lazy {
+    override val reminderSource: ReminderSource by lazy {
         ReminderSource(
             this,
             File(filesDir, "reminders.json"),
             tasksSource,
             isOn = layoutStore.layout.map { it.pageWith(ModuleIds.TASKS) != null },
             sourceScope,
+            settleImport = { importSource.settle() },
             openTasks = { MainActivity.openingTasks(this) }
         )
     }

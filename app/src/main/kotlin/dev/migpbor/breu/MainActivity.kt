@@ -184,7 +184,6 @@ open class MainActivity : ComponentActivity() {
         val isFromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         tasksAsked = savedInstanceState == null && !isFromRecents && intent.asksForTasks()
         savedInstanceState?.getString(SETUP_KEY)?.let(setup::restore)
-        (application as BreuApplication).oldImportEnds
         // With a saved state, a setup may be open or its answer may be on its way to the file.
         val oldRemovalEnds = (application as BreuApplication).oldRemovalEnds
         if (savedInstanceState == null) {

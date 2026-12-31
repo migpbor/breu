@@ -33,7 +33,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -113,17 +115,19 @@ class ImportSourceTest {
             val layout = LayoutImport(layouts) { app.modules }
             val favorites = FavoritesSource(AppsSource(app, scope), File(breu.root, "favorites.json"), scope)
             val order = OwnOrderSource(File(breu.root, "library_order.json"), scope)
+            lateinit var import: ImportSource
             val reminders = ReminderSource(
                 app,
                 File(breu.root, "reminders.json"),
                 tasks,
                 isOn = layouts.layout.map { it.instances.any { module -> module.moduleId == "tasks" } },
                 scope,
+                settleImport = { import.settle() },
                 openTasks = { Intent("open the tasks") },
                 currentMillis = { now }
             )
             val failsAtLayout = failing(ExportedData.Layout)
-            val import = ImportSource(
+            import = ImportSource(
                 app,
                 object : LayoutToImport by layout {
                     override suspend fun replace(saved: String?, key: String) =
@@ -456,6 +460,57 @@ class ImportSourceTest {
             assertEquals(ReplaceResult.Done, it.import.undo())
             assertEquals(emptyList<String>(), notifications)
             assertEquals("The one from before is back", listOf(millis(DAY.atTime(10, 0))), alarms)
+        }
+    }
+
+    private fun endHalfway() {
+        val end = runCatching {
+            use(failsAt = ExportedData.Layout, ends = true) { it.import(REMINDERS) }
+        }.exceptionOrNull()
+        assertTrue("$end", end is ProcessEnded)
+        // The time of the one that waited passed meanwhile.
+        now = millis(DAY.atTime(10, 30))
+    }
+
+    /** As the receiver of the alarms does, and as Breu does when it comes on screen. Nobody else settles the import. */
+    @Test
+    fun theRemindersOfTheNextProcessWaitForWhatWasHalfway() {
+        val starts = listOf<suspend (Breu) -> Unit>({ it.reminders.update() }, { it.reminders.follow() })
+        for (start in starts) {
+            breu.root.listFiles().orEmpty().forEach { it.deleteRecursively() }
+            app.getSystemService(NotificationManager::class.java).cancelAll()
+            now = millis(DAY.atTime(8, 0))
+            fill()
+            val before = use { it.everything() }
+            endHalfway()
+            use {
+                start(it)
+                withTimeout(10_000) { while (WAITING !in notifications) delay(5) }
+                assertEquals("The missed one, and the one of before", setOf(SHOWN, WAITING), notifications.toSet())
+                assertEquals(before, it.everything())
+            }
+            assertEquals("Nothing of the file", emptyList<Long>(), alarms)
+        }
+    }
+
+    @Test
+    fun nothingRemindsWhileItCannotBePutBack() {
+        fill()
+        endHalfway()
+        breakNotes()
+        val saved = files
+        use {
+            it.reminders.update()
+            assertEquals(listOf(SHOWN), notifications)
+            assertEquals("Not the one of the file", listOf(millis(DAY.atTime(10, 0))), alarms)
+        }
+        assertEquals(saved, files)
+        SQLiteDatabase.openDatabase(File(breu.root, "tasks.db").path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("DROP TRIGGER full")
+        }
+        use {
+            it.reminders.update()
+            assertEquals(setOf(SHOWN, WAITING), notifications.toSet())
         }
     }
 

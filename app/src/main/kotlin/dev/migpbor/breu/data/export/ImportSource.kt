@@ -149,12 +149,18 @@ class ImportSource(
     /** Puts back what was being replaced when the process ended. */
     suspend fun settle(): Unit = withContext(background) {
         // Without anything to do, which is almost always, no reminder waits.
-        if (pending.values.first().key != null) turns.withLock { reminders.updatingAfter { settlePending() } }
+        if (pending.values.first().key !=
+            null
+        ) {
+            turns.withLock { reminders.updatingAfter(::isWhole) { settlePending() } }
+        }
     }
 
     private suspend fun inTurn(change: suspend () -> ReplaceResult): ReplaceResult = withContext(background) {
         turns.withLock {
-            reminders.updatingAfter { if (settlePending()) change() else ReplaceResult.NotSaved(isPutBack = false) }
+            reminders.updatingAfter(::isWhole) {
+                if (settlePending()) change() else ReplaceResult.NotSaved(isPutBack = false)
+            }
         }
     }
 
@@ -191,6 +197,17 @@ class ImportSource(
             DataResult.Invalid -> return false
         }
         return if (key == left.keyAfter) keep(left) else putBack(left)
+    }
+
+    /** Whether the data is all from before or all from after, also when the copies could not be cleaned up. */
+    private suspend fun isWhole(): Boolean {
+        val left = pending.values.first()
+        if (left.key == null) return true
+        return when (val result = layout.importKey()) {
+            is DataResult.Ok -> result.value == left.keyAfter
+            DataResult.Missing -> left.keyAfter == null
+            DataResult.Invalid -> false
+        }
     }
 
     /** Everything was replaced. What was there before an import stays for [undo], and what an undo replaced does not. */
