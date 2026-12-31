@@ -578,6 +578,51 @@
     <string name="export_favorites">favoritos</string>
     <string name="export_library_order">ordem da biblioteca</string>
     <string name="export_tasks_and_notes">tarefas e notas</string>
+    <string name="import_file">Importar</string>
+    <string name="import_note">Põe o que há em um arquivo exportado no lugar do que está neste celular. Antes, você vê o que ele tem e confirma.</string>
+    <string name="import_question">Importar este arquivo?</string>
+    <string name="import_effect">O que ele tem toma o lugar do que está neste celular:</string>
+    <plurals name="import_pages">
+        <item quantity="one">%1$d página e o tema</item>
+        <item quantity="many">%1$d páginas e o tema</item>
+        <item quantity="other">%1$d páginas e o tema</item>
+    </plurals>
+    <string name="import_favorites">Os favoritos</string>
+    <string name="import_library_order">A ordem da biblioteca</string>
+    <plurals name="import_tasks">
+        <item quantity="one">%1$d tarefa</item>
+        <item quantity="many">%1$d tarefas</item>
+        <item quantity="other">%1$d tarefas</item>
+    </plurals>
+    <plurals name="import_lists">
+        <item quantity="one">%1$d lista de tarefas</item>
+        <item quantity="many">%1$d listas de tarefas</item>
+        <item quantity="other">%1$d listas de tarefas</item>
+    </plurals>
+    <plurals name="import_notes">
+        <item quantity="one">%1$d nota</item>
+        <item quantity="many">%1$d notas</item>
+        <item quantity="other">%1$d notas</item>
+    </plurals>
+    <string name="import_kept_note">O que você tem agora fica guardado, e você pode desfazer aqui.</string>
+    <string name="import_setup_note">O arquivo não diz quais widgets as páginas mostram. Cada lugar pede que você escolha o widget de novo.</string>
+    <string name="import_loses_older">O que ficou guardado da última importação se perde.</string>
+    <string name="import_done">O arquivo foi importado. Um módulo que precisa de você avisa na página dele.</string>
+    <string name="import_cancelled">Nada mudou, porque nenhum arquivo foi escolhido.</string>
+    <string name="import_no_picker">Nada mudou. Este celular não tem um app para escolher arquivos.</string>
+    <string name="import_invalid">Nada mudou. Este arquivo está danificado ou não foi feito pelo Breu. Escolha outro.</string>
+    <string name="import_newer">Nada mudou. Este arquivo é de uma versão mais nova do Breu. Atualize o Breu e importe de novo.</string>
+    <string name="import_too_large">Nada mudou, porque este arquivo é grande demais para ser do Breu. Escolha outro.</string>
+    <string name="import_not_opened">Nada mudou, porque não foi possível abrir o arquivo. Tente de novo ou escolha outro.</string>
+    <string name="import_unreadable">Nada mudou, porque não foi possível ler isto, nem guardar uma cópia: %1$s.</string>
+    <string name="import_failed">Nada mudou, porque não foi possível salvar tudo. Veja se há espaço livre e tente de novo.</string>
+    <string name="import_failed_halfway">Não foi possível salvar tudo, nem deixar tudo como estava. Libere espaço e abra o Breu de novo, que ele traz de volta o que falta.</string>
+    <string name="undo_import">Desfazer a importação</string>
+    <string name="undo_import_note">Traz de volta o que havia aqui antes da última importação.</string>
+    <string name="undo_import_question">Desfazer a importação?</string>
+    <string name="undo_import_effect">Tudo o que a importação substituiu volta a ser como era. O que você mudou nisso desde então se perde.</string>
+    <string name="undo_import_done">O que havia aqui antes da importação está de volta.</string>
+    <string name="undo_import_gone">Nada mudou, porque não é mais possível ler o que havia aqui antes da importação.</string>
     <string name="back">Voltar</string>
     <string name="go_back">Voltar</string>
     <string name="appearance">Aparência</string>
@@ -598,7 +643,7 @@
     <string name="apps">Apps</string>
     <string name="help">Ajuda</string>
     <string name="apps_subjects">Favoritos, pastas, letras e busca</string>
-    <string name="restore_subject">Páginas padrão e exportação</string>
+    <string name="restore_subject">Páginas padrão, exportação e importação</string>
     <string name="help_subject">Todos os gestos</string>
     <string name="theme_in_dark">%1$s, escuro</string>
     <string name="theme_in_paper">%1$s, papel</string>

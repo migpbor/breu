@@ -118,6 +118,32 @@ internal interface TasksDao {
     @Transaction
     suspend fun all() = TasksAndNotes(allTasks(), allLists(), allNotes().map { it.toNote() })
 
+    @Query("DELETE FROM tasks")
+    suspend fun deleteTasks()
+
+    @Query("DELETE FROM lists")
+    suspend fun deleteLists()
+
+    @Query("DELETE FROM notes")
+    suspend fun deleteNotes()
+
+    /** What is null stays, but a task whose list is gone has none. Fails, and changes nothing, when any of it does. */
+    @Transaction
+    suspend fun replace(tasks: List<Task>?, lists: List<TaskList>?, notes: List<Note>?) {
+        if (tasks != null) deleteTasks()
+        if (lists != null) {
+            deleteLists()
+            lists.forEach { add(it) }
+        }
+        tasks?.forEach { add(it) }
+        if (notes != null) {
+            deleteNotes()
+            notes.forEach { add(it) }
+        }
+        // Android can save a text that is too long for it to read again.
+        all()
+    }
+
     @Query("SELECT * FROM tasks ORDER BY id")
     fun tasks(): Flow<List<Task>>
 

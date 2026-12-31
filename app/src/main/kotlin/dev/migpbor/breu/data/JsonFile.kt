@@ -86,6 +86,8 @@ internal class JsonFile<T : Any>(
         }
     }
 
+    override fun isValid(saved: String): Boolean = decoded(saved) != null
+
     override suspend fun replace(saved: String): Boolean = withContext(context) {
         val value = decoded(saved)
         value != null && update { value }

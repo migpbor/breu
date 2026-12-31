@@ -85,7 +85,9 @@ data class Layout(
      */
     val previous: Layout? = null,
     /** What the user removed last, while it can still be undone, or null. Not saved before version 12. */
-    val removed: Removed? = null
+    val removed: Removed? = null,
+    /** The last import, with what the user had before it, or null. Not saved before version 15. */
+    val imported: Imported? = null
 ) {
     internal val spaces: Spaces
         get() = Spaces(modules = moduleSpace.factor, lines = lineSpace.factor)
@@ -97,9 +99,10 @@ data class Layout(
     /** The first page with a module of the type [moduleId], or null when no page has one. */
     internal fun pageWith(moduleId: String): Page? = pages.find { page -> page.modules.any { it.moduleId == moduleId } }
 
-    /** Also the ones that [previous] and [removed] keep, which can come back and so must not be cleaned up. */
+    /** Also the ones that [previous], [removed] and [imported] keep, which can come back and so must not be cleaned up. */
     internal val keptInstances: List<ModuleInstance>
-        get() = instances + previous?.instances.orEmpty() + removed?.instances.orEmpty()
+        get() = instances + previous?.instances.orEmpty() + removed?.instances.orEmpty() +
+            imported?.before?.keptInstances.orEmpty()
 
     /** Also the one of a page in [removed]. A new page must not get any of these. */
     internal val keptPageIds: List<String>
@@ -146,7 +149,8 @@ data class Layout(
     private fun withSeparateBy(): Layout = copy(
         pages = pages.map { it.withSeparateBy() },
         previous = previous?.withSeparateBy(),
-        removed = removed?.let { it.copy(page = it.page.withSeparateBy()) }
+        removed = removed?.let { it.copy(page = it.page.withSeparateBy()) },
+        imported = imported?.let { it.copy(before = it.before?.withSeparateBy()) }
     )
 
     private fun withFinerRows() = copy(
@@ -161,7 +165,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 14
+        const val CURRENT_VERSION = 15
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)

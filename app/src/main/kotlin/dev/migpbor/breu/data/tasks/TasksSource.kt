@@ -56,6 +56,13 @@ class TasksSource(private val context: Context, private val file: File, private 
         changes.withLock { async { readAll() }.await() }
     }.await()
 
+    /**
+     * Puts these in the place of what is saved, all of them or none. What is null stays, but a task whose list is gone has
+     * none. One with the id 0 gets a new one, and the others keep theirs. False when it could not be saved.
+     */
+    suspend fun replace(tasks: List<Task>?, lists: List<TaskList>?, notes: List<Note>?): Boolean =
+        change { it.replace(tasks, lists, notes) } != null
+
     /** Gives the id of the new task, or null when it could not be saved. */
     suspend fun add(task: Task): Long? = change(isNew = true) { it.add(task) }
 

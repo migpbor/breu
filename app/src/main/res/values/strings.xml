@@ -601,6 +601,47 @@
     <string name="export_favorites">favorites</string>
     <string name="export_library_order">library order</string>
     <string name="export_tasks_and_notes">tasks and notes</string>
+    <string name="import_file">Import</string>
+    <string name="import_note">Puts what an exported file has in the place of what is on this phone. You see what it has and confirm first.</string>
+    <string name="import_question">Import this file?</string>
+    <string name="import_effect">What it has takes the place of what is on this phone:</string>
+    <plurals name="import_pages">
+        <item quantity="one">%1$d page, and the theme</item>
+        <item quantity="other">%1$d pages, and the theme</item>
+    </plurals>
+    <string name="import_favorites">The favorites</string>
+    <string name="import_library_order">The library order</string>
+    <plurals name="import_tasks">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="import_lists">
+        <item quantity="one">%1$d task list</item>
+        <item quantity="other">%1$d task lists</item>
+    </plurals>
+    <plurals name="import_notes">
+        <item quantity="one">%1$d note</item>
+        <item quantity="other">%1$d notes</item>
+    </plurals>
+    <string name="import_kept_note">What you have now is kept, so you can undo this here.</string>
+    <string name="import_setup_note">The file does not say which widgets the pages show. Each place asks you to choose its widget again.</string>
+    <string name="import_loses_older">What was kept from the last import is lost.</string>
+    <string name="import_done">The file was imported. A module that needs you says so on its page.</string>
+    <string name="import_cancelled">Nothing changed, because no file was chosen.</string>
+    <string name="import_no_picker">Nothing changed. This phone has no app to choose files.</string>
+    <string name="import_invalid">Nothing changed. This file is damaged or was not made by Breu. Choose another one.</string>
+    <string name="import_newer">Nothing changed. This file is from a newer version of Breu. Update Breu, and import it again.</string>
+    <string name="import_too_large">Nothing changed, because this file is too large to be from Breu. Choose another one.</string>
+    <string name="import_not_opened">Nothing changed, because the file could not be opened. Try again, or choose another one.</string>
+    <string name="import_unreadable">Nothing changed, because this could not be read, and so could not be kept: %1$s.</string>
+    <string name="import_failed">Nothing changed, because not everything could be saved. Check the free space, and try again.</string>
+    <string name="import_failed_halfway">Not everything could be saved, nor put back as it was. Free some space and open Breu again, which puts back the rest.</string>
+    <string name="undo_import">Undo the import</string>
+    <string name="undo_import_note">Brings back what was here before the last import.</string>
+    <string name="undo_import_question">Undo the import?</string>
+    <string name="undo_import_effect">Everything that the import replaced comes back as it was. What you changed in it since then is lost.</string>
+    <string name="undo_import_done">What was here before the import is back.</string>
+    <string name="undo_import_gone">Nothing changed, because what was here before the import can no longer be read.</string>
     <string name="back">Back</string>
     <string name="go_back">Go back</string>
     <string name="appearance">Appearance</string>
@@ -621,7 +662,7 @@
     <string name="apps">Apps</string>
     <string name="help">Help</string>
     <string name="apps_subjects">Favorites, folders, letters and search</string>
-    <string name="restore_subject">Default pages and export</string>
+    <string name="restore_subject">Default pages, export and import</string>
     <string name="help_subject">Every gesture</string>
     <string name="theme_in_dark">%1$s, dark</string>
     <string name="theme_in_paper">%1$s, paper</string>

@@ -2,6 +2,7 @@ package dev.migpbor.breu.core.module
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import dev.migpbor.breu.data.DataResult
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** Going back to the default layout and undoing it, saved as the app does. */
+/** Going back to the default layout, importing another one, and undoing both, saved as the app does. */
 class LayoutRestoreTest {
     @get:Rule
     val folder = TemporaryFolder()
@@ -35,6 +36,13 @@ class LayoutRestoreTest {
         override val settings = emptyList<Setting<*>>()
         override val sizes = ModuleSizes(ModuleSize(6, ModuleWidth.Half), default = ModuleSize(9))
         override val permissions = emptySet<String>()
+        override val setup = object : ModuleSetup {
+            override val name = 0
+            override val answers = listOf(held)
+
+            @Composable
+            override fun Content(session: SetupSession, modifier: Modifier) = Unit
+        }
 
         override suspend fun onRemoved(settings: ModuleSettings) {
             freed += settings[held]
@@ -181,6 +189,84 @@ class LayoutRestoreTest {
             copy(pages = pages.map { page -> page.copy(modules = page.modules.map { it.copy(stack = null) }) })
         }
         assertFalse("Out of their stack", apart.isDefault())
+    }
+
+    private val imports by lazy { LayoutImport(store) { registry } }
+
+    /** As an export has it, with a module that has the id of one of [mine]. */
+    private val file = Layout(
+        themeId = "reticula",
+        pages = listOf(Page("page_1", name = "Do arquivo", modules = listOf(slot("slot_1", "of another phone"))))
+    )
+
+    private fun import(key: String, layout: Layout? = file) =
+        assertTrue(runBlocking { imports.replace(layout?.toJson(), key) })
+
+    @Test
+    fun anImportReplacesTheWholeLayoutAndCanBeUndone() {
+        change(Layout::restoringDefault)
+        val before = saved()
+        import("first")
+        val imported = saved()
+        assertEquals("reticula" to ThemeStyle.Dark, imported.themeId to imported.theme)
+        assertEquals("Do arquivo", imported.pages.single().name)
+        assertEquals("What only another phone has", null, imported.instances.single().settings[held])
+        val ids = imported.keptInstances.map { it.id }
+        assertEquals("Every module has an id of its own", ids.distinct(), ids)
+        assertEquals(DataResult.Ok("first"), runBlocking { imports.importKey() })
+
+        // Neither the default pages nor their way back lose the one of the import.
+        change { it.renaming("page_1", "Outro") }
+        change(Layout::restoringDefault)
+        change(Layout::undoingRestore)
+        change(Layout::restoringDefault)
+        assertEquals(emptyList<String>(), slot.freed)
+        runBlocking { editor.freeLeftovers() }
+        assertEquals("Still in use", listOf("one", "two", "three"), slot.inUse.filterNotNull())
+
+        assertTrue(runBlocking { imports.putBack("first") })
+        assertEquals(before, saved())
+        assertEquals("Only the slot of the file, which had nothing", listOf(null), slot.freed)
+    }
+
+    @Test
+    fun whatAnImportReplacedIsFreedWhenItCannotComeBack() {
+        import("first")
+        assertEquals("It can still come back", emptyList<String>(), slot.freed)
+        change { it.configuring(it.instances.single().id) { settings -> settings.with(held, "new") } }
+        slot.freed.clear()
+        import("second")
+        assertEquals(listOf("one", "two", "three"), slot.freed)
+        assertEquals("new", saved().imported?.before?.instances?.single()?.settings?.get(held))
+
+        assertTrue(runBlocking { imports.putBack("first") })
+        assertEquals("Only the last import can be undone", "second", saved().imported?.key)
+    }
+
+    @Test
+    fun anImportWithoutPagesLeavesTheLayoutAsItIs() {
+        import("first", layout = null)
+        assertEquals(mine, saved().copy(imported = null))
+        change { it.renaming("page_1", "Depois") }
+        assertTrue(runBlocking { imports.putBack("first") })
+        assertEquals("Not older than the change", "Depois", saved().pages.first().name)
+        assertNull(saved().imported)
+    }
+
+    @Test
+    fun aLayoutThatBreuNeverSavesIsNotValid() {
+        assertEquals(1, imports.pagesIn(file.toJson()))
+        for (text in listOf(
+            "{}",
+            "[]",
+            """{"pages":[]}""",
+            """{"pages":[{"id":"a"},{"id":"a"}]}""",
+            """{"pages":7}"""
+        )) {
+            assertNull(text, imports.pagesIn(text))
+            assertFalse(text, runBlocking { imports.replace(text, "key") })
+        }
+        assertEquals(mine, saved())
     }
 
     private companion object {

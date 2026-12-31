@@ -27,13 +27,17 @@ class ExportState(private val source: ExportSource, private val scope: Coroutine
     /** Whether the picker is on screen, so that a second tap before it covers the button opens no other. */
     private var isChoosing = false
 
+    /** Whether a file is being written now, from data that must not be replaced meanwhile. */
+    val isSaving: Boolean
+        get() = saving?.isActive == true
+
     /**
      * Checks that everything can be read, so that no file is made in vain, and only then asks for a place.
      *
      * @param choose opens the picker, whose answer goes to [onChosen]. Returns false when there is none.
      */
     fun start(choose: () -> Boolean) {
-        if (isChoosing || check?.isActive == true || saving?.isActive == true) return
+        if (isChoosing || check?.isActive == true || isSaving) return
         result = null
         check = scope.launch {
             val unreadable = source.unreadable()

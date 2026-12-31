@@ -68,6 +68,8 @@ class MotionSource(private val context: Context, file: File, scope: CoroutineSco
 
     override suspend fun saved(): DataResult<String> = file.saved()
 
+    override fun isValid(saved: String): Boolean = file.isValid(saved)
+
     override suspend fun replace(saved: String): Boolean = file.replace(saved)
 
     /** "Remove animations" sets this scale to zero, and so does the one in the developer options. */

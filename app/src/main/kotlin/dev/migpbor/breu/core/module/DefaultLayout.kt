@@ -99,7 +99,8 @@ fun Layout.restoringDefault(): Layout {
     if (isDefault()) return this
     // The modules that are kept still have their ids, and no two modules may share one. A removed one ends here, and
     // with its id in use again it would not be cleaned up.
-    val taken = (instances + removed?.instances.orEmpty()).map { it.id }.toMutableList()
+    val taken = (instances + removed?.instances.orEmpty() + imported?.before?.keptInstances.orEmpty())
+        .map { it.id }.toMutableList()
     return copy(
         navigation = DefaultLayout.navigation,
         index = DefaultLayout.index,
@@ -108,19 +109,20 @@ fun Layout.restoringDefault(): Layout {
         pages = DefaultLayout.pages.map { page ->
             page.copy(modules = page.modules.map { it.copy(id = freeId(it.moduleId, taken).also(taken::add)) })
         },
-        previous = copy(previous = null, removed = null),
+        previous = copy(previous = null, removed = null, imported = null),
         removed = null
     )
 }
 
 /**
  * Brings back the layout that [restoringDefault] kept, with the look of now: the theme, dark or paper, its covers and the
- * spaces. What changed since then is lost.
+ * spaces, and with the last import still there to undo. What else changed since then is lost.
  */
 fun Layout.undoingRestore(): Layout = previous?.copy(
     theme = theme,
     themeId = themeId,
     coversInDots = coversInDots,
     moduleSpace = moduleSpace,
-    lineSpace = lineSpace
+    lineSpace = lineSpace,
+    imported = imported
 ) ?: this

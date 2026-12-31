@@ -120,7 +120,18 @@ class ExportSourceTest {
         val file = documents.create("breu.json")
         use { source, _ -> source.save(file) }
         val text = files.getValue("breu.json")
-        for (private in listOf("widget_id", "4242", "secret", "previous", "removed", "from_before", "unknown_answer")) {
+        val here = listOf(
+            "widget_id",
+            "4242",
+            "secret",
+            "previous",
+            "removed",
+            "imported",
+            "from_before",
+            "before_import",
+            "unknown_answer"
+        )
+        for (private in here) {
             assertTrue("$private is on the phone", private in LAYOUT + File(breu.root, "folders.json").readText())
             assertFalse(private, private in text)
         }
@@ -250,13 +261,14 @@ class ExportSourceTest {
                 {"packageName":"com.agenda","activityName":"com.agenda.Main"}]}]}"""
 
         /** Has a widget, a module of a later version, and pages that are kept only to undo something. */
-        const val LAYOUT = """{"version":14,"theme":"Light","themeId":"persiana","start":"dia",
+        const val LAYOUT = """{"version":15,"theme":"Light","themeId":"persiana","start":"dia",
             "shared":{"app_marker":"initial"},
             "pages":[{"id":"dia","name":"Dia","modules":[
                 {"id":"widget_1","moduleId":"widget","settings":{"widget_id":"4242","color":true},"size":{"rows":9}},
                 {"id":"tasks_1","moduleId":"tasks","settings":{"list":"1"},"size":{"rows":9}},
                 {"id":"future_1","moduleId":"future","settings":{"unknown_answer":"7"}}]}],
-            "previous":{"version":14,"pages":[{"id":"from_before"}]},
+            "previous":{"version":15,"pages":[{"id":"from_before"}]},
+            "imported":{"key":"i","before":{"pages":[{"id":"before_import"}]}},
             "removed":{"key":"k","page":{"id":"dia","modules":[
                 {"id":"widget_2","moduleId":"widget","settings":{"widget_id":"4243"}}]},"instanceId":"widget_2"}}"""
     }

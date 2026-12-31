@@ -69,6 +69,8 @@ class OwnOrderSource(file: File, private val scope: CoroutineScope) : SavedChoic
     /** With every move that was made before. */
     override suspend fun saved(): DataResult<String> = changes.withLock { file.saved() }
 
+    override fun isValid(saved: String): Boolean = file.isValid(saved)
+
     override suspend fun replace(saved: String): Boolean = changes.withLock { file.replace(saved) }
 
     internal companion object {

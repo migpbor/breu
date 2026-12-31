@@ -43,6 +43,8 @@ class WebSearchSource(private val context: Context, file: File, scope: Coroutine
 
     override suspend fun saved(): DataResult<String> = file.saved()
 
+    override fun isValid(saved: String): Boolean = file.isValid(saved)
+
     override suspend fun replace(saved: String): Boolean = file.replace(saved)
 
     /** Opens the results for [text] in the other app. Missing when no app can do it any more. */

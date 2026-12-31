@@ -70,8 +70,19 @@ class ReminderSource(
      *
      * @param zone where the phone is.
      */
-    suspend fun update(zone: ZoneId = ZoneId.systemDefault()): Unit = updates.withLock {
-        val open = if (isOn.first()) openTasks() ?: return@withLock else emptyList()
+    suspend fun update(zone: ZoneId = ZoneId.systemDefault()): Unit = updates.withLock { updateIn(zone) }
+
+    /**
+     * Runs [change], which can replace every task, and updates only after it. So nothing that is there only halfway
+     * reminds, and a change that was taken back leaves every reminder as it was.
+     */
+    suspend fun <T> updatingAfter(change: suspend () -> T): T = updates.withLock {
+        change().also { updateIn(ZoneId.systemDefault()) }
+    }
+
+    /** Only inside [updates]. */
+    private suspend fun updateIn(zone: ZoneId) {
+        val open = if (isOn.first()) openTasks() ?: return else emptyList()
         val before = known ?: file.values.first()
         val now = currentMillis()
         val due = mutableListOf<Pair<Task, LocalDateTime>>()
