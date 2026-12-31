@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -37,19 +34,17 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.ui.theme.BreuDivider
 import dev.migpbor.breu.ui.theme.BreuPageBackground
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.LARGE_TEXT
+import dev.migpbor.breu.ui.theme.WholeWords
 import dev.migpbor.breu.ui.theme.pageContent
+import dev.migpbor.breu.ui.theme.withProportionalLines
 
 /**
  * What is around every screen of settings, of edit mode and of a setup: the background and the margins of a page. No
@@ -99,7 +94,7 @@ internal fun ScreenTitle(
     when {
         action == null -> title(Modifier)
 
-        LocalDensity.current.fontScale >= LARGE_TEXT -> Column {
+        BreuTheme.fontScale >= LARGE_TEXT -> Column {
             title(Modifier)
             action()
         }
@@ -217,24 +212,12 @@ private fun Heading(
 ) = Text(
     text = text,
     // In proportion to the letters, because their size may change.
-    style = largest.copy(lineHeight = (largest.lineHeight.value / largest.fontSize.value).em),
+    style = largest.withProportionalLines(),
     maxLines = maxLines,
     overflow = TextOverflow.Ellipsis,
     autoSize = remember(largest, smallest) { WholeWords(largest.fontSize, smallest.fontSize) },
     modifier = modifier.semantics { heading() }
 )
-
-/** The [largest] size that shows the whole text without breaking a word, or else the [smallest] one. */
-private data class WholeWords(val largest: TextUnit, val smallest: TextUnit) : TextAutoSize {
-    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit =
-        generateSequence(largest.value) { it - 1 }
-            .takeWhile { it > smallest.value }
-            .map { it.sp }
-            .find { size ->
-                val layout = performLayout(constraints, text, size)
-                !layout.hasVisualOverflow && layout.multiParagraph.minIntrinsicWidth <= constraints.maxWidth
-            } ?: smallest
-}
 
 /** The scrolling part of a [ScreenFrame]. */
 @Composable
@@ -263,6 +246,3 @@ private fun SaveFailedLine(failures: Int) = Box(
         }
     }
 }
-
-/** The font scale from which a line has no room for a second thing beside its name. */
-internal const val LARGE_TEXT = 1.3f

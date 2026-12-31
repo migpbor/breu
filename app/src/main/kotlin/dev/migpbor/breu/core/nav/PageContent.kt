@@ -79,7 +79,6 @@ import dev.migpbor.breu.ui.theme.closesModules
 import dev.migpbor.breu.ui.theme.cutInMargins
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.pageContent
-import dev.migpbor.breu.ui.theme.textScale
 import kotlin.math.roundToInt
 
 /**
@@ -701,7 +700,7 @@ internal fun drawnGrid(
     hasMarks: Boolean,
     button: ButtonSize?
 ): Grid {
-    val rows = LocalDensity.current.readableRows(height - barHeight(navigation, button), BreuTheme.themeSpacing)
+    val rows = readableRows(height - barHeight(navigation, button), BreuTheme.themeSpacing, BreuTheme.textScale)
     val bar = navigation.takeIf { hasMarks || button != null }
     return savedGrid(width, height, bar, index, button).copy(rows = rows)
 }
@@ -715,16 +714,16 @@ internal fun pageWidth(width: Dp, strip: IndexStrip): Dp =
  * How many rows a page can have in [height] and still show readable content in each: fewer than [PAGE_ROWS] with large
  * text or on a small screen. Always whole lines of [LINE_ROWS].
  */
-internal fun Density.readableRows(height: Dp, spacing: Spacing): Int =
-    ((height + spacing.medium) / (spacing.medium + ReadableRow * textScale())).toInt()
+internal fun readableRows(height: Dp, spacing: Spacing, textScale: Float): Int =
+    ((height + spacing.medium) / (spacing.medium + ReadableRow * textScale)).toInt()
         .coerceIn(1, PAGE_ROWS / LINE_ROWS) * LINE_ROWS
 
 /**
  * Whether two modules can share the [width] of the page, without its margins. With very large text, each one takes a
  * line of its own.
  */
-internal fun Density.halvesAreReadable(width: Dp, spacing: Spacing): Boolean =
-    (width - spacing.medium) / 2 >= ReadableHalf * textScale()
+internal fun halvesAreReadable(width: Dp, spacing: Spacing, textScale: Float): Boolean =
+    (width - spacing.medium) / 2 >= ReadableHalf * textScale
 
 /** One line that can be touched, of [LINE_ROWS]. Every minimum size in the modules counts on at least this height. */
 private val ReadableRow = 50.dp

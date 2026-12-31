@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.Layout as MeasuredLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -144,20 +145,46 @@ internal fun ResizeScreen(
     }
     val landscape = maxWidth > maxHeight
     val controls = @Composable { SizeControls(selected, state.size, minimumRows, canBeHalf, save) }
-    val rowsOnScreen = density.readableRows(with(density) { grid.height.toDp() }, BreuTheme.spacing)
+    val rowsOnScreen = readableRows(with(density) { grid.height.toDp() }, BreuTheme.spacing, BreuTheme.textScale)
 
-    Column(modifier = Modifier.padding(top = BreuTheme.spacing.large)) {
-        Title(stringResource(R.string.resize_modules), onDone = onDone)
-        if (rowsOnScreen < PAGE_ROWS) Note(stringResource(R.string.resize_large_text))
-        if (landscape) {
+    val heading = @Composable {
+        Column(modifier = Modifier.padding(top = BreuTheme.spacing.large)) {
+            Title(stringResource(R.string.resize_modules), onDone = onDone)
+            if (rowsOnScreen < PAGE_ROWS) Note(stringResource(R.string.resize_large_text))
+        }
+    }
+    if (landscape) {
+        Column {
+            heading()
             Row(horizontalArrangement = Arrangement.spacedBy(BreuTheme.spacing.large)) {
                 preview(Modifier.weight(1f))
                 Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { controls() }
             }
-        } else {
-            preview(Modifier.weight(1f))
-            controls()
         }
+    } else {
+        PreviewBetween(heading, preview = { preview(Modifier) }, controls, screenHeight = constraints.maxHeight)
+    }
+}
+
+/** The [preview] takes the height that the texts leave. Large ones leave too little, and then all of it scrolls. */
+@Composable
+private fun PreviewBetween(
+    heading: @Composable () -> Unit,
+    preview: @Composable () -> Unit,
+    controls: @Composable () -> Unit,
+    screenHeight: Int
+) = MeasuredLayout(
+    contents = listOf(heading, preview, controls),
+    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+) { (above, page, below), constraints ->
+    val first = above.first().measure(constraints)
+    val last = below.first().measure(constraints)
+    val height = maxOf(screenHeight - first.height - last.height, screenHeight / 2)
+    val between = page.first().measure(constraints.copy(minHeight = height, maxHeight = height))
+    layout(constraints.maxWidth, first.height + height + last.height) {
+        first.place(0, 0)
+        between.place(0, first.height)
+        last.place(0, first.height + height)
     }
 }
 

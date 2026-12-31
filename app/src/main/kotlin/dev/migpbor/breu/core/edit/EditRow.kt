@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -29,9 +28,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
-import dev.migpbor.breu.ui.settings.LARGE_TEXT
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.LARGE_TEXT
 
 /**
  * One item of a list the user puts in order, with buttons to move and remove it. With large text the buttons go below
@@ -63,7 +62,7 @@ internal fun EditRow(
 ) {
     val moves = moveActions(steps, onMove)
     val buttons = @Composable { MoveAndRemoveButtons(name, steps, onMove, removeLabel, onRemove, keepsRemovePlace) }
-    val buttonsBelow = LocalDensity.current.fontScale >= LARGE_TEXT
+    val buttonsBelow = BreuTheme.fontScale >= LARGE_TEXT
     Column(modifier = modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(

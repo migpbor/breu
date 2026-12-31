@@ -239,59 +239,73 @@ internal fun closedSlatHeight(): (large: Boolean, gap: Dp) -> Int {
 }
 
 @Composable
-private fun TwoTexts(line: WideLine, gap: Dp, modifier: Modifier) = Layout(
-    modifier = modifier,
-    content = {
-        val style = if (line.large) BreuTheme.typography.clock else BreuTheme.typography.listTitle
-        Text(
-            text = line.main,
-            style = style,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            // A long time, such as one with AM or PM in large text, gets smaller instead of being cut.
-            autoSize = if (line.large) {
-                TextAutoSize.StepBased(BreuTheme.typography.listTitle.fontSize, style.fontSize)
-            } else {
-                null
-            }
-        )
-        Text(
-            text = line.aside.orEmpty(),
-            style = if (line.large) BreuTheme.typography.filter else BreuTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+private fun TwoTexts(line: WideLine, gap: Dp, modifier: Modifier) {
+    val styleOfAside = if (line.large) BreuTheme.typography.filter else BreuTheme.typography.bodySmall
+    val measurer = rememberTextMeasurer()
+    // Before large text gets smaller to fit. The other text then has the same room, so the slat is as tall.
+    val wholeAside = if (!textIsLarge) {
+        0
+    } else {
+        remember(line.aside, styleOfAside, measurer) {
+            measurer.measure(line.aside.orEmpty(), styleOfAside, maxLines = 1).size.width
+        }
     }
-) { (main, aside), constraints ->
-    val between = if (line.aside == null) 0 else gap.roundToPx()
-    val room = (constraints.maxWidth - between).coerceAtLeast(0)
-    // A short text leaves its room to the other. When both are long, each has half.
-    val left = if (line.large) room / 2 else main.maxIntrinsicWidth(Constraints.Infinity)
-    val ofAside = aside.measure(Constraints(maxWidth = maxOf(room - left, room / 2).coerceAtMost(room)))
-    val ofMain = main.measure(Constraints(maxWidth = room - ofAside.width))
-    val height = constraints.constrainHeight(maxOf(ofMain.height, ofAside.height))
-    layout(constraints.maxWidth, height) {
-        // The time stands at the bottom, as what is above it on the first slat is the edge of the screen.
-        val top = if (line.large) height - ofMain.height else (height - ofMain.height) / 2
-        val baseline = top + ofMain[FirstBaseline]
-        val beside = if (line.aside == null) 0 else baseline - ofAside[FirstBaseline]
-        val end = constraints.maxWidth - ofAside.width
-        when (line.position) {
-            ContentPosition.Left -> {
-                ofMain.place(0, top)
-                ofAside.place(end, beside)
-            }
+    Layout(
+        modifier = modifier,
+        content = {
+            val style = if (line.large) BreuTheme.typography.clock else BreuTheme.typography.listTitle
+            Text(
+                text = line.main,
+                style = style,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                // A long time, such as one with AM or PM in large text, gets smaller instead of being cut.
+                autoSize = if (line.large) {
+                    TextAutoSize.StepBased(BreuTheme.typography.listTitle.fontSize, style.fontSize)
+                } else {
+                    fitsLargeText(style)
+                }
+            )
+            Text(
+                text = line.aside.orEmpty(),
+                style = styleOfAside,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = fitsLargeText(styleOfAside)
+            )
+        }
+    ) { (main, aside), constraints ->
+        val between = if (line.aside == null) 0 else gap.roundToPx()
+        val room = (constraints.maxWidth - between).coerceAtLeast(0)
+        // A short text leaves its room to the other. When both are long, each has half.
+        val left = if (line.large) room / 2 else main.maxIntrinsicWidth(Constraints.Infinity)
+        val roomOfAside = maxOf(room - left, room / 2).coerceAtMost(room)
+        val ofAside = aside.measure(Constraints(maxWidth = roomOfAside))
+        val ofMain = main.measure(Constraints(maxWidth = room - maxOf(ofAside.width, minOf(wholeAside, roomOfAside))))
+        val height = constraints.constrainHeight(maxOf(ofMain.height, ofAside.height))
+        layout(constraints.maxWidth, height) {
+            // The time stands at the bottom, as what is above it on the first slat is the edge of the screen.
+            val top = if (line.large) height - ofMain.height else (height - ofMain.height) / 2
+            val baseline = top + ofMain[FirstBaseline]
+            val beside = if (line.aside == null) 0 else baseline - ofAside[FirstBaseline]
+            val end = constraints.maxWidth - ofAside.width
+            when (line.position) {
+                ContentPosition.Left -> {
+                    ofMain.place(0, top)
+                    ofAside.place(end, beside)
+                }
 
-            ContentPosition.Center -> {
-                val start = (constraints.maxWidth - ofMain.width - between - ofAside.width) / 2
-                ofMain.place(start, top)
-                ofAside.place(start + ofMain.width + between, beside)
-            }
+                ContentPosition.Center -> {
+                    val start = (constraints.maxWidth - ofMain.width - between - ofAside.width) / 2
+                    ofMain.place(start, top)
+                    ofAside.place(start + ofMain.width + between, beside)
+                }
 
-            ContentPosition.Right -> {
-                ofAside.place(0, beside)
-                ofMain.place(constraints.maxWidth - ofMain.width, top)
+                ContentPosition.Right -> {
+                    ofAside.place(0, beside)
+                    ofMain.place(constraints.maxWidth - ofMain.width, top)
+                }
             }
         }
     }

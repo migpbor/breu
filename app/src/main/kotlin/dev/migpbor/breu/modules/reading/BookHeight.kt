@@ -20,7 +20,7 @@ import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.fullProgressIsOutside
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.progressIsWide
-import dev.migpbor.breu.ui.theme.textScale
+import dev.migpbor.breu.ui.theme.scaleIn
 import kotlin.math.ceil
 
 /** How the current book uses its place, whichever its form is there. */
@@ -66,7 +66,7 @@ private class BookHeight(
     private val hasDrawing: Boolean,
     private val hasButton: Boolean
 ) : HeightUse {
-    private val textScale = density.textScale()
+    private val textScale = styles.scaleIn(density)
 
     override fun least(place: IntSize, spacing: Spacing): Int = with(density) {
         val width = place.width.toDp()

@@ -20,7 +20,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -35,6 +34,7 @@ import dev.migpbor.breu.ui.theme.BreuCheckbox
 import dev.migpbor.breu.ui.theme.BreuChoiceButton
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CheckboxKind
+import dev.migpbor.breu.ui.theme.LARGE_TEXT
 
 /**
  * One of several values.
@@ -117,7 +117,7 @@ internal fun ChoiceButtons(choices: List<Choice>, modifier: Modifier = Modifier)
             modifier = place.choice(choice.selected, CheckboxKind.OneOfSeveral, choice.onSelect)
         )
     }
-    if (LocalDensity.current.fontScale >= LARGE_TEXT) {
+    if (BreuTheme.fontScale >= LARGE_TEXT) {
         Column(group, verticalArrangement = gap) { choices.forEach { button(it, Modifier.fillMaxWidth()) } }
     } else {
         Row(group, horizontalArrangement = gap) { choices.forEach { button(it, Modifier.weight(1f)) } }

@@ -235,7 +235,8 @@ open class MainActivity : ComponentActivity() {
                     darkTheme = it.theme == ThemeStyle.Dark,
                     theme = remember(it.themeId) { previewTheme ?: themeWithId(it.themeId) },
                     appMarker = AppMarkerChoice.chosenIn(it),
-                    coversInDots = it.coversInDots
+                    coversInDots = it.coversInDots,
+                    textSize = it.textSize
                 ) {
                     CompositionLocalProvider(
                         LocalMotion provides motion,

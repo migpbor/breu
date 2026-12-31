@@ -12,9 +12,11 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 
 private val LocalTypography = staticCompositionLocalOf { DefaultTheme.type.toTypography() }
+private val LocalTypeScale = staticCompositionLocalOf { DefaultTheme.type }
 private val LocalMargins = staticCompositionLocalOf { DefaultTheme.margins }
 private val LocalThemeSpacing = staticCompositionLocalOf { DefaultTheme.spacing }
 internal val LocalSpacing = staticCompositionLocalOf { DefaultTheme.spacing }
@@ -29,6 +31,16 @@ object BreuTheme {
     val typography: BreuTypography
         @Composable @ReadOnlyComposable
         get() = LocalTypography.current
+
+    /** How much larger than usual the text is, by the choices of the user in Breu and in Android. */
+    val textScale: Float
+        @Composable @ReadOnlyComposable
+        get() = typography.scaleIn(LocalDensity.current)
+
+    /** Both choices as they are, without what Android makes of them. To tell when a line has no room for two things. */
+    val fontScale: Float
+        @Composable @ReadOnlyComposable
+        get() = LocalDensity.current.fontScale * typography.factor
 
     /** On a page, with the space between lines that the user chose. Inside a line, [themeSpacing] keeps its width. */
     val spacing: Spacing
@@ -75,6 +87,7 @@ object BreuTheme {
  * @param appMarker the id of the app marker that the user chose, or null for the one of the theme. An unknown one is the
  * same as null.
  * @param coversInDots false shows normal covers in a theme that makes another picture of them.
+ * @param textSize how large all text is, compared with the theme.
  * @param registry the variants that [theme] can name. It must have the ones of the default theme.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,11 +99,12 @@ fun BreuTheme(
     registry: SlotRegistry = BuiltInSlots,
     appMarker: String? = null,
     coversInDots: Boolean = true,
+    textSize: TextSize = TextSize.Normal,
     content: @Composable () -> Unit
 ) {
     val shown = remember(theme, registry) { theme.orDefault(registry) }
     val versions = remember(shown, darkTheme) { shown.versions(darkTheme) }
-    val typography = remember(shown) { shown.type.toTypography() }
+    val typography = remember(shown, textSize) { shown.type.toTypography(textSize.factor) }
     val slots = remember(shown, registry, appMarker, coversInDots) {
         val ofTheme = registry.variantsOf(shown)
         ofTheme.copy(
@@ -106,6 +120,7 @@ fun BreuTheme(
     ) {
         CompositionLocalProvider(
             LocalTypography provides typography,
+            LocalTypeScale provides shown.type,
             LocalThemeSpacing provides shown.spacing,
             LocalSpacing provides shown.spacing,
             LocalSpaces provides Spaces(),
@@ -121,6 +136,18 @@ fun BreuTheme(
         )
     }
 }
+
+/** The text styles of the current theme in another [size]. */
+@Composable
+internal fun typographyOf(size: TextSize): BreuTypography {
+    val scale = LocalTypeScale.current
+    return remember(scale, size) { scale.toTypography(size.factor) }
+}
+
+/** Draws [content] with other text styles. */
+@Composable
+internal fun ProvideTypography(typography: BreuTypography, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalTypography provides typography, content = content)
 
 /** The colors of one version of a theme. */
 internal class VersionColors(grays: Grays) {

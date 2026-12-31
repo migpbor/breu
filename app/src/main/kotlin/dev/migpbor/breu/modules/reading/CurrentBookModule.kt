@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -40,7 +39,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.BreuModule
@@ -79,7 +77,7 @@ import dev.migpbor.breu.ui.theme.inPlaceFor
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.progressIsWide
 import dev.migpbor.breu.ui.theme.spacedBy
-import dev.migpbor.breu.ui.theme.textScale
+import dev.migpbor.breu.ui.theme.withProportionalLines
 import kotlin.math.ceil
 
 /** The book that KOReader opened last. A tap opens it there, where the reader left it. */
@@ -100,7 +98,7 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         // An open slat already takes the height that it needs.
         if (modulesAreSlats) return null
         if (progressIsWide) return leastWideBook()
-        return DpSize(FullWidth, FullHeight * LocalDensity.current.textScale() + BreuTheme.spacing.small * 2)
+        return DpSize(FullWidth, FullHeight * BreuTheme.textScale + BreuTheme.spacing.small * 2)
     }
 
     @Composable
@@ -109,8 +107,9 @@ class CurrentBookModule(folders: FoldersSource, books: KoreaderBooksSource, priv
         val density = LocalDensity.current
         val spacing = BreuTheme.spacing
         val theme = BreuTheme.themeSpacing
+        val textScale = BreuTheme.textScale
         return { width ->
-            with(density) { ceil(tallestWideBook(width.toDp(), textScale(), spacing, theme).toPx()).toInt() }
+            with(density) { ceil(tallestWideBook(width.toDp(), textScale, spacing, theme).toPx()).toInt() }
         }
     }
 
@@ -220,7 +219,7 @@ private fun Modifier.aroundBook() = padding(vertical = BreuTheme.spacing.small)
 
 @Composable
 private fun BoxWithConstraintsScope.hasRoomForFullForm() =
-    maxHeight >= FullHeight * LocalDensity.current.textScale() && maxWidth >= FullWidth
+    maxHeight >= FullHeight * BreuTheme.textScale && maxWidth >= FullWidth
 
 /** The cover, with the progress and the button beside it, and the texts below them at the whole width. */
 @Composable
@@ -401,7 +400,7 @@ private fun BoxWithConstraintsScope.CompactBook(
     val height = maxHeight - compactGaps(BreuTheme.spacing, BreuTheme.themeSpacing) - aroundLess
     val coverSize = book.cover?.let { coverSize(it.width / it.height.toFloat(), height) }
     // A long line about the progress needs the place of the author when there are only a few lines.
-    val compact = height < CompactHeight * LocalDensity.current.textScale()
+    val compact = height < CompactHeight * BreuTheme.textScale
     val explained = book.progress == BookProgress.InCentralFolder || book.progress == BookProgress.Unreadable
     val author = book.author?.takeUnless { compact && explained }
     val authorLines = if (compact) 1 else 2
@@ -562,7 +561,7 @@ private fun BoxWithConstraintsScope.LowNoBook(koreaderInstalled: Boolean, positi
 /** The largest size for a cover of this shape that leaves room for the text, which with large text needs more. */
 @Composable
 private fun BoxWithConstraintsScope.coverSize(widthToHeight: Float, height: Dp): DpSize {
-    val textWidth = TextWidth * LocalDensity.current.textScale()
+    val textWidth = TextWidth * BreuTheme.textScale
     val width = minOf(
         (maxWidth - BreuTheme.themeSpacing.medium - textWidth).coerceIn(BreuTheme.themeSpacing.extraLarge, CoverWidth),
         minOf(height, CoverHeight) * widthToHeight
@@ -574,24 +573,34 @@ private fun BoxWithConstraintsScope.coverSize(widthToHeight: Float, height: Dp):
 internal fun Title(title: String, modifier: Modifier, textAlign: TextAlign = TextAlign.Unspecified) {
     val large = BreuTheme.typography.bookTitle
     val small = BreuTheme.typography.articleTitle
+    val least = small.fontSize / BreuTheme.textScale.coerceAtLeast(1f)
     Text(
         text = title,
         textAlign = textAlign,
-        // In proportion to the letters, because their size may change.
-        style = large.copy(lineHeight = (large.lineHeight.value / large.fontSize.value).em),
+        style = large.withProportionalLines(),
         maxLines = TITLE_LINES,
         overflow = TextOverflow.Ellipsis,
-        autoSize = remember(large, small) { WholeTitle(large.fontSize, small.fontSize) },
+        autoSize = remember(large, small, least) { WholeTitle(large.fontSize, small.fontSize, least) },
         modifier = modifier
     )
 }
 
-/** The [large] size when it shows the whole title without breaking a word, or else the [small] one. */
-private data class WholeTitle(val large: TextUnit, val small: TextUnit) : TextAutoSize {
+/**
+ * The [large] size when it shows the whole title without breaking a word, or else the [small] one. When that one does not
+ * show it either, large text gets smaller, down to the [least] size, which is about the one of usual text.
+ */
+private data class WholeTitle(val large: TextUnit, val small: TextUnit, val least: TextUnit) : TextAutoSize {
     override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
-        val layout = performLayout(constraints, text, large)
-        val fits = !layout.hasVisualOverflow && layout.multiParagraph.minIntrinsicWidth <= constraints.maxWidth
-        return if (fits) large else small
+        fun showsWords(size: TextUnit, whole: Boolean): Boolean {
+            val layout = performLayout(constraints, text, size)
+            return !(whole && layout.hasVisualOverflow) &&
+                layout.multiParagraph.minIntrinsicWidth <= constraints.maxWidth
+        }
+        if (showsWords(large, whole = true)) return large
+        if (least == small) return small
+        val sizes = generateSequence(small.value) { it - 1 }.takeWhile { it > least.value }.map { it.sp } + least
+        // A title that is too long in every size is shortened in the first one that breaks no word.
+        return sizes.find { showsWords(it, whole = true) } ?: sizes.find { showsWords(it, whole = false) } ?: least
     }
 }
 

@@ -573,7 +573,7 @@
     <string name="restore_layout">Restaurar páginas padrão</string>
     <string name="restore_layout_question">Restaurar as páginas padrão?</string>
     <string name="restore_layout_effect">Suas páginas e módulos, com tamanhos e configurações, dão lugar aos de uma instalação nova. O Breu volta às páginas deslizáveis, com as letras na borda direita.</string>
-    <string name="restore_layout_note">Seus favoritos, pastas de leitura e tema não mudam. As páginas de agora ficam guardadas, e você pode desfazer aqui.</string>
+    <string name="restore_layout_note">Seus favoritos, pastas de leitura, tema e tamanho do texto não mudam. As páginas de agora ficam guardadas, e você pode desfazer aqui.</string>
     <string name="restore_layout_loses_older">As páginas guardadas da última vez se perdem.</string>
     <string name="restore">Restaurar</string>
     <string name="undo_restore">Trazer de volta as páginas anteriores</string>
@@ -642,6 +642,12 @@
     <string name="back">Voltar</string>
     <string name="go_back">Voltar</string>
     <string name="appearance">Aparência</string>
+    <string name="text_size">Tamanho do texto</string>
+    <string name="text_size_small">Pequeno</string>
+    <string name="text_size_normal">Normal</string>
+    <string name="text_size_large">Grande</string>
+    <string name="text_size_very_large">Muito grande</string>
+    <string name="text_size_note">Vale junto com o tamanho do texto do celular. Os widgets ficam no tamanho que o app deles define.</string>
     <string name="position_and_space">Posição e espaço</string>
     <string name="position">Posição</string>
     <string name="position_left">Esquerda</string>

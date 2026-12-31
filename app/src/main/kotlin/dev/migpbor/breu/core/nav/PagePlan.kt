@@ -190,7 +190,7 @@ internal fun leastSpaces(layout: Layout, registry: ModuleRegistry, screen: DpSiz
         hasMarks = layout.pages.size > 1,
         button = button
     )
-    val halves = !modulesAreSlats && density.halvesAreReadable(with(density) { grid.width.toDp() }, theme)
+    val halves = !modulesAreSlats && halvesAreReadable(with(density) { grid.width.toDp() }, theme, BreuTheme.textScale)
     val screens = remember(layout, registry, grid.rows, halves) { layout.screens(registry, grid.rows, halves) }
     val plans = screens.map {
         key(it.id) {

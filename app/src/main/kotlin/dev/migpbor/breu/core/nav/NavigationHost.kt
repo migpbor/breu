@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -158,14 +157,16 @@ fun NavigationHost(
                 modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
             ) {
                 val barHeight = barHeight(layout.navigation, button.sizeOnPage)
-                val rows = LocalDensity.current.readableRows(
+                val rows = readableRows(
                     maxHeight - barHeight,
-                    BreuTheme.spacing
+                    BreuTheme.spacing,
+                    BreuTheme.textScale
                 )
                 // Every slat has the full width.
-                val halves = !modulesAreSlats && LocalDensity.current.halvesAreReadable(
+                val halves = !modulesAreSlats && halvesAreReadable(
                     pageWidth(maxWidth, strip),
-                    BreuTheme.spacing
+                    BreuTheme.spacing,
+                    BreuTheme.textScale
                 )
                 val screens = remember(layout, registry, rows, halves) { layout.screens(registry, rows, halves) }
                 val first = screens.indexOfFirst { it.pageIndex == layout.indexOfPage(pageId) }

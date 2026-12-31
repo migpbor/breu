@@ -12,6 +12,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -33,6 +34,7 @@ import dev.migpbor.breu.modules.apps.AppMarkerChoice
 import dev.migpbor.breu.modules.apps.AppStyle
 import dev.migpbor.breu.modules.reading.CurrentBookModule
 import dev.migpbor.breu.ui.theme.SpaceChoice
+import dev.migpbor.breu.ui.theme.TextSize
 import java.io.File
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
@@ -159,6 +161,45 @@ class SettingsPathsTest {
         assertEquals("right", read.position())
         assertEquals(SpaceChoice.Tight, read.moduleSpace)
         assertEquals("persiana", read.themeId)
+    }
+
+    /** At once, and also after a restart, in another theme and with the default pages. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theTextSizeCountsAtOnceAndStays() {
+        fun height(text: String, substring: Boolean) =
+            compose.onNodeWithText(text, substring = substring).fetchSemanticsNode().size.height
+        fromTheMenu("Breu settings")
+        click("Appearance")
+        click("Text size")
+        val normal = height("Works together", substring = true)
+        click("Very large")
+        compose.waitUntil("Larger text on the same screen", timeoutMillis = 5_000) {
+            height("Works together", substring = true) > normal
+        }
+        compose.onNodeWithText("Very large").assertIsSelected()
+        waitForSaved("The size") { it.textSize == TextSize.VeryLarge }
+        pressBack()
+        click("Theme")
+        click("Reticula")
+        waitForSaved("The theme") { it.themeId == "reticula" }
+        pressBack(times = 2)
+        click("Restore")
+        click("Restore default pages")
+        compose.onAllNodesWithText("Restore").onLast().performClick()
+        waitForSaved("The default pages") { it.previous != null }
+        assertEquals(TextSize.VeryLarge, saved().textSize)
+
+        compose.activityRule.scenario.recreate()
+        waitForText("Bring back previous pages")
+        assertEquals(
+            TextSize.VeryLarge,
+            Layout.fromJson(File(app.filesDir, "layout.json").readText()).textSize
+        )
+        click("Bring back previous pages")
+        compose.onNodeWithText("Bring back previous pages").performClick()
+        waitForSaved("The pages from before") { it.previous == null }
+        assertEquals(TextSize.VeryLarge, saved().textSize)
     }
 
     @Test

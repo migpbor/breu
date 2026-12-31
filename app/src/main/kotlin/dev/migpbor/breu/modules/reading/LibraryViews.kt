@@ -73,11 +73,13 @@ import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.CoverWork
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.filterGap
+import dev.migpbor.breu.ui.theme.fitsLargeText
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.pageEdgesPadding
 import dev.migpbor.breu.ui.theme.progressIsWide
-import dev.migpbor.breu.ui.theme.textScale
+import dev.migpbor.breu.ui.theme.textIsLarge
 import dev.migpbor.breu.ui.theme.toPageEdges
+import dev.migpbor.breu.ui.theme.withProportionalLines
 import kotlin.math.roundToInt
 
 /** Where the covers come from, whether they show color, and where a theme does what takes long. */
@@ -167,7 +169,7 @@ internal fun SectionHeading(heading: BookHeading.Section, modifier: Modifier = M
 @Composable
 internal fun CoverGrid(groups: List<BookGroup>, view: String, covers: Covers, onOpen: (LibraryBook) -> Unit) =
     BoxWithConstraints {
-        val narrowest = if (LocalDensity.current.textScale() < LARGE_TEXT) NarrowestBook else NarrowestBookInLargeText
+        val narrowest = if (textIsLarge) NarrowestBookInLargeText else NarrowestBook
         val gap = BreuTheme.spacing.medium
         val columns = ((maxWidth + gap) / (narrowest + gap)).toInt().coerceAtLeast(2)
         val besideCover = with(LocalDensity.current) { besideCover.toPx() }
@@ -248,12 +250,16 @@ private fun BookInGrid(book: LibraryBook, covers: Covers, modifier: Modifier) {
         Column(Modifier.padding(start = besideCover)) {
             val spoken = known?.let { progressText(it) }
             val (title, subtitle) = remember(book.title) { book.title.splitTitle() }
+            val small = BreuTheme.typography.bodySmall
+            val style = if (textIsLarge) small.withProportionalLines() else small
             Text(
                 text = title,
-                style = BreuTheme.typography.bodySmall,
+                style = style,
                 color = if (stage == ReadingStage.Reading) colors.onBackground else colors.onSurfaceVariant,
-                maxLines = 2,
+                // A column is as wide with large text, which needs more lines, and no word is broken.
+                maxLines = if (textIsLarge) LINES_IN_LARGE_TEXT else 2,
                 overflow = TextOverflow.Ellipsis,
+                autoSize = fitsLargeText(small, mayShorten = true),
                 // A column has no room for the subtitle.
                 modifier = if (subtitle == null) Modifier else Modifier.spokenAs(book.title)
             )
@@ -337,7 +343,7 @@ private fun BookInList(book: LibraryBook, covers: Covers, modifier: Modifier) = 
     val known = book.progress as? BookProgress.Known
     val note = noteOf(book.progress)
     // Large words do not fit beside the title.
-    val noteBelow = LocalDensity.current.textScale() >= LARGE_TEXT
+    val noteBelow = textIsLarge
     Cover(book, covers, titled = false, Modifier.size(width = ListCoverWidth, height = ListCoverWidth / COVER_RATIO))
     Column(Modifier.weight(1f)) {
         Text(
@@ -418,7 +424,7 @@ private val besideCover: Dp
 /** With the progress. Three of them are side by side on a phone, or two with large text. */
 private val NarrowestBook = 80.dp
 private val NarrowestBookInLargeText = 120.dp
-private const val LARGE_TEXT = 1.3f
+private const val LINES_IN_LARGE_TEXT = 3
 
 private val ListCoverWidth = 38.dp
 

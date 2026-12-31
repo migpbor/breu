@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
@@ -395,14 +398,36 @@ private fun Marks(marks: List<Color>, left: Dp = 3.dp, top: Dp = 4.dp) = Spacer(
 )
 
 @Composable
-private fun DayNumber(day: CalendarDay, color: Color, decoration: TextDecoration? = null) = Text(
-    text = day.date.dayOfMonth.toString(),
-    style = if (day.isToday || day.isSelected) BreuTheme.typography.strongDetail else BreuTheme.typography.detail,
-    color = color,
-    textDecoration = decoration,
-    maxLines = 1,
-    softWrap = false
-)
+private fun DayNumber(day: CalendarDay, color: Color, decoration: TextDecoration? = null) {
+    val style = if (day.isToday || day.isSelected) BreuTheme.typography.strongDetail else BreuTheme.typography.detail
+    Text(
+        text = day.date.dayOfMonth.toString(),
+        style = style,
+        color = color,
+        textDecoration = decoration,
+        maxLines = 1,
+        softWrap = false,
+        autoSize = if (textIsLarge) widestDayFits(style.fontSize) else null
+    )
+}
+
+/** The [largest] size, or the one in which the widest number fits, so that all numbers of a month are as large. */
+@Composable
+private fun widestDayFits(largest: TextUnit): TextAutoSize {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = BreuTheme.typography.strongDetail
+    return remember(largest, measurer, density, style) {
+        WidestDayFits(largest, measurer.measure(WIDEST_DAY, style, maxLines = 1).size.width)
+    }
+}
+
+/** @property widest how wide the widest number is in the [largest] size, in pixels. */
+private data class WidestDayFits(val largest: TextUnit, val widest: Int) : TextAutoSize {
+    // By pixels, because Android makes small text larger than large text.
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit =
+        if (widest <= constraints.maxWidth) largest else (largest.toPx() * constraints.maxWidth / widest).toSp()
+}
 
 @Composable
 private fun dayInk(day: CalendarDay): Color {

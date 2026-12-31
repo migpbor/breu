@@ -3,6 +3,7 @@ package dev.migpbor.breu.core.module
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.SpaceChoice
 import dev.migpbor.breu.ui.theme.Spaces
+import dev.migpbor.breu.ui.theme.TextSize
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
@@ -69,6 +70,11 @@ data class Layout(
     /** Between the lines inside a module, in every theme. Not saved before version 14 either. */
     @Serializable(with = SpaceChoiceSerializer::class)
     val lineSpace: SpaceChoice = SpaceChoice.AsTheme,
+    /**
+     * How large the text is, in every theme. Not saved before version 16, when it always was the one of the theme.
+     */
+    @Serializable(with = TextSizeSerializer::class)
+    val textSize: TextSize = TextSize.Normal,
     /** Not saved before version 4. An older layout gets the index too. */
     val index: IndexEdge = IndexEdge.Right,
     val pages: List<Page> = emptyList(),
@@ -165,7 +171,7 @@ data class Layout(
          * Raise it, and add a fixture of the new version to the tests, whenever a saved field is added. Add a migration
          * with a test too when an older layout can no longer be read as it is.
          */
-        const val CURRENT_VERSION = 15
+        const val CURRENT_VERSION = 16
 
         /** Throws [IllegalArgumentException] when [json] is not a layout. */
         fun fromJson(json: String): Layout = LayoutJson.decodeFromString(json)
@@ -256,6 +262,12 @@ private object SpaceChoiceSerializer : TextOrDefault<SpaceChoice>(
     SpaceChoice.serializer(),
     default = SpaceChoice.AsTheme.name,
     valid = { name -> SpaceChoice.entries.any { it.name == name } }
+)
+
+private object TextSizeSerializer : TextOrDefault<TextSize>(
+    TextSize.serializer(),
+    default = TextSize.Normal.name,
+    valid = { name -> TextSize.entries.any { it.name == name } }
 )
 
 private object ThemeIdSerializer : TextOrDefault<String>(

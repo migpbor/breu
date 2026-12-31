@@ -37,7 +37,31 @@ data class SamplePositions(val clock: ContentPosition, val book: ContentPosition
  * around it, and screen readers skip it.
  */
 @Composable
-internal fun BreuPositionPreview(positions: SamplePositions, spaces: Spaces, modifier: Modifier = Modifier) = Surface(
+internal fun BreuPositionPreview(positions: SamplePositions, spaces: Spaces, modifier: Modifier = Modifier) =
+    SmallSample(modifier) {
+        val loose = SpaceChoice.Loose.factor
+        Box(Modifier.drawWithContent {}) { Sample(positions, Spaces(loose, loose)) }
+        Sample(positions, spaces)
+    }
+
+/**
+ * The same as [BreuPositionPreview] in one [size] of the text, in a box that is always as tall as the largest one needs.
+ */
+@Composable
+internal fun BreuTextSizePreview(
+    size: TextSize,
+    positions: SamplePositions,
+    spaces: Spaces,
+    modifier: Modifier = Modifier
+) = SmallSample(modifier) {
+    val sample = @Composable { shown: TextSize -> BreuTextSize(shown) { Sample(positions, spaces) } }
+    Box(Modifier.drawWithContent {}) { sample(TextSize.entries.last()) }
+    sample(size)
+}
+
+/** A box with [content] smaller than on a page, in which the usual text size is the one of the theme. */
+@Composable
+private fun SmallSample(modifier: Modifier, content: @Composable () -> Unit) = Surface(
     modifier = modifier.fillMaxWidth().clearAndSetSemantics {},
     shape = BreuTheme.shapes.other,
     color = MaterialTheme.colorScheme.background,
@@ -45,11 +69,7 @@ internal fun BreuPositionPreview(positions: SamplePositions, spaces: Spaces, mod
 ) {
     val small = Density(LocalDensity.current.density * SCALE, fontScale = 1f)
     CompositionLocalProvider(LocalDensity provides small) {
-        Box(Modifier.padding(BreuTheme.themeSpacing.large), contentAlignment = Alignment.Center) {
-            val loose = SpaceChoice.Loose.factor
-            Box(Modifier.drawWithContent {}) { Sample(positions, Spaces(loose, loose)) }
-            Sample(positions, spaces)
-        }
+        Box(Modifier.padding(BreuTheme.themeSpacing.large), contentAlignment = Alignment.Center) { content() }
     }
 }
 

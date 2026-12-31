@@ -47,7 +47,6 @@ import dev.migpbor.breu.ui.theme.inPlaceFor
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.progressIsWide
 import dev.migpbor.breu.ui.theme.spacedBy
-import dev.migpbor.breu.ui.theme.textScale
 
 // The form of the current book in a theme whose full progress is as wide as the module, with the sizes of
 // docs/design/reticula/home: everything else is beside the cover, and the progress is below both.
@@ -55,7 +54,7 @@ import dev.migpbor.breu.ui.theme.textScale
 /** The least space for this form, whatever the width of the page is. */
 @Composable
 internal fun leastWideBook() =
-    DpSize(LeastWidth, LeastTexts * LocalDensity.current.textScale() + BreuTheme.spacing.medium + TallestProgress)
+    DpSize(LeastWidth, LeastTexts * BreuTheme.textScale + BreuTheme.spacing.medium + TallestProgress)
 
 /** The tallest that this form gets in this [width]. */
 internal fun tallestWideBook(width: Dp, textScale: Float, spacing: Spacing, theme: Spacing): Dp =
@@ -79,7 +78,7 @@ internal fun leastWideBook(width: Dp, height: Dp, textScale: Float, spacing: Spa
 internal fun BoxWithConstraintsScope.hasRoomForWideBook(): Boolean =
     progressIsWide && !modulesAreSlats && maxWidth >= LeastWidth &&
         maxHeight - belowMarks() - BreuTheme.spacing.medium - progressHeight(maxWidth) >=
-        LeastTexts * LocalDensity.current.textScale()
+        LeastTexts * BreuTheme.textScale
 
 @Composable
 internal fun BoxWithConstraintsScope.WideBook(book: KoreaderBook, colorPolicy: ColorPolicy, position: ContentPosition) {
@@ -142,7 +141,7 @@ private fun BoxWithConstraintsScope.WideForm(
     val room = maxHeight - belowMarks() - spacing.medium - progressHeight(maxWidth)
     // Large text needs more height than the cover has.
     val gaps = wideGaps(spacing, BreuTheme.themeSpacing)
-    val height = minOf(room, WideCoverHeight * LocalDensity.current.textScale() + gaps)
+    val height = minOf(room, WideCoverHeight * BreuTheme.textScale + gaps)
     // The room that looser lines got is only theirs.
     val tallestCover = minOf(height - gaps, WideCoverHeight)
     val coverSize = if (cover == null) {

@@ -50,7 +50,7 @@ import dev.migpbor.breu.ui.theme.WideLine
 import dev.migpbor.breu.ui.theme.extraRow
 import dev.migpbor.breu.ui.theme.insidePageEdges
 import dev.migpbor.breu.ui.theme.lineBelow
-import dev.migpbor.breu.ui.theme.textScale
+import dev.migpbor.breu.ui.theme.scaleIn
 import dev.migpbor.breu.ui.theme.toPageEdges
 
 // The lists of books in a theme of slats, as in docs/design/persiana.
@@ -207,7 +207,7 @@ internal fun rememberRecentSlatHeight(books: List<KoreaderBook>, hasCovers: Bool
             private fun each(spacing: Spacing) = with(density) {
                 val texts = tall("0", type.articleTitle) + tall("0", type.bodySmall)
                 val content = if (hasCovers) maxOf(texts, SmallCoverHeight.roundToPx()) else texts
-                val least = recentBookHeight(hasCovers, textScale(), spacing.extraRow(theme)).roundToPx()
+                val least = recentBookHeight(hasCovers, type.scaleIn(density), spacing.extraRow(theme)).roundToPx()
                 maxOf(least, content + 2 * spacing.small.roundToPx()) + theme.line.roundToPx()
             }
 
@@ -233,7 +233,7 @@ private fun RecentBook(book: KoreaderBook, covers: ColorPolicy?, modifier: Modif
             .heightIn(
                 min = recentBookHeight(
                     hasCovers = covers != null,
-                    textScale = LocalDensity.current.textScale(),
+                    textScale = BreuTheme.textScale,
                     extra = BreuTheme.spacing.extraRow(BreuTheme.themeSpacing)
                 )
             )

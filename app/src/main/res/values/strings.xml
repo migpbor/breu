@@ -596,7 +596,7 @@
     <string name="restore_layout">Restore default pages</string>
     <string name="restore_layout_question">Restore the default pages?</string>
     <string name="restore_layout_effect">Your pages and modules, with their sizes and settings, are replaced by the ones of a new install. Breu goes back to swipeable pages, with the letters on the right edge.</string>
-    <string name="restore_layout_note">Your favorites, reading folders and theme do not change. The pages you have now are kept, so you can undo this here.</string>
+    <string name="restore_layout_note">Your favorites, reading folders, theme and text size do not change. The pages you have now are kept, so you can undo this here.</string>
     <string name="restore_layout_loses_older">The pages kept from the last time are lost.</string>
     <string name="restore">Restore</string>
     <string name="undo_restore">Bring back previous pages</string>
@@ -661,6 +661,12 @@
     <string name="back">Back</string>
     <string name="go_back">Go back</string>
     <string name="appearance">Appearance</string>
+    <string name="text_size">Text size</string>
+    <string name="text_size_small">Small</string>
+    <string name="text_size_normal">Normal</string>
+    <string name="text_size_large">Large</string>
+    <string name="text_size_very_large">Very large</string>
+    <string name="text_size_note">Works together with the text size of the phone. Widgets keep the size that their own app gives them.</string>
     <string name="position_and_space">Position and space</string>
     <string name="position">Position</string>
     <string name="position_left">Left</string>

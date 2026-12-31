@@ -57,6 +57,7 @@ import dev.migpbor.breu.modules.apps.SearchChoices
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.Persiana
 import dev.migpbor.breu.ui.theme.Reticula
+import dev.migpbor.breu.ui.theme.TextSize
 import dev.migpbor.breu.ui.theme.Theme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -353,6 +354,52 @@ class SettingsScreenshotTest {
         compose.onNodeWithText(if (portuguese) "Desfazer" else "Undo").performScrollTo()
         compose.captureScreen("settings_appearance_gray${language}_$theme")
     }
+
+    /** Every size of the text, on the screen that chooses it. */
+    private fun captureTextSizes(theme: String, language: String = "") {
+        layout = layout.copy(theme = if (theme == "dark") ThemeStyle.Dark else ThemeStyle.Light)
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark", textSize = layout.textSize) {
+                AppearanceScreen(
+                    layout = layout,
+                    registry = registry,
+                    motion = Motion.Subtle,
+                    motionRemoved = false,
+                    onMotionChange = {},
+                    onOpenThemes = {},
+                    onOpenPosition = {},
+                    onChange = { change, _ -> layout = change(layout) },
+                    saveFailures = 0,
+                    onClose = {}
+                )
+            }
+        }
+        val portuguese = language.isNotEmpty()
+        click(if (portuguese) "Tamanho do texto" else "Text size")
+        val names =
+            if (portuguese) {
+                listOf("Pequeno", "Normal", "Grande", "Muito grande")
+            } else {
+                listOf("Small", "Normal", "Large", "Very large")
+            }
+        TextSize.entries.zip(names).forEach { (size, name) ->
+            click(name)
+            assertEquals(size, layout.textSize)
+            capture("settings_text_size_${size.name.lowercase()}$language", theme)
+        }
+    }
+
+    @Test fun textSizesDark() = captureTextSizes("dark")
+
+    @Test fun textSizesLight() = captureTextSizes("light")
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun textSizesInLargeTextDark() = captureTextSizes("dark", LARGE_TEXT_PT)
+
+    @Test
+    @Config(qualifiers = LARGE, fontScale = 2f)
+    fun textSizesInLargeTextLight() = captureTextSizes("light", LARGE_TEXT_PT)
 
     @Test fun appearanceDark() = captureAppearance("dark")
 

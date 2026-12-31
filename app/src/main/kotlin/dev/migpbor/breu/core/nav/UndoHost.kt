@@ -38,10 +38,10 @@ import dev.migpbor.breu.core.module.LocalUndoOffers
 import dev.migpbor.breu.core.module.UndoOffer
 import dev.migpbor.breu.core.module.UndoOffers
 import dev.migpbor.breu.core.module.popupArea
-import dev.migpbor.breu.ui.settings.LARGE_TEXT
 import dev.migpbor.breu.ui.theme.BreuNotice
 import dev.migpbor.breu.ui.theme.BreuNoticeButton
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.LARGE_TEXT
 
 /**
  * Draws [content] and, over it, the line of [offers]. Leaving Breu ends the line, and so it does the one that waits for
@@ -83,7 +83,7 @@ private fun UndoWindow(offer: UndoOffer, onUndo: () -> Unit) {
             val text = if (offer.name == null) stringResource(offer.text) else stringResource(offer.text, offer.name)
             val space = BreuTheme.spacing
             // The button has its own room around it.
-            if (LocalDensity.current.fontScale >= LARGE_TEXT) {
+            if (BreuTheme.fontScale >= LARGE_TEXT) {
                 Column(Modifier.fillMaxWidth().padding(start = space.medium, top = space.medium)) {
                     Text(text, Modifier.padding(end = space.medium), style = BreuTheme.typography.filter)
                     BreuNoticeButton(stringResource(R.string.undo), onUndo, Modifier.align(Alignment.End))
