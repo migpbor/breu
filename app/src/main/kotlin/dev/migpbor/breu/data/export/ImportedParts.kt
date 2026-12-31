@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 internal data class Parts(
     val favorites: String? = null,
     val libraryOrder: String? = null,
+    val focus: String? = null,
     val lists: List<ExportedList>? = null,
     val tasks: List<ExportedTask>? = null,
     val notes: List<ExportedNote>? = null
@@ -22,6 +23,7 @@ internal data class Parts(
 internal class PartSources(
     private val favorites: SavedChoices,
     private val libraryOrder: SavedChoices,
+    private val focus: SavedChoices,
     private val tasks: TasksSource
 ) {
     /** What is saved now of everything that [parts] has, or what of it cannot be read. */
@@ -32,7 +34,8 @@ internal class PartSources(
 
         val saved = Parts(
             favorites = parts.favorites?.let { favorites.saved().orUnreadable(ExportedData.Favorites) },
-            libraryOrder = parts.libraryOrder?.let { libraryOrder.saved().orUnreadable(ExportedData.LibraryOrder) }
+            libraryOrder = parts.libraryOrder?.let { libraryOrder.saved().orUnreadable(ExportedData.LibraryOrder) },
+            focus = parts.focus?.let { focus.saved().orUnreadable(ExportedData.Focus) }
         )
         // Together, because a task loses its list when that is replaced.
         val all = if (parts.hasTasksAndNotes) tasks.all().orUnreadable(ExportedData.TasksAndNotes) else null
@@ -54,7 +57,8 @@ internal class PartSources(
         val now = current(parts).parts
         val changed = Parts(
             favorites = parts.favorites.takeIf { it != now.favorites },
-            libraryOrder = parts.libraryOrder.takeIf { it != now.libraryOrder }
+            libraryOrder = parts.libraryOrder.takeIf { it != now.libraryOrder },
+            focus = parts.focus.takeIf { it != now.focus }
         )
         val areTasksSame = parts.lists == now.lists && parts.tasks == now.tasks && parts.notes == now.notes
         val left = if (areTasksSame) {
@@ -68,6 +72,7 @@ internal class PartSources(
     private fun saves(parts: Parts): List<suspend () -> Boolean> = listOfNotNull(
         parts.favorites?.let { { favorites.replace(it) } },
         parts.libraryOrder?.let { { libraryOrder.replace(it) } },
+        parts.focus?.let { { focus.replace(it) } },
         if (parts.hasTasksAndNotes) {
             {
                 tasks.replace(

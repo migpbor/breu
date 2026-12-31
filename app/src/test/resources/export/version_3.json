@@ -1,0 +1,158 @@
+{
+  "version": 3,
+  "sections": {
+    "layout": {
+      "version": 15,
+      "navigation": "Pages",
+      "theme": "Light",
+      "themeId": "persiana",
+      "coversInDots": true,
+      "moduleSpace": "AsTheme",
+      "lineSpace": "AsTheme",
+      "index": "Right",
+      "pages": [
+        {
+          "id": "dia",
+          "name": "Dia",
+          "modules": [
+            {
+              "id": "widget_1",
+              "moduleId": "widget",
+              "settings": {
+                "color": true
+              },
+              "size": {
+                "rows": 9,
+                "width": "Full"
+              },
+              "stack": null,
+              "shown": false,
+              "heightChosen": false
+            },
+            {
+              "id": "tasks_1",
+              "moduleId": "tasks",
+              "settings": {
+                "list": "1"
+              },
+              "size": {
+                "rows": 9,
+                "width": "Full"
+              },
+              "stack": null,
+              "shown": false,
+              "heightChosen": false
+            },
+            {
+              "id": "future_1",
+              "moduleId": "future",
+              "settings": {},
+              "size": null,
+              "stack": null,
+              "shown": false,
+              "heightChosen": false
+            }
+          ]
+        }
+      ],
+      "start": "dia",
+      "shared": {
+        "app_marker": "initial"
+      }
+    },
+    "favorites": {
+      "version": 2,
+      "entries": [
+        {
+          "type": "app",
+          "pin": {
+            "packageName": "com.mapas",
+            "activityName": "com.mapas.Main"
+          }
+        },
+        {
+          "type": "folder",
+          "id": "f1",
+          "name": "Trabalho",
+          "apps": [
+            {
+              "packageName": "com.agenda",
+              "activityName": "com.agenda.Main"
+            }
+          ]
+        }
+      ]
+    },
+    "library_order": {
+      "books": [
+        "primary:Books/Helena.epub",
+        "primary:Books/Iracema.epub"
+      ],
+      "gone": []
+    },
+    "focus": {
+      "marks": [
+        {
+          "app": {
+            "packageName": "com.mapas",
+            "activityName": "com.mapas.Main"
+          },
+          "mark": "essential"
+        },
+        {
+          "app": {
+            "packageName": "com.jogo",
+            "activityName": "com.jogo.Main"
+          },
+          "mark": "paused"
+        }
+      ]
+    },
+    "lists": [
+      {
+        "id": 1,
+        "name": "Casa",
+        "color": "Blue"
+      },
+      {
+        "id": 2,
+        "name": "Estudo",
+        "color": "Gray"
+      }
+    ],
+    "tasks": [
+      {
+        "title": "Pagar a conta",
+        "done": false,
+        "date": "2026-12-30",
+        "time": "09:00",
+        "list": 1
+      },
+      {
+        "title": "Ler \"Helena\"",
+        "done": true
+      }
+    ],
+    "notes": [
+      {
+        "title": "Viagem",
+        "text": "Sair cedo\nLevar água",
+        "checklist": [
+          {
+            "text": "Mala",
+            "done": true
+          },
+          {
+            "text": "Livro",
+            "done": false
+          }
+        ]
+      },
+      {
+        "title": "",
+        "text": "Só texto",
+        "checklist": []
+      }
+    ]
+  }
+}

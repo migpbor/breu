@@ -108,6 +108,8 @@ class AppPicker(apps: AppsSource, private val icons: AppIconSource) {
      *
      * @param onDone the user has finished.
      * @param note a quiet line below the [title].
+     * @param fixed the apps that cannot be changed here.
+     * @param lineOf a quiet line below the name of an app, such as why it is fixed, or null.
      */
     @Composable
     internal fun Several(
@@ -116,11 +118,22 @@ class AppPicker(apps: AppsSource, private val icons: AppIconSource) {
         onToggle: (App) -> Unit,
         onDone: () -> Unit,
         modifier: Modifier = Modifier,
-        note: String? = null
+        note: String? = null,
+        fixed: List<App> = emptyList(),
+        lineOf: (App) -> String? = { null }
     ) {
         val style = LocalAppListLook.current.style
         Screen(title, note, onDone, before = {}, onEnter = null, modifier) { app, place, inFocus ->
-            PickRow(app, style, place, inFocus, kind = CheckboxKind.OnOff, app in chosen) { onToggle(app) }
+            PickRow(
+                app,
+                style,
+                place,
+                inFocus,
+                kind = CheckboxKind.OnOff,
+                chosen = app in chosen,
+                enabled = app !in fixed,
+                line = lineOf(app)
+            ) { onToggle(app) }
         }
     }
 
@@ -220,16 +233,19 @@ class AppPicker(apps: AppsSource, private val icons: AppIconSource) {
         inFocus: (() -> Float)?,
         kind: CheckboxKind,
         chosen: Boolean,
+        enabled: Boolean = true,
+        line: String? = null,
         onClick: () -> Unit
     ) = ListRow(
         name = app.label,
         detail = app.detail,
+        note = line,
         named = true,
         place = place,
         inFocus = inFocus,
         start = { AppStart(app, icons, style, place, inFocus = inFocus) },
         mark = markOf(chosen, kind),
-        modifier = Modifier.fillMaxWidth().choice(chosen, kind, onClick)
+        modifier = Modifier.fillMaxWidth().choice(chosen, kind, onClick, enabled)
     )
 }
 

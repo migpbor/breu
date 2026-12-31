@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.Environment
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.EarlierDefaultLayout
+import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.LayoutEditor
 import dev.migpbor.breu.core.module.LayoutImport
 import dev.migpbor.breu.core.module.LayoutStore
@@ -24,6 +25,7 @@ import dev.migpbor.breu.data.calendar.CalendarSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.export.ExportSource
 import dev.migpbor.breu.data.export.ImportSource
+import dev.migpbor.breu.data.focus.FocusSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
@@ -41,6 +43,7 @@ import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AlphabetIndex
 import dev.migpbor.breu.modules.apps.AppPicker
 import dev.migpbor.breu.modules.apps.AppSearch
+import dev.migpbor.breu.platform.DefaultApps
 import dev.migpbor.breu.platform.wasUsedBeforeUpdate
 import dev.migpbor.breu.ui.settings.ExportState
 import dev.migpbor.breu.ui.settings.ImportState
@@ -98,6 +101,12 @@ open class BreuApplication :
     val shortcutButtonSource by lazy {
         ShortcutButtonSource(appsSource, File(filesDir, "shortcut_button.json"), sourceScope)
     }
+
+    /** Lives here because a file can only have one store per process. */
+    val focusSource by lazy { FocusSource(appsSource, DefaultApps(this), File(filesDir, "focus.json"), sourceScope) }
+
+    /** Lives here so that the screen is whole at once after the phone turns. */
+    val focusGroups by lazy { LastKnown(focusSource.groups) }
 
     /** Lives here because a file can only have one store per process. */
     val webSearchSource by lazy { WebSearchSource(this, File(filesDir, "web_search.json"), sourceScope) }
@@ -160,6 +169,7 @@ open class BreuApplication :
             layout = { layoutStore.saved()?.let { DataResult.Ok(it.toExport(modules)) } ?: DataResult.Invalid },
             favorites = favoritesSource,
             libraryOrder = ownOrderSource,
+            focus = focusSource,
             tasks = tasksSource,
             sourceDispatcher
         )
@@ -173,6 +183,7 @@ open class BreuApplication :
             LayoutImport(layoutStore) { modules },
             favorites = favoritesSource,
             libraryOrder = ownOrderSource,
+            focus = focusSource,
             tasks = tasksSource,
             reminders = reminderSource,
             pendingFile = File(filesDir, "import_pending.json"),

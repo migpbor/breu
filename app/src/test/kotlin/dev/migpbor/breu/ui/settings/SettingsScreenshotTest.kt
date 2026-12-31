@@ -595,7 +595,15 @@ class SettingsScreenshotTest {
                 imported = imported,
                 onImport = {
                     file =
-                        ImportContents(3, hasFavorites = true, hasLibraryOrder = true, tasks = 12, lists = 1, notes = 5)
+                        ImportContents(
+                            3,
+                            hasFavorites = true,
+                            hasLibraryOrder = true,
+                            hasFocus = true,
+                            tasks = 12,
+                            lists = 1,
+                            notes = 5
+                        )
                 },
                 fileToImport = file,
                 onConfirmImport = {

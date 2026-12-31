@@ -14,6 +14,9 @@ import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.apps.ShortcutButtonSource
 import dev.migpbor.breu.data.apps.SuggestedAppsSource
 import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.focus.FocusGroup
+import dev.migpbor.breu.data.focus.FocusGroups
+import dev.migpbor.breu.data.focus.FocusSource
 import dev.migpbor.breu.data.folders.FolderChoice
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.BookProgress
@@ -26,6 +29,7 @@ import dev.migpbor.breu.data.motion.MotionSource
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.data.tips.GestureTipsSource
+import dev.migpbor.breu.platform.DefaultApps
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +56,7 @@ import org.robolectric.shadows.ShadowLog
 /**
  * The same for every small file of `data`. The files in the folder `choices` were saved on an emulator by the last
  * version in which each source had its own code for them (commit 90f23a9), so they must never change. The one of the
- * library is newer, and is as its first version saved it.
+ * library and the one of the focus apps are newer, and are as their first version saved them.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -115,6 +119,16 @@ class SavedChoicesTest {
             otherShown = DataResult.Missing,
             damaged = DataResult.Invalid,
             change = { it.pin(clock).join() }
+        ),
+        SmallFile(
+            "focus",
+            open = { file, scope -> FocusSource(AppsSource(context, scope), DefaultApps(context), file, scope) },
+            shown = { it.groups },
+            saved = DataResult.Ok(FocusGroups(listOf(clock), listOf(calendar), always = emptyList())),
+            other = """{"marks":[]}""",
+            otherShown = DataResult.Ok(FocusGroups(emptyList(), emptyList(), emptyList())),
+            damaged = DataResult.Ok(FocusGroups(emptyList(), emptyList(), emptyList(), isDamaged = true)),
+            change = { it.mark(clock, FocusGroup.Paused) }
         ),
         SmallFile(
             "folders",
@@ -251,6 +265,7 @@ class SavedChoicesTest {
         assertEquals(
             listOf(
                 "FavoritesSource.kt",
+                "FocusSource.kt",
                 "FoldersSource.kt",
                 "GestureTipsSource.kt",
                 "MotionSource.kt",

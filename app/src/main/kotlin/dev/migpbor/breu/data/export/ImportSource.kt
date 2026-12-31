@@ -29,6 +29,7 @@ data class ImportContents(
     val pages: Int? = null,
     val hasFavorites: Boolean = false,
     val hasLibraryOrder: Boolean = false,
+    val hasFocus: Boolean = false,
     val tasks: Int? = null,
     val lists: Int? = null,
     val notes: Int? = null
@@ -99,6 +100,7 @@ class ImportSource(
     private val layout: LayoutToImport,
     private val favorites: SavedChoices,
     private val libraryOrder: SavedChoices,
+    private val focus: SavedChoices,
     tasks: TasksSource,
     private val reminders: ReminderSource,
     pendingFile: File,
@@ -106,7 +108,7 @@ class ImportSource(
     scope: CoroutineScope
 ) {
     private val background = scope.coroutineContext.minusKey(Job)
-    private val sources = PartSources(favorites, libraryOrder, tasks)
+    private val sources = PartSources(favorites, libraryOrder, focus, tasks)
     private val pending = JsonFile(pendingFile, scope, Pending.serializer(), default = Pending())
     private val kept = JsonFile(keptFile, scope, Kept.serializer(), default = Kept())
 
@@ -245,6 +247,7 @@ class ImportSource(
         val parts = Parts(
             favorites = sections["favorites"]?.toString(),
             libraryOrder = sections["library_order"]?.toString(),
+            focus = sections["focus"]?.toString(),
             lists = sections["lists"]?.toLists(),
             tasks = sections["tasks"]?.toTasks(),
             notes = sections["notes"]?.toNotes()
@@ -253,13 +256,15 @@ class ImportSource(
             pages = pages,
             hasFavorites = parts.favorites != null,
             hasLibraryOrder = parts.libraryOrder != null,
+            hasFocus = parts.focus != null,
             tasks = parts.tasks?.size,
             lists = parts.lists?.size,
             notes = parts.notes?.size
         )
         val isValid = contents != ImportContents() && (savedLayout == null || pages != null) &&
             parts.favorites?.let(favorites::isValid) != false &&
-            parts.libraryOrder?.let(libraryOrder::isValid) != false && parts.hasValidTasks()
+            parts.libraryOrder?.let(libraryOrder::isValid) != false &&
+            parts.focus?.let(focus::isValid) != false && parts.hasValidTasks()
         return if (isValid) ImportCheck.Valid(contents, savedLayout, parts.withNewIds()) else ImportCheck.Invalid
     }
 

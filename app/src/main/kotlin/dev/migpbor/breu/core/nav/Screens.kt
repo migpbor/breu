@@ -20,6 +20,7 @@ enum class ScreenKind {
     Themes,
     PositionAndSpace,
     AppSettings,
+    FocusSettings,
     ButtonSettings,
     Restore,
     Help,
@@ -37,6 +38,7 @@ enum class SettingsPage(internal val kind: ScreenKind) {
     Themes(ScreenKind.Themes),
     PositionAndSpace(ScreenKind.PositionAndSpace),
     Apps(ScreenKind.AppSettings),
+    Focus(ScreenKind.FocusSettings),
     Button(ScreenKind.ButtonSettings),
     Restore(ScreenKind.Restore),
     Help(ScreenKind.Help)
