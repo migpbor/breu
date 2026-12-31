@@ -4,9 +4,12 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.calendar.CalendarEvent
 import dev.migpbor.breu.data.clock.ClockTime
 import dev.migpbor.breu.data.tasks.Task
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -83,5 +86,58 @@ class CalendarNowTest {
         fun dateIn(zone: String) = todayOf(DataResult.Ok(ClockTime(time, zone, is24Hour = false))).date
         assertEquals(day, dateIn("UTC"))
         assertEquals(day.minusDays(1), dateIn("America/Sao_Paulo"))
+    }
+
+    /** When a new event on [day] starts, asked at [now], both as the clock in [zone] has them. */
+    private fun newEvent(now: String, zone: String, day: String = now.substringBefore('T')): String {
+        val place = ZoneId.of(zone)
+        val clock = ClockTime(OffsetDateTime.parse(now).toInstant().toEpochMilli(), zone, is24Hour = true)
+        val begin = Instant.ofEpochMilli(clock.newEventOn(LocalDate.parse(day)))
+        return begin.atZone(place).toOffsetDateTime().toString()
+    }
+
+    @Test
+    fun aNewEventStartsAtTheNextFullHourOfToday() {
+        assertEquals("2026-12-28T15:00-03:00", newEvent("2026-12-28T14:01-03:00", SAO_PAULO))
+        assertEquals(
+            "Not the one that just began",
+            "2026-12-28T15:00-03:00",
+            newEvent("2026-12-28T14:00-03:00", SAO_PAULO)
+        )
+        assertEquals("On the next day", "2026-12-29T00:00-03:00", newEvent("2026-12-28T23:00-03:00", SAO_PAULO))
+        assertEquals("In the next year", "2027-01-01T00:00-03:00", newEvent("2026-12-31T23:59-03:00", SAO_PAULO))
+        assertEquals(
+            "Full on the clock there",
+            "2026-12-28T15:00+05:30",
+            newEvent("2026-12-28T14:10+05:30", "Asia/Kolkata")
+        )
+    }
+
+    @Test
+    fun aNewEventStartsAtNineOfAnyOtherDay() {
+        assertEquals("2026-12-31T09:00-03:00", newEvent("2026-12-28T23:30-03:00", SAO_PAULO, day = "2026-12-31"))
+        assertEquals("2026-12-29T09:00-03:00", newEvent("2026-12-28T23:30-03:00", SAO_PAULO, day = "2026-12-29"))
+        assertEquals(
+            "A past one too",
+            "2026-12-01T09:00-03:00",
+            newEvent("2026-12-28T14:10-03:00", SAO_PAULO, day = "2026-12-01")
+        )
+        assertEquals(
+            "With the hour of that day",
+            "2026-07-01T09:00+01:00",
+            newEvent("2026-03-01T14:10Z", LONDON, day = "2026-07-01")
+        )
+    }
+
+    /** On March 29, 2026, the clock goes from 1:00 to 2:00 in London, and on October 25 it has 1:00 twice. */
+    @Test
+    fun aNewEventIsNeverInAnHourThatTheClockSkips() {
+        assertEquals("2026-03-29T02:00+01:00", newEvent("2026-03-29T00:30Z", LONDON))
+        assertEquals("2026-10-25T01:00Z", newEvent("2026-10-25T01:30+01:00", LONDON))
+    }
+
+    private companion object {
+        const val SAO_PAULO = "America/Sao_Paulo"
+        const val LONDON = "Europe/London"
     }
 }

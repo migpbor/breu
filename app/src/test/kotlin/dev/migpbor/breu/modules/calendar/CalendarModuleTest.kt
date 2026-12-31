@@ -650,6 +650,85 @@ class CalendarModuleTest {
         assertTrue("It was about the other day", !isThere(hasText(NOT_OPENED)))
     }
 
+    /** Asks for a new event with the button that names [day], and gives when it would start. */
+    private fun newEventOn(day: String): Long {
+        press("New event on $day")
+        val intent = checkNotNull(shadowOf(app).nextStartedActivity)
+        assertEquals(Intent.ACTION_INSERT, intent.action)
+        assertEquals("content://com.android.calendar/events", intent.dataString)
+        return intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0)
+    }
+
+    /** At the time of the tap, also when the clock has not told a new minute yet. */
+    @Test
+    fun theButtonAsksForANewEventOnTheSelectedDay() {
+        showRead()
+        assertEquals(millis("2026-12-28T09:00-03:00"), newEventOn("Monday, December 28, 2026"))
+        now = "2026-12-28T14:20-03:00"
+        assertEquals(millis("2026-12-28T15:00-03:00"), newEventOn("Monday, December 28, 2026"))
+        now = "2026-12-28T23:30-03:00"
+        assertEquals(millis("2026-12-29T00:00-03:00"), newEventOn("Monday, December 28, 2026"))
+        tapDay("December 31, 2026")
+        assertEquals(millis("2026-12-31T09:00-03:00"), newEventOn("Thursday, December 31, 2026"))
+        assertTrue(!isThere(hasText(NOT_CREATED)))
+        val button = compose.onNodeWithContentDescription("New event on Thursday, December 31, 2026")
+        assertEquals(Role.Button, button.fetchSemanticsNode().config[SemanticsProperties.Role])
+    }
+
+    @Test
+    fun theNewEventIsAtTheTimeOfThePlaceOfThePhone() {
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+        now = "2026-12-28T23:30-03:00"
+        showRead()
+        assertEquals(millis("2026-12-29T12:00+09:00"), newEventOn("Tuesday, December 29, 2026"))
+        tapDay("December 28, 2026")
+        assertEquals(millis("2026-12-28T09:00+09:00"), newEventOn("Monday, December 28, 2026"))
+    }
+
+    @Test
+    fun aNewEventIsThereWhenTheUserComesBack() {
+        showRead()
+        tapDay("December 31, 2026")
+        newEventOn("Thursday, December 31, 2026")
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        calendars.events = listOf(timed(1, "Party", "2026-12-31T09:00-03:00", "2026-12-31T10:00-03:00"))
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        waitFor("The new event") { events() == listOf("09:00 Party") }
+    }
+
+    /** As on a phone without a calendar app. */
+    private fun captureNotCreated(theme: String) {
+        calendars.calendars = emptyList()
+        shadowOf(app).checkActivities(true)
+        show(theme)
+        waitForText(NO_CALENDARS)
+        press("New event on Monday, December 28, 2026")
+        waitForText(NOT_CREATED)
+        assertEquals(null, shadowOf(app).nextStartedActivity)
+        assertNothingIsCut()
+        compose.captureScreen("calendar_not_created_$theme")
+        tapDay("December 18, 2026")
+        assertTrue("It was about the other day", !isThere(hasText(NOT_CREATED)))
+    }
+
+    @Test
+    fun noAppForNewEventsDark() = captureNotCreated("dark")
+
+    @Test
+    fun noAppForNewEventsLight() = captureNotCreated("light")
+
+    /** The longest title has the least room, beside every button. */
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun theTitleIsWholeBesideItsButtonsInLargeText() {
+        now = "2026-12-28T08:00-03:00"
+        showRead()
+        repeat(2) { press("Próximo mês") }
+        compose.onNodeWithText("Fevereiro de 2027").assertIsDisplayed()
+        assertNothingIsCut()
+        compose.captureScreen("calendar_long_title_large_text_pt_dark")
+    }
+
     /** A day of the grid takes most of the module, so it must not take the menu of the module away. */
     @Test
     fun aLongPressOnADayOpensTheMenu() {
@@ -1066,6 +1145,7 @@ class CalendarModuleTest {
         const val TASKS_UNREADABLE = "Tasks not readable."
         const val UNREADABLE = "Events not readable."
         const val NOT_OPENED = "The event could not be opened."
+        const val NOT_CREATED = "No app could create the event."
         const val BLUE = 0xFF3F78E0
         const val PURPLE = 0xFF8C5BD6
         const val RED = 0xFFD0383F

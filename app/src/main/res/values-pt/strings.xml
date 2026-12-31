@@ -239,6 +239,8 @@
     <string name="no_events">Nenhum evento.</string>
     <string name="no_next_event">Nada mais hoje</string>
     <string name="event_not_opened">Não foi possível abrir o evento.</string>
+    <string name="event_not_created">Nenhum app pôde criar o evento.</string>
+    <string name="new_event_on">Novo evento em %1$s</string>
     <string name="event_without_title">Sem título</string>
     <string name="open_event">Abrir no app de calendário</string>
     <string name="all_day">dia todo</string>

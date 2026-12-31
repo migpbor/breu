@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
-/** The events of the calendars that Android syncs. Only reads them, in [dispatcher], and opens them in the calendar app. */
+/** The events of the calendars that Android syncs. Only reads them, in [dispatcher]. The calendar app does the rest. */
 class CalendarSource(private val context: Context, private val dispatcher: CoroutineDispatcher) {
     /**
      * The events from [first] to [last], both included, in the time zone of the phone, and again when a calendar or the
@@ -60,17 +60,29 @@ class CalendarSource(private val context: Context, private val dispatcher: Corou
         .flowOn(dispatcher)
 
     /** Shows [event] in the calendar app. Missing when no app can do it. */
-    fun open(event: CalendarEvent): DataResult<Unit> = try {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId))
-                // Which one, of an event that repeats.
-                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
-                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+    fun open(event: CalendarEvent): DataResult<Unit> = start(
+        Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId))
+            // Which one, of an event that repeats.
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
+    )
+
+    /**
+     * Opens the calendar app on a new event that starts at [begin], in milliseconds. That app chooses how long it is, and
+     * saves it. Missing when no app can do it.
+     */
+    fun create(begin: Long): DataResult<Unit> = start(
+        Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+            // Android does not compare the time, so without this it goes back to a new event that was left open, on its day.
+            .addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+    )
+
+    private fun start(request: Intent): DataResult<Unit> = try {
+        context.startActivity(request.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         DataResult.Ok(Unit)
     } catch (_: ActivityNotFoundException) {
-        Log.w("Breu", "No app shows the events of the calendar")
+        Log.w("Breu", "No calendar app answers ${request.action}")
         DataResult.Missing
     } catch (e: RuntimeException) {
         Log.w("Breu", "The calendar app could not be opened: ${e.javaClass.simpleName}")

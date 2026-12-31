@@ -420,6 +420,26 @@ class CalendarSourceTest {
         assertEquals("No app opens it", DataResult.Missing, source.open(event))
     }
 
+    /** Only the start: how long it is, and saving it, is for the calendar app. */
+    @Test
+    fun aNewEventIsAskedOfTheCalendarApp() {
+        val begin = millis("2026-12-31T09:00-03:00")
+        assertEquals(DataResult.Ok(Unit), source.create(begin))
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_INSERT, intent.action)
+        assertEquals("content://com.android.calendar/events", intent.dataString)
+        assertEquals(setOf(CalendarContract.EXTRA_EVENT_BEGIN_TIME), intent.extras?.keySet())
+        assertEquals(begin, intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0))
+        assertEquals(
+            "Never the one of another day that was left open",
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK,
+            intent.flags
+        )
+
+        shadowOf(app).checkActivities(true)
+        assertEquals("No app makes it", DataResult.Missing, source.create(begin))
+    }
+
     private companion object {
         /** December 2026 with the days that complete its rows, in weeks from Sunday. */
         val DECEMBER = "2026-11-29" to "2027-01-02"
