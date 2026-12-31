@@ -23,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -45,6 +44,7 @@ import dev.migpbor.breu.ui.theme.BreuPictureChoice
 import dev.migpbor.breu.ui.theme.BreuShortcutButtonPicture
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CheckboxKind
+import dev.migpbor.breu.ui.theme.LARGE_TEXT
 import dev.migpbor.breu.ui.theme.MattersNow
 import dev.migpbor.breu.ui.theme.mattersNow
 
@@ -142,7 +142,7 @@ private fun LookGroup(button: ShortcutButton, looks: AppLooks?, onChoose: (Butto
             val colors = looks?.colorPolicy ?: BreuTheme.colorPolicy
             BreuShortcutButtonPicture(look, button.style, tap, swipeUp, name, colors)
         }
-        val largeText = LocalDensity.current.fontScale >= LARGE_TEXT
+        val largeText = BreuTheme.fontScale >= LARGE_TEXT
         Column(
             (if (largeText) Modifier else Modifier.mattersNow(MattersNow.Focus)).fillMaxWidth().selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.small)
@@ -222,7 +222,7 @@ private fun ActionRow(gesture: ButtonGesture, action: QuickAction, looks: AppLoo
             )
         }
 
-        LocalDensity.current.fontScale >= LARGE_TEXT -> {
+        BreuTheme.fontScale >= LARGE_TEXT -> {
             name(Modifier)
             value()
         }

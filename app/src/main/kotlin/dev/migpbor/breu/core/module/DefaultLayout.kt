@@ -91,8 +91,8 @@ private fun List<Page>.withoutModuleIds() = map { page ->
 }
 
 /**
- * The default layout, with this one kept in [Layout.previous] in place of an older one. The theme and the spaces are not
- * part of it.
+ * The default layout, with this one kept in [Layout.previous] in place of an older one. The theme, the spaces and
+ * the text size are not part of it.
  * Changes nothing when this is already the default, so that restoring twice does not lose what was kept.
  */
 fun Layout.restoringDefault(): Layout {
@@ -115,8 +115,8 @@ fun Layout.restoringDefault(): Layout {
 }
 
 /**
- * Brings back the layout that [restoringDefault] kept, with the look of now: the theme, dark or paper, its covers and the
- * spaces, and with the last import still there to undo. What else changed since then is lost.
+ * Brings back the layout that [restoringDefault] kept, with the look of now: the theme, dark or paper, its covers, the
+ * spaces and the text size, and with the last import still there to undo. What else changed since then is lost.
  */
 fun Layout.undoingRestore(): Layout = previous?.copy(
     theme = theme,
@@ -124,5 +124,6 @@ fun Layout.undoingRestore(): Layout = previous?.copy(
     coversInDots = coversInDots,
     moduleSpace = moduleSpace,
     lineSpace = lineSpace,
+    textSize = textSize,
     imported = imported
 ) ?: this

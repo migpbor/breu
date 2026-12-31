@@ -11,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -152,7 +151,7 @@ internal fun PreviewChoice(
 
 /** Whether a screen of this [width] has room for a preview and its text side by side. */
 @Composable
-internal fun hasRoomBesidePreview(width: Dp): Boolean = width / LocalDensity.current.fontScale >= RoomForTextBeside
+internal fun hasRoomBesidePreview(width: Dp): Boolean = width / BreuTheme.fontScale >= RoomForTextBeside
 
 /** Of a built-in theme. */
 internal val Theme.label: Int

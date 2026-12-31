@@ -188,7 +188,7 @@ class ImportSourceTest {
     private fun fill() {
         saveInBreu(
             "layout.json",
-            """{"version":15,"theme":"Dark","themeId":"reticula","pages":[{"id":"mine","name":"Minha","modules":[
+            """{"version":16,"theme":"Dark","themeId":"reticula","pages":[{"id":"mine","name":"Minha","modules":[
             {"id":"widget_1","moduleId":"widget","settings":{"widget_id":"4242"},"size":{"rows":9}},
             {"id":"tasks_1","moduleId":"tasks","settings":{"list":"1"},"size":{"rows":9}}]}]}"""
         )

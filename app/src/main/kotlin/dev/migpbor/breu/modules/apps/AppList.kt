@@ -87,7 +87,7 @@ import dev.migpbor.breu.ui.theme.ContentPosition
 import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.extraRow
 import dev.migpbor.breu.ui.theme.modulesAreSlats
-import dev.migpbor.breu.ui.theme.textScale
+import dev.migpbor.breu.ui.theme.scaleIn
 import dev.migpbor.breu.ui.theme.toPageEdges
 import kotlin.math.ceil
 import kotlinx.coroutines.Job
@@ -357,7 +357,7 @@ internal fun rememberFavoriteSizes(favorites: List<Favorite>, canHideNames: Bool
                 touch = touch,
                 theme = theme,
                 icon = icon,
-                nameWidth = NameWidth * textScale(),
+                nameWidth = NameWidth * type.scaleIn(this),
                 name = type.favoriteName.lineHeight.toDp(),
                 detail = if (hasDetails) type.caption.lineHeight.toDp() else null
             )

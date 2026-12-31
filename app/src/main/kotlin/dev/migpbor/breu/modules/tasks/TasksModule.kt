@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -86,9 +87,14 @@ import dev.migpbor.breu.ui.settings.OpenEntry
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.BreuTypography
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.LARGE_TEXT
 import dev.migpbor.breu.ui.theme.MattersNow
 import dev.migpbor.breu.ui.theme.Spacing
 import dev.migpbor.breu.ui.theme.extraRow
+import dev.migpbor.breu.ui.theme.fitsLargeText
+import dev.migpbor.breu.ui.theme.scaleIn
+import dev.migpbor.breu.ui.theme.textIsLarge
+import dev.migpbor.breu.ui.theme.withProportionalLines
 import kotlin.math.ceil
 import kotlinx.coroutines.flow.combine
 
@@ -309,11 +315,15 @@ internal fun TitleWithAction(
                 .padding(start = gap),
         contentAlignment = Alignment.CenterEnd
     ) {
+        val small = BreuTheme.typography.bodySmall
         Text(
             text = action,
-            style = BreuTheme.typography.bodySmall,
+            style = if (textIsLarge) small.withProportionalLines() else small,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            // For its second line.
+            textAlign = if (textIsLarge) TextAlign.End else null,
+            autoSize = fitsLargeText(small),
+            maxLines = if (textIsLarge) 2 else 1,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -446,7 +456,9 @@ private class TasksHeight(
 ) : HeightUse {
     override fun least(place: IntSize, spacing: Spacing): Int = with(density) {
         fun aboveList(spacing: Spacing): Dp {
-            val title = maxOf(TitleHeight, type.sharedPageTitle.lineHeight.toDp())
+            // The name of the list has a second line in large text.
+            val action = if (type.scaleIn(this) < LARGE_TEXT) 0.dp else type.bodySmall.lineHeight.toDp() * 2
+            val title = maxOf(TitleHeight, type.sharedPageTitle.lineHeight.toDp(), action)
             val field = maxOf(touch, type.body.lineHeight.toDp() + spacing.small * 2) + theme.line
             return theme.small + title + spacing.medium + field + spacing.small
         }

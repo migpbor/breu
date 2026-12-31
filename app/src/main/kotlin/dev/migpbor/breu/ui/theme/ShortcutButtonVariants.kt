@@ -265,8 +265,9 @@ private fun nameWidth(name: String, size: ButtonSize): Dp {
 
 @Composable
 @ReadOnlyComposable
-private fun nameStyle(size: ButtonSize): TextStyle =
-    BreuTheme.typography.caption.copy(fontSize = 13.sp * size.scale, lineHeight = 17.sp * size.scale)
+private fun nameStyle(size: ButtonSize): TextStyle = BreuTheme.typography.run {
+    caption.copy(fontSize = 13.sp * size.scale * factor, lineHeight = 17.sp * size.scale * factor)
+}
 
 private val ButtonSize.scale: Float
     get() = when (this) {

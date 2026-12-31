@@ -713,26 +713,46 @@ private fun TaskRow(
     }
 }
 
-/** @param timeWidth of the column of the times, which is not there on a day without any. */
+/**
+ * @param timeWidth of the column of the times, which is not there on a day without any. When it would take too much of the
+ * line, each time is above what it is for.
+ */
 @Composable
-private fun ItemRow(time: String?, timeWidth: Dp, modifier: Modifier, content: @Composable RowScope.() -> Unit) = Row(
-    modifier = Modifier.fillMaxWidth().then(modifier),
-    horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.small + BreuTheme.themeSpacing.extraSmall),
-    verticalAlignment = Alignment.CenterVertically
-) {
-    when {
-        time != null -> Text(
-            text = time,
+private fun ItemRow(time: String?, timeWidth: Dp, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    val gaps =
+        Arrangement.spacedBy(BreuTheme.themeSpacing.small + BreuTheme.themeSpacing.extraSmall)
+    val shownTime = @Composable { place: Modifier ->
+        Text(
+            text = time.orEmpty(),
             style = BreuTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
-            modifier = Modifier.width(timeWidth)
+            softWrap = false,
+            modifier = place
         )
-
-        timeWidth > 0.dp -> Spacer(Modifier.width(timeWidth))
     }
-    content()
+    if (timeWidth > WidestTime) {
+        Column(Modifier.fillMaxWidth().then(modifier), verticalArrangement = Arrangement.Center) {
+            if (time != null) shownTime(Modifier)
+            Row(horizontalArrangement = gaps, verticalAlignment = Alignment.CenterVertically, content = content)
+        }
+        return
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().then(modifier),
+        horizontalArrangement = gaps,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        when {
+            time != null -> shownTime(Modifier.width(timeWidth))
+            timeWidth > 0.dp -> Spacer(Modifier.width(timeWidth))
+        }
+        content()
+    }
 }
+
+/** With a wider one beside it, a title on a small phone has less than half of the line. */
+private val WidestTime = 100.dp
 
 // As in docs/design/calendar/month-marks.
 private val TitleHeight = 44.dp

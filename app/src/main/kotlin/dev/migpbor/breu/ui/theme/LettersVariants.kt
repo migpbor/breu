@@ -169,7 +169,7 @@ internal object DotLetters : LettersVariant {
         val colors = MaterialTheme.colorScheme
         val far = BreuTheme.typography.caption
         val line = with(density) { far.lineHeight.toDp() }
-        val circles = LetterCircles(place, maxHeight, line, density.textScale())
+        val circles = LetterCircles(place, maxHeight, line, BreuTheme.textScale)
         for (letter in circles.far) {
             Text(
                 text = place.letters[letter.index],

@@ -14,6 +14,7 @@ import dev.migpbor.breu.ui.theme.ContentPosition
 import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.SpaceChoice
 import dev.migpbor.breu.ui.theme.Spaces
+import dev.migpbor.breu.ui.theme.TextSize
 import dev.migpbor.breu.ui.theme.themeWithId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -308,6 +309,54 @@ class LayoutFormatTest {
             it.moduleId == "widget"
         }.map { it.settings[SetupAnswer("widget_id")] }
         assertEquals(listOf("7", "8", "9"), widgets)
+    }
+
+    /** All text had the size of the theme. */
+    @Test
+    fun versionFifteenOpensUnchangedInTheNormalTextSize() {
+        val read = Layout.fromJson(fixture(15))
+        assertEquals(TextSize.Normal, read.textSize)
+        assertEquals(read, read.migrated().repaired().fitted(registry))
+
+        val sixteen = Layout.fromJson(fixture(16))
+        assertEquals(listOf(TextSize.VeryLarge, TextSize.Small), listOf(sixteen.textSize, sixteen.previous?.textSize))
+        fun Layout.inNormalSize() = copy(version = 15, textSize = TextSize.Normal)
+        val before = checkNotNull(sixteen.imported?.before)
+        assertEquals(
+            read,
+            sixteen.inNormalSize().copy(
+                previous = sixteen.previous?.inNormalSize(),
+                imported = sixteen.imported.copy(
+                    before = before.inNormalSize().copy(previous = before.previous?.inNormalSize())
+                )
+            )
+        )
+    }
+
+    @Test
+    fun everyOlderVersionOpensInTheNormalTextSize() = (1..15).forEach { version ->
+        assertEquals("Version $version", TextSize.Normal, Layout.fromJson(fixture(version)).migrated().textSize)
+    }
+
+    @Test
+    fun aDamagedTextSizeOnlyGivesTheNormalOne() = (damagedValues + "\"Huge\"").forEach { value ->
+        val whole = Layout.fromJson(fixture(Layout.CURRENT_VERSION))
+        assertEquals(
+            value,
+            whole.copy(textSize = TextSize.Normal, previous = whole.previous?.copy(textSize = TextSize.Normal)),
+            Layout.fromJson(withThemeValue("textSize", value))
+        )
+    }
+
+    /** It is apart from the theme and from the pages. */
+    @Test
+    fun anotherThemeAndTheDefaultPagesKeepTheTextSize() {
+        val read = Layout.fromJson(fixture(Layout.CURRENT_VERSION))
+        assertEquals(TextSize.VeryLarge, Layout.fromJson(read.copy(themeId = "reticula").toJson()).textSize)
+        val restored = read.restoringDefault()
+        assertEquals(TextSize.VeryLarge, restored.textSize)
+        assertEquals(TextSize.VeryLarge, restored.undoingRestore().textSize)
+        assertEquals(TextSize.Large, restored.copy(textSize = TextSize.Large).undoingRestore().textSize)
     }
 
     @Test

@@ -270,13 +270,13 @@ class ExportSourceTest {
                 {"packageName":"com.agenda","activityName":"com.agenda.Main"}]}]}"""
 
         /** Has a widget, a module of a later version, and pages that are kept only to undo something. */
-        const val LAYOUT = """{"version":15,"theme":"Light","themeId":"persiana","start":"dia",
+        const val LAYOUT = """{"version":16,"theme":"Light","themeId":"persiana","start":"dia",
             "shared":{"app_marker":"initial"},
             "pages":[{"id":"dia","name":"Dia","modules":[
                 {"id":"widget_1","moduleId":"widget","settings":{"widget_id":"4242","color":true},"size":{"rows":9}},
                 {"id":"tasks_1","moduleId":"tasks","settings":{"list":"1"},"size":{"rows":9}},
                 {"id":"future_1","moduleId":"future","settings":{"unknown_answer":"7"}}]}],
-            "previous":{"version":15,"pages":[{"id":"from_before"}]},
+            "previous":{"version":16,"pages":[{"id":"from_before"}]},
             "imported":{"key":"i","before":{"pages":[{"id":"before_import"}]}},
             "removed":{"key":"k","page":{"id":"dia","modules":[
                 {"id":"widget_2","moduleId":"widget","settings":{"widget_id":"4243"}}]},"instanceId":"widget_2"}}"""

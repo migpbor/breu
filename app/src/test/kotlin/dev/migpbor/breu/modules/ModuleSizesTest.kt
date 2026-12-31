@@ -14,9 +14,11 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.toArgb
@@ -38,14 +40,18 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
 import dev.migpbor.breu.captureScreen
+import dev.migpbor.breu.core.edit.EditScreen
 import dev.migpbor.breu.core.module.DefaultLayout
 import dev.migpbor.breu.core.module.DefaultPages
 import dev.migpbor.breu.core.module.EarlierDefaultLayout
@@ -84,8 +90,11 @@ import dev.migpbor.breu.data.koreader.KOREADER_ACTIVITY
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.koreader.installKoreader
+import dev.migpbor.breu.data.library.LibrarySource
+import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.permissions.PermissionSource
 import dev.migpbor.breu.data.tasks.ReminderPermissions
+import dev.migpbor.breu.data.tasks.Task
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.data.tips.GestureTipsSource
@@ -97,12 +106,14 @@ import dev.migpbor.breu.modules.calendar.CalendarModule
 import dev.migpbor.breu.modules.calendar.waitForCalendar
 import dev.migpbor.breu.modules.clock.ClockModule
 import dev.migpbor.breu.modules.reading.CurrentBookModule
+import dev.migpbor.breu.modules.reading.LibraryModule
 import dev.migpbor.breu.modules.reading.RecentBooksModule
 import dev.migpbor.breu.modules.reading.RecordedProgress
 import dev.migpbor.breu.modules.tasks.TasksModule
 import dev.migpbor.breu.modules.tips.GestureTipsModule
 import dev.migpbor.breu.modules.widget.FakeWidgetHost
 import dev.migpbor.breu.modules.widget.WidgetModule
+import dev.migpbor.breu.runWithMainThread
 import dev.migpbor.breu.screenImage
 import dev.migpbor.breu.ui.theme.AllClosed
 import dev.migpbor.breu.ui.theme.BreuTheme
@@ -113,12 +124,15 @@ import dev.migpbor.breu.ui.theme.LinedReticula
 import dev.migpbor.breu.ui.theme.Persiana
 import dev.migpbor.breu.ui.theme.Reticula
 import dev.migpbor.breu.ui.theme.SpaceChoice
+import dev.migpbor.breu.ui.theme.TextSize
 import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.dottedDividerTops
 import dev.migpbor.breu.ui.theme.dottedDividers
 import dev.migpbor.breu.ui.theme.orDefault
+import dev.migpbor.breu.ui.theme.toTypography
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.runBlocking
@@ -190,6 +204,19 @@ class ModuleSizesTest {
         val noTasks = TasksSource(app, File(temporary.root, "no_tasks.db"), UiTestSources.scope())
         val permissions = PermissionSource(app, File(temporary.root, "permissions.json"), UiTestSources.scope())
         val reminders = ReminderPermissions(app, permissions)
+        val library = LibraryModule(
+            folders,
+            LibrarySource(
+                app,
+                folders,
+                books,
+                EpubSource(app, File(temporary.root, "cache"), UiTestSources.dispatcher),
+                File(temporary.root, "library"),
+                UiTestSources.dispatcher
+            ),
+            OwnOrderSource(File(temporary.root, "library_order.json"), UiTestSources.scope()),
+            koreader
+        )
         fun registryOf(
             folders: FoldersSource,
             books: KoreaderBooksSource,
@@ -208,7 +235,7 @@ class ModuleSizesTest {
                 GestureTipsModule(tips)
             )
         )
-        registry = registryOf(folders, books, favorites, tasks)
+        registry = registryOf(folders, books, favorites, tasks).let { ModuleRegistry(it.modules + library) }
         val noFolders = foldersIn("no_folders.json")
         newInstall = registryOf(
             noFolders,
@@ -1717,6 +1744,210 @@ class ModuleSizesTest {
     @Test
     @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 1.5f)
     fun everyChoiceShowsTheSameInLargeTextInPersiana() = assertEveryChoiceShowsTheSame(Persiana)
+
+    /** The default pages, one with the app list, and one with the tasks that the calendar hides. */
+    private val everyPage = DefaultLayout.copy(
+        pages = DefaultLayout.pages + listOf(
+            Page("list", name = "Lista", modules = listOf(ModuleInstance("app_list_1", "app_list"))),
+            Page("tasks", name = "Tarefas", modules = listOf(ModuleInstance("tasks_2", "tasks")))
+        )
+    )
+
+    /** Goes through every screen, also the ones of a page that needs more than one. */
+    private fun forEachScreen(layout: Layout, look: Theme, theme: String, onScreen: (name: String) -> Unit) {
+        Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
+        addEvents()
+        runWithMainThread { tasks.add(Task("Pagar a conta de luz", date = LocalDate.of(2026, 9, 29))) }
+        var pageId by mutableStateOf(layout.pages.first().id)
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark", theme = look, textSize = layout.textSize) {
+                NavigationHost(layout, registry, pageId, { pageId = it }, {}, {}, {})
+            }
+        }
+        val seen = mutableListOf<String>()
+        do {
+            compose.waitForIdle()
+            if (pageId == "everyday" && "everyday" !in seen) compose.waitForCalendar()
+            val part = seen.count { it == pageId } + 1
+            seen += pageId
+            onScreen(if (part == 1) pageId else "${pageId}_$part")
+            val before = position()
+            // On the dots, where no module takes the swipe.
+            compose.onRoot().performTouchInput {
+                val dots = bottom - 24.dp.toPx()
+                swipe(Offset(right * 0.8f, dots), Offset(right * 0.2f, dots))
+            }
+            compose.waitForIdle()
+        } while (position() != before)
+        assertEquals(layout.pages.map { it.id }, seen.distinct())
+    }
+
+    private fun position() = compose
+        .onNode(hasContentDescription("Página", substring = true) and hasContentDescription(" de ", substring = true))
+        .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+
+    private fun captureTextSize(size: TextSize, theme: String, phone: String = "") =
+        forEachScreen(everyPage.copy(textSize = size), DefaultTheme, theme) { screen ->
+            compose.captureScreen("text_size_${size.label}_${screen}${phone}_$theme")
+            assertTextIsWhole(size, DefaultTheme, screen)
+        }
+
+    private val TextSize.label get() = if (this == TextSize.VeryLarge) "very_large" else name.lowercase()
+
+    /**
+     * No text is cut, shortened or over another one, and no word is broken in two. What is at the end of a scrolling list
+     * can be cut, and so can a title inside a day of the calendar. A long title below a cover can be shortened.
+     */
+    private fun assertTextIsWhole(size: TextSize, look: Theme, screen: String) {
+        val inDay = look.type.toTypography(size.factor).dayTitle.fontSize
+        val shown = compose
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .filter { it.layoutInfo.isPlaced && it.boundsInRoot.height > 0 }
+            .mapNotNull { node ->
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                val layout = layouts.single()
+                val text = layout.layoutInput.text.text
+                if (text.isBlank() || layout.layoutInput.style.fontSize == inDay) return@mapNotNull null
+                val whole = Rect(node.positionInRoot, Size(node.size.width.toFloat(), node.size.height.toFloat()))
+                // The small page between the controls of the sizes is a picture of the one that is checked by itself.
+                if (screen == "resize" && node.boundsInRoot.width < whole.width - 1) return@mapNotNull null
+                val case = "$text in $screen"
+                val scrolls = generateSequence(node) { it.parent }
+                    .any { SemanticsProperties.VerticalScrollAxisRange in it.config }
+                if (!scrolls) {
+                    val top = maxOf(if (':' in text) whole.digitsTop(layout) else whole.top, 0f)
+                    assertTrue("$case is cut above", node.boundsInRoot.top <= top + 1)
+                    assertTrue("$case is cut below", node.boundsInRoot.bottom >= whole.bottom - 1)
+                }
+                val lines = 0 until layout.lineCount
+                assertTrue("$case is cut beside", lines.all { layout.getLineRight(it) <= layout.size.width + 1 })
+                if (screen != "library") {
+                    assertTrue("$case is shortened", lines.none(layout::isLineEllipsized) && !layout.didOverflowHeight)
+                }
+                val broken = lines.drop(1).map(layout::getLineStart)
+                    .any { it < text.length && text[it - 1].isLetter() && text[it].isLetter() }
+                assertTrue("$case has a broken word", !broken)
+                ShownText(text, whole, layout)
+            }
+        assertTrue("No text in $screen", shown.isNotEmpty())
+        shown.forEachIndexed { index, one ->
+            shown.drop(index + 1).forEach { other ->
+                assertTrue(
+                    "${one.text} over ${other.text} in $screen",
+                    !one.letters().overlaps(other.letters())
+                )
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun smallTextDark() = captureTextSize(TextSize.Small, "dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun smallTextLight() = captureTextSize(TextSize.Small, "light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun veryLargeTextDark() = captureTextSize(TextSize.VeryLarge, "dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun veryLargeTextLight() = captureTextSize(TextSize.VeryLarge, "light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun smallTextOnAPhoneWithLargeTextDark() = captureTextSize(TextSize.Small, "dark", "_large_text_pt")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun smallTextOnAPhoneWithLargeTextLight() = captureTextSize(TextSize.Small, "light", "_large_text_pt")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun veryLargeTextOnAPhoneWithLargeTextDark() = captureTextSize(TextSize.VeryLarge, "dark", "_large_text_pt")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun veryLargeTextOnAPhoneWithLargeTextLight() = captureTextSize(TextSize.VeryLarge, "light", "_large_text_pt")
+
+    private fun assertVeryLargeTextIsWhole(look: Theme) =
+        forEachScreen(everyPage.copy(textSize = TextSize.VeryLarge), look, "dark") { screen ->
+            assertTextIsWhole(TextSize.VeryLarge, look, screen)
+        }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun veryLargeTextIsWholeInPersiana() = assertVeryLargeTextIsWhole(Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun veryLargeTextIsWholeInPersianaOnAPhoneWithLargeText() = assertVeryLargeTextIsWhole(Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun veryLargeTextIsWholeInReticula() = assertVeryLargeTextIsWhole(Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun veryLargeTextIsWholeInReticulaOnAPhoneWithLargeText() = assertVeryLargeTextIsWhole(Reticula)
+
+    /** The page that is being edited, and then the sizes of its modules. */
+    private fun captureEditModeInTextSizes(theme: String, phone: String = "") {
+        var size by mutableStateOf(TextSize.Small)
+        compose.setContent {
+            BreuTheme(darkTheme = theme == "dark", textSize = size) {
+                key(size) {
+                    EditScreen(
+                        layout = everyPage,
+                        registry = registry,
+                        pageId = "reading",
+                        saveFailures = 0,
+                        layoutWasReset = false,
+                        onDismissReset = {},
+                        onChange = { _, _ -> },
+                        onRemoveModule = { _, _ -> },
+                        onRequestPermissions = {},
+                        onSetUp = {},
+                        back = "Voltar",
+                        onEditPage = {},
+                        onOpenPages = {},
+                        onOpenSettings = {},
+                        onClose = {}
+                    )
+                }
+            }
+        }
+        for (shown in listOf(TextSize.Small, TextSize.VeryLarge)) {
+            size = shown
+            compose.waitForIdle()
+            compose.captureScreen("text_size_${shown.label}_edit${phone}_$theme")
+            assertTextIsWhole(shown, DefaultTheme, "edit")
+            compose.onNodeWithText("Mudar tamanhos").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.captureScreen("text_size_${shown.label}_resize${phone}_$theme")
+            assertTextIsWhole(shown, DefaultTheme, "resize")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun editModeInTextSizesDark() = captureEditModeInTextSizes("dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp")
+    fun editModeInTextSizesLight() = captureEditModeInTextSizes("light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun editModeInTextSizesOnAPhoneWithLargeTextDark() = captureEditModeInTextSizes("dark", "_large_text_pt")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR-w360dp-h731dp", fontScale = 2f)
+    fun editModeInTextSizesOnAPhoneWithLargeTextLight() = captureEditModeInTextSizes("light", "_large_text_pt")
 
     private companion object {
         const val PROGRESS_UNREADABLE = "The progress could not be read."

@@ -21,12 +21,14 @@ import dev.migpbor.breu.core.module.coloring
 import dev.migpbor.breu.core.module.colors
 import dev.migpbor.breu.core.nav.label
 import dev.migpbor.breu.data.motion.Motion
+import dev.migpbor.breu.ui.theme.BreuTextSizePreview
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.MattersNow
+import dev.migpbor.breu.ui.theme.TextSize
 import dev.migpbor.breu.ui.theme.mattersNow
 
 /**
- * How Breu looks: the theme, the motion and what shows its colors. Each checkbox is the setting of one module, so both
+ * How Breu looks: the theme, the text size, the motion and what shows its colors. Each checkbox is the setting of one module, so both
  * places change the same saved answer.
  *
  * @param motionRemoved whether animations are off in Android, which comes before the choice.
@@ -47,6 +49,7 @@ fun AppearanceScreen(
     modifier: Modifier = Modifier
 ) {
     var choosingMotion by rememberSaveable { mutableStateOf(false) }
+    var choosingTextSize by rememberSaveable { mutableStateOf(false) }
     // The modules that had color before the last "Make everything gray".
     var madeGray by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
     val scroll = rememberScrollState()
@@ -60,6 +63,16 @@ fun AppearanceScreen(
                 MotionOptions(motion, motionRemoved, onMotionChange)
             }
         }
+        if (choosingTextSize) {
+            return@ScreenFrame ChoiceColumn(
+                title = stringResource(R.string.text_size),
+                back = stringResource(R.string.appearance),
+                onBack = { choosingTextSize = false }
+            ) {
+                BreuTextSizePreview(layout.textSize, layout.samplePositions(registry), layout.spaces)
+                TextSizeOptions(layout.textSize) { size -> onChange({ it.copy(textSize = size) }, {}) }
+            }
+        }
         BackHandler(onBack = onClose)
         ScreenColumn(scroll) {
             ScreenHeader(stringResource(R.string.appearance), back = stringResource(R.string.settings), onClose)
@@ -69,6 +82,11 @@ fun AppearanceScreen(
                     value = layout.themeInWords(),
                     onClick = onOpenThemes,
                     modifier = Modifier.mattersNow(MattersNow.Focus)
+                )
+                OpenEntry(
+                    label = stringResource(R.string.text_size),
+                    value = stringResource(layout.textSize.label),
+                    onClick = { choosingTextSize = true }
                 )
                 OpenEntry(
                     label = stringResource(R.string.motion),
@@ -140,6 +158,24 @@ private fun ColorToggles(layout: Layout, colors: List<PlacedColor>, onChange: (i
         }
     }
 }
+
+@Composable
+private fun TextSizeOptions(chosen: TextSize, onChoose: (TextSize) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        TextSize.entries.forEach { size ->
+            Option(label = stringResource(size.label), selected = size == chosen, onSelect = { onChoose(size) })
+        }
+    }
+    Note(stringResource(R.string.text_size_note))
+}
+
+private val TextSize.label: Int
+    get() = when (this) {
+        TextSize.Small -> R.string.text_size_small
+        TextSize.Normal -> R.string.text_size_normal
+        TextSize.Large -> R.string.text_size_large
+        TextSize.VeryLarge -> R.string.text_size_very_large
+    }
 
 @Composable
 private fun MotionOptions(motion: Motion, removed: Boolean, onChange: (Motion) -> Unit) {

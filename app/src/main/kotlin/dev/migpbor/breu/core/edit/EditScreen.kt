@@ -386,7 +386,7 @@ private fun WithPlace(
         button = button
     )
     val density = LocalDensity.current
-    val halves = density.halvesAreReadable(with(density) { grid.width.toDp() }, BreuTheme.spacing)
+    val halves = halvesAreReadable(with(density) { grid.width.toDp() }, BreuTheme.spacing, BreuTheme.textScale)
     val size = remember(layout, registry, grid, halves) {
         layout.screens(registry, grid.rows, halves).flatMap { it.cells }.find { instance.id in it }?.size
     }

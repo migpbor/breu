@@ -44,7 +44,6 @@ import dev.migpbor.breu.ui.theme.inPlaceFor
 import dev.migpbor.breu.ui.theme.modulesAreSlats
 import dev.migpbor.breu.ui.theme.numbersAreDrawn
 import dev.migpbor.breu.ui.theme.spacedBy
-import dev.migpbor.breu.ui.theme.textScale
 import kotlin.math.roundToInt
 
 // The current book in a theme of slats, as in docs/design/persiana/home: the cover with every text beside it, then the
@@ -53,7 +52,7 @@ import kotlin.math.roundToInt
 /** Whether the theme has slats and there is room for this form. A lower one has the compact form of every theme. */
 @Composable
 internal fun BoxWithConstraintsScope.hasRoomForSlat() = modulesAreSlats && maxWidth >= SlatWidth &&
-    maxHeight >= lowestSlat(LocalDensity.current.textScale(), BreuTheme.spacing, BreuTheme.themeSpacing)
+    maxHeight >= lowestSlat(BreuTheme.textScale, BreuTheme.spacing, BreuTheme.themeSpacing)
 
 /** @param theme the spacing that the measures of the drawing have. */
 private fun lowestSlat(textScale: Float, spacing: Spacing, theme: Spacing): Dp {
@@ -165,7 +164,7 @@ private fun BoxWithConstraintsScope.SlatForm(
     val room = SlatRoom(spacing, hasDrawing = drawing != null, hasButton = button != null)
     val between = room.between
     val beside = BreuTheme.themeSpacing.run { medium + extraSmall }
-    val textScale = LocalDensity.current.textScale()
+    val textScale = BreuTheme.textScale
     val height = room.texts(maxHeight, textScale)
     val width = maxWidth - SlatCoverWidth - beside
     val shownSubtitle = subtitle?.takeIf {

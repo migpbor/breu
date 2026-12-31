@@ -64,40 +64,44 @@ data class BreuTypography(
     /** The number of a day in the view of one week. */
     val weekDay: TextStyle,
     /** The same for today. */
-    val strongWeekDay: TextStyle
+    val strongWeekDay: TextStyle,
+    /** What the sizes of the theme were multiplied by. */
+    val factor: Float = 1f
 )
 
-internal fun TypeScale.toTypography() = BreuTypography(
-    clock = clock.style(R.font.literata).copy(fontFeatureSettings = "lnum, tnum"),
-    moduleTitle = moduleTitle.style(R.font.literata),
-    sharedPageTitle = sharedPageTitle.style(R.font.literata),
-    itemTitle = itemTitle.style(R.font.literata),
-    bookTitle = bookTitle.style(R.font.literata),
-    articleTitle = articleTitle.style(R.font.literata),
-    listTitle = listTitle.style(R.font.literata),
-    bookProgress = bookProgress.style(R.font.literata).copy(fontFeatureSettings = "lnum"),
-    initial = initial.style(R.font.literata),
-    groupInitial = groupInitial.style(R.font.literata),
-    indexLetter = indexLetter.style(R.font.literata),
-    pageTitle = pageTitle.style(R.font.literata),
-    sectionTitle = sectionTitle.style(R.font.literata),
-    firstAppName = firstAppName.style(R.font.inter),
-    appName = appName.style(R.font.inter),
-    favoriteName = favoriteName.style(R.font.inter),
-    filter = filter.style(R.font.inter),
-    chosenFilter = chosenFilter.style(R.font.inter),
-    entry = appName.style(R.font.inter),
-    strongEntry = appName.copy(weight = 600).style(R.font.inter),
-    body = body.style(R.font.inter),
-    bodySmall = bodySmall.style(R.font.inter),
-    label = label.style(R.font.inter),
-    detail = detail.style(R.font.inter),
-    strongDetail = strongDetail.style(R.font.inter),
-    coverTitle = coverTitle.style(R.font.literata),
-    caption = caption.style(R.font.inter),
-    dayTitle = dayTitle.style(R.font.inter),
-    weekDay = weekDay.style(R.font.inter),
-    strongWeekDay = weekDay.copy(weight = 600).style(R.font.inter)
+/** @param factor what every size is multiplied by. */
+internal fun TypeScale.toTypography(factor: Float = 1f) = BreuTypography(
+    clock = clock.style(R.font.literata, factor).copy(fontFeatureSettings = "lnum, tnum"),
+    moduleTitle = moduleTitle.style(R.font.literata, factor),
+    sharedPageTitle = sharedPageTitle.style(R.font.literata, factor),
+    itemTitle = itemTitle.style(R.font.literata, factor),
+    bookTitle = bookTitle.style(R.font.literata, factor),
+    articleTitle = articleTitle.style(R.font.literata, factor),
+    listTitle = listTitle.style(R.font.literata, factor),
+    bookProgress = bookProgress.style(R.font.literata, factor).copy(fontFeatureSettings = "lnum"),
+    initial = initial.style(R.font.literata, factor),
+    groupInitial = groupInitial.style(R.font.literata, factor),
+    indexLetter = indexLetter.style(R.font.literata, factor),
+    pageTitle = pageTitle.style(R.font.literata, factor),
+    sectionTitle = sectionTitle.style(R.font.literata, factor),
+    firstAppName = firstAppName.style(R.font.inter, factor),
+    appName = appName.style(R.font.inter, factor),
+    favoriteName = favoriteName.style(R.font.inter, factor),
+    filter = filter.style(R.font.inter, factor),
+    chosenFilter = chosenFilter.style(R.font.inter, factor),
+    entry = appName.style(R.font.inter, factor),
+    strongEntry = appName.copy(weight = 600).style(R.font.inter, factor),
+    body = body.style(R.font.inter, factor),
+    bodySmall = bodySmall.style(R.font.inter, factor),
+    label = label.style(R.font.inter, factor),
+    detail = detail.style(R.font.inter, factor),
+    strongDetail = strongDetail.style(R.font.inter, factor),
+    coverTitle = coverTitle.style(R.font.literata, factor),
+    caption = caption.style(R.font.inter, factor),
+    dayTitle = dayTitle.style(R.font.inter, factor),
+    weekDay = weekDay.style(R.font.inter, factor),
+    strongWeekDay = weekDay.copy(weight = 600).style(R.font.inter, factor),
+    factor = factor
 )
 
 /** Material components pick their own slots, so each slot gets the closest Inter style. */
@@ -121,7 +125,7 @@ internal fun BreuTypography.toMaterial() = Typography(
 
 /** Both files are variable fonts with a weight and an optical size axis, which Android does not set by itself. */
 @OptIn(ExperimentalTextApi::class)
-private fun TypeToken.style(font: Int) = TextStyle(
+private fun TypeToken.style(font: Int, factor: Float) = TextStyle(
     fontFamily =
         FontFamily(
             Font(
@@ -135,6 +139,6 @@ private fun TypeToken.style(font: Int) = TextStyle(
             )
         ),
     fontWeight = FontWeight(weight),
-    fontSize = size.sp,
-    lineHeight = lineHeight.sp
+    fontSize = (size * factor).sp,
+    lineHeight = (lineHeight * factor).sp
 )

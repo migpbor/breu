@@ -31,6 +31,7 @@ import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.ContentPosition
 import dev.migpbor.breu.ui.theme.ProgressSize
 import dev.migpbor.breu.ui.theme.bookProgressText
+import dev.migpbor.breu.ui.theme.fitsLargeText
 import dev.migpbor.breu.ui.theme.shortBookProgress
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -256,5 +257,7 @@ internal fun SmallText(
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     maxLines = maxLines,
     overflow = TextOverflow.Ellipsis,
+    // One line has no next one for what does not fit.
+    autoSize = if (maxLines == 1) fitsLargeText(BreuTheme.typography.bodySmall) else null,
     modifier = modifier
 )

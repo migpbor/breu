@@ -48,14 +48,7 @@ fun PositionScreen(
             back = stringResource(R.string.appearance),
             onBack = onClose
         )
-        BreuPositionPreview(
-            SamplePositions(
-                clock = layout.positionIn(registry, ModuleIds.CLOCK),
-                book = layout.positionIn(registry, ModuleIds.CURRENT_BOOK),
-                favorites = layout.positionIn(registry, ModuleIds.FAVORITES)
-            ),
-            layout.spaces
-        )
+        BreuPositionPreview(layout.samplePositions(registry), layout.spaces)
         modules.forEachIndexed { index, (module, position) ->
             Group(stringResource(module.name)) {
                 ChoiceButtons(
@@ -104,6 +97,13 @@ private fun ModuleRegistry.modulesThatMove(): List<Pair<BreuModule, Setting.Choi
     val first = listOf(ModuleIds.CLOCK, ModuleIds.CURRENT_BOOK, ModuleIds.FAVORITES).mapNotNull(::find)
     return (first + (modules - first.toSet())).mapNotNull { module -> module.position?.let { module to it } }
 }
+
+/** Of the modules that a small sample of a page has. */
+internal fun Layout.samplePositions(registry: ModuleRegistry) = SamplePositions(
+    clock = positionIn(registry, ModuleIds.CLOCK),
+    book = positionIn(registry, ModuleIds.CURRENT_BOOK),
+    favorites = positionIn(registry, ModuleIds.FAVORITES)
+)
 
 private fun Layout.positionIn(registry: ModuleRegistry, moduleId: String): ContentPosition =
     registry.find(moduleId)?.position?.let(shared::positionOf) ?: ContentPosition.Left
