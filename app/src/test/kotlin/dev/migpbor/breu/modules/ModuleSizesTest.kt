@@ -198,7 +198,7 @@ class ModuleSizesTest {
         ) = ModuleRegistry(
             listOf(
                 ClockModule(clock),
-                CalendarModule(CalendarSource(app, UiTestSources.dispatcher), clock, permissions),
+                CalendarModule(CalendarSource(app, UiTestSources.dispatcher), tasks, clock, permissions),
                 TasksModule(tasks, clock, reminders),
                 CurrentBookModule(folders, books, koreader),
                 RecentBooksModule(folders, books, koreader),

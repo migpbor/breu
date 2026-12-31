@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -21,6 +22,8 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -48,6 +51,7 @@ import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.core.nav.NavigationHost
 import dev.migpbor.breu.core.nav.OpenModules
+import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.calendar.CalendarSource
 import dev.migpbor.breu.data.calendar.EventRow
 import dev.migpbor.breu.data.calendar.FakeCalendars
@@ -56,6 +60,9 @@ import dev.migpbor.breu.data.calendar.millis
 import dev.migpbor.breu.data.calendar.timed
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.permissions.PermissionSource
+import dev.migpbor.breu.data.tasks.ListColor
+import dev.migpbor.breu.data.tasks.Task
+import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.isMenuOpen
 import dev.migpbor.breu.runWithMainThread
 import dev.migpbor.breu.screenImage
@@ -66,6 +73,8 @@ import dev.migpbor.breu.ui.theme.Persiana
 import dev.migpbor.breu.ui.theme.Reticula
 import dev.migpbor.breu.ui.theme.Theme
 import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
 import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +112,8 @@ class CalendarModuleTest {
     private var pageId by mutableStateOf<String?>(null)
     private val open = OpenModules()
     private val setUp = mutableListOf<String>()
+    private val tasksFile by lazy { File(temporary.root, "tasks.db") }
+    private val tasks by lazy { TasksSource(app, tasksFile, UiTestSources.scope()) }
 
     @Before
     fun prepare() {
@@ -118,7 +129,7 @@ class CalendarModuleTest {
         val clock = ClockSource(app) { millis(now) }
         val permissions = PermissionSource(app, File(temporary.root, "permissions.json"), UiTestSources.scope())
         return ModuleRegistry(
-            listOf(CalendarModule(CalendarSource(app, UiTestSources.dispatcher), clock, permissions))
+            listOf(CalendarModule(CalendarSource(app, UiTestSources.dispatcher), tasks, clock, permissions))
         )
     }
 
@@ -208,6 +219,47 @@ class CalendarModuleTest {
 
     private fun color(value: Long) = Instances.EVENT_COLOR to value.toInt()
 
+    /** What the list of the day shows, events and tasks, from the top down: the time, and the title. */
+    private fun list(): List<String> = compose.onAllNodes(isEvent or isToggleable()).fetchSemanticsNodes()
+        .filter { it.layoutInfo.isPlaced }
+        .sortedBy { it.positionInRoot.y }
+        .map { node -> node.config[SemanticsProperties.Text].joinToString(" ") { it.text } }
+
+    private fun save(vararg tasks: Task) = runWithMainThread { tasks.forEach { checkNotNull(this.tasks.add(it)) } }
+
+    private fun savedTasks(): List<Task> =
+        (runWithMainThread { tasks.tasks.first() } as? DataResult.Ok)?.value.orEmpty()
+
+    private fun task(title: String, day: Int, time: String? = null, list: Long? = null, isDone: Boolean = false) =
+        Task(title, isDone, LocalDate.of(2026, 12, day), time?.let(LocalTime::parse), list)
+
+    /** The same month with its tasks, which are events in [addTheDrawing], and one task without a date. */
+    private fun addTheDrawingWithTasks() {
+        addTheDrawing()
+        calendars.events = calendars.events.filterNot { row ->
+            listOf("Estudar", "Entregar", "Trabalho", "Relatório", "Pagar a conta", "Fazer a mala")
+                .any { it in row.toString() }
+        }
+        val (home, study, travel) = listOf(ListColor.Yellow, ListColor.Green, ListColor.Orange).map { color ->
+            runWithMainThread {
+                checkNotNull(tasks.addList(color.name)).also { id ->
+                    assertTrue(tasks.changeList(id) { it.copy(color = color) })
+                }
+            }
+        }
+        save(
+            task("Estudar", 7, "15:00", study),
+            task("Entregar", 11, "15:00", study),
+            task("Trabalho", 14, list = study, isDone = true),
+            task("Relatório", 16, "15:00", study, isDone = true),
+            task("Comprar pão", 28, list = home),
+            task("Ligar para a oficina", 28, "17:00", home, isDone = true),
+            task("Pagar a conta", 30, list = home),
+            task("Fazer a mala", 31, list = travel),
+            Task("Organizar as fotos", listId = home)
+        )
+    }
+
     /** The month of docs/design/calendar/month-marks. */
     private fun addTheDrawing() {
         fun hour(id: Long, title: String, day: Int, hour: String, color: Long) = timed(
@@ -284,7 +336,7 @@ class CalendarModuleTest {
 
     /** @param rows by default as tall as the drawing with titles. */
     private fun captureTheDrawing(name: String, theme: String, look: Theme = DefaultTheme, rows: Int = 24) {
-        addTheDrawing()
+        addTheDrawingWithTasks()
         showRead(theme, look, rows)
         assertNothingIsCut()
         compose.captureScreen("calendar_${name}_today_$theme")
@@ -335,7 +387,7 @@ class CalendarModuleTest {
     fun largeTextInPersiana() = captureTheDrawing("persiana_large_text_pt", "dark", Persiana, rows = 21)
 
     private fun captureGray(theme: String) {
-        addTheDrawing()
+        addTheDrawingWithTasks()
         show(theme, settings = ModuleSettings().with(CalendarModule.itemColor, false))
         compose.waitForCalendar()
         compose.captureScreen("calendar_gray_$theme")
@@ -614,6 +666,108 @@ class CalendarModuleTest {
         waitFor("The other page") { pageId == "2" }
     }
 
+    /** A day on which both have a time and not, and a task that is in no day. */
+    private fun addAMixedDay() {
+        calendars.events = listOf(
+            allDay(1, "Holiday", "2026-12-28"),
+            timed(2, "Dentist", "2026-12-28T09:30-03:00", "2026-12-28T10:00-03:00")
+        )
+        save(task("Pay", 28, "08:00"), task("Bread", 28), Task("Some day"))
+    }
+
+    @Test
+    fun tasksAreAmongTheEventsAndOneWithoutADateNever() {
+        addAMixedDay()
+        showRead(rows = 30)
+        assertEquals(listOf("all day Holiday", "Bread", "08:00 Pay", "09:30 Dentist"), list())
+        assertEquals(listOf("28", "Holiday", "Bread", "+2"), inside("December 28"))
+        assertTrue(selected(), selected().endsWith("4 items"))
+        assertEquals("On one day only", 41 - 7, days().count { it.endsWith("no items") })
+        assertTrue(!isThere(hasText("Some day")))
+        assertNothingIsCut()
+    }
+
+    /** Without a tasks module on the page. The task stays in its place, so that a wrong tap can be undone. */
+    @Test
+    fun aTaskIsFinishedAndReopenedInTheList() {
+        addAMixedDay()
+        showRead(rows = 30)
+        val bread = compose.onNode(isToggleable() and hasText("Bread"))
+        assertEquals(Role.Checkbox, bread.fetchSemanticsNode().config[SemanticsProperties.Role])
+        val before = list()
+        bread.performClick()
+        waitFor("It is finished") { isThere(isOn() and hasText("Bread")) }
+        assertEquals(before, list())
+        assertTrue(savedTasks().single { it.title == "Bread" }.isDone)
+        assertEquals(1, savedTasks().count { it.isDone })
+        bread.performClick()
+        waitFor("It is open again") { !isThere(isOn()) }
+        assertTrue(savedTasks().none { it.isDone })
+        assertEquals(null, shadowOf(app).nextStartedActivity)
+        // As the tasks module does.
+        val id = savedTasks().single { it.title == "Pay" }.id
+        runWithMainThread { assertTrue(tasks.changeTask(id) { it.copy(isDone = true) }) }
+        waitFor("What another module changed") { isThere(isOn() and hasText("Pay")) }
+        bread.performTouchInput { longClick() }
+        assertTrue(compose.isMenuOpen())
+        assertTrue("The long press finished nothing", !savedTasks().single { it.title == "Bread" }.isDone)
+    }
+
+    /** The line that asks for the permission is there, and the tasks too, also where the module is low. */
+    private fun captureTasksWithoutEvents(theme: String) {
+        shadowOf(app).denyPermissions(Manifest.permission.READ_CALENDAR)
+        addAMixedDay()
+        showRead(theme, rows = 19)
+        assertEquals("Bread", list().first())
+        compose.onNodeWithText(NOT_ALLOWED).assertIsDisplayed()
+        assertTrue("${inside("December 28")}", "Bread" in inside("December 28"))
+        assertNothingIsCut()
+        compose.captureScreen("calendar_tasks_not_allowed_$theme")
+        compose.onNodeWithText(NOT_ALLOWED).performClick()
+        assertEquals(listOf("calendar"), setUp)
+    }
+
+    @Test
+    @Config(qualifiers = "+w360dp-h716dp")
+    fun tasksWithoutThePermissionDark() = captureTasksWithoutEvents("dark")
+
+    @Test
+    @Config(qualifiers = "+w360dp-h716dp")
+    fun tasksWithoutThePermissionLight() = captureTasksWithoutEvents("light")
+
+    private fun captureUnreadableTasks(theme: String) {
+        tasksFile.writeText("This is not a database. ".repeat(100))
+        addTheDrawing()
+        showRead(theme, rows = 24)
+        waitForText(TASKS_UNREADABLE)
+        assertEquals(1, compose.onAllNodes(hasText(TASKS_UNREADABLE)).fetchSemanticsNodes().size)
+        assertEquals(listOf("09:30 Dentista", "19:00 Jantar com o grupo"), list())
+        assertEquals(listOf("28", "Dentista", "Jantar com o grupo"), inside("December 28"))
+        assertNothingIsCut()
+        compose.captureScreen("calendar_tasks_error_$theme")
+        tapDay("December 29, 2026")
+        compose.onNodeWithText(TASKS_UNREADABLE).assertIsDisplayed()
+        assertTrue("One line only", !isThere(hasText(NO_EVENTS)))
+    }
+
+    @Test
+    fun unreadableTasksDark() = captureUnreadableTasks("dark")
+
+    @Test
+    fun unreadableTasksLight() = captureUnreadableTasks("light")
+
+    @Test
+    fun theClosedLineHasTheNextTask() {
+        shadowOf(app).denyPermissions(Manifest.permission.READ_CALENDAR)
+        save(task("Pay", 28, "10:00"))
+        show(look = AllClosed.theme)
+        waitForText("10:00 Pay")
+        compose.captureScreen("calendar_closed_task_dark")
+        val id = savedTasks().single().id
+        runWithMainThread { assertTrue(tasks.changeTask(id) { it.copy(isDone = true) }) }
+        waitForText(NOT_ALLOWED)
+    }
+
     /** Whole events only, and the line of the day says how many are not there. */
     @Test
     fun aDayWithTooManyEventsSaysHowMany() {
@@ -624,7 +778,7 @@ class CalendarModuleTest {
         val shown = events().size
         assertTrue("$shown", shown in 3..11)
         assertEquals("10:00 Event 10", events().first())
-        compose.onNodeWithContentDescription("${12 - shown} more events").assertIsDisplayed()
+        compose.onNodeWithContentDescription("${12 - shown} more items").assertIsDisplayed()
         compose.onNodeWithText("+${12 - shown}").assertIsDisplayed()
         assertNothingIsCut()
         compose.captureScreen("calendar_many_events_dark")
@@ -732,7 +886,7 @@ class CalendarModuleTest {
     fun sixRowsInPersianaLight() = captureBusyMonths("persiana_pt", "light", Persiana)
 
     private fun captureMarks(name: String, theme: String, look: Theme) {
-        addTheDrawing()
+        addTheDrawingWithTasks()
         showRead(theme, look, settings = withoutTitles)
         assertEquals(listOf("28"), inside("28 de dezembro"))
         assertNothingIsCut()
@@ -909,6 +1063,7 @@ class CalendarModuleTest {
         const val NO_EVENTS = "No events."
         const val NOT_ALLOWED = "Tap to show your events."
         const val NO_CALENDARS = "No calendar on this phone."
+        const val TASKS_UNREADABLE = "Tasks not readable."
         const val UNREADABLE = "Events not readable."
         const val NOT_OPENED = "The event could not be opened."
         const val BLUE = 0xFF3F78E0

@@ -9,6 +9,9 @@ internal data class MonthGrid(val month: YearMonth, val first: LocalDate, val we
     val last: LocalDate
         get() = first.plusDays(weeks * DAYS_OF_WEEK - 1L)
 
+    val days: List<LocalDate>
+        get() = List(weeks * DAYS_OF_WEEK) { first.plusDays(it.toLong()) }
+
     fun week(index: Int): List<LocalDate> = List(DAYS_OF_WEEK) { first.plusDays((index * DAYS_OF_WEEK + it).toLong()) }
 
     companion object {

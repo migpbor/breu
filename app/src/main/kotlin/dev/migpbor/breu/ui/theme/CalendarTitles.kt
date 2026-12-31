@@ -18,6 +18,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.migpbor.breu.R
@@ -39,9 +40,12 @@ enum class DayTitles(internal val most: Int, internal val countIsBelow: Boolean)
     Lowest(most = 1, countIsBelow = false)
 }
 
-/** One title, on a block in a [color] that already lets it be read. */
+/**
+ * One title. That of an event is on a block in [color], which already lets it be read. That of a task has a bar in
+ * [color] beside it, already seen on the background.
+ */
 @Immutable
-data class DayBlock(val title: String, val color: Color)
+data class DayBlock(val title: String, val color: Color, val kind: CalendarItemKind = CalendarItemKind.Event)
 
 /** What a day shows below its number, in place of the marks. @property hidden how many items have no title there. */
 @Immutable
@@ -56,7 +60,9 @@ internal fun blocksOf(day: CalendarDay, titles: DayTitles, colorPolicy: ColorPol
     return remember(day.items, titles, colorPolicy, colors.background, colors.outline) {
         val blocks = day.items.take(titles.most).map { item ->
             val color = item.color?.let { colorPolicy.flatColor(ColorContent.CalendarItem, it) } ?: colors.outline
-            DayBlock(item.title, color.behindTitle(colors.background))
+            val isEvent = item.kind == CalendarItemKind.Event
+            val seen = if (isEvent) color.behindTitle(colors.background) else color.seenOn(colors.background)
+            DayBlock(item.title, seen, item.kind)
         }
         DayBlocks(blocks, hidden = day.items.size - blocks.size, countIsBelow = titles.countIsBelow)
     }
@@ -90,23 +96,38 @@ internal fun titledDayHeights(titles: DayTitles, aboveNumber: Dp): ClosedRange<D
     least..maxOf(least, TitledDayHeight)
 }
 
-/** The first letters of an item on its block, cut at the end of it: the list of the day has the whole title. */
+/**
+ * The first letters of an item, cut at the end of its place: the list of the day has the whole title. An event is a filled
+ * block, a task has only a bar on its side, and a finished one is struck through, so they differ without their color.
+ */
 @Composable
-internal fun BlockOfDay(block: DayBlock) = Text(
-    text = block.title,
-    style = BreuTheme.typography.dayTitle.copy(lineHeightStyle = WholeLine),
-    color = TitleColor,
-    maxLines = 1,
-    softWrap = false,
-    modifier =
-        Modifier
-            .absolutePadding(left = TitlesLeft - NumberLeft, top = TitleGap, right = TitlesRight)
-            .fillMaxWidth()
-            // Square in every theme, as in the drawing: a rounded one would cut the first letter.
-            .drawBehind { drawRect(block.color) }
-            .clipToBounds()
-            .absolutePadding(left = TitlePadding)
-)
+internal fun BlockOfDay(block: DayBlock) {
+    val isEvent = block.kind == CalendarItemKind.Event
+    val isFinished = block.kind == CalendarItemKind.FinishedTask
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = block.title,
+        style = BreuTheme.typography.dayTitle.copy(lineHeightStyle = WholeLine),
+        color = when {
+            isEvent -> TitleColor
+            isFinished -> remember(colors) { colors.dimmedText() }
+            else -> colors.onBackground
+        },
+        textDecoration = if (isFinished) TextDecoration.LineThrough else null,
+        maxLines = 1,
+        softWrap = false,
+        modifier =
+            Modifier
+                .absolutePadding(left = TitlesLeft - NumberLeft, top = TitleGap, right = TitlesRight)
+                .fillMaxWidth()
+                // Square in every theme, as in the drawing: a rounded one would cut the first letter.
+                .drawBehind {
+                    drawRect(block.color, size = if (isEvent) size else size.copy(width = TaskBar.toPx()))
+                }
+                .clipToBounds()
+                .absolutePadding(left = if (isEvent) TitlePadding else TaskBar + TaskTitleGap)
+    )
+}
 
 /** How many items of the day have no title. Beside the number of the day, a long one gets smaller to fit. */
 @Composable
@@ -139,6 +160,8 @@ private val TitlesLeft = 5.dp
 private val TitlesRight = 3.dp
 private val TitlePadding = 3.dp
 private val TitleGap = 1.dp
+private val TaskBar = 3.dp
+private val TaskTitleGap = 2.dp
 private val TitledDayHeight = 62.dp
 
 /** How wide the place of a title is at least, in sizes of its text. About four letters fit. */

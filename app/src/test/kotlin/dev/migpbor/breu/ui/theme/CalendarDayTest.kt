@@ -196,7 +196,13 @@ class CalendarDayTest {
     }
 
     /** What a variant is asked to draw, in the colors around it. */
-    private class Asked(val marks: List<Color>, val block: Color, val background: Color, val dimmed: Color)
+    private class Asked(
+        val marks: List<Color>,
+        val block: Color,
+        val bar: Color,
+        val background: Color,
+        val dimmed: Color
+    )
 
     @Test
     fun theTextAndTheMarksAreSeenInEveryPlace() {
@@ -207,8 +213,8 @@ class CalendarDayTest {
             @Composable
             override fun MonthCell(day: CalendarDay, marks: List<Color>, titles: DayBlocks?, modifier: Modifier) {
                 val colors = MaterialTheme.colorScheme
-                asked +=
-                    Asked(marks, checkNotNull(titles).blocks.single().color, colors.background, colors.dimmedText())
+                val (block, bar) = checkNotNull(titles).blocks.map { it.color }
+                asked += Asked(marks, block, bar, colors.background, colors.dimmedText())
             }
         }
         val levels = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
@@ -220,7 +226,10 @@ class CalendarDayTest {
             val theme = place.theme.copy(slots = place.theme.slots.copy(calendarDay = recorded.id))
             BreuTheme(darkTheme = place.dark, theme = theme, colorPolicy = policy, registry = registry) {
                 BreuModuleFrame(if (place.openSlat) ModuleState.Open else ModuleState.NeverCloses) {
-                    colors.forEach { BreuCalendarDay(day(listOf(it)), titles = DayTitles.Whole) }
+                    colors.forEach {
+                        val both = listOf(CalendarItem(it), CalendarItem(it, kind = CalendarItemKind.Task))
+                        BreuCalendarDay(CalendarDay(date, items = both), titles = DayTitles.Whole)
+                    }
                 }
             }
         }
@@ -233,21 +242,59 @@ class CalendarDayTest {
                 val grays = if (place.dark != place.openSlat) place.theme.dark else place.theme.paper
                 asked.forEach {
                     assertEquals("$place", grays.background, it.background)
-                    assertTrue("$place: ${it.marks}", contrast(it.marks.single(), it.background) >= 3f)
+                    assertTrue("$place: ${it.marks}", contrast(it.marks.first(), it.background) >= 3f)
                     assertTrue("$place: ${it.dimmed}", contrast(it.dimmed, it.background) >= 4.5f)
                     if (!policy.allowsColor(ColorContent.CalendarItem)) {
-                        val mark = it.marks.single()
+                        val mark = it.marks.first()
                         assertTrue("$place: $mark", mark.red == mark.green && mark.green == mark.blue)
                         assertTrue(
                             "$place: ${it.block}",
                             it.block.red == it.block.blue && it.block.red == it.block.green
                         )
                     }
+                    assertEquals("$place: the bar of a task is as its mark", it.marks.last(), it.bar)
                     assertTrue("$place: ${it.block}", contrast(Color.White, it.block) >= 4.5f)
                     assertTrue("$place: ${it.block} is not seen", contrast(it.block, it.background) >= 3f)
                 }
             }
         }
+    }
+
+    /** Without a color, and with the same title, in every theme. */
+    @Test
+    fun eventsTasksAndFinishedTasksLookDifferentInGray() {
+        compose.setContent { part.value() }
+        for (place in places) {
+            for (titles in DayTitles.entries) {
+                val looks = CalendarItemKind.entries.map { kind ->
+                    val day = CalendarDay(date, items = listOf(CalendarItem(null, "Same", kind)))
+                    val image = image(place) { BreuCalendarDay(day, Modifier.width(44.dp), titles = titles) }
+                    IntArray(image.width * image.height).also {
+                        image.getPixels(it, 0, image.width, 0, 0, image.width, image.height)
+                        image.recycle()
+                    }.toList()
+                }
+                assertEquals("$place, $titles", looks.size, looks.distinct().size)
+            }
+        }
+    }
+
+    /** With the measures of docs/design/calendar/month-titles.html: a bar of 3 dp, and nothing behind the title. */
+    @Test
+    fun aTaskHasABarInPlaceOfTheBlock() {
+        compose.setContent { part.value() }
+        val place = Place(DefaultTheme, dark = true, openSlat = false)
+        val green = Color(0xFF34A06A)
+        fun rowOf(kind: CalendarItemKind): List<Pair<Color, Int>> {
+            // Without letters, so that only what is around them is there.
+            val day = CalendarDay(date, items = listOf(CalendarItem(green, "", kind)))
+            val image = image(place) { BreuCalendarDay(day, Modifier.width(42.dp), titles = DayTitles.Whole) }
+            return image.runs(26.dp).filter { it.first != Color.Black }.also { image.recycle() }
+        }
+        val block = green.behindTitle(Color.Black)
+        assertEquals(listOf(block to 34 * 2), rowOf(CalendarItemKind.Event))
+        assertEquals(listOf(green to 3 * 2), rowOf(CalendarItemKind.Task))
+        assertEquals(listOf(green to 3 * 2), rowOf(CalendarItemKind.FinishedTask))
     }
 
     private fun spoken(place: Place, shown: CalendarDay, titles: DayTitles?): Map<String, Any?> {
@@ -299,12 +346,27 @@ class CalendarDayTest {
         val orange = Color(0xFFE0782D)
         val red = Color(0xFFD0383F)
         val yellow = Color(0xFFD9A514)
+        // By the day and the place in it.
+        val tasks = mapOf(
+            (7 to 2) to CalendarItemKind.Task,
+            (11 to 1) to CalendarItemKind.Task,
+            (14 to 0) to CalendarItemKind.FinishedTask,
+            (16 to 1) to CalendarItemKind.FinishedTask,
+            (28 to 2) to CalendarItemKind.Task,
+            (28 to 3) to CalendarItemKind.FinishedTask,
+            (30 to 0) to CalendarItemKind.Task,
+            (31 to 1) to CalendarItemKind.Task
+        )
         mapOf(
             1 to listOf(blue, blue), 3 to listOf(purple), 7 to listOf(red, red, green), 9 to listOf(red),
             11 to listOf(red, green), 14 to listOf(green), 16 to listOf(red, green), 18 to listOf(orange),
             22 to listOf(green), 25 to listOf(purple), 28 to listOf(blue, orange, yellow, yellow),
             30 to listOf(yellow), 31 to listOf(purple, orange), 32 to listOf(purple)
-        ).mapValues { (_, colors) -> colors.mapIndexed { index, it -> CalendarItem(it, titles[index]) } }
+        ).mapValues { (day, colors) ->
+            colors.mapIndexed { index, it ->
+                CalendarItem(it, titles[index], tasks[day to index] ?: CalendarItemKind.Event)
+            }
+        }
     }
 
     /** The month of the drawings, with 31 selected, and then two more weeks: today is selected, or is in another month. */

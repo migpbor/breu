@@ -21,6 +21,7 @@ import dev.migpbor.breu.R
 import dev.migpbor.breu.core.module.LastKnown
 import dev.migpbor.breu.core.module.ModuleScreen
 import dev.migpbor.breu.core.module.ModuleSettings
+import dev.migpbor.breu.core.module.rememberSaves
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.tasks.NewNote
 import dev.migpbor.breu.data.tasks.Note

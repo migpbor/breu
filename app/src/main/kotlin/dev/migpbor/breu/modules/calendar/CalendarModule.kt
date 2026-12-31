@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +46,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,37 +68,52 @@ import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.module.SetupLine
 import dev.migpbor.breu.core.module.WholeItems
+import dev.migpbor.breu.core.module.rememberSaves
 import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.calendar.CalendarDays
 import dev.migpbor.breu.data.calendar.CalendarEvent
 import dev.migpbor.breu.data.calendar.CalendarSource
 import dev.migpbor.breu.data.clock.ClockSource
 import dev.migpbor.breu.data.permissions.PermissionSource
+import dev.migpbor.breu.data.tasks.Task
+import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.ui.theme.BreuCalendarDay
 import dev.migpbor.breu.ui.theme.BreuCalendarWeekday
+import dev.migpbor.breu.ui.theme.BreuCheckbox
 import dev.migpbor.breu.ui.theme.BreuEventBar
+import dev.migpbor.breu.ui.theme.BreuListBar
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CalendarDay
 import dev.migpbor.breu.ui.theme.CalendarItem
+import dev.migpbor.breu.ui.theme.CalendarItemKind
+import dev.migpbor.breu.ui.theme.CheckboxKind
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.DayTitles
 import dev.migpbor.breu.ui.theme.PageMargins
 import dev.migpbor.breu.ui.theme.calendarDayHeights
 import dev.migpbor.breu.ui.theme.calendarMonthBeyond
 import dev.migpbor.breu.ui.theme.calendarTitlesFit
+import dev.migpbor.breu.ui.theme.shown
+import dev.migpbor.breu.ui.theme.turnsCheckbox
 import dev.migpbor.breu.ui.theme.wider
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.WeekFields
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * A month, and below it the events of the selected day. Breu only reads them: a tap on one opens it in the calendar app.
- * The selected day is today until the user chooses another, and again after Home.
+ * A month, and below it the events and the dated tasks of the selected day. Breu only reads the events: a tap on one opens
+ * it in the calendar app. A tap on a task finishes it, also without a tasks module on any page. The selected day is today
+ * until the user chooses another, and again after Home.
  */
-class CalendarModule(private val calendar: CalendarSource, clock: ClockSource, permissions: PermissionSource) :
-    BreuModule {
+class CalendarModule(
+    private val calendar: CalendarSource,
+    private val tasks: TasksSource,
+    clock: ClockSource,
+    permissions: PermissionSource
+) : BreuModule {
     /** Already in layouts from before the module existed. */
     override val id = ModuleIds.CALENDAR
     override val name = R.string.calendar
@@ -115,6 +134,7 @@ class CalendarModule(private val calendar: CalendarSource, clock: ClockSource, p
     private val days = LastKnownByKey<Pair<LocalDate, LocalDate>, DataResult<CalendarDays>> { (first, last) ->
         calendar.events(first, last)
     }
+    private val dated = LastKnown(combine(tasks.tasks, tasks.lists, DatedTasks::of))
 
     override fun colorOf(settings: ModuleSettings) = ContentColor(R.string.calendar_items, itemColor, settings)
 
@@ -127,10 +147,13 @@ class CalendarModule(private val calendar: CalendarSource, clock: ClockSource, p
         val today = today.value() ?: return ModuleSummary.NameOnly
         val now = now.value() ?: return ModuleSummary.NameOnly
         val found = days[today.date to today.date].value() ?: return ModuleSummary.NameOnly
-        found.problem?.let { return ModuleSummary.Line(stringResource(it)) }
-        val next =
-            nextOf(found.on(today.date), now) ?: return ModuleSummary.Line(stringResource(R.string.no_next_event))
-        val time = today.beginOn(today.date, next)?.let(rememberDates(today)::of)
+        val dated = dated.value() ?: return ModuleSummary.NameOnly
+        // What is known comes before what keeps the rest away.
+        val next = nextOf(today.itemsOf(today.date, found.on(today.date), dated), now)
+            ?: return ModuleSummary.Line(
+                stringResource(quietLines(found, dated).firstOrNull() ?: R.string.no_next_event)
+            )
+        val time = next.time?.let(rememberDates(today)::of)
         return ModuleSummary.Line(listOfNotNull(time, next.shownTitle()).joinToString(" "))
     }
 
@@ -144,10 +167,12 @@ class CalendarModule(private val calendar: CalendarSource, clock: ClockSource, p
         val selected = chosen?.takeIf { chosenAt == timesHome }?.let(LocalDate::ofEpochDay) ?: today.date
         var notOpened by remember { mutableStateOf(false) }
         LifecycleResumeEffect(Unit) { onPauseOrDispose { notOpened = false } }
+        val saves = rememberSaves()
         val select = { day: LocalDate ->
             chosen = day.takeIf { it != today.date }?.toEpochDay()
             chosenAt = timesHome
             notOpened = false
+            saves.forget()
         }
 
         val locale = LocalConfiguration.current.locales[0]
@@ -156,10 +181,24 @@ class CalendarModule(private val calendar: CalendarSource, clock: ClockSource, p
         val month = YearMonth.from(selected)
         val grid = remember(month, firstDay) { MonthGrid.of(month, firstDay) }
         val found = days[grid.first to grid.last].value()
+        val dated = dated.value()
+        // Null until both were read, so that nothing moves below a finger.
+        val items = remember(grid, today, found, dated) {
+            if (found == null ||
+                dated == null
+            ) {
+                null
+            } else {
+                grid.days.associateWith { today.itemsOf(it, found.on(it), dated) }
+            }
+        }
+        val quiet = if (found == null || dated == null) emptyList() else quietLines(found, dated)
+        // The lines take no room from what the days have. The room is that of the month, so that no day changes it.
+        val quietRoom = if (items.orEmpty().values.all { it.isEmpty() }) 0.dp else quietHeight(quiet)
         val policy = if (settings[itemColor]) BreuTheme.colorPolicy else ColorPolicy(inColor = emptySet())
 
         BoxWithConstraints(modifier.fillMaxHeight()) {
-            val days = daysRoom(maxWidth, maxHeight, grid.weeks, withTitles = settings[dayTitles])
+            val days = daysRoom(maxWidth, maxHeight - quietRoom, grid.weeks, withTitles = settings[dayTitles])
             Column {
                 MonthTitle(
                     title = dates.month(month, today.date),
@@ -175,18 +214,24 @@ class CalendarModule(private val calendar: CalendarSource, clock: ClockSource, p
                     room = days,
                     today = today.date,
                     selected = selected,
-                    found = found,
+                    items = items.orEmpty(),
                     colorPolicy = policy,
                     onSelect = select
                 )
-                DayEvents(
+                DayList(
                     day = selected,
                     today = today,
                     dates = dates,
-                    found = found,
-                    notOpened = notOpened,
+                    items = items?.get(selected),
+                    quiet = quiet + listOfNotNull(
+                        R.string.event_not_opened.takeIf { notOpened },
+                        R.string.save_failed.takeIf { saves.failed }
+                    ),
                     colorPolicy = policy,
                     onOpen = { notOpened = calendar.open(it) !is DataResult.Ok },
+                    onTurn = { task ->
+                        saves.start { tasks.changeTask(task.id) { it.copy(isDone = !task.isDone) } }
+                    },
                     modifier = Modifier.weight(1f).padding(top = BreuTheme.themeSpacing.small)
                 )
             }
@@ -212,13 +257,31 @@ private fun DataResult<CalendarDays>?.on(day: LocalDate): List<CalendarEvent> =
 /** The quiet line of what keeps the events away, or null when they are there. */
 private val DataResult<CalendarDays>.problem: Int?
     get() = when (this) {
-        is DataResult.Ok -> if (value == CalendarDays.NotAllowed) R.string.calendar_not_allowed_tap else null
+        is DataResult.Ok -> if (value == CalendarDays.NotAllowed) SETUP_LINE else null
         DataResult.Missing -> R.string.no_calendars
         DataResult.Invalid -> R.string.calendar_unreadable
     }
 
+/** What says that something cannot be read, one line for each source. */
+private fun quietLines(found: DataResult<CalendarDays>, dated: DatedTasks): List<Int> =
+    listOfNotNull(found.problem, R.string.calendar_tasks_unreadable.takeUnless { dated.areReadable })
+
 @Composable
-private fun CalendarEvent.shownTitle() = title.ifBlank { stringResource(R.string.event_without_title) }
+private fun DayItem.shownTitle() = when (this) {
+    is DayItem.Event -> event.title.ifBlank { stringResource(R.string.event_without_title) }
+    is DayItem.ToDo -> task.title
+}
+
+@Composable
+private fun DayItem.inMonth() = when (this) {
+    is DayItem.Event -> CalendarItem(Color(event.color), shownTitle())
+
+    is DayItem.ToDo -> CalendarItem(
+        color = color?.shown,
+        title = shownTitle(),
+        kind = if (task.isDone) CalendarItemKind.FinishedTask else CalendarItemKind.Task
+    )
+}
 
 @Composable
 private fun rememberDates(today: Today): CalendarDates {
@@ -267,6 +330,14 @@ private fun daysRoom(width: Dp, height: Dp, weeks: Int, withTitles: Boolean): Da
             ) / weeks
         ).coerceIn(heights.start, heights.endInclusive).coerceAtMost(most)
     return DaysRoom(titles, day)
+}
+
+/** How tall the lines about what cannot be read are. The one that starts the setup is as tall as a finger needs. */
+@Composable
+private fun quietHeight(lines: List<Int>): Dp {
+    val text = with(LocalDensity.current) { BreuTheme.typography.bodySmall.lineHeight.toDp() }
+    val touch = LocalMinimumInteractiveComponentSize.current
+    return lines.fold(0.dp) { sum, line -> sum + if (line == SETUP_LINE) maxOf(touch, text) else text }
 }
 
 @Composable
@@ -327,7 +398,7 @@ private fun Month(
     room: DaysRoom,
     today: LocalDate,
     selected: LocalDate,
-    found: DataResult<CalendarDays>?,
+    items: Map<LocalDate, List<DayItem>>,
     colorPolicy: ColorPolicy,
     onSelect: (LocalDate) -> Unit
 ) {
@@ -344,7 +415,7 @@ private fun Month(
                             isToday = date == today,
                             isSelected = date == selected,
                             isInOtherMonth = YearMonth.from(date) != grid.month,
-                            items = found.on(date).map { CalendarItem(Color(it.color), it.shownTitle()) }
+                            items = items[date].orEmpty().map { it.inMonth() }
                         ),
                         colorPolicy = colorPolicy,
                         titles = room.titles,
@@ -365,33 +436,37 @@ private fun Month(
     }
 }
 
-/** What the day has, as many whole events as fit. The line of its name says how many did not. */
+/**
+ * What the day has, as many whole items as fit. The line of its name says how many did not.
+ *
+ * @param items null until they were read.
+ * @param quiet what else there is to say, above them.
+ * @param onTurn finishes an open task and reopens a finished one, which stays in its place.
+ */
 @Composable
-private fun DayEvents(
+private fun DayList(
     day: LocalDate,
     today: Today,
     dates: CalendarDates,
-    found: DataResult<CalendarDays>?,
-    notOpened: Boolean,
+    items: List<DayItem>?,
+    quiet: List<Int>,
     colorPolicy: ColorPolicy,
     onOpen: (CalendarEvent) -> Unit,
+    onTurn: (Task) -> Unit,
     modifier: Modifier
 ) {
-    val events = found.on(day)
     val name = if (day == today.date) stringResource(R.string.calendar_this_day) else dates.weekday(day)
     val whole = dates.whole(day)
     val allDay = stringResource(R.string.all_day)
-    val times = events.map { today.beginOn(day, it)?.let(dates::of) ?: allDay }
+    val times = items.orEmpty().map { item ->
+        item.time?.let(dates::of) ?: if (item is DayItem.Event) allDay else null
+    }
     val timeWidth = widest(times)
     val lines = buildList {
+        quiet.forEach { add(DayLine.Quiet(it)) }
         // Not before the first read, which can still find something.
-        when {
-            found == null -> Unit
-            found.problem != null -> found.problem?.let { add(DayLine.Quiet(it)) }
-            events.isEmpty() -> add(DayLine.Quiet(R.string.no_events))
-        }
-        if (notOpened) add(DayLine.Quiet(R.string.event_not_opened))
-        events.forEachIndexed { index, event -> add(DayLine.Event(event, times[index], index)) }
+        if (quiet.isEmpty() && items?.isEmpty() == true) add(DayLine.Quiet(R.string.no_events))
+        items?.forEachIndexed { index, item -> add(DayLine.Item(item, times[index], index)) }
     }
     WholeItems(
         items = lines,
@@ -409,7 +484,7 @@ private fun DayEvents(
             )
         },
         hidden = { count ->
-            val spoken = pluralStringResource(R.plurals.more_events, count, count)
+            val spoken = pluralStringResource(R.plurals.more_day_items, count, count)
             Text(
                 text = stringResource(R.string.more_events_short, count),
                 style = BreuTheme.typography.bodySmall,
@@ -419,7 +494,7 @@ private fun DayEvents(
         }
     ) { line ->
         when (line) {
-            is DayLine.Quiet -> if (line.text == R.string.calendar_not_allowed_tap) {
+            is DayLine.Quiet -> if (line.text == SETUP_LINE) {
                 SetupLine(stringResource(line.text), Modifier.fillMaxWidth())
             } else {
                 Text(
@@ -429,7 +504,10 @@ private fun DayEvents(
                 )
             }
 
-            is DayLine.Event -> EventRow(line, timeWidth, colorPolicy, onOpen = { onOpen(line.event) })
+            is DayLine.Item -> when (val item = line.item) {
+                is DayItem.Event -> EventRow(item, line.time, timeWidth, colorPolicy) { onOpen(item.event) }
+                is DayItem.ToDo -> TaskRow(item, line.time, timeWidth, colorPolicy) { onTurn(item.task) }
+            }
         }
     }
 }
@@ -442,48 +520,89 @@ private sealed interface DayLine {
         override val key get() = text
     }
 
-    /** @param time when it begins on that day, or that it is there all day. */
-    data class Event(val event: CalendarEvent, val time: String, val index: Int) : DayLine {
-        override val key get() = "event $index"
+    /** @param time when it begins on that day, or that it is there all day. Null for a task without a time. */
+    data class Item(val item: DayItem, val time: String?, val index: Int) : DayLine {
+        override val key get() = "item $index"
     }
 }
 
 /** So that every title starts at the same place, and always has most of the line. */
 @Composable
-private fun widest(times: List<String>): Dp {
+private fun widest(times: List<String?>): Dp {
     val measurer = rememberTextMeasurer()
     val style = BreuTheme.typography.bodySmall
     val density = LocalDensity.current
     return remember(times, measurer, style, density) {
-        with(density) { (times.maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0).toDp() }
+        with(density) {
+            (times.filterNotNull().maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width } ?: 0).toDp()
+        }
     }
 }
 
 @Composable
-private fun EventRow(line: DayLine.Event, timeWidth: Dp, colorPolicy: ColorPolicy, onOpen: () -> Unit) = Row(
-    modifier =
-        Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                role = Role.Button,
-                onClickLabel = stringResource(R.string.open_event),
-                onLongClickLabel = stringResource(R.string.open_menu),
-                onLongClick = LocalPressMenu.current::open,
-                onClick = onOpen
-            )
-            .heightIn(min = EventHeight),
+private fun EventRow(item: DayItem.Event, time: String?, timeWidth: Dp, colorPolicy: ColorPolicy, onOpen: () -> Unit) =
+    ItemRow(
+        time = time,
+        timeWidth = timeWidth,
+        modifier = Modifier.combinedClickable(
+            role = Role.Button,
+            onClickLabel = stringResource(R.string.open_event),
+            onLongClickLabel = stringResource(R.string.open_menu),
+            onLongClick = LocalPressMenu.current::open,
+            onClick = onOpen
+        )
+    ) {
+        BreuEventBar(Color(item.event.color), colorPolicy = colorPolicy)
+        Text(item.shownTitle(), style = BreuTheme.typography.body, modifier = Modifier.weight(1f))
+    }
+
+/** All of it is one checkbox: a task is changed on the screen of the tasks module, which this one does not know. */
+@Composable
+private fun TaskRow(item: DayItem.ToDo, time: String?, timeWidth: Dp, colorPolicy: ColorPolicy, onTurn: () -> Unit) {
+    val isDone = item.task.isDone
+    val colors = MaterialTheme.colorScheme
+    ItemRow(
+        time = time,
+        timeWidth = timeWidth,
+        modifier = Modifier.turnsCheckbox(
+            checked = isDone,
+            onClickLabel = stringResource(if (isDone) R.string.reopen_task else R.string.finish_task),
+            onLongClickLabel = stringResource(R.string.open_menu),
+            onLongClick = LocalPressMenu.current::open,
+            onClick = onTurn
+        )
+    ) {
+        BreuListBar(item.color, colorPolicy = colorPolicy)
+        BreuCheckbox(isDone, CheckboxKind.OnOff)
+        Text(
+            text = item.shownTitle(),
+            style = BreuTheme.typography.body,
+            color = if (isDone) colors.onSurfaceVariant else colors.onBackground,
+            textDecoration = if (isDone) TextDecoration.LineThrough else null,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+/** @param timeWidth of the column of the times, which is not there on a day without any. */
+@Composable
+private fun ItemRow(time: String?, timeWidth: Dp, modifier: Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    modifier = Modifier.fillMaxWidth().then(modifier).heightIn(min = EventHeight),
     horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.small + BreuTheme.themeSpacing.extraSmall),
     verticalAlignment = Alignment.CenterVertically
 ) {
-    Text(
-        text = line.time,
-        style = BreuTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        modifier = Modifier.width(timeWidth)
-    )
-    BreuEventBar(Color(line.event.color), colorPolicy = colorPolicy)
-    Text(line.event.shownTitle(), style = BreuTheme.typography.body, modifier = Modifier.weight(1f))
+    when {
+        time != null -> Text(
+            text = time,
+            style = BreuTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.width(timeWidth)
+        )
+
+        timeWidth > 0.dp -> Spacer(Modifier.width(timeWidth))
+    }
+    content()
 }
 
 // As in docs/design/calendar/month-marks.
@@ -494,3 +613,6 @@ private val EventHeight = 32.dp
 
 /** How many events of a day the days of the month leave room for, by getting lower. */
 private const val EVENTS_TO_SHOW = 3
+
+/** The quiet line that also starts the setup. */
+private val SETUP_LINE = R.string.calendar_not_allowed_tap
