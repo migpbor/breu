@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import dev.migpbor.breu.core.module.PlacedModule
 import dev.migpbor.breu.data.focus.PausedApp
+import dev.migpbor.breu.data.start.FirstRunStep
 
 /** Which screen of the launcher it is, whatever its details are. */
 enum class ScreenKind {
@@ -28,7 +29,9 @@ enum class ScreenKind {
     Edit,
     Setup,
     Module,
-    Pause
+    Pause,
+    FirstRunTheme,
+    FirstRunNavigation
 }
 
 /** The screens of the settings of Breu. The names are saved while Android rebuilds the launcher. */
@@ -64,6 +67,15 @@ sealed class LauncherScreen(val kind: ScreenKind) {
 
     /** @param indexOpen whether the list of every app is over the page, for when the user goes back. */
     data class Pause(val paused: PausedApp, val indexOpen: Boolean) : LauncherScreen(ScreenKind.Pause)
+
+    /** The setup of a new install, before its first page. Each step fades in over the one before. */
+    data class FirstRun(val step: FirstRunStep) :
+        LauncherScreen(
+            when (step) {
+                FirstRunStep.Theme -> ScreenKind.FirstRunTheme
+                FirstRunStep.Navigation -> ScreenKind.FirstRunNavigation
+            }
+        )
 }
 
 /** The screen of a module that is open: which instance opened it, and what for. */

@@ -35,6 +35,7 @@ import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.motion.MotionSource
 import dev.migpbor.breu.data.permissions.PermissionSource
 import dev.migpbor.breu.data.search.WebSearchSource
+import dev.migpbor.breu.data.start.FirstRunSource
 import dev.migpbor.breu.data.tasks.ReminderOwner
 import dev.migpbor.breu.data.tasks.ReminderPermissions
 import dev.migpbor.breu.data.tasks.ReminderSource
@@ -74,9 +75,18 @@ open class BreuApplication :
         LayoutStore(
             File(filesDir, "layout.json"),
             { modules },
-            first = { if (wasUsedBeforeUpdate()) EarlierDefaultLayout else DefaultLayout }
+            beforeFirst = { if (!wasUsedBefore) firstRunSource.begin() },
+            first = { if (wasUsedBefore) EarlierDefaultLayout else DefaultLayout }
         )
     }
+
+    private val firstRunFile by lazy { File(filesDir, "first_run.json") }
+
+    /** Asked once, because the first file of a new install would change the answer. Only a new install has this one. */
+    private val wasUsedBefore by lazy { !firstRunFile.exists() && wasUsedBeforeUpdate() }
+
+    /** Lives here because a file can only have one store per process. */
+    val firstRunSource by lazy { FirstRunSource(firstRunFile, sourceScope) }
 
     /** Lives here so that turning the phone, or leaving the screen where something was removed, keeps the offer. */
     val undoOffers by lazy { UndoOffers(saveScope) }

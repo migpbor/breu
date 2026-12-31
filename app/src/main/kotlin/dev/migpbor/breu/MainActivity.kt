@@ -88,6 +88,7 @@ import dev.migpbor.breu.modules.apps.markerColors
 import dev.migpbor.breu.platform.HomeRole
 import dev.migpbor.breu.ui.settings.AppearanceScreen
 import dev.migpbor.breu.ui.settings.ButtonSettingsScreen
+import dev.migpbor.breu.ui.settings.FirstRunScreen
 import dev.migpbor.breu.ui.settings.HelpScreen
 import dev.migpbor.breu.ui.settings.PositionScreen
 import dev.migpbor.breu.ui.settings.RestoreScreen
@@ -129,6 +130,7 @@ open class MainActivity : ComponentActivity() {
     private val undoOffers by lazy { (application as BreuApplication).undoOffers }
     private val exportState by lazy { (application as BreuApplication).exportState }
     private val importState by lazy { (application as BreuApplication).importState }
+    private val firstRun by lazy { (application as BreuApplication).firstRunSource }
     private val openModules by lazy { (application as BreuApplication).openModules }
     private val setup by lazy {
         SetupState(
@@ -211,6 +213,8 @@ open class MainActivity : ComponentActivity() {
                 launch { motionSource.removedByAndroid.collect { motionRemoved = it } }
                 launch { buttonSource.button.collect { button = it } }
                 layoutStore.layout.collect {
+                    // Before the layout is shown, so that no page comes before the setup of a new install.
+                    if (layoutStore.wasReset.value) firstRun.finish() else firstRun.load()
                     if (it.theme != layout?.theme) showTheme(it.theme)
                     if (tasksAsked) showTasks(it)
                     home.keepPageIn(it)
@@ -255,7 +259,10 @@ open class MainActivity : ComponentActivity() {
         val ofModule = home.moduleScreen?.let { screenOf(it, layout) }
         // Also while Breu is stopped, so that a pause that ended then is not drawn when it comes back.
         val paused by appPause.waiting.collectAsState()
+        val firstRunStep by firstRun.step.collectAsState()
         val current = when {
+            firstRunStep != null -> LauncherScreen.FirstRun(checkNotNull(firstRunStep))
+
             // Over the place where the user opened the app.
             paused != null -> LauncherScreen.Pause(checkNotNull(paused), home.indexOpen)
 
@@ -276,6 +283,15 @@ open class MainActivity : ComponentActivity() {
         LauncherScreens(current, pull) { screen ->
             when (screen) {
                 is LauncherScreen.Setup -> SetupScreen(screen.placed, setup, saveFailures)
+
+                is LauncherScreen.FirstRun -> FirstRunScreen(
+                    step = screen.step,
+                    layout = layout,
+                    onChange = { change(it) },
+                    onGoTo = { step -> saveChoice { firstRun.goTo(step) } },
+                    onFinish = { saveChoice { firstRun.finish() } },
+                    saveFailures = saveFailures
+                )
 
                 // Keeps its place while another one that was opened from it is over it.
                 is LauncherScreen.Settings -> states.SaveableStateProvider(screen.page) {

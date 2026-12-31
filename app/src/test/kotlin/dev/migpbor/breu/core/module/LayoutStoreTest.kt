@@ -80,6 +80,33 @@ class LayoutStoreTest {
         }
     }
 
+    /** Reads the layout as a new start of Breu, and says whether there was a file when each call came. */
+    private fun callsBeforeFirst(): List<Boolean> = runBlocking {
+        val calls = mutableListOf<Boolean>()
+        val job = Job()
+        val scope = CoroutineScope(Dispatchers.IO + job)
+        LayoutStore(file, { modules }, scope, beforeFirst = { calls += file.exists() }).layout.first()
+        job.cancelAndJoin()
+        calls
+    }
+
+    @Test
+    fun aNewInstallIsKnownBeforeItsFirstLayoutIsSavedAndOnlyThen() {
+        assertEquals(listOf(false), callsBeforeFirst())
+        assertTrue(file.exists())
+        assertEquals("It has a layout", emptyList<Boolean>(), callsBeforeFirst())
+        file.writeText("{")
+        assertEquals("Its layout was reset", emptyList<Boolean>(), callsBeforeFirst())
+    }
+
+    @Test
+    fun aFirstLayoutThatWasNotSavedIsStillTheFirstOneAtTheNextStart() {
+        val blocker = File(folder.root, "layout.json.tmp/blocker").apply { parentFile?.mkdirs() }
+        blocker.writeText("")
+        repeat(2) { assertEquals(listOf(false), callsBeforeFirst()) }
+        assertFalse(file.exists())
+    }
+
     @Test
     fun aSavedLayoutIsNotWrittenAgainWhenItIsRead() {
         val old = layout.copy(version = 3).toJson().replace(",\"previous\":null", "")

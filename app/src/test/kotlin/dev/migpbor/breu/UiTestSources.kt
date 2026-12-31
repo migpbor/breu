@@ -1,5 +1,6 @@
 package dev.migpbor.breu
 
+import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,4 +24,13 @@ object UiTestSources {
 open class UiTestApplication : BreuApplication() {
     override val sourceDispatcher
         get() = UiTestSources.dispatcher
+
+    /** The setup of a new install is over, so that each test starts on the pages. `FirstRunTest` takes this away. */
+    override fun onCreate() {
+        super.onCreate()
+        firstRunFile.writeText("""{"isOver":true}""")
+    }
+
+    val firstRunFile
+        get() = File(filesDir, "first_run.json")
 }

@@ -21,6 +21,12 @@
     <string name="sample_other_book" translatable="false">O Alienista</string>
     <string name="sample_first_app">Messages</string>
     <string name="sample_second_app">Camera</string>
+    <!-- The setup of a new install. -->
+    <string name="first_run_theme">Choose a theme</string>
+    <string name="first_run_navigation">Choose how to change pages</string>
+    <string name="first_run_note">You can change all of this later in the settings of Breu.</string>
+    <string name="skip">Skip</string>
+    <string name="next">Next</string>
     <string name="motion">Motion</string>
     <string name="motion_subtle">Subtle</string>
     <string name="motion_none">None</string>
