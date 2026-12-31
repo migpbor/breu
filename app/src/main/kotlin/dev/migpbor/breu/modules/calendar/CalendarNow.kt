@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.TimeZone
 
 /** The day of the phone, and how it writes a time. It changes at midnight, and not with each minute. */
@@ -34,3 +35,19 @@ internal fun todayOf(time: DataResult<ClockTime>): Today {
 /** In milliseconds, as an event has them. */
 internal fun millisOf(time: DataResult<ClockTime>): Long =
     (time as? DataResult.Ok)?.value?.millis ?: System.currentTimeMillis()
+
+/**
+ * When a new event on [day] starts, in milliseconds: at the next full hour of today, which can be the first one of
+ * tomorrow, and at 9:00 of any other day.
+ */
+internal fun ClockTime.newEventOn(day: LocalDate): Long {
+    val now = Instant.ofEpochMilli(millis).atZone(TimeZone.getTimeZone(timeZone).toZoneId())
+    val begin = if (day == now.toLocalDate()) {
+        now.truncatedTo(ChronoUnit.HOURS).plusHours(1)
+    } else {
+        day.atTime(NEW_EVENT_HOUR, 0).atZone(now.zone)
+    }
+    return begin.toInstant().toEpochMilli()
+}
+
+private const val NEW_EVENT_HOUR = 9

@@ -264,6 +264,10 @@
     <!-- The closed calendar, when no event and no open task of today is left. -->
     <string name="no_next_event">Nothing else today</string>
     <string name="event_not_opened">The event could not be opened.</string>
+    <!-- After the button for a new event, when no calendar app took it. -->
+    <string name="event_not_created">No app could create the event.</string>
+    <!-- What screen readers say of the button that opens the calendar app, with the whole date of the selected day. -->
+    <string name="new_event_on">New event on %1$s</string>
     <string name="event_without_title">No title</string>
     <string name="open_event">Open in the calendar app</string>
     <string name="all_day">all day</string>

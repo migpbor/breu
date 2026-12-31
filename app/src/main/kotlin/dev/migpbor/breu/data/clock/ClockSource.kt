@@ -46,6 +46,9 @@ class ClockSource(private val context: Context, private val currentMillis: () ->
             emit(DataResult.Invalid)
         }
 
+    /** The time at this moment, for what the user just asked. */
+    fun now(): ClockTime = read(TimeZone.getDefault().id)
+
     private fun listen(receiver: BroadcastReceiver) {
         val changes = IntentFilter()
         changes.addAction(Intent.ACTION_TIME_TICK)

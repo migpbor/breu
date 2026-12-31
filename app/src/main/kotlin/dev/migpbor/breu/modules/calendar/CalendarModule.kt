@@ -104,14 +104,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * A month, and below it the events and the dated tasks of the selected day. Breu only reads the events: a tap on one opens
- * it in the calendar app. A tap on a task finishes it, also without a tasks module on any page. The selected day is today
- * until the user chooses another, and again after Home.
+ * A month, and below it the events and the dated tasks of the selected day. Breu only reads the events: the calendar app
+ * opens the one that is tapped, and makes the new ones. A tap on a task finishes it, also without a tasks module on any
+ * page. The selected day is today until the user chooses another, and again after Home.
  */
 class CalendarModule(
     private val calendar: CalendarSource,
     private val tasks: TasksSource,
-    clock: ClockSource,
+    private val clock: ClockSource,
     permissions: PermissionSource
 ) : BreuModule {
     /** Already in layouts from before the module existed. */
@@ -165,13 +165,14 @@ class CalendarModule(
         var chosen by rememberSaveable { mutableStateOf<Long?>(null) }
         var chosenAt by rememberSaveable { mutableIntStateOf(0) }
         val selected = chosen?.takeIf { chosenAt == timesHome }?.let(LocalDate::ofEpochDay) ?: today.date
-        var notOpened by remember { mutableStateOf(false) }
-        LifecycleResumeEffect(Unit) { onPauseOrDispose { notOpened = false } }
+        // The line about what the calendar app was asked and did not do.
+        var notOpened by remember { mutableStateOf<Int?>(null) }
+        LifecycleResumeEffect(Unit) { onPauseOrDispose { notOpened = null } }
         val saves = rememberSaves()
         val select = { day: LocalDate ->
             chosen = day.takeIf { it != today.date }?.toEpochDay()
             chosenAt = timesHome
-            notOpened = false
+            notOpened = null
             saves.forget()
         }
 
@@ -203,7 +204,12 @@ class CalendarModule(
                 MonthTitle(
                     title = dates.month(month, today.date),
                     onToday = { select(today.date) }.takeIf { selected != today.date },
-                    onMonth = { step -> select(dayIn(month.plusMonths(step), today.date)) }
+                    onMonth = { step -> select(dayIn(month.plusMonths(step), today.date)) },
+                    newEvent = stringResource(R.string.new_event_on, dates.whole(selected)),
+                    onNewEvent = {
+                        val asked = calendar.create(clock.now().newEventOn(selected))
+                        notOpened = R.string.event_not_created.takeIf { asked !is DataResult.Ok }
+                    }
                 )
                 Row(Modifier.wider(calendarMonthBeyond(days.titles)).height(weekdaysHeight())) {
                     val letters = remember(dates, firstDay) { dates.weekLetters(firstDay) }
@@ -224,11 +230,13 @@ class CalendarModule(
                     dates = dates,
                     items = items?.get(selected),
                     quiet = quiet + listOfNotNull(
-                        R.string.event_not_opened.takeIf { notOpened },
+                        notOpened,
                         R.string.save_failed.takeIf { saves.failed }
                     ),
                     colorPolicy = policy,
-                    onOpen = { notOpened = calendar.open(it) !is DataResult.Ok },
+                    onOpen = { event ->
+                        notOpened = R.string.event_not_opened.takeIf { calendar.open(event) !is DataResult.Ok }
+                    },
                     onTurn = { task ->
                         saves.start { tasks.changeTask(task.id) { it.copy(isDone = !task.isDone) } }
                     },
@@ -345,11 +353,20 @@ private fun weekdaysHeight(): Dp = with(LocalDensity.current) {
     maxOf(WeekdaysHeight, BreuTheme.typography.caption.lineHeight.toDp() + BreuTheme.themeSpacing.extraSmall)
 }
 
-/** @param onToday null while today is selected, when there is nothing to go back to. */
+/**
+ * @param onToday null while today is selected, when there is nothing to go back to.
+ * @param newEvent what screen readers say of the button for a new event, with its day.
+ */
 @Composable
-private fun MonthTitle(title: String, onToday: (() -> Unit)?, onMonth: (step: Long) -> Unit) = Row(
+private fun MonthTitle(
+    title: String,
+    onToday: (() -> Unit)?,
+    onMonth: (step: Long) -> Unit,
+    newEvent: String,
+    onNewEvent: () -> Unit
+) = Row(
     modifier = Modifier
-        // The arrows end in line with the page, and only what a finger can touch goes further.
+        // The buttons end in line with the page, and only what a finger can touch goes further.
         .wider(PageMargins(left = 0.dp, right = 12.dp))
         .padding(top = BreuTheme.themeSpacing.small)
         .heightIn(min = TitleHeight),
@@ -359,8 +376,9 @@ private fun MonthTitle(title: String, onToday: (() -> Unit)?, onMonth: (step: Lo
     Text(
         text = title,
         style = style,
-        // With the year, or in large text, there may be no room for it beside the buttons.
-        autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize / 2, maxFontSize = style.fontSize),
+        // With the year, or in large text, there may be no room for it beside the buttons. As large as fits, and an eighth
+        // is never reached: the steps from there end exactly at the whole size.
+        autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize / 8, maxFontSize = style.fontSize),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f).semantics {
@@ -382,6 +400,7 @@ private fun MonthTitle(title: String, onToday: (() -> Unit)?, onMonth: (step: Lo
     }
     MonthButton(R.drawable.ic_previous, stringResource(R.string.previous_month)) { onMonth(-1) }
     MonthButton(R.drawable.ic_open, stringResource(R.string.next_month)) { onMonth(1) }
+    MonthButton(R.drawable.ic_add, newEvent, onNewEvent)
 }
 
 @Composable
