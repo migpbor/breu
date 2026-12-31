@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="pt-BR" xml:base="https://blog.example/notas/">
+  <title>Caderno de Notas Imaginárias</title>
+  <id>urn:made-up:feed</id>
+  <updated>2025-06-04T10:00:00Z</updated>
+  <link rel="self" href="https://blog.example/atom.xml"/>
+  <entry>
+    <title type="html">A &lt;em&gt;chuva&lt;/em&gt; voltou</title>
+    <id>urn:made-up:1</id>
+    <link rel="edit" href="https://blog.example/edit/1"/>
+    <link rel="alternate" type="text/html" href="chuva"/>
+    <link rel="enclosure" type="image/jpeg" href="chuva.jpg"/>
+    <updated>2025-06-04T10:00:00Z</updated>
+    <published>2025-06-03T21:15:30.250-03:00</published>
+    <summary>Choveu a tarde inteira.</summary>
+    <content type="html">&lt;p&gt;The whole text.&lt;/p&gt;</content>
+    <source><title>Another feed</title><updated>2001-01-01T00:00:00Z</updated></source>
+  </entry>
+  <entry xml:base="/ano/2025/">
+    <title>Um passeio</title>
+    <id>urn:made-up:2</id>
+    <link href="passeio"/>
+    <updated>2025-06-01T12:00:00Z</updated>
+    <content type="xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml">
+        <script>alert(1)</script>
+        <p>Subi o <em>mor</em>ro.</p><p>Desci.</p>
+        <img src="morro.png?a=1&amp;b=2" alt="O morro"/>
+      </div>
+    </content>
+  </entry>
+</feed>

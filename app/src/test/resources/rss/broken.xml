@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <item><title>Good</title><link>https://quebrado.example/1</link></item>
+    <item><title>Bad</link></item>
+  </channel>
+</rss>
