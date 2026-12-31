@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.UnplacedAwareModifierNode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 
@@ -159,7 +161,24 @@ fun Modifier.mattersNow(reason: MattersNow?): Modifier {
         val remove = marks.addMatter(reason, place)
         onDispose { remove() }
     }
-    return keepsIn(place, marks)
+    return keepsIn(place, marks).then(ForgetsUnplaced(place))
+}
+
+/** What is composed but no longer placed, such as a row that does not fit any more, is nowhere on the page. */
+private data class ForgetsUnplaced(val place: Place) : ModifierNodeElement<ForgetsUnplaced.Node>() {
+    override fun create() = Node(place)
+
+    override fun update(node: Node) {
+        node.place = place
+    }
+
+    class Node(var place: Place) :
+        Modifier.Node(),
+        UnplacedAwareModifierNode {
+        override fun onUnplaced() {
+            place.onPage = null
+        }
+    }
 }
 
 /**

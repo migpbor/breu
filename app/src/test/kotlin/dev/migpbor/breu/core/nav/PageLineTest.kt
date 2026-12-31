@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.Layout as PlacedLayout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -78,6 +79,7 @@ class PageLineTest {
         override fun Content(settings: ModuleSettings, modifier: Modifier) = content(modifier.testTag(id))
     }
 
+    private var fits by mutableStateOf(true)
     private var fraction by mutableStateOf(0.5)
     private lateinit var view: View
 
@@ -95,6 +97,15 @@ class PageLineTest {
             },
             TestModule("later") {
                 Box(it) { Text("A later event", Modifier.height(40.dp).mattersNow(MattersNow.Next)) }
+            },
+            TestModule("fitting") { modifier ->
+                val event: @Composable () -> Unit = {
+                    Text("An event that may not fit", Modifier.height(40.dp).mattersNow(MattersNow.Next))
+                }
+                PlacedLayout(event, modifier) { events, constraints ->
+                    val event = events.single().measure(constraints.copy(minHeight = 0))
+                    layout(constraints.maxWidth, 40 * DENSITY) { if (fits) event.place(0, 0) }
+                }
             },
             TestModule("field") { Field(it) }
         )
@@ -176,6 +187,17 @@ class PageLineTest {
         show("book", "event")
         val event = beside("event").first
         assertBright(read(0.1), event until event + 40 * DENSITY)
+    }
+
+    /** As a row of a list that has less room than before. */
+    @Test
+    fun whatIsNoLongerPlacedIsNotBright() {
+        show("fitting")
+        assertBright(0 until 40 * DENSITY)
+        fits = false
+        assertBright()
+        fits = true
+        assertBright(0 until 40 * DENSITY)
     }
 
     /** Nothing else moves a page, which never scrolls. */
