@@ -11,14 +11,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -406,10 +404,6 @@ class SettingsScreenshotTest {
             compose.onAllNodesWithText(limited, substring = true).fetchSemanticsNodes()
                 .none { it.positionInRoot.y < belowModules }
         }
-        // From the end, because a title that is already whole does not move. Where the taps left the page depends on when
-        // the tasks were read.
-        compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
-        compose.waitForIdle()
         // The preview is at the top.
         compose.onNodeWithText(if (portuguese) "Posição e espaço" else "Position and space").performScrollTo()
         compose.waitForIdle()
