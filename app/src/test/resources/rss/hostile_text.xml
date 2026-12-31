@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>Hostile</title>
+    <item><title><![CDATA[Safe<script>alert("title")</script> title]]></title><link>https://mau.example/1</link>
+      <description><![CDATA[<style>p{}</style><!-- <b>hidden</b> --><p onclick="alert('a > b')">Safe</p><SCRIPT src=x>alert(1)</SCRIPT ><iframe src="x">alert</iframe> text]]></description></item>
+    <item><title>Safe &amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;title</title><link>https://mau.example/2</link>
+      <description>Safe &amp;amp;lt;img src=x onerror=alert(1)&amp;amp;gt; text</description></item>
+    <item><title><![CDATA[Safe title<script>alert(1)]]></title><link>https://mau.example/3</link>
+      <description><![CDATA[Safe text<img src="x" onerror="alert(1)]]></description></item>
+    <item><title><![CDATA[Safe <<b></b>script>title]]></title><link>https://mau.example/4</link>
+      <description><![CDATA[1 < 2 &#60;b&#62;&#x3c;/b&#x3e;]]></description></item>
+    <item><title>Script</title><link>javascript:alert(1)</link></item>
+    <item><title>Script with a line break</title><link> java
+script:alert(1)</link></item>
+    <item><title>Data</title><link>data:text/html,hi</link></item>
+    <item><title>File</title><link>file:///sdcard/secret</link></item>
+    <item><title>Intent</title><link>intent://x#Intent;scheme=https;end</link></item>
+    <item><title>No server</title><link>https:nothing</link></item>
+    <item><title>Phone</title><guid>tel:123</guid></item>
+    <item><title>Images</title><link>HTTPS://mau.example/5</link>
+      <media:content url="javascript:alert(1)" medium="image"/>
+      <media:thumbnail url="content://dev.example/1"/>
+      <description><![CDATA[<img src="java&#115;cript:alert(1)">]]></description></item>
+  </channel>
+</rss>

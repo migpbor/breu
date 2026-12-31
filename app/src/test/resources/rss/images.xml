@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>One item for each way to give an image</title>
+    <item><title>media:content with a type</title><link>https://fotos.example/1</link>
+      <media:content url="https://fotos.example/video.mp4" type="video/mp4"/>
+      <media:content url="https://fotos.example/type" type="image/jpeg"/></item>
+    <item><title>media:content with only an address</title><link>https://fotos.example/2</link>
+      <media:content url="https://fotos.example/plain.JPG?w=600"/></item>
+    <item><title>media:group</title><link>https://fotos.example/3</link>
+      <media:group><media:thumbnail url="https://fotos.example/small.jpg"/>
+        <media:content url="https://fotos.example/group.jpg" medium="image"/></media:group></item>
+    <item><title>media:thumbnail</title><link>https://fotos.example/4</link>
+      <media:thumbnail url="//cdn.example/thumbnail.jpg"/></item>
+    <item><title>enclosure</title><link>https://fotos.example/5</link>
+      <enclosure url="/enclosure.png" type="image/png" length="1"/></item>
+    <item><title>In the description</title><link>https://fotos.example/6</link>
+      <description>&lt;img src="https://fotos.example/count.gif" width="1" height="1"&gt;&lt;img alt="a &gt; b" src='description.webp?a=1&amp;amp;b=2'&gt; Texto</description></item>
+    <item><title>In the article</title><link>https://fotos.example/7</link>
+      <description>Texto</description>
+      <content:encoded><![CDATA[<figure><img data-src="no.jpg" src=article.jpg></figure>]]></content:encoded></item>
+    <item><title>Not of the web</title><link>https://fotos.example/8</link>
+      <description><![CDATA[<img src="data:image/png;base64,AAAA"><img src="file:///sdcard/a.png">]]></description></item>
+  </channel>
+</rss>
