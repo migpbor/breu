@@ -192,7 +192,7 @@ class ImportSourceTest {
             .associate { it.name to it.readText() }
 
     private suspend fun Breu.import(text: String): ReplaceResult {
-        val check = import.check(file(text))
+        val check = import.examine(file(text))
         assertTrue("$check", check is ImportCheck.Valid)
         return import.replaceWith(check as ImportCheck.Valid)
     }
@@ -205,7 +205,7 @@ class ImportSourceTest {
             fill()
             val before = use { it.everything() }
             use {
-                val check = it.import.check(file(fixture(version))) as ImportCheck.Valid
+                val check = it.import.examine(file(fixture(version))) as ImportCheck.Valid
                 assertEquals(ImportContents(1, true, true, tasks = 2, lists = 2, notes = 2), check.contents)
                 assertEquals("Only read so far", before, it.everything())
                 assertEquals(ReplaceResult.Done, it.import.replaceWith(check))
@@ -268,16 +268,16 @@ class ImportSourceTest {
         val before = files
         use {
             val everything = it.everything()
-            damaged.forEach { text -> assertEquals(text.take(80), ImportCheck.Invalid, it.import.check(file(text))) }
-            newer.forEach { text -> assertEquals(ImportCheck.Newer, it.import.check(file(text))) }
+            damaged.forEach { text -> assertEquals(text.take(80), ImportCheck.Invalid, it.import.examine(file(text))) }
+            newer.forEach { text -> assertEquals(ImportCheck.Newer, it.import.examine(file(text))) }
             val huge = file(good + " ".repeat(ImportSource.MAX_BYTES - good.encodeToByteArray().size + 1))
-            assertEquals(ImportCheck.TooLarge, it.import.check(huge))
+            assertEquals(ImportCheck.TooLarge, it.import.examine(huge))
             documents.create("latin.json").let { latin ->
                 File(chosen.root, "latin.json").writeBytes(good.toByteArray(Charsets.ISO_8859_1))
-                assertEquals("Not UTF-8", ImportCheck.Invalid, it.import.check(latin))
+                assertEquals("Not UTF-8", ImportCheck.Invalid, it.import.examine(latin))
             }
             documents.canOpen = false
-            assertEquals(ImportCheck.NotOpened, it.import.check(file(good)))
+            assertEquals(ImportCheck.NotOpened, it.import.examine(file(good)))
             assertEquals(everything, it.everything())
         }
         assertEquals(before, files)
@@ -287,7 +287,7 @@ class ImportSourceTest {
     fun aFileAsLargeAsAllowedIsAccepted() {
         val good = fixture(ExportSource.VERSION)
         val file = file(good + " ".repeat(ImportSource.MAX_BYTES - good.encodeToByteArray().size))
-        assertTrue(use { it.import.check(file) } is ImportCheck.Valid)
+        assertTrue(use { it.import.examine(file) } is ImportCheck.Valid)
     }
 
     /** Makes the save of the notes fail, after the tasks and the lists were already replaced. */
@@ -413,7 +413,7 @@ class ImportSourceTest {
         fill()
         val before = use { it.everything() }
         use {
-            val check = it.import.check(file(ONLY_NOTES)) as ImportCheck.Valid
+            val check = it.import.examine(file(ONLY_NOTES)) as ImportCheck.Valid
             assertEquals(ImportContents(notes = 1), check.contents)
             assertEquals(ReplaceResult.Done, it.import.replaceWith(check))
             val after = it.everything()
@@ -463,10 +463,10 @@ class ImportSourceTest {
     fun theLogHasNothingOfTheUser() {
         fill()
         use {
-            it.import.check(file(fixture(2).replace("2026-12-30", "Pagar amanhã")))
-            it.import.check(file(fixture(2).dropLast(5)))
+            it.import.examine(file(fixture(2).replace("2026-12-30", "Pagar amanhã")))
+            it.import.examine(file(fixture(2).dropLast(5)))
             documents.canOpen = false
-            it.import.check(file(fixture(2)))
+            it.import.examine(file(fixture(2)))
         }
         val logs = ShadowLog.getLogs().filter { it.tag == "Breu" }
             .map { "${it.msg} ${it.throwable?.stackTraceToString()}" }

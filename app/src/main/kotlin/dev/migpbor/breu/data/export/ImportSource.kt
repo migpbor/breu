@@ -114,7 +114,7 @@ class ImportSource(
     private val turns = Mutex()
 
     /** Reads and checks all of [file], which the user has just chosen. Changes nothing. */
-    suspend fun check(file: Uri): ImportCheck = withContext(background) {
+    suspend fun examine(file: Uri): ImportCheck = withContext(background) {
         val content = try {
             context.contentResolver.openInputStream(file)?.use { it.readUpTo(MAX_BYTES + 1) }
         } catch (e: Exception) {
@@ -215,52 +215,54 @@ class ImportSource(
         ImportCheck.TooLarge
     }
 
-    /** Throws when [text] is not valid. */
+    /** What cannot be decoded at all ends in [checked]. */
     private fun read(text: String): ImportCheck {
-        val file = Json.parseToJsonElement(text) as JsonObject
-        val version = requireNotNull((file.getValue("version") as JsonPrimitive).takeUnless { it.isString }?.longOrNull)
-        require(version >= 1)
+        val file = Json.parseToJsonElement(text) as? JsonObject
+        val version = (file?.get("version") as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
         // Before anything else, because another version can have another form.
-        if (version > ExportSource.VERSION) return ImportCheck.Newer
-        val sections = file.getValue("sections") as JsonObject
+        if (version != null && version > ExportSource.VERSION) return ImportCheck.Newer
+        val sections = file?.get("sections") as? JsonObject
+        if (version == null || version < 1 || sections == null) return ImportCheck.Invalid
         val savedLayout = sections["layout"]?.toString()
+        val pages = savedLayout?.let(layout::pagesIn)
         val parts = Parts(
-            favorites = sections["favorites"]?.toString()?.also { require(favorites.isValid(it)) },
-            libraryOrder = sections["library_order"]?.toString()?.also { require(libraryOrder.isValid(it)) },
+            favorites = sections["favorites"]?.toString(),
+            libraryOrder = sections["library_order"]?.toString(),
             lists = sections["lists"]?.toLists(),
             tasks = sections["tasks"]?.toTasks(),
             notes = sections["notes"]?.toNotes()
-        ).checked()
+        )
         val contents = ImportContents(
-            pages = savedLayout?.let { requireNotNull(layout.pagesIn(it)) },
+            pages = pages,
             hasFavorites = parts.favorites != null,
             hasLibraryOrder = parts.libraryOrder != null,
             tasks = parts.tasks?.size,
             lists = parts.lists?.size,
             notes = parts.notes?.size
         )
-        require(contents != ImportContents())
-        return ImportCheck.Valid(contents, savedLayout, parts)
+        val isValid = contents != ImportContents() && (savedLayout == null || pages != null) &&
+            parts.favorites?.let(favorites::isValid) != false &&
+            parts.libraryOrder?.let(libraryOrder::isValid) != false && parts.hasValidTasks()
+        return if (isValid) ImportCheck.Valid(contents, savedLayout, parts.withNewIds()) else ImportCheck.Invalid
+    }
+
+    /** A color, a date or a time that is not valid ends in [checked]. */
+    private fun Parts.hasValidTasks(): Boolean {
+        val ids = lists.orEmpty().map { it.toList().id }
+        val areInLists = tasks.orEmpty().map { it.toTask().listId }.all { lists == null || it == null || it in ids }
+        // The last numbers would leave none for a new list.
+        return areInLists && ids.distinct() == ids && ids.all { it in 1..Int.MAX_VALUE }
     }
 
     /**
-     * Throws when any of it cannot be saved. The tasks and the notes get new ids, so that a reminder of a task from
-     * before is never taken for one of theirs. The lists keep theirs, because the modules of the file point to them.
+     * The tasks and the notes get new ids, so that a reminder of a task from before is never taken for one of theirs. The
+     * lists keep theirs, because the modules of the file point to them.
      */
-    private fun Parts.checked(): Parts {
-        val ids = lists.orEmpty().map { it.toList().id }
-        // The last ones would leave no number for a new list.
-        require(ids.distinct() == ids && ids.all { it in 1..Int.MAX_VALUE })
-        tasks?.forEach {
-            it.toTask()
-            require(lists == null || it.list == null || it.list in ids)
-        }
-        return copy(
-            // Without the lists of the file, its numbers say nothing.
-            tasks = tasks?.map { it.copy(id = null, list = it.list.takeIf { lists != null }) },
-            notes = notes?.map { it.copy(id = null) }
-        )
-    }
+    private fun Parts.withNewIds() = copy(
+        // Without the lists of the file, its numbers say nothing.
+        tasks = tasks?.map { it.copy(id = null, list = it.list.takeIf { lists != null }) },
+        notes = notes?.map { it.copy(id = null) }
+    )
 
     /** @param key null when nothing is being replaced. */
     @Serializable

@@ -189,7 +189,7 @@ class NewInstallTest {
             waitForPage("Page 2 of 2")
             compose.onNode(hasSetTextAction()).assertIsDisplayed()
             compose.onNodeWithContentDescription("Next month").assertDoesNotExist()
-            assertEquals(earlier, savedLayout())
+            assertEquals(earlier.copy(version = Layout.CURRENT_VERSION), savedLayout())
         }
     }
 

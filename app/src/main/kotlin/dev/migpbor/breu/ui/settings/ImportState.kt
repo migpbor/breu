@@ -78,7 +78,7 @@ class ImportState(private val source: ImportSource, private val scope: Coroutine
             return
         }
         reading = scope.launch {
-            when (val check = source.check(file)) {
+            when (val check = source.examine(file)) {
                 is ImportCheck.Valid -> asked = check
                 else -> result = ImportResult.BadFile(check)
             }

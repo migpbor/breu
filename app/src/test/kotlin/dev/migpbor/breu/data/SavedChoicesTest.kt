@@ -237,12 +237,12 @@ class SavedChoicesTest {
     fun setUp() = listOf(clock, calendar, contacts).forEach { installApp(it) }
 
     /**
-     * Except the ones of the reminders and of the permissions, which have no choice of the user. `ReminderSourceTest` and
-     * `PermissionSetupTest` have them.
+     * Except the ones of the reminders and of the permissions, which have no choice of the user, and the copies that an
+     * import makes. `ReminderSourceTest`, `PermissionSetupTest` and `ImportSourceTest` have them.
      */
     @Test
     fun everySmallFileIsHere() {
-        val withoutChoices = setOf("JsonFile.kt", "ReminderSource.kt", "PermissionSource.kt")
+        val withoutChoices = setOf("JsonFile.kt", "ReminderSource.kt", "PermissionSource.kt", "ImportSource.kt")
         val sources = File("src/main/kotlin/dev/migpbor/breu/data").walk()
             .filter {
                 it.isFile && it.name !in withoutChoices && "JsonFile(" in it.readText()
