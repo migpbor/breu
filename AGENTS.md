@@ -48,6 +48,7 @@ Run all gates before saying a task is done.
 ## Battery rules
 - No polling, no wake locks, no foreground services, no timers that tick while the screen is off.
 - Background work only in modules.news (WorkManager, user-set interval) and modules.tasks (exact alarms for reminders).
+- No service of any kind, with one exception: `NotificationsService` in data.notifications, because Android gives the notifications in no other way. It is off in the manifest, on only while a page has the module, and Android starts it. What a notification says stays in memory: never saved, logged or exported.
 - Every setting that raises battery use sets batteryImpact = true, which shows the battery note. The theme picker shows it for Persiana and for paper.
 - Expensive work (icon colors, cover decoding, feed parsing) runs once and is cached, never per frame or per recomposition.
 

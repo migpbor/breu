@@ -68,6 +68,22 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!--
+            The only service of Breu. It is off, and Android starts it only after NotificationSource turns it on and the
+            user allows it. Android 12 and later never wake it for the ones of what is running, such as music.
+        -->
+        <service
+            android:name=".data.notifications.NotificationsService"
+            android:enabled="false"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="conversations|alerting|silent" />
+        </service>
     </application>
 
 </manifest>

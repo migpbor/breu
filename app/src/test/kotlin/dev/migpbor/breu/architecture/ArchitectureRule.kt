@@ -57,9 +57,22 @@ enum class ArchitectureRule(private val matches: (packageName: String, code: Str
             BACKGROUND.containsMatchIn(code)
     }),
 
-    /** News refreshes with WorkManager and tasks remind with alarms, so not even they need any of this. */
-    NothingKeepsThePhoneBusy({ _, code ->
-        listOf(AWAKE, JOBS_AND_SERVICES, TIMERS).any { it.containsMatchIn(code) }
+    /**
+     * News refreshes with WorkManager and tasks remind with alarms, so not even they need any of this. The one exception
+     * is the class that Android needs to give the notifications.
+     */
+    NothingKeepsThePhoneBusy({ packageName, code ->
+        val others = if (packageName == NOTIFICATIONS_PACKAGE) code.withoutTheNotificationsService() else code
+        listOf(AWAKE, JOBS_AND_SERVICES, TIMERS).any { it.containsMatchIn(others) }
+    }),
+
+    /** What a notification says is never saved, logged or exported. */
+    NotificationsStayInMemory({ packageName, code ->
+        when {
+            packageName == NOTIFICATIONS_PACKAGE -> listOf(FILES, SAVES_OR_LOGS).any { it.containsMatchIn(code) }
+            packageName.isIn("data") -> NOTIFICATIONS.containsMatchIn(code)
+            else -> false
+        }
     }),
 
     /** Breu's own data, such as the folder choice or a cache, is saved in another data package. */
@@ -150,12 +163,28 @@ private val NETWORK =
     )
 private val BACKGROUND = Regex("""\bandroidx\.work\.|\bAlarmManager""")
 private val AWAKE = Regex("""WakeLock|(?i:keep_?screen_?on)""")
+
+/** Every class with a name that ends in Service, because each kind of Android has one, such as `TileService`. */
 private val JOBS_AND_SERVICES =
     Regex(
-        """\bandroid\.app\.job\b|\bJob(Scheduler|Service|IntentService)\b|""" +
-            """\bandroid\.app\.Service\b|:\s*Service\s*\(|\b(Lifecycle|Intent)Service\b|""" +
+        """\b([A-Z]\w*)?Service\b|""" +
+            """\bandroid\.app\.job\b|\bJobScheduler\b|""" +
             """\b(start|startForeground|bind)Service\b|\bstartForeground\b|\bForegroundInfo\b"""
     )
+
+private const val NOTIFICATIONS_PACKAGE = "$ROOT.data.notifications"
+private val NOTIFICATIONS = Regex("""\bdev\.migpbor\.breu\.data\.notifications\b""")
+private val SAVES_OR_LOGS =
+    Regex("""\b(JsonFile|SavedChoices|keepCorruptCopy|Serializable|Log|println?|printStackTrace)\b""")
+
+/** Its import, its first line and its name. Everything else that it does, and every other service, is still found. */
+private val NOTIFICATIONS_SERVICE =
+    Regex(
+        """\bimport android\.service\.notification\.NotificationListenerService(?=\s*\n)|""" +
+            """\bclass NotificationsService : NotificationListenerService\(\)|\bNotificationsService\b"""
+    )
+
+private fun String.withoutTheNotificationsService(): String = replace(NOTIFICATIONS_SERVICE, " ")
 
 /** A single `delay` is not a timer. A regular expression cannot tell when one repeats, so that is left to the review. */
 private val TIMERS =

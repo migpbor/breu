@@ -67,4 +67,15 @@
     <string name="preview_filter">Filter</string>
     <string name="preview_chosen_filter">Chosen filter</string>
     <string name="preview_cover_title">Title on a cover</string>
+    <string name="notifications_title">Notifications on screen</string>
+    <string name="notifications_off">Off. Breu does not listen to notifications.</string>
+    <string name="notifications_not_allowed">Android does not allow it yet.</string>
+    <string name="notifications_waiting">Allowed. Waiting for Android.</string>
+    <string name="notifications_unreadable">The notifications cannot be read.</string>
+    <string name="notifications_count">Notifications, with each group counted once: %1$d</string>
+    <string name="notifications_turn_on">Turn on</string>
+    <string name="notifications_turn_off">Turn off</string>
+    <string name="notifications_access">Open the access screen of Android</string>
+    <string name="notifications_app_and_time" translatable="false">%1$s, %2$s</string>
+    <string name="notifications_buttons">Buttons: %1$s</string>
 </resources>

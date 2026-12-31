@@ -33,6 +33,8 @@ import dev.migpbor.breu.data.koreader.KoreaderBooksSource
 import dev.migpbor.breu.data.library.LibrarySource
 import dev.migpbor.breu.data.library.OwnOrderSource
 import dev.migpbor.breu.data.motion.MotionSource
+import dev.migpbor.breu.data.notifications.NotificationSource
+import dev.migpbor.breu.data.notifications.NotificationsOwner
 import dev.migpbor.breu.data.permissions.PermissionSource
 import dev.migpbor.breu.data.search.WebSearchSource
 import dev.migpbor.breu.data.start.FirstRunSource
@@ -61,7 +63,8 @@ import kotlinx.coroutines.launch
 
 open class BreuApplication :
     Application(),
-    ReminderOwner {
+    ReminderOwner,
+    NotificationsOwner {
     /** Where the sources of the modules read. Only the UI tests change it. */
     protected open val sourceDispatcher: CoroutineDispatcher = Dispatchers.IO
 
@@ -227,6 +230,9 @@ open class BreuApplication :
             openTasks = { MainActivity.openingTasks(this) }
         )
     }
+
+    /** Lives here because Android starts its service without a screen, and what it gives is only in memory. */
+    override val notificationSource by lazy { NotificationSource(this, sourceDispatcher) }
 
     /** Only the UI tests change it. */
     open val modules: ModuleRegistry by lazy {
