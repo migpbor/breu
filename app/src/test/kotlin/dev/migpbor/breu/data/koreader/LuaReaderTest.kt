@@ -82,7 +82,6 @@ class LuaReaderTest {
         readFixture("escaped.lua")
     )
 
-    /** Lists this long store their position in a different way. */
     @Test
     fun readsAVeryLongListInOrder() {
         val numbers = List(60_000) { it.toDouble() }
@@ -98,6 +97,169 @@ class LuaReaderTest {
     @Test
     fun aListEndsAtTheFirstMissingNumber() =
         assertEquals(DataResult.Ok(table(items = listOf(number(5.0)))), read("return { [1] = 5, [3] = 7 }"))
+
+    private fun assertReads(expected: LuaData.Table, vararg programs: String) =
+        programs.forEach { assertEquals(it, DataResult.Ok(expected), read(it)) }
+
+    @Test
+    fun readsEveryEscape() = mapOf(
+        """\a\b\t\n\v\f\r""" to "\u0007\b\t\n\u000B\u000C\r",
+        """\\ \" \'""" to "\\ \" '",
+        """\0\065\0651\9x""" to "\u0000AA1\tx",
+        """\x41\x7a\x7A""" to "Azz",
+        "one \\z  \r\n\t two" to "one two",
+        "a\\\nb\\\r\nc\\\rd" to "a\nb\nc\nd"
+    ).forEach { (written, meant) -> assertReads(table(items = listOf(text(meant))), "return { \"$written\" }") }
+
+    @Test
+    fun damagedEscapesAreInvalid() = assertInvalid(
+        "return { \"\\256\" }",
+        "return { \"\\x4\" }",
+        "return { \"\\xg0\" }",
+        "return { \"\\q\" }",
+        "return { \"\\"
+    )
+
+    @Test
+    fun readsBothKindsOfQuotes() =
+        assertReads(table(items = listOf(text("it's"), text("a \"b\""))), "return { \"it's\", 'a \"b\"' }")
+
+    @Test
+    fun aLineEndInsideQuotesIsInvalid() = assertInvalid("return { \"a\nb\" }", "return { \"a\rb\" }")
+
+    @Test
+    fun readsLongTexts() = mapOf(
+        "[[]]" to "",
+        "[[\n\na\r\nb\rc]]" to "\na\nb\nc",
+        "[[a [[ b ] \\n]]" to "a [[ b ] \\n",
+        "[==[a]]b]=]c]===]d]==]" to "a]]b]=]c]===]d",
+        "[=[a]]=]" to "a]"
+    ).forEach { (written, meant) ->
+        assertReads(table("key" to text(meant), items = listOf(text(meant))), "return { $written, key = $written }")
+    }
+
+    @Test
+    fun aLongTextCanBeAKey() = assertReads(table("a b" to number(1.0)), "return { [ [[a b]] ] = 1 }")
+
+    @Test
+    fun longTextsWithoutAnEndAreInvalid() =
+        assertInvalid("return { [[a }", "return { [==[a]=] }", "return { [=a]=] }", "return { [[a]")
+
+    @Test
+    fun readsAccentsAndEmojiAsTextAndAsBytes() = assertReads(
+        table("ação 📖" to text("coração 👩‍🚀 日本")),
+        "return { [\"ação 📖\"] = \"coração 👩‍🚀 日本\" }",
+        "return { [\"${asBytes("ação 📖")}\"] = \"${asBytes("coração 👩‍🚀 日本")}\" }",
+        "return { [ [[ação 📖]] ] = [[coração 👩‍🚀 日本]] }"
+    )
+
+    private fun asBytes(text: String) = text.encodeToByteArray().joinToString("") {
+        "\\%03d".format(it.toUByte().toInt())
+    }
+
+    @Test
+    fun readsNumbers() = mapOf(
+        "0" to 0.0,
+        "-0.0" to 0.0,
+        "-1" to -1.0,
+        "- 7" to -7.0,
+        "007" to 7.0,
+        "0.46666666666667" to 0.46666666666667,
+        "-12.5" to -12.5,
+        ".5" to 0.5,
+        "-.5" to -0.5,
+        "5." to 5.0,
+        "1e3" to 1000.0,
+        "2.5E-3" to 0.0025,
+        "-1.5e+02" to -150.0,
+        "0x1F" to 31.0,
+        "9007199254740993" to 9_007_199_254_740_992.0
+    ).forEach { (written, meant) ->
+        assertReads(table("n" to number(meant), items = listOf(number(meant))), "return { $written, n = $written }")
+    }
+
+    @Test
+    fun damagedNumbersAreInvalid() =
+        listOf("1.2.3", "1e", "1e+", "0x", "12abc", ".", "-", "--1", "- -1", "+1", "1 2", "1,5e", "-\"1\"", "-nan")
+            .forEach { assertInvalid("return { a = $it }") }
+
+    @Test
+    fun aHugeDamagedNumberIsRefusedQuickly() {
+        val digits = "1".repeat(500_000)
+        assertInvalid("return { ${digits}x }", "return { 1.${digits}x }", "return { 1e${digits}x }")
+    }
+
+    /** KOReader writes these for numbers that Lua cannot write, and reads them back as nil. */
+    @Test
+    fun nilIsLeftOut() {
+        assertReads(
+            table("d" to number(1.0)),
+            "return { [\"a\"] = nil, b = nan, c = inf, d = 1 }",
+            "return { a = 1, a = nil, d = 1 }"
+        )
+        assertReads(table(items = listOf(number(1.0))), "return { 1, nil, 3 }")
+    }
+
+    @Test
+    fun readsEveryKindOfKeyAndSeparator() = assertReads(
+        table(
+            "a" to number(1.0),
+            "b_2" to LuaData.Flag(true),
+            "1" to text("text"),
+            items = listOf(text("x"), text("y"))
+        ),
+        "return { a = 1; [\"b_2\"] = true, \"x\", ['1'] = \"text\", \"y\"; }",
+        "return{a=1,b_2=true,[\"1\"]=\"text\",[2]=\"y\",[1.0]=\"x\",[true]=1,[{}]=2,[-1]=3,[1.5]=4};",
+        "return { [1] = \"lost\", \"x\", \"y\", a = 0, a = 1, b_2 = true, [\"1\"] = \"text\" }"
+    )
+
+    @Test
+    fun damagedTablesAreInvalid() = assertInvalid(
+        "return { , }",
+        "return { 1,, 2 }",
+        "return { a = 1 b = 2 }",
+        "return { [1] }",
+        "return { [1 = 2 }",
+        "return { end = 1 }",
+        "return { a = }",
+        "returned {}",
+        "return {}, {}",
+        "return {} 1"
+    )
+
+    @Test
+    fun commentsAreLeftOut() = assertReads(
+        table("a" to text("-- not one"), items = listOf(number(-1.0))),
+        "-- first\nreturn { a = \"-- not one\", -1 } -- last",
+        "--[[ first\n return { b = 1 } ]] return --\r\n { --[==[ ]] ]==] a --[[]] = --\n \"-- not one\", --[ one line\n -1 }\n--"
+    )
+
+    @Test
+    fun aCommentWithoutAnEndIsInvalid() = assertInvalid("return {} --[[ a", "return { -- }")
+
+    @Test
+    fun readsTablesInsideEachOtherUpToTheLimit() {
+        fun nested(tables: Int) = "return " + "{".repeat(tables) + "}".repeat(tables)
+        var table: LuaData.Table = (read(nested(200)) as DataResult.Ok).value
+        var tables = 1
+        while (table.items.isNotEmpty()) {
+            table = table.items.single() as LuaData.Table
+            tables++
+        }
+        assertEquals(200, tables)
+        assertInvalid(nested(201), "return " + "{ a = ".repeat(201) + "1" + "}".repeat(201))
+    }
+
+    /** As when the phone turns off while KOReader saves. */
+    @Test
+    fun aFileCutAnywhereIsInvalid() {
+        val whole = checkNotNull(javaClass.getResourceAsStream("/lua/escaped.lua")).use { it.readBytes() }
+        val end = whole.lastIndexOf('}'.code.toByte())
+        assertTrue(readLua(whole.copyOf(end + 1).inputStream()) is DataResult.Ok)
+        (0..end).forEach { assertEquals("$it bytes", DataResult.Invalid, readLua(whole.copyOf(it).inputStream())) }
+        // The rest of the file can also be full of zeros.
+        assertEquals(DataResult.Invalid, readLua(whole.copyOf(whole.size + 1).inputStream()))
+    }
 
     @Test
     fun endlessLoopsAreInvalid() = assertInvalid(
@@ -130,7 +292,7 @@ class LuaReaderTest {
     @Test
     fun hugeFilesAreInvalid() = assertInvalid(
         "return { \"" + "a".repeat(2 * 1024 * 1024) + "\" }",
-        // Small enough as a file, but with more than a million instructions.
+        // Small enough as a file, but with more than a million values.
         "return {" + "1,".repeat(1_000_001) + "}"
     )
 
@@ -201,7 +363,22 @@ class LuaReaderTest {
         "return { function() end }",
         "if true then return {} end return { 1 + #\"a\" }",
         "local a = { 1 } return { a[1] + 1 }",
-        "x = 1 return {}"
+        "x = 1 return {}",
+        "local a = {} return a",
+        "return ({})",
+        "return { 1 + 1 }",
+        "return { 2 * 3 }",
+        "return { 1 / 0 }",
+        "return { not true }",
+        "return { \"a\" .. \"b\" }",
+        "return { a = b }",
+        "return { print }",
+        "return { a.b }",
+        "return { ... }",
+        "return { a() }",
+        "return { \"a\" == \"a\" }",
+        "return {} return {}",
+        "return setmetatable({}, {})"
     )
 
     @Test
