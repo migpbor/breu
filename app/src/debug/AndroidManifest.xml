@@ -28,6 +28,9 @@
         <activity
             android:name=".preview.BookOpenActivity"
             android:exported="true" />
+        <activity
+            android:name=".preview.NotificationsActivity"
+            android:exported="true" />
     </application>
 
 </manifest>

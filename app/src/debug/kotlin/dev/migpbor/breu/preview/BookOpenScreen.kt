@@ -105,14 +105,14 @@ private fun progressText(progress: BookProgress): String = when (progress) {
 }
 
 @Composable
-private fun QuietLine(text: String) = Text(
+internal fun QuietLine(text: String) = Text(
     text = text,
     style = BreuTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant
 )
 
 @Composable
-private fun TapRow(text: String, style: TextStyle, onClick: () -> Unit) = Box(
+internal fun TapRow(text: String, style: TextStyle, onClick: () -> Unit) = Box(
     modifier =
         Modifier
             .fillMaxWidth()

@@ -22,7 +22,10 @@ class ArchitectureTest {
         assertEquals("Files that break $rule", emptyList<String>(), rule.violations(app))
     }
 
-    /** The other fixtures, such as NewsUsesNetwork and ModuleUsesSlots, are allowed and must not be reported. */
+    /**
+     * The other fixtures, such as NewsUsesNetwork, ModuleUsesSlots and NotificationsService, are allowed and must not be
+     * reported.
+     */
     @Test
     fun everyRuleCatchesItsViolations() {
         val expected = mapOf(
@@ -52,14 +55,18 @@ class ArchitectureTest {
             ArchitectureRule.OnlyNewsAndTasksWorkInTheBackground to listOf("ClockUsesAlarm", "ClockUsesWorkManager"),
             ArchitectureRule.NothingKeepsThePhoneBusy to listOf(
                 "ClockKeepsScreenOn",
+                "ClockListensToNotifications",
                 "ClockStartsService",
                 "ClockUsesHandlerTimer",
                 "ClockUsesJobScheduler",
                 "ClockUsesService",
                 "ClockUsesTimer",
                 "ClockUsesWakeLock",
-                "NewsUsesWakeLock"
+                "NewsUsesWakeLock",
+                "NotificationsHaveAnotherService"
             ),
+            ArchitectureRule.NotificationsStayInMemory to
+                listOf("ExportUsesNotifications", "NotificationsAreLogged", "NotificationsAreSaved"),
             ArchitectureRule.KoreaderFilesAreReadOnly to
                 listOf("KoreaderDeletes", "KoreaderOpensForWriting", "KoreaderRenames", "KoreaderWrites"),
             ArchitectureRule.DataSourcesDoNotThrow to listOf("DataSourceRequires", "DataSourceThrows")
@@ -202,6 +209,10 @@ class ArchitectureTest {
             "modules.tasks",
             "class Sync : JobService()",
             "class Sync : LifecycleService()",
+            "class Tile : TileService()",
+            "class Watcher : AccessibilityService()",
+            "import android.service.notification.NotificationListenerService",
+            "class NotificationsService : NotificationListenerService()",
             "context.startService(intent)",
             "context.bindService(intent, connection, 0)",
             "ForegroundInfo(1, notification)",
@@ -212,6 +223,14 @@ class ArchitectureTest {
             "Executors.newSingleThreadScheduledExecutor()",
             "Modifier.keepScreenOn()",
             "WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON"
+        )
+        assertCaught(
+            ArchitectureRule.NothingKeepsThePhoneBusy,
+            "data.notifications",
+            "class Other : NotificationListenerService()",
+            "import android.service.notification.NotificationListenerService as Listener",
+            "class NotificationsService : Service()",
+            "class NotificationsService : NotificationListenerService() { fun stay() = startForeground(1, it) }"
         )
         assertCaught(
             ArchitectureRule.KoreaderFilesAreReadOnly,

@@ -61,4 +61,14 @@
     <string name="preview_filter">Filtro</string>
     <string name="preview_chosen_filter">Filtro escolhido</string>
     <string name="preview_cover_title">Título na capa</string>
+    <string name="notifications_title">Notificações na tela</string>
+    <string name="notifications_off">Desligado. O Breu não escuta as notificações.</string>
+    <string name="notifications_not_allowed">O Android ainda não permite.</string>
+    <string name="notifications_waiting">Permitido. Esperando o Android.</string>
+    <string name="notifications_unreadable">As notificações não podem ser lidas.</string>
+    <string name="notifications_count">Notificações, com cada grupo contado uma vez: %1$d</string>
+    <string name="notifications_turn_on">Ligar</string>
+    <string name="notifications_turn_off">Desligar</string>
+    <string name="notifications_access">Abrir a tela de acesso do Android</string>
+    <string name="notifications_buttons">Botões: %1$s</string>
 </resources>
