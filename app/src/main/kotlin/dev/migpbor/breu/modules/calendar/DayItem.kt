@@ -83,3 +83,13 @@ internal fun nextOf(items: List<DayItem>, now: Long): DayItem? {
         ?: left.find { it is DayItem.Event && !it.event.isAllDay && it.event.end > now }
         ?: left.find { it is DayItem.ToDo || (it is DayItem.Event && it.event.isAllDay) }
 }
+
+/**
+ * The event that matters now, from the [items] of today in order: the first one that is not over, so it stays until it
+ * ends, also while another one begins. One of the whole day never is, and a task is no event.
+ */
+internal fun currentOrNextEvent(items: List<DayItem>, now: Long): DayItem.Event? =
+    items.filterIsInstance<DayItem.Event>().find { (event) ->
+        // One without a length still comes until its minute.
+        !event.isAllDay && (event.end > now || event.begin >= now)
+    }

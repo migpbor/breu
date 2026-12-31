@@ -25,6 +25,8 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,10 +91,12 @@ import dev.migpbor.breu.ui.theme.CalendarItemKind
 import dev.migpbor.breu.ui.theme.CheckboxKind
 import dev.migpbor.breu.ui.theme.ColorPolicy
 import dev.migpbor.breu.ui.theme.DayTitles
+import dev.migpbor.breu.ui.theme.MattersNow
 import dev.migpbor.breu.ui.theme.PageMargins
 import dev.migpbor.breu.ui.theme.calendarDayHeights
 import dev.migpbor.breu.ui.theme.calendarMonthBeyond
 import dev.migpbor.breu.ui.theme.calendarTitlesFit
+import dev.migpbor.breu.ui.theme.mattersNow
 import dev.migpbor.breu.ui.theme.shown
 import dev.migpbor.breu.ui.theme.turnsCheckbox
 import dev.migpbor.breu.ui.theme.wider
@@ -193,6 +197,7 @@ class CalendarModule(
                 grid.days.associateWith { today.itemsOf(it, found.on(it), dated) }
             }
         }
+        val marked by markedEvent(items?.get(today.date).takeIf { selected == today.date })
         val quiet = if (found == null || dated == null) emptyList() else quietLines(found, dated)
         // The lines take no room from what the days have. The room is that of the month, so that no day changes it.
         val quietRoom = if (items.orEmpty().values.all { it.isEmpty() }) 0.dp else quietHeight(quiet)
@@ -229,6 +234,7 @@ class CalendarModule(
                     today = today,
                     dates = dates,
                     items = items?.get(selected),
+                    marked = marked,
                     quiet = quiet + listOfNotNull(
                         notOpened,
                         R.string.save_failed.takeIf { saves.failed }
@@ -244,6 +250,25 @@ class CalendarModule(
                 )
             }
         }
+    }
+
+    /**
+     * The event of today that the theme marks, or null. The minutes are followed apart from who reads this, so nothing
+     * is composed again before it is another event.
+     *
+     * @param items of today, or null while another day is selected or nothing was read. Then no minute is followed.
+     */
+    @Composable
+    private fun markedEvent(items: List<DayItem>?): State<DayItem.Event?> {
+        if (items != null) FollowMinutes()
+        return remember(items) {
+            derivedStateOf { now.last?.let { currentOrNextEvent(items.orEmpty(), it) } }
+        }
+    }
+
+    @Composable
+    private fun FollowMinutes() {
+        now.value()
     }
 
     companion object {
@@ -459,6 +484,7 @@ private fun Month(
  * What the day has, as many whole items as fit. The line of its name says how many did not.
  *
  * @param items null until they were read.
+ * @param marked the one of the [items] that matters now, or null.
  * @param quiet what else there is to say, above them.
  * @param onTurn finishes an open task and reopens a finished one, which stays in its place.
  */
@@ -468,6 +494,7 @@ private fun DayList(
     today: Today,
     dates: CalendarDates,
     items: List<DayItem>?,
+    marked: DayItem.Event?,
     quiet: List<Int>,
     colorPolicy: ColorPolicy,
     onOpen: (CalendarEvent) -> Unit,
@@ -524,7 +551,10 @@ private fun DayList(
             }
 
             is DayLine.Item -> when (val item = line.item) {
-                is DayItem.Event -> EventRow(item, line.time, timeWidth, colorPolicy) { onOpen(item.event) }
+                is DayItem.Event -> EventRow(item, line.time, timeWidth, item == marked, colorPolicy) {
+                    onOpen(item.event)
+                }
+
                 is DayItem.ToDo -> TaskRow(item, line.time, timeWidth, colorPolicy) { onTurn(item.task) }
             }
         }
@@ -558,22 +588,29 @@ private fun widest(times: List<String?>): Dp {
     }
 }
 
+/** @param isMarked whether it is what matters now on the page. */
 @Composable
-private fun EventRow(item: DayItem.Event, time: String?, timeWidth: Dp, colorPolicy: ColorPolicy, onOpen: () -> Unit) =
-    ItemRow(
-        time = time,
-        timeWidth = timeWidth,
-        modifier = Modifier.combinedClickable(
-            role = Role.Button,
-            onClickLabel = stringResource(R.string.open_event),
-            onLongClickLabel = stringResource(R.string.open_menu),
-            onLongClick = LocalPressMenu.current::open,
-            onClick = onOpen
-        )
-    ) {
-        BreuEventBar(Color(item.event.color), colorPolicy = colorPolicy)
-        Text(item.shownTitle(), style = BreuTheme.typography.body, modifier = Modifier.weight(1f))
-    }
+private fun EventRow(
+    item: DayItem.Event,
+    time: String?,
+    timeWidth: Dp,
+    isMarked: Boolean,
+    colorPolicy: ColorPolicy,
+    onOpen: () -> Unit
+) = ItemRow(
+    time = time,
+    timeWidth = timeWidth,
+    modifier = Modifier.mattersNow(MattersNow.Next.takeIf { isMarked }).combinedClickable(
+        role = Role.Button,
+        onClickLabel = stringResource(R.string.open_event),
+        onLongClickLabel = stringResource(R.string.open_menu),
+        onLongClick = LocalPressMenu.current::open,
+        onClick = onOpen
+    )
+) {
+    BreuEventBar(Color(item.event.color), colorPolicy = colorPolicy)
+    Text(item.shownTitle(), style = BreuTheme.typography.body, modifier = Modifier.weight(1f))
+}
 
 /** All of it is one checkbox: a task is changed on the screen of the tasks module, which this one does not know. */
 @Composable

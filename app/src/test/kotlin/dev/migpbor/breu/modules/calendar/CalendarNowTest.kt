@@ -71,6 +71,31 @@ class CalendarNowTest {
     }
 
     @Test
+    fun theMarkedEventIsTheFirstOneThatIsNotOver() {
+        fun markedAt(hour: Int, minute: Int = 0, vararg events: CalendarEvent): String? {
+            val call = Task("Call", date = day, time = LocalTime.of(8, 0))
+            val tasks = DatedTasks(mapOf(day to listOf(call)), emptyMap(), areReadable = true)
+            val items = Today(day, ZoneOffset.UTC, true).itemsOf(day, events.toList(), tasks)
+            return currentOrNextEvent(items, millis(day, hour, minute))?.event?.title
+        }
+
+        val all = arrayOf(holiday, dentist, dinner)
+        assertEquals("Not the whole day, and not a task", "Dentist", markedAt(7, 0, *all))
+        assertEquals("It goes on", "Dentist", markedAt(10, 29, *all))
+        assertEquals("It ended", "Dinner", markedAt(10, 30, *all))
+        assertEquals(null, markedAt(21, 0, *all))
+        val lunch = event("Lunch", millis(day, 10), millis(day, 12))
+        assertEquals("It stays until it ends", "Dentist", markedAt(10, 15, dentist, lunch))
+        assertEquals("The other one still goes on", "Lunch", markedAt(10, 30, dentist, lunch))
+        val party = event("Party", millis(day.minusDays(1), 22), millis(day, 3), firstDay = day.minusDays(1))
+        assertEquals("Since yesterday", "Party", markedAt(2, 59, party, dentist))
+        assertEquals("Dentist", markedAt(3, 0, party, dentist))
+        val alarm = event("Alarm", millis(day, 9), millis(day, 9))
+        assertEquals("Without a length", "Alarm", markedAt(9, 0, alarm, dentist))
+        assertEquals("Dentist", markedAt(9, 1, alarm, dentist))
+    }
+
+    @Test
     fun anEventHasATimeOnlyOnTheDayWhenItBegins() {
         val today = Today(day, ZoneOffset.UTC, is24Hour = true)
         assertEquals(LocalTime.of(9, 30), today.beginOn(day, dentist))
