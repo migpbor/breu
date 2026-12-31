@@ -21,6 +21,7 @@ import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.ui.theme.BreuButton
 import dev.migpbor.breu.ui.theme.MattersNow
+import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.mattersNow
 import dev.migpbor.breu.ui.theme.themeWithId
 
@@ -31,6 +32,7 @@ import dev.migpbor.breu.ui.theme.themeWithId
  * @param button null until it is read, as [folders].
  * @param onOpen opens the screen of a subject.
  * @param onOpenFolders starts the choice of the reading folders, which is the whole subject for now.
+ * @param theme the one on screen, which can be a custom one.
  * @param onOpenTasks starts the setup of the tasks, whose entry is there only while a page has them.
  */
 @Composable
@@ -48,7 +50,8 @@ fun SettingsScreen(
     onOpenFolders: () -> Unit,
     onOpenTasks: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    theme: Theme = themeWithId(layout.themeId)
 ) = ScreenFrame(saveFailures, modifier) {
     BackHandler(onBack = onClose)
     ScreenColumn {
@@ -66,7 +69,7 @@ fun SettingsScreen(
             )
             OpenEntry(
                 label = stringResource(R.string.appearance),
-                value = layout.appearanceInWords(registry),
+                value = layout.appearanceInWords(registry, theme),
                 onClick = { onOpen(SettingsPage.Appearance) }
             )
             OpenEntry(
@@ -115,8 +118,8 @@ private fun Layout.pagesInWords(): String {
 }
 
 @Composable
-private fun Layout.appearanceInWords(registry: ModuleRegistry): String {
-    val theme = themeInWords()
+private fun Layout.appearanceInWords(registry: ModuleRegistry, shown: Theme): String {
+    val theme = themeInWords(shown)
     val colors = colors(registry)
     return when {
         colors.isEmpty() -> theme
@@ -125,11 +128,11 @@ private fun Layout.appearanceInWords(registry: ModuleRegistry): String {
     }
 }
 
-/** The theme on screen, and whether it is the dark or the paper version. */
+/** The theme on screen, which is [shown], and whether it is the dark or the paper version. */
 @Composable
-internal fun Layout.themeInWords(): String = stringResource(
+internal fun Layout.themeInWords(shown: Theme): String = stringResource(
     if (theme == ThemeStyle.Dark) R.string.theme_in_dark else R.string.theme_in_paper,
-    stringResource(themeWithId(themeId).label)
+    shown.label()
 )
 
 @Composable

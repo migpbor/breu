@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.migpbor.breu.data.DataResult
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -16,15 +17,19 @@ private const val GRAY_ID = "dev.migpbor.breu.Gray"
 private const val DP_ID = "dev.migpbor.breu.Dp"
 
 /** A theme from a newer version may have parts that this one does not know, which are left out. */
-private val ThemeJson = Json { ignoreUnknownKeys = true }
+private val ThemeJson = Json {
+    ignoreUnknownKeys = true
+    // A saved theme looks the same after a default of the app changes.
+    encodeDefaults = true
+}
 
 fun Theme.toJson(): String = ThemeJson.encodeToString(this)
 
-/** The theme in [json], or the default one when it is damaged or not valid. */
-fun themeFromJson(json: String): Theme = try {
-    ThemeJson.decodeFromString<Theme>(json).orDefault()
+/** The theme in [json], or Invalid when it is damaged or cannot be drawn. */
+fun themeFromJson(json: String): DataResult<Theme> = try {
+    ThemeJson.decodeFromString<Theme>(json).takeIf { it.isValid() }?.let { DataResult.Ok(it) } ?: DataResult.Invalid
 } catch (_: IllegalArgumentException) {
-    DefaultTheme
+    DataResult.Invalid
 }
 
 /** Writes a color as `#RRGGBB`. Reads any opaque color, because [isValid] decides whether it is gray. */

@@ -3,6 +3,7 @@ package dev.migpbor.breu.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.migpbor.breu.data.DataResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -24,15 +25,15 @@ class ThemeDataTest {
 
     private fun Theme.withCorner(size: Dp) = copy(corners = corners.copy(other = Corner.Radius(size)))
 
-    /** Checks both ways in: a theme that is already in memory and one that is read. */
+    /** Checks both ways in: a theme that is already in memory, and one that is read, which says that it is not valid. */
     private fun assertShowsDefault(what: String, theme: Theme) {
         assertEquals(what, DefaultTheme, theme.orDefault())
-        assertEquals("$what, read from JSON", DefaultTheme, themeFromJson(theme.toJson()))
+        assertEquals("$what, read from JSON", DataResult.Invalid, themeFromJson(theme.toJson()))
     }
 
     @Test
     fun aThemeIsTheSameAfterItIsWrittenAndRead() = (BuiltInThemes + other).forEach { theme ->
-        assertEquals(theme, themeFromJson(theme.toJson()))
+        assertEquals(DataResult.Ok(theme), themeFromJson(theme.toJson()))
     }
 
     @Test
@@ -131,7 +132,7 @@ class ThemeDataTest {
     }
 
     @Test
-    fun damagedDataGivesTheDefaultTheme() {
+    fun damagedDataIsInvalid() {
         val json = other.toJson()
         val damaged =
             mapOf(
@@ -150,13 +151,13 @@ class ThemeDataTest {
             )
         damaged.forEach { (what, text) ->
             assertNotEquals("$what changes nothing", json, text)
-            assertEquals(what, DefaultTheme, themeFromJson(text))
+            assertEquals(what, DataResult.Invalid, themeFromJson(text))
         }
     }
 
     @Test
     fun partsFromANewerVersionAreLeftOut() {
         val newer = other.toJson().replaceFirst("{", "{\"sound\":{\"volume\":3},")
-        assertEquals(other, themeFromJson(newer))
+        assertEquals(DataResult.Ok(other), themeFromJson(newer))
     }
 }

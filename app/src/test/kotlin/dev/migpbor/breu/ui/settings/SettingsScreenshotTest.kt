@@ -644,6 +644,7 @@ class SettingsScreenshotTest {
                     file =
                         ImportContents(
                             3,
+                            customThemes = 2,
                             hasFavorites = true,
                             hasLibraryOrder = true,
                             hasFocus = true,

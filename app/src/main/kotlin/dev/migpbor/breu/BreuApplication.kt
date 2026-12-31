@@ -42,6 +42,7 @@ import dev.migpbor.breu.data.tasks.ReminderOwner
 import dev.migpbor.breu.data.tasks.ReminderPermissions
 import dev.migpbor.breu.data.tasks.ReminderSource
 import dev.migpbor.breu.data.tasks.TasksSource
+import dev.migpbor.breu.data.themes.ThemesSource
 import dev.migpbor.breu.data.tips.GestureTipsSource
 import dev.migpbor.breu.data.widgets.WidgetSource
 import dev.migpbor.breu.modules.apps.AlphabetIndex
@@ -51,6 +52,7 @@ import dev.migpbor.breu.platform.DefaultApps
 import dev.migpbor.breu.platform.wasUsedBeforeUpdate
 import dev.migpbor.breu.ui.settings.ExportState
 import dev.migpbor.breu.ui.settings.ImportState
+import dev.migpbor.breu.ui.theme.CustomThemeFormat
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -182,6 +184,12 @@ open class BreuApplication :
     /** Lives here because a file can only have one store per process. A choice of the user, so never in the cache. */
     val ownOrderSource by lazy { OwnOrderSource(File(filesDir, "library_order.json"), sourceScope) }
 
+    /** Lives here because a folder can only have one source per process. */
+    val themesSource by lazy { ThemesSource(File(filesDir, "themes"), CustomThemeFormat, sourceDispatcher) }
+
+    /** Lives here so that the picker is whole at once after the phone turns. */
+    val customThemes by lazy { LastKnown(themesSource.all) }
+
     /** Lives here because a database can only have one owner. */
     val tasksSource by lazy { TasksSource(this, getDatabasePath("tasks.db"), sourceScope) }
 
@@ -193,6 +201,7 @@ open class BreuApplication :
             favorites = favoritesSource,
             libraryOrder = ownOrderSource,
             focus = focusSource,
+            customThemes = themesSource,
             tasks = tasksSource,
             sourceDispatcher
         )
@@ -207,6 +216,7 @@ open class BreuApplication :
             favorites = favoritesSource,
             libraryOrder = ownOrderSource,
             focus = focusSource,
+            customThemes = themesSource,
             tasks = tasksSource,
             reminders = reminderSource,
             pendingFile = File(filesDir, "import_pending.json"),

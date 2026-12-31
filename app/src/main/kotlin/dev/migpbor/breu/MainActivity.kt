@@ -69,11 +69,13 @@ import dev.migpbor.breu.core.nav.UndoHost
 import dev.migpbor.breu.core.nav.rememberSearchPull
 import dev.migpbor.breu.core.setup.SetupScreen
 import dev.migpbor.breu.core.setup.SetupState
+import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.export.ExportSource
 import dev.migpbor.breu.data.export.ImportSource
 import dev.migpbor.breu.data.motion.Motion
+import dev.migpbor.breu.data.themes.SavedTheme
 import dev.migpbor.breu.data.tips.Gesture
 import dev.migpbor.breu.modules.apps.ActionPicker
 import dev.migpbor.breu.modules.apps.AppListLook
@@ -97,12 +99,18 @@ import dev.migpbor.breu.ui.settings.RestoreScreen
 import dev.migpbor.breu.ui.settings.SettingsScreen
 import dev.migpbor.breu.ui.settings.ThemeScreen
 import dev.migpbor.breu.ui.theme.BreuTheme
+import dev.migpbor.breu.ui.theme.DefaultTheme
 import dev.migpbor.breu.ui.theme.Theme
-import dev.migpbor.breu.ui.theme.themeWithId
+import dev.migpbor.breu.ui.theme.copyNamed
+import dev.migpbor.breu.ui.theme.isBuiltIn
+import dev.migpbor.breu.ui.theme.shown
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 open class MainActivity : ComponentActivity() {
@@ -129,6 +137,8 @@ open class MainActivity : ComponentActivity() {
     private val focusGroups by lazy { (application as BreuApplication).focusGroups }
     private val foldersSource by lazy { (application as BreuApplication).foldersSource }
     private val motionSource by lazy { (application as BreuApplication).motionSource }
+    private val themes by lazy { (application as BreuApplication).themesSource }
+    private val customThemes by lazy { (application as BreuApplication).customThemes }
     private val undoOffers by lazy { (application as BreuApplication).undoOffers }
     private val exportState by lazy { (application as BreuApplication).exportState }
     private val importState by lazy { (application as BreuApplication).importState }
@@ -175,6 +185,9 @@ open class MainActivity : ComponentActivity() {
     /** Null until the saved layout is read. */
     private var layout by mutableStateOf<Layout?>(null)
 
+    /** The one that [layout] names, or the default one when it cannot be drawn. Always set together with it. */
+    private var theme by mutableStateOf(DefaultTheme)
+
     // onResume reads the new state, so the result itself is not needed.
     private val homeRoleRequest = registerForActivityResult(StartActivityForResult()) {}
 
@@ -186,6 +199,7 @@ open class MainActivity : ComponentActivity() {
 
     private val importRequest = registerForActivityResult(OpenDocument()) { importState.onChosen(it) }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         savedInstanceState?.let(home::restore)
@@ -214,7 +228,9 @@ open class MainActivity : ComponentActivity() {
                 launch { motionSource.chosen.collect { chosenMotion = it } }
                 launch { motionSource.removedByAndroid.collect { motionRemoved = it } }
                 launch { buttonSource.button.collect { button = it } }
-                layoutStore.layout.collect {
+                layoutStore.layout.flatMapLatest { saved ->
+                    themes.shown(saved.themeId).map { saved to it }
+                }.collect { (it, itsTheme) ->
                     // Before the layout is shown, so that no page comes before the setup of a new install.
                     if (layoutStore.wasReset.value) firstRun.finish() else firstRun.load()
                     if (it.theme != layout?.theme) showTheme(it.theme)
@@ -222,6 +238,7 @@ open class MainActivity : ComponentActivity() {
                     home.keepPageIn(it)
                     // Without the letters there is nothing to show about them.
                     if (it.index == IndexEdge.Off) tips.done(Gesture.Index)
+                    theme = itsTheme
                     layout = it
                 }
             }
@@ -233,7 +250,7 @@ open class MainActivity : ComponentActivity() {
             layout?.let {
                 BreuTheme(
                     darkTheme = it.theme == ThemeStyle.Dark,
-                    theme = remember(it.themeId) { previewTheme ?: themeWithId(it.themeId) },
+                    theme = previewTheme ?: theme,
                     appMarker = AppMarkerChoice.chosenIn(it),
                     coversInDots = it.coversInDots,
                     textSize = it.textSize
@@ -461,7 +478,8 @@ open class MainActivity : ComponentActivity() {
                     onOpen = ::openInSettings,
                     onOpenFolders = { startSharedSetup(ModuleIds.CURRENT_BOOK) },
                     onOpenTasks = { startSharedSetup(ModuleIds.TASKS) },
-                    onClose = leave
+                    onClose = leave,
+                    theme = theme
                 )
             }
 
@@ -498,12 +516,19 @@ open class MainActivity : ComponentActivity() {
                 onOpenPosition = { openInSettings(SettingsPage.PositionAndSpace) },
                 onChange = ::change,
                 saveFailures = saveFailures,
-                onClose = leave
+                onClose = leave,
+                theme = theme
             )
 
             SettingsPage.Themes -> ThemeScreen(
                 themeId = layout.themeId,
                 onThemeChange = { id -> change({ it.copy(themeId = id) }) },
+                // Until they are read, the one in use is known.
+                customThemes = customThemes.value()
+                    ?: listOf(theme).filterNot { it.isBuiltIn }.map { SavedTheme(it.id, DataResult.Ok(it)) },
+                onCopy = { original, name -> saveChoice { themes.save(original.copyNamed(name)) } },
+                onRename = { id, name -> saveChoice { themes.change(id) { it.copy(name = name) } } },
+                onDelete = ::deleteTheme,
                 coversInDots = layout.coversInDots,
                 onCoversInDotsChange = { inDots -> change({ it.copy(coversInDots = inDots) }) },
                 style = layout.theme,
@@ -797,6 +822,12 @@ open class MainActivity : ComponentActivity() {
     private fun closeSearch() {
         if (home.searchOpen) home.close()
         search.clear()
+    }
+
+    /** The default theme takes its place first, so that no failure leaves the pages with a theme that is gone. */
+    private fun deleteTheme(id: String) = saveChoice {
+        val left = editor.update { if (it.themeId == id) it.copy(themeId = DefaultTheme.id) else it }
+        left != null && themes.delete(id)
     }
 
     /** For the choices that are not in the layout. [save] returns false when it fails. */

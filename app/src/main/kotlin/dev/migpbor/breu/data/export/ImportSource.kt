@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -27,6 +28,7 @@ import kotlinx.serialization.json.longOrNull
 /** What a file holds. A number is null, and a choice false, when the file has no section for it. */
 data class ImportContents(
     val pages: Int? = null,
+    val customThemes: Int? = null,
     val hasFavorites: Boolean = false,
     val hasLibraryOrder: Boolean = false,
     val hasFocus: Boolean = false,
@@ -101,6 +103,7 @@ class ImportSource(
     private val favorites: SavedChoices,
     private val libraryOrder: SavedChoices,
     private val focus: SavedChoices,
+    private val customThemes: SavedChoices,
     tasks: TasksSource,
     private val reminders: ReminderSource,
     pendingFile: File,
@@ -108,7 +111,7 @@ class ImportSource(
     scope: CoroutineScope
 ) {
     private val background = scope.coroutineContext.minusKey(Job)
-    private val sources = PartSources(favorites, libraryOrder, focus, tasks)
+    private val sources = PartSources(favorites, libraryOrder, focus, customThemes, tasks)
     private val pending = JsonFile(pendingFile, scope, Pending.serializer(), default = Pending())
     private val kept = JsonFile(keptFile, scope, Kept.serializer(), default = Kept())
 
@@ -248,12 +251,14 @@ class ImportSource(
             favorites = sections["favorites"]?.toString(),
             libraryOrder = sections["library_order"]?.toString(),
             focus = sections["focus"]?.toString(),
+            customThemes = sections["custom_themes"]?.toString(),
             lists = sections["lists"]?.toLists(),
             tasks = sections["tasks"]?.toTasks(),
             notes = sections["notes"]?.toNotes()
         )
         val contents = ImportContents(
             pages = pages,
+            customThemes = (sections["custom_themes"] as? JsonArray)?.size,
             hasFavorites = parts.favorites != null,
             hasLibraryOrder = parts.libraryOrder != null,
             hasFocus = parts.focus != null,
@@ -264,7 +269,8 @@ class ImportSource(
         val isValid = contents != ImportContents() && (savedLayout == null || pages != null) &&
             parts.favorites?.let(favorites::isValid) != false &&
             parts.libraryOrder?.let(libraryOrder::isValid) != false &&
-            parts.focus?.let(focus::isValid) != false && parts.hasValidTasks()
+            parts.focus?.let(focus::isValid) != false &&
+            parts.customThemes?.let(customThemes::isValid) != false && parts.hasValidTasks()
         return if (isValid) ImportCheck.Valid(contents, savedLayout, parts.withNewIds()) else ImportCheck.Invalid
     }
 
