@@ -105,6 +105,20 @@ internal data class NoteWithChecklist(
 @Dao
 internal interface TasksDao {
     @Query("SELECT * FROM tasks ORDER BY id")
+    suspend fun allTasks(): List<Task>
+
+    @Query("SELECT * FROM lists ORDER BY id")
+    suspend fun allLists(): List<TaskList>
+
+    @Transaction
+    @Query("SELECT * FROM notes ORDER BY id")
+    suspend fun allNotes(): List<NoteWithChecklist>
+
+    /** In one transaction, so that no task is in a list that is not there. */
+    @Transaction
+    suspend fun all() = TasksAndNotes(allTasks(), allLists(), allNotes().map { it.toNote() })
+
+    @Query("SELECT * FROM tasks ORDER BY id")
     fun tasks(): Flow<List<Task>>
 
     @Insert

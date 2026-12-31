@@ -45,6 +45,8 @@ import dev.migpbor.breu.data.apps.FavoritesSource
 import dev.migpbor.breu.data.apps.QuickAction
 import dev.migpbor.breu.data.apps.ShortcutButton
 import dev.migpbor.breu.data.apps.installApp
+import dev.migpbor.breu.data.export.ExportResult
+import dev.migpbor.breu.data.export.ExportedData
 import dev.migpbor.breu.data.folders.Folders
 import dev.migpbor.breu.data.motion.Motion
 import dev.migpbor.breu.modules.apps.AppStyle
@@ -501,17 +503,20 @@ class SettingsScreenshotTest {
     @Config(qualifiers = LARGE, fontScale = 2f)
     fun appsInLargeTextLight() = captureApps("light", LARGE_TEXT_PT)
 
-    /** The screen and both of its questions. */
+    /** The screen, both of its questions and the line after an export. */
     private fun captureRestore(theme: String, language: String = "") {
         val portuguese = language.isNotEmpty()
         val restore = if (portuguese) "Restaurar páginas padrão" else "Restore default pages"
         val undo = if (portuguese) "Trazer de volta as páginas anteriores" else "Bring back previous pages"
+        var exported by mutableStateOf<ExportResult?>(null)
         show(theme) {
             RestoreScreen(
                 isDefaultLayout = false,
                 onRestoreLayout = { restores++ },
                 canUndoRestore = true,
                 onUndoRestore = { undos++ },
+                exported = exported,
+                onExport = { exported = ExportResult.Saved },
                 saveFailures = 0,
                 onClose = {}
             )
@@ -523,7 +528,59 @@ class SettingsScreenshotTest {
             click(if (portuguese) "Cancelar" else "Cancel")
         }
         assertEquals("Cancel changes nothing", 0, restores + undos)
+        click(if (portuguese) "Exportar" else "Export")
+        compose.onNodeWithText(if (portuguese) "O arquivo foi salvo." else "The file was saved.").performScrollTo()
+        capture("settings_export$language", theme)
     }
+
+    /** What the line says when nothing was saved, one after the other. */
+    private fun captureFailedExports(theme: String, language: String = "") {
+        val results = mapOf(
+            "cancelled" to ExportResult.Cancelled,
+            "failed" to ExportResult.NotSaved(isFileLeft = false),
+            "failed_file_left" to ExportResult.NotSaved(isFileLeft = true),
+            "unreadable" to ExportResult.Unreadable(ExportedData.entries),
+            "no_picker" to ExportResult.NoPicker
+        )
+        var exported by mutableStateOf<ExportResult?>(null)
+        show(theme) {
+            RestoreScreen(
+                isDefaultLayout = true,
+                onRestoreLayout = {},
+                canUndoRestore = false,
+                onUndoRestore = {},
+                exported = exported,
+                onExport = {},
+                saveFailures = 0,
+                onClose = {}
+            )
+        }
+        for ((name, result) in results) {
+            exported = result
+            compose.waitForIdle()
+            capture("settings_export_$name$language", theme)
+        }
+    }
+
+    @Test fun failedExportsDark() = captureFailedExports("dark")
+
+    @Test fun failedExportsLight() = captureFailedExports("light")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun failedExportsInPortugueseDark() = captureFailedExports("dark", "_pt")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun failedExportsInPortugueseLight() = captureFailedExports("light", "_pt")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun restoreInPortugueseDark() = captureRestore("dark", "_pt")
+
+    @Test
+    @Config(qualifiers = "+pt")
+    fun restoreInPortugueseLight() = captureRestore("light", "_pt")
 
     @Test fun restoreDark() = captureRestore("dark")
 

@@ -10,7 +10,9 @@ import dev.migpbor.breu.core.module.ModuleIds
 import dev.migpbor.breu.core.module.ModuleRegistry
 import dev.migpbor.breu.core.module.UndoOffers
 import dev.migpbor.breu.core.module.appModules
+import dev.migpbor.breu.core.module.toExport
 import dev.migpbor.breu.core.nav.OpenModules
+import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.AppIconSource
 import dev.migpbor.breu.data.apps.AppsSource
 import dev.migpbor.breu.data.apps.FavoritesSource
@@ -19,6 +21,7 @@ import dev.migpbor.breu.data.apps.SuggestedAppsSource
 import dev.migpbor.breu.data.books.EpubSource
 import dev.migpbor.breu.data.calendar.CalendarSource
 import dev.migpbor.breu.data.clock.ClockSource
+import dev.migpbor.breu.data.export.ExportSource
 import dev.migpbor.breu.data.folders.FoldersSource
 import dev.migpbor.breu.data.koreader.KoreaderApp
 import dev.migpbor.breu.data.koreader.KoreaderBooksSource
@@ -37,6 +40,7 @@ import dev.migpbor.breu.modules.apps.AlphabetIndex
 import dev.migpbor.breu.modules.apps.AppPicker
 import dev.migpbor.breu.modules.apps.AppSearch
 import dev.migpbor.breu.platform.wasUsedBeforeUpdate
+import dev.migpbor.breu.ui.settings.ExportState
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -145,6 +149,19 @@ open class BreuApplication :
 
     /** Lives here because a database can only have one owner. */
     val tasksSource by lazy { TasksSource(this, getDatabasePath("tasks.db"), sourceScope) }
+
+    /** Lives here so that turning the phone keeps the result, and a file is written to its end without the screen. */
+    val exportState by lazy {
+        val source = ExportSource(
+            this,
+            layout = { layoutStore.saved()?.let { DataResult.Ok(it.toExport(modules)) } ?: DataResult.Invalid },
+            favorites = favoritesSource,
+            libraryOrder = ownOrderSource,
+            tasks = tasksSource,
+            sourceDispatcher
+        )
+        ExportState(source, saveScope)
+    }
 
     /** Lives here because it also works while no screen is there, and because a file can only have one store. */
     override val reminderSource by lazy {

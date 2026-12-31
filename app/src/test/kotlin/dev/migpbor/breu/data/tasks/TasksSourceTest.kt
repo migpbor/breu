@@ -132,6 +132,24 @@ class TasksSourceTest {
         }
     }
 
+    /** Also what is still being saved when it is asked for. */
+    @Test
+    fun everythingIsReadAtOnceAfterTheChangesBefore(): Unit = use { source ->
+        assertEquals(DataResult.Ok(TasksAndNotes(emptyList(), emptyList(), emptyList())), source.all())
+        val trip = Note("Trip", checklist = listOf(ChecklistItem("Bag"), ChecklistItem("Book", isDone = true)), id = 1)
+        val all = coroutineScope {
+            launch(start = CoroutineStart.UNDISPATCHED) { source.addList("Home") }
+            launch(start = CoroutineStart.UNDISPATCHED) { source.add(Task("Pay", listId = 1)) }
+            launch(start = CoroutineStart.UNDISPATCHED) { source.add(trip.copy(id = 0)) }
+            source.all()
+        }
+        val home = TaskList("Home", ListColor.Blue, 1)
+        assertEquals(
+            DataResult.Ok(TasksAndNotes(listOf(Task("Pay", listId = 1, id = 1)), listOf(home), listOf(trip))),
+            all
+        )
+    }
+
     @Test
     fun aNewListGetsTheNextColor(): Unit = use { source ->
         suspend fun newColor(): ListColor {
