@@ -276,6 +276,7 @@
         <item quantity="one">%1$d more event</item>
         <item quantity="other">%1$d more events</item>
     </plurals>
+    <string name="show_day_titles">Show titles inside the days</string>
     <string name="show_calendar_color">Show events and tasks in color</string>
     <string name="calendar_in_color">In color</string>
     <string name="calendar_in_gray">In gray</string>

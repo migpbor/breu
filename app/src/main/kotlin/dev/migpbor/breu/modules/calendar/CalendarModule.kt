@@ -75,10 +75,13 @@ import dev.migpbor.breu.ui.theme.BreuCalendarWeekday
 import dev.migpbor.breu.ui.theme.BreuEventBar
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.CalendarDay
+import dev.migpbor.breu.ui.theme.CalendarItem
 import dev.migpbor.breu.ui.theme.ColorPolicy
+import dev.migpbor.breu.ui.theme.DayTitles
 import dev.migpbor.breu.ui.theme.PageMargins
 import dev.migpbor.breu.ui.theme.calendarDayHeights
 import dev.migpbor.breu.ui.theme.calendarMonthBeyond
+import dev.migpbor.breu.ui.theme.calendarTitlesFit
 import dev.migpbor.breu.ui.theme.wider
 import java.time.LocalDate
 import java.time.YearMonth
@@ -96,7 +99,7 @@ class CalendarModule(private val calendar: CalendarSource, clock: ClockSource, p
     override val id = ModuleIds.CALENDAR
     override val name = R.string.calendar
     override val description = R.string.calendar_description
-    override val settings = listOf(itemColor)
+    override val settings = listOf(dayTitles, itemColor)
 
     /** The smallest one has a month of six weeks, and the first events of a day where its rows are as on the S25. */
     override val sizes = ModuleSizes(minimum = ModuleSize(18), default = ModuleSize(21))
@@ -156,20 +159,20 @@ class CalendarModule(private val calendar: CalendarSource, clock: ClockSource, p
         val policy = if (settings[itemColor]) BreuTheme.colorPolicy else ColorPolicy(inColor = emptySet())
 
         BoxWithConstraints(modifier.fillMaxHeight()) {
-            val height = maxHeight
+            val days = daysRoom(maxWidth, maxHeight, grid.weeks, withTitles = settings[dayTitles])
             Column {
                 MonthTitle(
                     title = dates.month(month, today.date),
                     onToday = { select(today.date) }.takeIf { selected != today.date },
                     onMonth = { step -> select(dayIn(month.plusMonths(step), today.date)) }
                 )
-                Row(Modifier.wider(calendarMonthBeyond).height(weekdaysHeight())) {
+                Row(Modifier.wider(calendarMonthBeyond(days.titles)).height(weekdaysHeight())) {
                     val letters = remember(dates, firstDay) { dates.weekLetters(firstDay) }
-                    letters.forEach { BreuCalendarWeekday(it, Modifier.weight(1f)) }
+                    letters.forEach { BreuCalendarWeekday(it, Modifier.weight(1f), days.titles) }
                 }
                 Month(
                     grid = grid,
-                    dayHeight = dayHeight(height, grid.weeks),
+                    room = days,
                     today = today.date,
                     selected = selected,
                     found = found,
@@ -192,6 +195,10 @@ class CalendarModule(private val calendar: CalendarSource, clock: ClockSource, p
 
     companion object {
         private const val PERMISSION = Manifest.permission.READ_CALENDAR
+
+        /** Has battery impact because the blocks light more of an OLED screen than the marks. */
+        val dayTitles =
+            Setting.Toggle(key = "day_titles", label = R.string.show_day_titles, true, batteryImpact = true)
 
         /** Has battery impact because color costs more on an OLED screen. */
         val itemColor =
@@ -219,22 +226,47 @@ private fun rememberDates(today: Today): CalendarDates {
     return remember(locale, today.is24Hour) { CalendarDates(locale, today.is24Hour) }
 }
 
-/** The days get lower before a busy day loses its events, down to what the theme needs, or lower when not even that fits. */
+/** How tall each day of the month is, and how it shows titles, or null for the marks of the theme. */
+private class DaysRoom(val titles: DayTitles?, val height: Dp)
+
+/**
+ * The days get lower before a busy day loses its events, down to what the theme needs, or lower when not even that fits.
+ * Titles have all their room only where the list has it too. With less they get lower, as long as the list still has an
+ * event, and they give way to the marks when no form fits.
+ */
 @Composable
-private fun dayHeight(height: Dp, weeks: Int): Dp {
+private fun daysRoom(width: Dp, height: Dp, weeks: Int, withTitles: Boolean): DaysRoom {
     val type = BreuTheme.typography
     val space = BreuTheme.themeSpacing
-    val heights = calendarDayHeights
-    val left = with(LocalDensity.current) {
+    val density = LocalDensity.current
+    val left = with(density) {
         val title = space.small + maxOf(TitleHeight, type.sharedPageTitle.lineHeight.toDp())
         height - title - weekdaysHeight()
     }
-    val list = with(LocalDensity.current) {
+    fun listWith(events: Int) = with(density) {
         space.small + maxOf(HeadingHeight, type.listTitle.lineHeight.toDp()) +
-            maxOf(EventHeight, type.body.lineHeight.toDp()) * EVENTS_TO_SHOW
+            maxOf(EventHeight, type.body.lineHeight.toDp()) * events
     }
+    val titles = if (withTitles) {
+        DayTitles.entries.find { form ->
+            val beyond = calendarMonthBeyond(form)
+            val events = if (form == DayTitles.Whole) EVENTS_TO_SHOW else 1
+            calendarTitlesFit(form, (width + beyond.left + beyond.right) / DAYS_OF_WEEK) &&
+                (left - listWith(events)) / weeks >= calendarDayHeights(form).start
+        }
+    } else {
+        null
+    }
+    val heights = calendarDayHeights(titles)
     val most = (left / weeks).coerceAtLeast(0.dp)
-    return ((left - list) / weeks).coerceIn(heights.start, heights.endInclusive).coerceAtMost(most)
+    val day = (
+        (
+            left - listWith(
+                EVENTS_TO_SHOW
+            )
+            ) / weeks
+        ).coerceIn(heights.start, heights.endInclusive).coerceAtMost(most)
+    return DaysRoom(titles, day)
 }
 
 @Composable
@@ -292,7 +324,7 @@ private fun MonthButton(@DrawableRes icon: Int, description: String, onClick: ()
 @Composable
 private fun Month(
     grid: MonthGrid,
-    dayHeight: Dp,
+    room: DaysRoom,
     today: LocalDate,
     selected: LocalDate,
     found: DataResult<CalendarDays>?,
@@ -302,7 +334,7 @@ private fun Month(
     // The days fill the module, whose long press they must not take.
     val menu = LocalPressMenu.current
     val menuLabel = stringResource(R.string.open_menu)
-    Column(Modifier.wider(calendarMonthBeyond).selectableGroup()) {
+    Column(Modifier.wider(calendarMonthBeyond(room.titles)).selectableGroup()) {
         repeat(grid.weeks) { index ->
             Row {
                 grid.week(index).forEach { date ->
@@ -312,9 +344,10 @@ private fun Month(
                             isToday = date == today,
                             isSelected = date == selected,
                             isInOtherMonth = YearMonth.from(date) != grid.month,
-                            items = found.on(date).map { Color(it.color) }
+                            items = found.on(date).map { CalendarItem(Color(it.color), it.shownTitle()) }
                         ),
                         colorPolicy = colorPolicy,
+                        titles = room.titles,
                         modifier =
                             Modifier
                                 .weight(1f)
@@ -324,7 +357,7 @@ private fun Month(
                                     onLongClick = menu::open,
                                     onClick = { onSelect(date) }
                                 )
-                                .height(dayHeight)
+                                .height(room.height)
                     )
                 }
             }

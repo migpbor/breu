@@ -41,6 +41,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.UiTestSources
@@ -355,15 +356,19 @@ class ModuleSizesTest {
 
     private data class ShownText(val text: String, val bounds: Rect, val layout: TextLayoutResult)
 
-    /** Every text on screen, with the whole space it takes, also outside its module. */
+    /**
+     * Every text on screen, with the whole space it takes, also outside its module. Without the titles inside the days of
+     * the calendar, which are cut on purpose and are whole in the list below it: `CalendarModuleTest` checks them.
+     */
     private fun texts(): List<ShownText> = compose
         .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
         .fetchSemanticsNodes()
         .filter { it.boundsInRoot.height > 0 }
-        .map { node ->
+        .mapNotNull { node ->
             val layouts = mutableListOf<TextLayoutResult>()
             node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
             val layout = layouts.single()
+            if (layout.layoutInput.style.fontSize == DefaultTheme.type.dayTitle.size.sp) return@mapNotNull null
             val text = layout.layoutInput.text.text
             val whole = Rect(node.positionInRoot, Size(node.size.width.toFloat(), node.size.height.toFloat()))
             // The font of the clock has empty space above its digits, which the page may cut.

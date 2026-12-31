@@ -250,6 +250,7 @@
         <item quantity="many">mais %1$d eventos</item>
         <item quantity="other">mais %1$d eventos</item>
     </plurals>
+    <string name="show_day_titles">Mostrar títulos dentro dos dias</string>
     <string name="show_calendar_color">Mostrar eventos e tarefas em cores</string>
     <string name="calendar_in_color">Em cores</string>
     <string name="calendar_in_gray">Em cinza</string>

@@ -44,6 +44,7 @@
     <string name="preview_label">Label</string>
     <string name="preview_label_sample">Add module</string>
     <string name="preview_caption">Caption</string>
+    <string name="preview_day_title">Title inside a day</string>
     <string name="book_open_title">Open a book in KOReader</string>
     <string name="book_open_pick_folder">Choose a folder</string>
     <string name="book_open_koreader_missing">KOReader is not installed.</string>

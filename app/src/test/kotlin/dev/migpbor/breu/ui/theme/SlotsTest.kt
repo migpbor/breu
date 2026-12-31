@@ -180,7 +180,8 @@ class SlotsTest {
             Text("button", modifier)
 
         @Composable
-        override fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier) = Text("day", modifier)
+        override fun MonthCell(day: CalendarDay, marks: List<Color>, titles: DayBlocks?, modifier: Modifier) =
+            Text("day", modifier)
     }
 
     private object Sample : BreuModule {
@@ -362,7 +363,7 @@ class SlotsTest {
         Box(Modifier.size(200.dp, 24.dp)) {
             BreuLetters(LettersPlace(listOf("A", "B"), 1, spacing = 12.dp, right = true, reach = 24.dp), { null })
         }
-        BreuCalendarDay(CalendarDay(LocalDate.of(2026, 12, 31), isToday = true, items = List(2) { null }))
+        BreuCalendarDay(CalendarDay(LocalDate.of(2026, 12, 31), isToday = true, items = List(2) { CalendarItem(null) }))
         BreuModuleFrame { Text("module") }
     }
 

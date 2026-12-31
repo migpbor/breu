@@ -350,11 +350,16 @@ internal fun markColor(color: Color?, colorPolicy: ColorPolicy, isText: Boolean 
  * @param modifier also has what a tap does.
  */
 @Composable
-fun BreuCalendarDay(day: CalendarDay, modifier: Modifier = Modifier, colorPolicy: ColorPolicy = BreuTheme.colorPolicy) {
+fun BreuCalendarDay(
+    day: CalendarDay,
+    modifier: Modifier = Modifier,
+    colorPolicy: ColorPolicy = BreuTheme.colorPolicy,
+    titles: DayTitles? = null
+) {
     val colors = MaterialTheme.colorScheme
     val marks = remember(day.items, colorPolicy, colors.background, colors.outline) {
-        day.items.take(MOST_DAY_MARKS).map { color ->
-            (color?.let { colorPolicy.flatColor(ColorContent.CalendarItem, it) } ?: colors.outline)
+        day.items.take(MOST_DAY_MARKS).map { item ->
+            (item.color?.let { colorPolicy.flatColor(ColorContent.CalendarItem, it) } ?: colors.outline)
                 .seenOn(colors.background)
         }
     }
@@ -372,6 +377,7 @@ fun BreuCalendarDay(day: CalendarDay, modifier: Modifier = Modifier, colorPolicy
     BreuTheme.slots.calendarDay.MonthCell(
         day,
         marks,
+        titles?.let { blocksOf(day, it, colorPolicy) },
         modifier.clearAndSetSemantics {
             contentDescription = listOfNotNull(date, today, items).joinToString()
             selected = day.isSelected
@@ -381,8 +387,8 @@ fun BreuCalendarDay(day: CalendarDay, modifier: Modifier = Modifier, colorPolicy
 
 /** The letter of a day of the week, above its days. Screen readers skip it, because each day says its own. */
 @Composable
-fun BreuCalendarWeekday(letter: String, modifier: Modifier = Modifier) {
-    val isCentered = BreuTheme.slots.calendarDay.isCentered
+fun BreuCalendarWeekday(letter: String, modifier: Modifier = Modifier, titles: DayTitles? = null) {
+    val isCentered = titles == null && BreuTheme.slots.calendarDay.isCentered
     Text(
         text = letter,
         style = BreuTheme.typography.caption,
@@ -395,19 +401,20 @@ fun BreuCalendarWeekday(letter: String, modifier: Modifier = Modifier) {
 }
 
 /** How far the days of a month go past the content of the page. */
-val calendarMonthBeyond: PageMargins
-    @Composable @ReadOnlyComposable
-    get() = BreuTheme.slots.calendarDay.monthBeyond
+@Composable
+@ReadOnlyComposable
+fun calendarMonthBeyond(titles: DayTitles?): PageMargins =
+    BreuTheme.slots.calendarDay.run { if (titles == null) monthBeyond else titledMonthBeyond }
 
 /** How tall a day of a month is at least and at most. */
-val calendarDayHeights: ClosedRange<Dp>
-    @Composable @ReadOnlyComposable
-    get() {
-        val variant = BreuTheme.slots.calendarDay
-        val number = with(LocalDensity.current) { BreuTheme.typography.detail.lineHeight.toDp() }
-        val least = number + variant.leastBesideNumber
-        return least..maxOf(least, variant.monthCellHeight)
-    }
+@Composable
+fun calendarDayHeights(titles: DayTitles?): ClosedRange<Dp> {
+    val variant = BreuTheme.slots.calendarDay
+    if (titles != null) return titledDayHeights(titles, variant.aboveTitledNumber)
+    val number = with(LocalDensity.current) { BreuTheme.typography.detail.lineHeight.toDp() }
+    val least = number + variant.leastBesideNumber
+    return least..maxOf(least, variant.monthCellHeight)
+}
 
 /**
  * What is around the place of a module, or of a stack. It says nothing to screen readers, unlike its [content].

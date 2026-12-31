@@ -1,8 +1,10 @@
 package dev.migpbor.breu.ui.theme
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,14 +44,16 @@ internal object LineCalendarDay : CalendarDayVariant {
     override val monthCellHeight = 46.dp
 
     @Composable
-    override fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier) {
+    override fun MonthCell(day: CalendarDay, marks: List<Color>, titles: DayBlocks?, modifier: Modifier) {
         val bright = MaterialTheme.colorScheme.onBackground
-        NumberAndMarks(
+        NumberAndItems(
             day = day,
             marks = marks,
+            titles = titles,
             modifier = modifier.heightIn(min = monthCellHeight).drawBehind {
-                // It ends as far above the next week as the one of the drawing.
-                if (day.isSelected) drawBar(bright, 0.dp, 1.dp, 3.dp.toPx(), size.height - 6.dp.toPx())
+                // It ends as far above the next week as the one of the drawing, or beside the last of low titles.
+                val end = if (titles != null && !titles.countIsBelow) 1.dp else 6.dp
+                if (day.isSelected) drawBar(bright, 0.dp, 1.dp, 3.dp.toPx(), size.height - end.toPx())
             }
         )
     }
@@ -61,30 +65,54 @@ internal object SlatCalendarDay : CalendarDayVariant {
     override val monthBeyond = PageMargins(left = 4.dp, right = 2.dp)
     override val monthCellHeight = 47.dp
     override val leastBesideNumber = 22.dp
+    override val aboveTitledNumber = 4.dp
 
     @Composable
-    override fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier) {
+    override fun MonthCell(day: CalendarDay, marks: List<Color>, titles: DayBlocks?, modifier: Modifier) {
         val bright = MaterialTheme.colorScheme.onBackground
-        NumberAndMarks(
+        NumberAndItems(
             day = day,
             marks = marks,
+            titles = titles,
             modifier = modifier.heightIn(min = monthCellHeight).drawBehind {
                 if (day.isSelected) drawBar(bright, 0.dp, 1.dp, size.width - 1.dp.toPx(), 2.dp.toPx())
-            }.padding(top = 4.dp)
+            }.padding(top = aboveTitledNumber)
         )
     }
 }
 
-/** A dot that is larger the more items the day has, above the number, with a ring around the one of the selected day. */
+/**
+ * A dot that is larger the more items the day has, above the number, with a ring around the one of the selected day. Titles
+ * take the place of the dot, and the ring is then around the number.
+ */
 internal object DotsCalendarDay : CalendarDayVariant {
     override val id = "dots"
     override val monthCellHeight = 62.dp
     override val leastBesideNumber = 26.dp
     override val isCentered = true
 
+    /** So that the letters of the week are in line with the page. */
+    override val titledMonthBeyond = PageMargins(left = 4.dp, right = 0.dp)
+
     @Composable
-    override fun MonthCell(day: CalendarDay, marks: List<Color>, modifier: Modifier) {
+    override fun MonthCell(day: CalendarDay, marks: List<Color>, titles: DayBlocks?, modifier: Modifier) {
         val bright = MaterialTheme.colorScheme.onBackground
+        if (titles != null) {
+            val ring = if (day.isSelected) {
+                Modifier.border(
+                    TitledRingLine,
+                    bright,
+                    BreuTheme.shapes.button
+                )
+            } else {
+                Modifier
+            }
+            return NumberAndItems(day, marks, titles, modifier) {
+                NumberPlace(ring) {
+                    DayNumber(day, dayInk(day), if (day.isToday) TextDecoration.Underline else null)
+                }
+            }
+        }
         val dot = marks.firstOrNull() ?: MaterialTheme.colorScheme.outlineVariant
         Layout(
             modifier = modifier.fillMaxWidth().heightIn(min = monthCellHeight),
@@ -131,32 +159,59 @@ internal object DotsCalendarDay : CalendarDayVariant {
     private val DotHeight = 44.dp
     private val RingGap = 4.dp
     private val RingLine = 2.dp
+    private val TitledRingLine = 1.dp
 }
 
-/** The number, and below it one small segment for each of the [marks]. */
+/** The [number], and below it the [titles], or else one small segment for each of the [marks]. */
 @Composable
-private fun NumberAndMarks(day: CalendarDay, marks: List<Color>, modifier: Modifier) = Column(
-    modifier = modifier.fillMaxWidth().absolutePadding(left = 2.dp),
+private fun NumberAndItems(
+    day: CalendarDay,
+    marks: List<Color>,
+    titles: DayBlocks?,
+    modifier: Modifier,
+    number: @Composable () -> Unit = { NumberInBlock(day) }
+) = Column(
+    modifier = modifier.fillMaxWidth().absolutePadding(left = NumberLeft),
     horizontalAlignment = AbsoluteAlignment.Left
 ) {
-    val ink = dayInk(day)
-    val block = if (day.isToday) Modifier.background(ink, BreuTheme.shapes.other) else Modifier
-    Box(block.sizeIn(minWidth = 20.dp, minHeight = 18.dp).padding(horizontal = 3.dp)) {
-        DayNumber(day, if (day.isToday) MaterialTheme.colorScheme.background else ink)
-    }
-    if (marks.isNotEmpty()) {
-        Spacer(
-            Modifier
-                .absolutePadding(left = 3.dp, top = 4.dp)
-                .size(width = 10.dp * marks.size - 2.dp, height = 4.dp)
-                .drawBehind {
-                    marks.forEachIndexed { index, color ->
-                        drawBar(color, 10.dp * index, 0.dp, 8.dp.toPx(), size.height)
-                    }
-                }
-        )
+    if (titles == null) {
+        number()
+        if (marks.isNotEmpty()) Marks(marks)
+    } else {
+        val hidden = titles.hidden
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            number()
+            if (hidden > 0 && !titles.countIsBelow) HiddenItems(hidden, isBelow = false, Modifier.weight(1f))
+        }
+        titles.blocks.forEach { BlockOfDay(it) }
+        if (hidden > 0 && titles.countIsBelow) HiddenItems(hidden, isBelow = true)
     }
 }
+
+/** The one of today is in a solid block. */
+@Composable
+private fun NumberInBlock(day: CalendarDay) {
+    val ink = dayInk(day)
+    NumberPlace(if (day.isToday) Modifier.background(ink, BreuTheme.shapes.other) else Modifier) {
+        DayNumber(day, if (day.isToday) MaterialTheme.colorScheme.background else ink)
+    }
+}
+
+@Composable
+private fun NumberPlace(modifier: Modifier, number: @Composable () -> Unit) =
+    Box(modifier.sizeIn(minWidth = 20.dp, minHeight = NumberHeight).padding(horizontal = NumberPadding)) { number() }
+
+@Composable
+private fun Marks(marks: List<Color>) = Spacer(
+    Modifier
+        .absolutePadding(left = 3.dp, top = 4.dp)
+        .size(width = 10.dp * marks.size - 2.dp, height = 4.dp)
+        .drawBehind {
+            marks.forEachIndexed { index, color ->
+                drawBar(color, 10.dp * index, 0.dp, 8.dp.toPx(), size.height)
+            }
+        }
+)
 
 @Composable
 private fun DayNumber(day: CalendarDay, color: Color, decoration: TextDecoration? = null) = Text(
