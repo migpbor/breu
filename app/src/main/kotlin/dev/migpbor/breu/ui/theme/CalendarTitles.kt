@@ -148,7 +148,7 @@ internal fun HiddenItems(count: Int, isBelow: Boolean, modifier: Modifier = Modi
 private val TitleColor = Color.White
 
 /** Without this, Android leaves out what the line has above and below its letters, and the block is lower. */
-private val WholeLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+internal val WholeLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 /** From the edge of the day to its number, or to the block around the one of today. */
 internal val NumberLeft = 2.dp

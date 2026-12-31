@@ -24,6 +24,7 @@ import dev.migpbor.breu.captureScreen
 import dev.migpbor.breu.core.module.Layout
 import dev.migpbor.breu.core.module.ModuleInstance
 import dev.migpbor.breu.core.module.ModuleRegistry
+import dev.migpbor.breu.core.module.ModuleSettings
 import dev.migpbor.breu.core.module.ModuleSize
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.nav.NavigationHost
@@ -107,7 +108,11 @@ class NextEventTest {
     private fun file(name: String) = File(temporary.root, name)
 
     /** The modules, from the top down, with their rows. */
-    private fun show(vararg modules: Pair<String, Int>, theme: String = "dark") {
+    private fun show(
+        vararg modules: Pair<String, Int>,
+        theme: String = "dark",
+        settings: ModuleSettings = ModuleSettings()
+    ) {
         Settings.System.putString(app.contentResolver, Settings.System.TIME_12_24, "24")
         val clock = ClockSource(app) { millis(now) }
         val permissions = PermissionSource(app, file("permissions.json"), UiTestSources.scope())
@@ -123,7 +128,9 @@ class NextEventTest {
                 CurrentBookModule(folders, books, KoreaderApp(app))
             )
         )
-        val placed = modules.map { (id, rows) -> ModuleInstance(id, id, size = ModuleSize(rows), heightChosen = true) }
+        val placed = modules.map { (id, rows) ->
+            ModuleInstance(id, id, settings, size = ModuleSize(rows), heightChosen = true)
+        }
         compose.setContent {
             BreuTheme(darkTheme = theme == "dark") {
                 NavigationHost(Layout(pages = listOf(Page("1", modules = placed))), registry, null, {}, {}, {}, {})
@@ -210,8 +217,15 @@ class NextEventTest {
     fun theEventsLight() = capture("light")
 
     @Test
-    fun theSegmentMovesOnTheMinuteWhenTheEventEnds() {
-        show("calendar" to 24)
+    fun theSegmentMovesOnTheMinuteWhenTheEventEnds() = assertSegmentMoves(ModuleSettings())
+
+    @Test
+    fun theSegmentMovesInAWeekToo() = assertSegmentMoves(ModuleSettings().with(CalendarModule.view, "week"))
+
+    private fun assertSegmentMoves(settings: ModuleSettings) {
+        show("calendar" to 24, settings = settings)
+        val isWeek = settings[CalendarModule.view] == "week"
+        compose.onNode(hasContentDescription(if (isWeek) "Next week" else "Next month")).assertExists()
         assertBrightBeside(event("Dentist"))
         tick("10:29")
         assertBrightBeside(event("Dentist"))

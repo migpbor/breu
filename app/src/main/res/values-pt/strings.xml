@@ -164,6 +164,8 @@
     <string name="no_date">Sem data</string>
     <string name="previous_month">Mês anterior</string>
     <string name="next_month">Próximo mês</string>
+    <string name="previous_week">Semana anterior</string>
+    <string name="next_week">Próxima semana</string>
     <string name="task_time">Hora</string>
     <string name="choose_time">Escolher hora</string>
     <string name="no_time">Sem hora</string>
@@ -227,7 +229,7 @@
         <item quantity="other">%1$d tarefas continuam, sem lista.</item>
     </plurals>
     <string name="calendar">Calendário</string>
-    <string name="calendar_description">Um mês com seus eventos e tarefas com data, e os de cada dia.</string>
+    <string name="calendar_description">Um mês ou uma semana com seus eventos e tarefas com data, e os de cada dia.</string>
     <string name="calendar_access">Acesso ao calendário</string>
     <string name="calendar_access_why">O Breu mostra os eventos dos calendários deste celular. Para isso, precisa da sua permissão para lê-los, e nunca os altera.</string>
     <string name="calendar_allowed">O Breu pode ler seus eventos.</string>
@@ -253,7 +255,10 @@
         <item quantity="many">mais %1$d itens</item>
         <item quantity="other">mais %1$d itens</item>
     </plurals>
-    <string name="show_day_titles">Mostrar títulos dentro dos dias</string>
+    <string name="calendar_view">Visualização</string>
+    <string name="calendar_view_month">Mês</string>
+    <string name="calendar_view_week">Semana</string>
+    <string name="show_day_titles">Mostrar títulos dentro dos dias do mês</string>
     <string name="show_calendar_color">Mostrar eventos e tarefas em cores</string>
     <string name="calendar_in_color">Em cores</string>
     <string name="calendar_in_gray">Em cinza</string>

@@ -3,8 +3,12 @@ package dev.migpbor.breu.modules.calendar
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.TemporalAdjusters
 
-/** The whole weeks that have the days of a month, from [first] on. Its first and last days can be of other months. */
+/**
+ * The whole weeks that have the days of a month, from [first] on, or only one of them. Its first and last days can be of
+ * other months.
+ */
 internal data class MonthGrid(val month: YearMonth, val first: LocalDate, val weeks: Int) {
     val last: LocalDate
         get() = first.plusDays(weeks * DAYS_OF_WEEK - 1L)
@@ -21,6 +25,10 @@ internal data class MonthGrid(val month: YearMonth, val first: LocalDate, val we
             val weeks = (before + month.lengthOfMonth() + DAYS_OF_WEEK - 1) / DAYS_OF_WEEK
             return MonthGrid(month, month.atDay(1).minusDays(before.toLong()), weeks)
         }
+
+        /** Only the week that has [day], in the month of that day. */
+        fun weekOf(day: LocalDate, firstDay: DayOfWeek) =
+            MonthGrid(YearMonth.from(day), day.with(TemporalAdjusters.previousOrSame(firstDay)), weeks = 1)
     }
 }
 
@@ -30,5 +38,9 @@ internal data class MonthGrid(val month: YearMonth, val first: LocalDate, val we
  */
 internal fun dayIn(month: YearMonth, today: LocalDate): LocalDate =
     if (month == YearMonth.from(today)) today else month.atDay(1)
+
+/** The same in the week that starts on [first]. */
+internal fun dayInWeek(first: LocalDate, today: LocalDate): LocalDate =
+    if (today in first..first.plusDays(DAYS_OF_WEEK - 1L)) today else first
 
 internal const val DAYS_OF_WEEK = 7

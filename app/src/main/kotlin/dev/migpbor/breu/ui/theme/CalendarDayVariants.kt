@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,18 +25,24 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 // The days of a month, with the sizes of docs/design/calendar/month-marks, docs/design/persiana/day and
-// docs/design/reticula/day. Their colors are those of what is around them, so they also work inside an open slat.
+// docs/design/reticula/day, and the days of a week, with the sizes of docs/design/calendar/week. Their colors are those of
+// what is around them, so they also work inside an open slat.
 
 /** Today is in a solid block. The selected day has a thin line on its left. */
 internal object LineCalendarDay : CalendarDayVariant {
@@ -55,6 +62,29 @@ internal object LineCalendarDay : CalendarDayVariant {
                 val end = if (titles != null && !titles.countIsBelow) 1.dp else 6.dp
                 if (day.isSelected) drawBar(bright, 0.dp, 1.dp, 3.dp.toPx(), size.height - end.toPx())
             }
+        )
+    }
+
+    /** As in the drawing, today has no block while it is selected: its bold number is enough beside the bright line. */
+    @Composable
+    override fun WeekCell(
+        day: CalendarDay,
+        letter: String,
+        width: Dp,
+        marks: @Composable () -> List<Color>,
+        modifier: Modifier
+    ) {
+        val colors = MaterialTheme.colorScheme
+        val line = if (day.isSelected) colors.onBackground else colors.outlineVariant
+        val thickness = if (day.isSelected) 3.dp else 1.dp
+        WeekDay(
+            day = day,
+            letter = letter,
+            marks = marks(),
+            inBlock = day.isToday && !day.isSelected,
+            width = width,
+            left = 9.dp..12.dp,
+            modifier = modifier.drawBehind { drawBar(line, 4.dp, 0.dp, thickness.toPx(), size.height) }
         )
     }
 }
@@ -77,6 +107,38 @@ internal object SlatCalendarDay : CalendarDayVariant {
             modifier = modifier.heightIn(min = monthCellHeight).drawBehind {
                 if (day.isSelected) drawBar(bright, 0.dp, 1.dp, size.width - 1.dp.toPx(), 2.dp.toPx())
             }.padding(top = aboveTitledNumber)
+        )
+    }
+
+    /** So that the text of the first slat is in line with the page, and the row ends as far from it on both sides. */
+    override val weekBeyond = PageMargins(left = 8.dp, right = 8.dp)
+
+    /** Each day is an upright slat with a line beside it. The selected one is open, in inverted colors. */
+    @Composable
+    override fun WeekCell(
+        day: CalendarDay,
+        letter: String,
+        width: Dp,
+        marks: @Composable () -> List<Color>,
+        modifier: Modifier
+    ) = InvertedColors(inverted = day.isSelected) {
+        val ground = MaterialTheme.colorScheme.background
+        val line = BreuTheme.separator
+        val thickness = BreuTheme.themeSpacing.line
+        WeekDay(
+            day = day,
+            letter = letter,
+            marks = marks(),
+            inBlock = day.isToday,
+            width = width,
+            left = 4.dp..8.dp,
+            modifier = modifier.drawBehind {
+                if (day.isSelected) {
+                    drawRect(ground)
+                } else {
+                    drawBar(line, size.width.toDp() - thickness, 0.dp, thickness.toPx(), size.height)
+                }
+            }
         )
     }
 }
@@ -117,23 +179,7 @@ internal object DotsCalendarDay : CalendarDayVariant {
         Layout(
             modifier = modifier.fillMaxWidth().heightIn(min = monthCellHeight),
             content = {
-                Spacer(
-                    Modifier.drawBehind {
-                        // The ring is wider than the day, as in the drawing. In a smaller day everything is smaller.
-                        val whole = DotHeight.toPx()
-                        // The place is in whole pixels, and the dot is not.
-                        val height = if (size.height > whole - 1) whole else size.height
-                        val scale = minOf(size.width / CellWidth.toPx(), height / whole, 1f)
-                        val middle = Offset(size.width / 2, height / 2)
-                        val radius = dotSize(day.items.size).toPx() * scale / 2
-                        drawCircle(dot, radius, middle)
-                        if (day.isSelected) {
-                            val line = RingLine.toPx()
-                            val ring = radius + RingGap.toPx() * scale + line / 2
-                            drawCircle(bright, ring, middle, style = Stroke(line))
-                        }
-                    }
-                )
+                Spacer(Modifier.drawBehind { drawDay(day, dot, bright) })
                 DayNumber(day, dayInk(day), if (day.isToday) TextDecoration.Underline else null)
             }
         ) { (dots, number), constraints ->
@@ -144,6 +190,48 @@ internal object DotsCalendarDay : CalendarDayVariant {
                 area.place(0, 0)
                 text.place(((constraints.maxWidth - text.width) / 2f).roundToInt(), above)
             }
+        }
+    }
+
+    /** The same dot as in a month, with more room around it, so that the ring never reaches the letter or the number. */
+    @Composable
+    override fun WeekCell(
+        day: CalendarDay,
+        letter: String,
+        width: Dp,
+        marks: @Composable () -> List<Color>,
+        modifier: Modifier
+    ) {
+        val bright = MaterialTheme.colorScheme.onBackground
+        val dot = marks().firstOrNull() ?: MaterialTheme.colorScheme.outlineVariant
+        val number = weekNumberIn(width - 2.dp)
+        Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            WeekLetter(letter)
+            Spacer(
+                Modifier
+                    .padding(vertical = AroundWeekDot)
+                    .fillMaxWidth()
+                    .height(DotHeight)
+                    .drawBehind { drawDay(day, dot, bright) }
+            )
+            WeekNumber(day, dayInk(day), number, if (day.isToday) TextDecoration.Underline else null)
+        }
+    }
+
+    /** The [dot] of the [day], and the ring around the one of the selected day. */
+    private fun DrawScope.drawDay(day: CalendarDay, dot: Color, bright: Color) {
+        // The ring is wider than the day, as in the drawing. In a smaller day everything is smaller.
+        val whole = DotHeight.toPx()
+        // The place is in whole pixels, and the dot is not.
+        val height = if (size.height > whole - 1) whole else size.height
+        val scale = minOf(size.width / CellWidth.toPx(), height / whole, 1f)
+        val middle = Offset(size.width / 2, height / 2)
+        val radius = dotSize(day.items.size).toPx() * scale / 2
+        drawCircle(dot, radius, middle)
+        if (day.isSelected) {
+            val line = RingLine.toPx()
+            val ring = radius + RingGap.toPx() * scale + line / 2
+            drawCircle(bright, ring, middle, style = Stroke(line))
         }
     }
 
@@ -160,6 +248,7 @@ internal object DotsCalendarDay : CalendarDayVariant {
     private val RingGap = 4.dp
     private val RingLine = 2.dp
     private val TitledRingLine = 1.dp
+    private val AroundWeekDot = 4.dp
 }
 
 /** The [number], and below it the [titles], or else one small segment for each of the [marks]. */
@@ -201,10 +290,102 @@ private fun NumberInBlock(day: CalendarDay) {
 private fun NumberPlace(modifier: Modifier, number: @Composable () -> Unit) =
     Box(modifier.sizeIn(minWidth = 20.dp, minHeight = NumberHeight).padding(horizontal = NumberPadding)) { number() }
 
+/**
+ * A day of a week: the [letter], the number and the [marks], which keep their room when there is none.
+ *
+ * @param inBlock whether the number is in a solid block.
+ * @param left how far they are from the edge of the day. Large text takes some of it before the number gets smaller.
+ */
 @Composable
-private fun Marks(marks: List<Color>) = Spacer(
+private fun WeekDay(
+    day: CalendarDay,
+    letter: String,
+    marks: List<Color>,
+    inBlock: Boolean,
+    width: Dp,
+    left: ClosedRange<Dp>,
+    modifier: Modifier
+) {
+    // What a block has on its right.
+    val room = width - NumberPadding
+    val number = weekNumberIn(room - left.start)
+    Column(
+        modifier.fillMaxWidth().absolutePadding(
+            left = (room - number.width).coerceIn(left.start, left.endInclusive),
+            top = 10.dp,
+            bottom = 10.dp
+        )
+    ) {
+        WeekLetter(letter)
+        val ink = dayInk(day)
+        val block = if (inBlock) Modifier.blockBehind(ink) else Modifier
+        Box(Modifier.padding(top = 4.dp).then(block)) {
+            WeekNumber(day, if (inBlock) MaterialTheme.colorScheme.background else ink, number)
+        }
+        Box(Modifier.height(12.dp)) { if (marks.isNotEmpty()) Marks(marks, left = 0.dp, top = 8.dp) }
+    }
+}
+
+/** A solid block that is wider than what it is behind, which stays in line with what is above and below it. */
+@Composable
+private fun Modifier.blockBehind(color: Color): Modifier {
+    val shape = BreuTheme.shapes.other
+    return drawBehind {
+        val beyond = NumberPadding.toPx()
+        val outline = shape.createOutline(Size(size.width + beyond * 2, size.height), layoutDirection, this)
+        translate(left = -beyond) { drawOutline(outline, color) }
+    }
+}
+
+@Composable
+private fun WeekLetter(letter: String) = Text(
+    text = letter,
+    style = BreuTheme.typography.caption.copy(lineHeightStyle = WholeLine),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    softWrap = false
+)
+
+/** The size of the numbers of a week. The widest one is [width] wide. */
+private class WeekNumberSize(val width: Dp, val font: TextUnit, val line: TextUnit)
+
+/** As the theme has it, or as large as fits in [room]. The same for every day, whether its number is short or bold. */
+@Composable
+private fun weekNumberIn(room: Dp): WeekNumberSize {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = BreuTheme.typography.strongWeekDay
+    return remember(room, measurer, density, style) {
+        with(density) {
+            val whole = measurer.measure(WIDEST_DAY, style, maxLines = 1).size.width.toDp()
+            val scale = (room / whole).coerceAtMost(1f)
+
+            // By pixels, because Android makes small text larger than large text.
+            fun scaled(size: TextUnit) = if (scale == 1f) size else (size.toPx() * scale).toSp()
+            WeekNumberSize(whole * scale, scaled(style.fontSize), scaled(style.lineHeight))
+        }
+    }
+}
+
+@Composable
+private fun WeekNumber(day: CalendarDay, color: Color, size: WeekNumberSize, decoration: TextDecoration? = null) {
+    val type = BreuTheme.typography
+    Text(
+        text = day.date.dayOfMonth.toString(),
+        style = (if (day.isToday) type.strongWeekDay else type.weekDay)
+            .copy(fontSize = size.font, lineHeight = size.line, lineHeightStyle = WholeLine),
+        color = color,
+        textDecoration = decoration,
+        maxLines = 1,
+        softWrap = false
+    )
+}
+
+/** @param left from the edge of what they are in, and [top] from what is above them. */
+@Composable
+private fun Marks(marks: List<Color>, left: Dp = 3.dp, top: Dp = 4.dp) = Spacer(
     Modifier
-        .absolutePadding(left = 3.dp, top = 4.dp)
+        .absolutePadding(left = left, top = top)
         .size(width = 10.dp * marks.size - 2.dp, height = 4.dp)
         .drawBehind {
             marks.forEachIndexed { index, color ->
@@ -231,6 +412,8 @@ private fun dayInk(day: CalendarDay): Color {
 
 /** Fainter than the muted text, which is too close to the bright one to tell a day of another month by itself. */
 internal fun ColorScheme.dimmedText(): Color = outline.seenOn(background, TEXT_CONTRAST)
+
+private const val WIDEST_DAY = "30"
 
 /** On whole pixels, so that every edge is sharp. */
 private fun DrawScope.drawBar(color: Color, left: Dp, top: Dp, width: Float, height: Float) = drawRect(

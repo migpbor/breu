@@ -182,6 +182,15 @@ class SlotsTest {
         @Composable
         override fun MonthCell(day: CalendarDay, marks: List<Color>, titles: DayBlocks?, modifier: Modifier) =
             Text("day", modifier)
+
+        @Composable
+        override fun WeekCell(
+            day: CalendarDay,
+            letter: String,
+            width: Dp,
+            marks: @Composable () -> List<Color>,
+            modifier: Modifier
+        ) = Text("day of a week", modifier)
     }
 
     private object Sample : BreuModule {

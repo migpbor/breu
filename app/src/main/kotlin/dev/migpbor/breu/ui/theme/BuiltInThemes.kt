@@ -57,7 +57,8 @@ private val Fresta =
                 strongDetail = TypeToken(size = 13f, lineHeight = 17f, weight = 600),
                 coverTitle = TypeToken(size = 12f, lineHeight = 14f, weight = 400),
                 caption = TypeToken(size = 12f, lineHeight = 16f, weight = 400),
-                dayTitle = TypeToken(size = 10f, lineHeight = 14f, weight = 400)
+                dayTitle = TypeToken(size = 10f, lineHeight = 14f, weight = 400),
+                weekDay = TypeToken(size = 20f, lineHeight = 24f, weight = 400)
             ),
         slots =
             SlotIds(

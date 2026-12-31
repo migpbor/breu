@@ -80,6 +80,7 @@ import dev.migpbor.breu.data.permissions.PermissionSource
 import dev.migpbor.breu.data.tasks.Task
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.ui.theme.BreuCalendarDay
+import dev.migpbor.breu.ui.theme.BreuCalendarWeekDay
 import dev.migpbor.breu.ui.theme.BreuCalendarWeekday
 import dev.migpbor.breu.ui.theme.BreuCheckbox
 import dev.migpbor.breu.ui.theme.BreuEventBar
@@ -96,6 +97,7 @@ import dev.migpbor.breu.ui.theme.PageMargins
 import dev.migpbor.breu.ui.theme.calendarDayHeights
 import dev.migpbor.breu.ui.theme.calendarMonthBeyond
 import dev.migpbor.breu.ui.theme.calendarTitlesFit
+import dev.migpbor.breu.ui.theme.calendarWeekBeyond
 import dev.migpbor.breu.ui.theme.mattersNow
 import dev.migpbor.breu.ui.theme.shown
 import dev.migpbor.breu.ui.theme.turnsCheckbox
@@ -108,9 +110,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
- * A month, and below it the events and the dated tasks of the selected day. Breu only reads the events: the calendar app
- * opens the one that is tapped, and makes the new ones. A tap on a task finishes it, also without a tasks module on any
- * page. The selected day is today until the user chooses another, and again after Home.
+ * A month or a week, and below it the events and the dated tasks of the selected day. Breu only reads the events: the
+ * calendar app opens the one that is tapped, and makes the new ones. A tap on a task finishes it, also without a tasks
+ * module on any page. The selected day is today until the user chooses another, and again after Home.
  */
 class CalendarModule(
     private val calendar: CalendarSource,
@@ -122,7 +124,7 @@ class CalendarModule(
     override val id = ModuleIds.CALENDAR
     override val name = R.string.calendar
     override val description = R.string.calendar_description
-    override val settings = listOf(dayTitles, itemColor)
+    override val settings = listOf(view, dayTitles, itemColor)
 
     /** The smallest one has a month of six weeks, and the first events of a day where its rows are as on the S25. */
     override val sizes = ModuleSizes(minimum = ModuleSize(18), default = ModuleSize(21))
@@ -139,6 +141,10 @@ class CalendarModule(
         calendar.events(first, last)
     }
     private val dated = LastKnown(combine(tasks.tasks, tasks.lists, DatedTasks::of))
+
+    /** A week never has titles. */
+    override fun hasEffect(setting: Setting<*>, settings: ModuleSettings) =
+        setting.key != dayTitles.key || !settings.isWeek
 
     override fun colorOf(settings: ModuleSettings) = ContentColor(R.string.calendar_items, itemColor, settings)
 
@@ -184,7 +190,10 @@ class CalendarModule(
         val firstDay = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
         val dates = rememberDates(today)
         val month = YearMonth.from(selected)
-        val grid = remember(month, firstDay) { MonthGrid.of(month, firstDay) }
+        val isWeek = settings.isWeek
+        val grid = remember(selected, isWeek, firstDay) {
+            if (isWeek) MonthGrid.weekOf(selected, firstDay) else MonthGrid.of(month, firstDay)
+        }
         val found = days[grid.first to grid.last].value()
         val dated = dated.value()
         // Null until both were read, so that nothing moves below a finger.
@@ -204,25 +213,44 @@ class CalendarModule(
         val policy = if (settings[itemColor]) BreuTheme.colorPolicy else ColorPolicy(inColor = emptySet())
 
         BoxWithConstraints(modifier.fillMaxHeight()) {
-            val days = daysRoom(maxWidth, maxHeight - quietRoom, grid.weeks, withTitles = settings[dayTitles])
+            // A week is as tall as the theme draws it.
+            val room = if (isWeek) {
+                null
+            } else {
+                daysRoom(maxWidth, maxHeight - quietRoom, grid.weeks, withTitles = settings[dayTitles])
+            }
+            val letters = remember(dates, firstDay) { dates.weekLetters(firstDay) }
             Column {
-                MonthTitle(
+                CalendarTitle(
                     title = dates.month(month, today.date),
                     onToday = { select(today.date) }.takeIf { selected != today.date },
-                    onMonth = { step -> select(dayIn(month.plusMonths(step), today.date)) },
+                    previous = stringResource(if (isWeek) R.string.previous_week else R.string.previous_month),
+                    next = stringResource(if (isWeek) R.string.next_week else R.string.next_month),
+                    onStep = { step ->
+                        select(
+                            if (isWeek) {
+                                dayInWeek(grid.first.plusWeeks(step), today.date)
+                            } else {
+                                dayIn(month.plusMonths(step), today.date)
+                            }
+                        )
+                    },
                     newEvent = stringResource(R.string.new_event_on, dates.whole(selected)),
                     onNewEvent = {
                         val asked = calendar.create(clock.now().newEventOn(selected))
                         notOpened = R.string.event_not_created.takeIf { asked !is DataResult.Ok }
                     }
                 )
-                Row(Modifier.wider(calendarMonthBeyond(days.titles)).height(weekdaysHeight())) {
-                    val letters = remember(dates, firstDay) { dates.weekLetters(firstDay) }
-                    letters.forEach { BreuCalendarWeekday(it, Modifier.weight(1f), days.titles) }
+                if (room != null) {
+                    Row(Modifier.wider(calendarMonthBeyond(room.titles)).height(weekdaysHeight())) {
+                        letters.forEach { BreuCalendarWeekday(it, Modifier.weight(1f), room.titles) }
+                    }
                 }
-                Month(
+                Days(
                     grid = grid,
-                    room = days,
+                    room = room,
+                    width = this@BoxWithConstraints.maxWidth,
+                    letters = letters,
                     today = today.date,
                     selected = selected,
                     items = items.orEmpty(),
@@ -240,13 +268,16 @@ class CalendarModule(
                         R.string.save_failed.takeIf { saves.failed }
                     ),
                     colorPolicy = policy,
+                    heights = if (isWeek) WeekList else MonthList,
                     onOpen = { event ->
                         notOpened = R.string.event_not_opened.takeIf { calendar.open(event) !is DataResult.Ok }
                     },
                     onTurn = { task ->
                         saves.start { tasks.changeTask(task.id) { it.copy(isDone = !task.isDone) } }
                     },
-                    modifier = Modifier.weight(1f).padding(top = BreuTheme.themeSpacing.small)
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = if (isWeek) AboveWeekList else BreuTheme.themeSpacing.small)
                 )
             }
         }
@@ -273,6 +304,23 @@ class CalendarModule(
 
     companion object {
         private const val PERMISSION = Manifest.permission.READ_CALENDAR
+
+        private const val MONTH_ID = "month"
+        private const val WEEK_ID = "week"
+
+        private val ModuleSettings.isWeek
+            get() = this[view] == WEEK_ID
+
+        val view = Setting.Choice(
+            key = "view",
+            label = R.string.calendar_view,
+            default = MONTH_ID,
+            batteryImpact = false,
+            options = listOf(
+                Setting.Option(MONTH_ID, R.string.calendar_view_month),
+                Setting.Option(WEEK_ID, R.string.calendar_view_week)
+            )
+        )
 
         /** Has battery impact because the blocks light more of an OLED screen than the marks. */
         val dayTitles =
@@ -306,7 +354,7 @@ private fun DayItem.shownTitle() = when (this) {
 }
 
 @Composable
-private fun DayItem.inMonth() = when (this) {
+private fun DayItem.inCalendar() = when (this) {
     is DayItem.Event -> CalendarItem(Color(event.color), shownTitle())
 
     is DayItem.ToDo -> CalendarItem(
@@ -380,13 +428,16 @@ private fun weekdaysHeight(): Dp = with(LocalDensity.current) {
 
 /**
  * @param onToday null while today is selected, when there is nothing to go back to.
+ * @param previous what screen readers say of the button that steps back, and [next] of the one that goes on.
  * @param newEvent what screen readers say of the button for a new event, with its day.
  */
 @Composable
-private fun MonthTitle(
+private fun CalendarTitle(
     title: String,
     onToday: (() -> Unit)?,
-    onMonth: (step: Long) -> Unit,
+    previous: String,
+    next: String,
+    onStep: (step: Long) -> Unit,
     newEvent: String,
     onNewEvent: () -> Unit
 ) = Row(
@@ -423,23 +474,31 @@ private fun MonthTitle(
             Text(stringResource(R.string.go_to_today), style = BreuTheme.typography.bodySmall, maxLines = 1)
         }
     }
-    MonthButton(R.drawable.ic_previous, stringResource(R.string.previous_month)) { onMonth(-1) }
-    MonthButton(R.drawable.ic_open, stringResource(R.string.next_month)) { onMonth(1) }
-    MonthButton(R.drawable.ic_add, newEvent, onNewEvent)
+    TitleButton(R.drawable.ic_previous, previous) { onStep(-1) }
+    TitleButton(R.drawable.ic_open, next) { onStep(1) }
+    TitleButton(R.drawable.ic_add, newEvent, onNewEvent)
 }
 
 @Composable
-private fun MonthButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit) = Box(
+private fun TitleButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit) = Box(
     modifier = Modifier.clickable(role = Role.Button, onClick = onClick).size(width = 40.dp, height = TitleHeight),
     contentAlignment = Alignment.Center
 ) {
     Icon(painterResource(icon), description, tint = MaterialTheme.colorScheme.onBackground)
 }
 
+/**
+ * The days of a month, or the ones of a week.
+ *
+ * @param width of the place, without what they have in the margins.
+ * @param room null for a week, whose days have their [letters] inside them.
+ */
 @Composable
-private fun Month(
+private fun Days(
     grid: MonthGrid,
-    room: DaysRoom,
+    room: DaysRoom?,
+    width: Dp,
+    letters: List<String>,
     today: LocalDate,
     selected: LocalDate,
     items: Map<LocalDate, List<DayItem>>,
@@ -449,31 +508,34 @@ private fun Month(
     // The days fill the module, whose long press they must not take.
     val menu = LocalPressMenu.current
     val menuLabel = stringResource(R.string.open_menu)
-    Column(Modifier.wider(calendarMonthBeyond(room.titles)).selectableGroup()) {
+    val beyond = if (room == null) calendarWeekBeyond else calendarMonthBeyond(room.titles)
+    val dayWidth = (width + beyond.left + beyond.right) / DAYS_OF_WEEK
+    val above = if (room == null) BreuTheme.themeSpacing.small else 0.dp
+    Column(Modifier.padding(top = above).wider(beyond).selectableGroup()) {
         repeat(grid.weeks) { index ->
             Row {
-                grid.week(index).forEach { date ->
-                    BreuCalendarDay(
-                        day = CalendarDay(
-                            date = date,
-                            isToday = date == today,
-                            isSelected = date == selected,
-                            isInOtherMonth = YearMonth.from(date) != grid.month,
-                            items = items[date].orEmpty().map { it.inMonth() }
-                        ),
-                        colorPolicy = colorPolicy,
-                        titles = room.titles,
-                        modifier =
-                            Modifier
-                                .weight(1f)
-                                .combinedClickable(
-                                    role = Role.Button,
-                                    onLongClickLabel = menuLabel,
-                                    onLongClick = menu::open,
-                                    onClick = { onSelect(date) }
-                                )
-                                .height(room.height)
+                grid.week(index).forEachIndexed { column, date ->
+                    val day = CalendarDay(
+                        date = date,
+                        isToday = date == today,
+                        isSelected = date == selected,
+                        // A week has no month of its own, so none of its days is outside it.
+                        isInOtherMonth = room != null && YearMonth.from(date) != grid.month,
+                        items = items[date].orEmpty().map { it.inCalendar() }
                     )
+                    val touch = Modifier
+                        .weight(1f)
+                        .combinedClickable(
+                            role = Role.Button,
+                            onLongClickLabel = menuLabel,
+                            onLongClick = menu::open,
+                            onClick = { onSelect(date) }
+                        )
+                    if (room == null) {
+                        BreuCalendarWeekDay(day, letters[column], dayWidth, touch, colorPolicy)
+                    } else {
+                        BreuCalendarDay(day, touch.height(room.height), colorPolicy, room.titles)
+                    }
                 }
             }
         }
@@ -486,6 +548,7 @@ private fun Month(
  * @param items null until they were read.
  * @param marked the one of the [items] that matters now, or null.
  * @param quiet what else there is to say, above them.
+ * @param heights of its lines.
  * @param onTurn finishes an open task and reopens a finished one, which stays in its place.
  */
 @Composable
@@ -497,6 +560,7 @@ private fun DayList(
     marked: DayItem.Event?,
     quiet: List<Int>,
     colorPolicy: ColorPolicy,
+    heights: ListHeights,
     onOpen: (CalendarEvent) -> Unit,
     onTurn: (Task) -> Unit,
     modifier: Modifier
@@ -523,7 +587,7 @@ private fun DayList(
                 text = stringResource(R.string.calendar_day_heading, name, day.dayOfMonth),
                 style = BreuTheme.typography.listTitle,
                 maxLines = 1,
-                modifier = Modifier.heightIn(min = HeadingHeight).semantics {
+                modifier = Modifier.heightIn(min = heights.heading).semantics {
                     heading()
                     contentDescription = whole
                 }
@@ -539,6 +603,7 @@ private fun DayList(
             )
         }
     ) { line ->
+        val height = Modifier.heightIn(min = heights.item)
         when (line) {
             is DayLine.Quiet -> if (line.text == SETUP_LINE) {
                 SetupLine(stringResource(line.text), Modifier.fillMaxWidth())
@@ -551,11 +616,11 @@ private fun DayList(
             }
 
             is DayLine.Item -> when (val item = line.item) {
-                is DayItem.Event -> EventRow(item, line.time, timeWidth, item == marked, colorPolicy) {
+                is DayItem.Event -> EventRow(item, line.time, timeWidth, item == marked, colorPolicy, height) {
                     onOpen(item.event)
                 }
 
-                is DayItem.ToDo -> TaskRow(item, line.time, timeWidth, colorPolicy) { onTurn(item.task) }
+                is DayItem.ToDo -> TaskRow(item, line.time, timeWidth, colorPolicy, height) { onTurn(item.task) }
             }
         }
     }
@@ -596,6 +661,7 @@ private fun EventRow(
     timeWidth: Dp,
     isMarked: Boolean,
     colorPolicy: ColorPolicy,
+    modifier: Modifier,
     onOpen: () -> Unit
 ) = ItemRow(
     time = time,
@@ -606,7 +672,7 @@ private fun EventRow(
         onLongClickLabel = stringResource(R.string.open_menu),
         onLongClick = LocalPressMenu.current::open,
         onClick = onOpen
-    )
+    ).then(modifier)
 ) {
     BreuEventBar(Color(item.event.color), colorPolicy = colorPolicy)
     Text(item.shownTitle(), style = BreuTheme.typography.body, modifier = Modifier.weight(1f))
@@ -614,7 +680,14 @@ private fun EventRow(
 
 /** All of it is one checkbox: a task is changed on the screen of the tasks module, which this one does not know. */
 @Composable
-private fun TaskRow(item: DayItem.ToDo, time: String?, timeWidth: Dp, colorPolicy: ColorPolicy, onTurn: () -> Unit) {
+private fun TaskRow(
+    item: DayItem.ToDo,
+    time: String?,
+    timeWidth: Dp,
+    colorPolicy: ColorPolicy,
+    modifier: Modifier,
+    onTurn: () -> Unit
+) {
     val isDone = item.task.isDone
     val colors = MaterialTheme.colorScheme
     ItemRow(
@@ -626,7 +699,7 @@ private fun TaskRow(item: DayItem.ToDo, time: String?, timeWidth: Dp, colorPolic
             onLongClickLabel = stringResource(R.string.open_menu),
             onLongClick = LocalPressMenu.current::open,
             onClick = onTurn
-        )
+        ).then(modifier)
     ) {
         BreuListBar(item.color, colorPolicy = colorPolicy)
         BreuCheckbox(isDone, CheckboxKind.OnOff)
@@ -643,7 +716,7 @@ private fun TaskRow(item: DayItem.ToDo, time: String?, timeWidth: Dp, colorPolic
 /** @param timeWidth of the column of the times, which is not there on a day without any. */
 @Composable
 private fun ItemRow(time: String?, timeWidth: Dp, modifier: Modifier, content: @Composable RowScope.() -> Unit) = Row(
-    modifier = Modifier.fillMaxWidth().then(modifier).heightIn(min = EventHeight),
+    modifier = Modifier.fillMaxWidth().then(modifier),
     horizontalArrangement = Arrangement.spacedBy(BreuTheme.themeSpacing.small + BreuTheme.themeSpacing.extraSmall),
     verticalAlignment = Alignment.CenterVertically
 ) {
@@ -666,6 +739,15 @@ private val TitleHeight = 44.dp
 private val WeekdaysHeight = 20.dp
 private val HeadingHeight = 26.dp
 private val EventHeight = 32.dp
+
+/** How tall the [heading] of the list below the days is at least, and each [item]. */
+private class ListHeights(val heading: Dp, val item: Dp)
+
+private val MonthList = ListHeights(heading = HeadingHeight, item = EventHeight)
+
+/** As in docs/design/calendar/week, which has room for higher lines. */
+private val AboveWeekList = 26.dp
+private val WeekList = ListHeights(heading = 34.dp, item = 40.dp)
 
 /** How many events of a day the days of the month leave room for, by getting lower. */
 private const val EVENTS_TO_SHOW = 3

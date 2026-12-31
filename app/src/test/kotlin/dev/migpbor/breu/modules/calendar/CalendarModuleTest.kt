@@ -165,6 +165,8 @@ class CalendarModuleTest {
 
     private val withoutTitles = ModuleSettings().with(CalendarModule.dayTitles, false)
 
+    private val week = ModuleSettings().with(CalendarModule.view, "week")
+
     private fun showRead(
         theme: String = "dark",
         look: Theme = DefaultTheme,
@@ -173,6 +175,7 @@ class CalendarModuleTest {
     ) {
         show(theme, look, rows, settings)
         compose.waitForCalendar()
+        assertEquals("The view", settings == week, days().size == 7)
     }
 
     private fun waitFor(what: String, condition: () -> Boolean) = compose.waitUntil(what, timeoutMillis = 5_000) {
@@ -295,7 +298,7 @@ class CalendarModuleTest {
     }
 
     /** Every text and every number of a day is whole, and inside the screen. */
-    private fun assertNothingIsCut() {
+    private fun assertNothingIsCut(isWeek: Boolean = false) {
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val texts = compose.onAllNodes(
             SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
@@ -328,6 +331,7 @@ class CalendarModuleTest {
         val numbers = texts.filter { node -> node.config[SemanticsProperties.Text].single().text.toIntOrNull() != null }
             .groupBy { it.positionInRoot.y }.values
         for (week in numbers) {
+            assertTrue("A whole week", !isWeek || week.size == 7)
             week.sortedBy { it.positionInRoot.x }.zipWithNext { day, next ->
                 assertTrue(day.positionInRoot.x + day.size.width < next.positionInRoot.x)
             }
@@ -385,6 +389,179 @@ class CalendarModuleTest {
     @Test
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)
     fun largeTextInPersiana() = captureTheDrawing("persiana_large_text_pt", "dark", Persiana, rows = 21)
+
+    /** As tall as the default page of the S25 has it. */
+    private fun captureTheWeek(name: String, theme: String, look: Theme = DefaultTheme) {
+        addTheDrawingWithTasks()
+        showRead(theme, look, settings = week)
+        assertEquals("One row", 7, days().size)
+        assertEquals("No titles", listOf("S", "28"), inside("28 de dezembro"))
+        assertEquals(4, list().size)
+        assertNothingIsCut(isWeek = true)
+        compose.captureScreen("calendar_week_${name}_today_$theme")
+        tapDay("31 de dezembro")
+        waitForText("Aniversário")
+        assertNothingIsCut(isWeek = true)
+        compose.captureScreen("calendar_week_${name}_other_day_$theme")
+    }
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun theWeekDark() = captureTheWeek("pt", "dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun theWeekLight() = captureTheWeek("pt", "light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun theWeekInReticulaDark() = captureTheWeek("reticula_pt", "dark", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun theWeekInReticulaLight() = captureTheWeek("reticula_pt", "light", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun theWeekInPersianaDark() = captureTheWeek("persiana_pt", "dark", Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR")
+    fun theWeekInPersianaLight() = captureTheWeek("persiana_pt", "light", Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun theWeekInLargeTextDark() = captureTheWeek("large_text_pt", "dark")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun theWeekInLargeTextLight() = captureTheWeek("large_text_pt", "light")
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun theWeekInLargeTextInReticulaDark() = captureTheWeek("reticula_large_text_pt", "dark", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun theWeekInLargeTextInReticulaLight() = captureTheWeek("reticula_large_text_pt", "light", Reticula)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun theWeekInLargeTextInPersianaDark() = captureTheWeek("persiana_large_text_pt", "dark", Persiana)
+
+    @Test
+    @Config(qualifiers = "+pt-rBR", fontScale = 2f)
+    fun theWeekInLargeTextInPersianaLight() = captureTheWeek("persiana_large_text_pt", "light", Persiana)
+
+    /** What keeps the events away is one line, and the days can still be used. */
+    private fun captureWeekLine(name: String, theme: String, line: String) {
+        show(theme, settings = week)
+        waitForText(line)
+        assertEquals("The days stay", 7, days().size)
+        assertNothingIsCut(isWeek = true)
+        compose.captureScreen("calendar_week_${name}_$theme")
+        press(NEXT_WEEK)
+        waitForText(line)
+        compose.onNodeWithText("January 2027").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyWeekDark() = captureWeekLine("empty", "dark", NO_EVENTS)
+
+    @Test
+    fun emptyWeekLight() = captureWeekLine("empty", "light", NO_EVENTS)
+
+    private fun captureUnreadableWeek(theme: String) {
+        calendars.isSilent = true
+        captureWeekLine("error", theme, UNREADABLE)
+    }
+
+    @Test
+    fun unreadableWeekDark() = captureUnreadableWeek("dark")
+
+    @Test
+    fun unreadableWeekLight() = captureUnreadableWeek("light")
+
+    /** From Sunday, December 27, to Saturday, January 2. The name above it is the month of the selected day. */
+    @Test
+    fun aWeekGoesOnIntoAnotherMonthAndYear() {
+        addTheDrawing()
+        showRead(settings = week)
+        assertEquals(7, days().size)
+        assertTrue("${days()}", "December 27, 2026" in days().first() && "January 2, 2027" in days().last())
+        compose.onNodeWithText("December").assertIsDisplayed()
+        val before = days().map { it.replace(", today", "") }
+
+        tapDay("January 1, 2027")
+        compose.onNodeWithText("January 2027").assertIsDisplayed()
+        compose.onNodeWithText("Friday, 1").assertIsDisplayed()
+        assertEquals("The same week", before, days().map { it.replace(", today", "") })
+        assertEquals(listOf("all day Ano-novo"), events())
+        assertEquals("One query is enough for the week", 1, calendars.queries.size)
+
+        tapDay("December 31, 2026")
+        compose.onNodeWithText("December").assertIsDisplayed()
+        assertEquals(listOf("all day Aniversário", "16:00 Fazer a mala"), events())
+    }
+
+    @Test
+    fun theButtonsGoToAnotherWeekAndBackToToday() {
+        showRead(settings = week)
+        assertTrue("Only weeks", !isThere(hasContentDescription(NEXT)) && !isThere(hasContentDescription(PREVIOUS)))
+        press(NEXT_WEEK)
+        compose.onNodeWithText("January 2027").assertIsDisplayed()
+        assertTrue(selected(), selected().startsWith("Sunday, January 3, 2027"))
+        press(PREVIOUS_WEEK)
+        compose.onNodeWithText("December").assertIsDisplayed()
+        assertTrue("Today in its own week", selected().startsWith("Monday, December 28, 2026, today"))
+        repeat(4) { press(PREVIOUS_WEEK) }
+        compose.onNodeWithText("November").assertIsDisplayed()
+        assertTrue(selected(), selected().startsWith("Sunday, November 29, 2026"))
+        assertTrue("${days()}", "December 5, 2026" in days().last())
+        press(TODAY)
+        assertTrue(selected().startsWith("Monday, December 28, 2026, today"))
+        assertTrue(!isThere(hasText(TODAY)))
+    }
+
+    @Test
+    @Config(qualifiers = "+en-rGB")
+    fun aWeekStartsAsInTheCountryOfThePhone() {
+        showRead(settings = week)
+        assertTrue("${days()}", "28 December 2026" in days().first() && "3 January 2027" in days().last())
+        assertEquals("M", inside("28 December 2026").first())
+    }
+
+    @Test
+    fun theTitlesChangeOnlyTheMonthAndTheWeekHidesTheirSetting() {
+        val module = registry().modules.single()
+        assertEquals(listOf("view", "day_titles", "item_color"), module.settings.map { it.key })
+        assertTrue(module.settings.all { module.hasEffect(it, ModuleSettings()) })
+        assertEquals(listOf(CalendarModule.dayTitles), module.settings.filterNot { module.hasEffect(it, week) })
+
+        addTheDrawing()
+        var settings by mutableStateOf(week)
+        show(settingsNow = { settings })
+        compose.waitForCalendar()
+        val before = compose.screenImage()
+        settings = week.with(CalendarModule.dayTitles, false)
+        compose.waitForIdle()
+        assertTrue("The week is the same", before.sameAs(compose.screenImage()))
+    }
+
+    @Test
+    fun anotherViewKeepsTheSelectedDay() {
+        addTheDrawing()
+        var settings by mutableStateOf(ModuleSettings())
+        show(settingsNow = { settings })
+        compose.waitForCalendar()
+        tapDay("December 18, 2026")
+        for ((view, count) in listOf(week to 7, ModuleSettings() to 35)) {
+            settings = view
+            waitFor("The events of that view") { events() == listOf("20:00 Cinema") }
+            assertEquals(count, days().size)
+            assertEquals("Friday, December 18, 2026, 1 item", selected())
+        }
+    }
 
     private fun captureGray(theme: String) {
         addTheDrawingWithTasks()
@@ -600,10 +777,15 @@ class CalendarModuleTest {
 
     /** With the message of the clock, and no timer. */
     @Test
-    fun theDayChangesAtMidnight() {
+    fun theDayChangesAtMidnight() = assertDayChangesAtMidnight(ModuleSettings())
+
+    @Test
+    fun theDayChangesAtMidnightInAWeek() = assertDayChangesAtMidnight(week)
+
+    private fun assertDayChangesAtMidnight(settings: ModuleSettings) {
         now = "2026-12-31T23:59-03:00"
         addTheDrawing()
-        showRead()
+        showRead(settings = settings)
         compose.onNodeWithText("Today, 31").assertIsDisplayed()
         now = "2027-01-01T00:00-03:00"
         app.sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
@@ -634,9 +816,14 @@ class CalendarModuleTest {
     }
 
     @Test
-    fun aTapOpensTheEventOrSaysThatItCouldNot() {
+    fun aTapOpensTheEventOrSaysThatItCouldNot() = assertEventOpens(ModuleSettings(), other = "December 18, 2026")
+
+    @Test
+    fun aTapOpensTheEventInAWeek() = assertEventOpens(week, other = "December 30, 2026")
+
+    private fun assertEventOpens(settings: ModuleSettings, other: String) {
         addTheDrawing()
-        showRead()
+        showRead(settings = settings)
         compose.onNodeWithText("Dentista").performClick()
         val intent = shadowOf(app).nextStartedActivity
         assertEquals("content://com.android.calendar/events/16", intent.dataString)
@@ -646,7 +833,7 @@ class CalendarModuleTest {
         shadowOf(app).checkActivities(true)
         compose.onNodeWithText("Dentista").performClick()
         waitForText(NOT_OPENED)
-        tapDay("December 18, 2026")
+        tapDay(other)
         assertTrue("It was about the other day", !isThere(hasText(NOT_OPENED)))
     }
 
@@ -661,8 +848,13 @@ class CalendarModuleTest {
 
     /** At the time of the tap, also when the clock has not told a new minute yet. */
     @Test
-    fun theButtonAsksForANewEventOnTheSelectedDay() {
-        showRead()
+    fun theButtonAsksForANewEventOnTheSelectedDay() = assertNewEvents(ModuleSettings())
+
+    @Test
+    fun theButtonAsksForANewEventInAWeek() = assertNewEvents(week)
+
+    private fun assertNewEvents(settings: ModuleSettings) {
+        showRead(settings = settings)
         assertEquals(millis("2026-12-28T09:00-03:00"), newEventOn("Monday, December 28, 2026"))
         now = "2026-12-28T14:20-03:00"
         assertEquals(millis("2026-12-28T15:00-03:00"), newEventOn("Monday, December 28, 2026"))
@@ -731,9 +923,14 @@ class CalendarModuleTest {
 
     /** A day of the grid takes most of the module, so it must not take the menu of the module away. */
     @Test
-    fun aLongPressOnADayOpensTheMenu() {
-        showRead()
-        day("December 9, 2026").performTouchInput { longClick() }
+    fun aLongPressOnADayOpensTheMenu() = assertDayOpensTheMenu(ModuleSettings(), "December 9, 2026")
+
+    @Test
+    fun aLongPressOnADayOfAWeekOpensTheMenu() = assertDayOpensTheMenu(week, "December 30, 2026")
+
+    private fun assertDayOpensTheMenu(settings: ModuleSettings, other: String) {
+        showRead(settings = settings)
+        day(other).performTouchInput { longClick() }
         assertTrue(compose.isMenuOpen())
         assertTrue(selected().startsWith("Monday, December 28"))
     }
@@ -768,9 +965,16 @@ class CalendarModuleTest {
 
     /** Without a tasks module on the page. The task stays in its place, so that a wrong tap can be undone. */
     @Test
-    fun aTaskIsFinishedAndReopenedInTheList() {
+    fun aTaskIsFinishedAndReopenedInTheList() = assertTaskIsFinishedAndReopened(ModuleSettings())
+
+    @Test
+    fun aTaskIsFinishedAndReopenedInTheListOfAWeek() = assertTaskIsFinishedAndReopened(week)
+
+    private fun assertTaskIsFinishedAndReopened(settings: ModuleSettings) {
         addAMixedDay()
-        showRead(rows = 30)
+        showRead(rows = 30, settings = settings)
+        assertEquals(listOf("all day Holiday", "Bread", "08:00 Pay", "09:30 Dentist"), list())
+        assertTrue(selected(), selected().endsWith("4 items"))
         val bread = compose.onNode(isToggleable() and hasText("Bread"))
         assertEquals(Role.Checkbox, bread.fetchSemanticsNode().config[SemanticsProperties.Role])
         val before = list()
@@ -1065,6 +1269,36 @@ class CalendarModuleTest {
         assertEquals(listOf("28"), inside("December 28"))
     }
 
+    /** Of two calendars, one shows a week. */
+    @Test
+    fun theViewSurvivesARestartAndIsOnlyOfItsModule() {
+        val file = File(temporary.root, "layout.json")
+        val calendars = List(2) { ModuleInstance("calendar_${it + 1}", "calendar", size = ModuleSize(18)) }
+        fun <T> withStore(block: suspend (LayoutStore) -> T): T {
+            val job = Job()
+            val store = LayoutStore(file, { registry() }, CoroutineScope(Dispatchers.IO + job))
+            return runWithMainThread { block(store).also { job.cancelAndJoin() } }
+        }
+        withStore { store ->
+            store.update { Layout(pages = calendars.mapIndexed { i, it -> Page("${i + 1}", modules = listOf(it)) }) }
+            store.update { layout ->
+                val (first, second) = layout.pages
+                val inWeeks = first.modules.map { it.copy(settings = it.settings.with(CalendarModule.view, "week")) }
+                layout.copy(pages = listOf(first.copy(modules = inWeeks), second))
+            }
+        }
+        val saved = withStore { it.layout.first() }
+        assertEquals(listOf(week, ModuleSettings()), saved.pages.map { it.modules.single().settings })
+        pageId = "1"
+        show(layout = saved)
+        compose.waitForCalendar()
+        assertTrue(isThere(hasContentDescription(NEXT_WEEK)))
+        pageId = "2"
+        compose.waitForIdle()
+        compose.waitForCalendar()
+        compose.onNodeWithContentDescription(NEXT).assertIsDisplayed()
+    }
+
     /** The setting stays on, also where there is as much height as a page has. */
     @Test
     @Config(qualifiers = "+pt-rBR", fontScale = 2f)
@@ -1112,6 +1346,24 @@ class CalendarModuleTest {
     @Test
     fun theMonthGoesIntoTheMarginsAsInTheDrawingOfPersiana() = assertMonthIs(Persiana, 20.dp, 338.dp)
 
+    private fun assertWeekIs(look: Theme, left: Dp, right: Dp) {
+        showRead(look = look, settings = week)
+        val bounds = days().map { day(it).getUnclippedBoundsInRoot() }
+        assertEquals("From $left", left.value, bounds.first().left.value, 1f)
+        assertEquals("To $right", right.value, bounds.last().right.value, 1f)
+        assertTrue("As tall as in the drawing", bounds.all { it.bottom - it.top >= 75.dp })
+        assertEquals("All the same", 1, bounds.map { it.top to it.bottom }.distinct().size)
+    }
+
+    @Test
+    fun theWeekIsInThePlaceOfTheDrawing() = assertWeekIs(DefaultTheme, 56.dp, 352.dp)
+
+    @Test
+    fun theWeekOfReticulaIsBetweenTheMargins() = assertWeekIs(Reticula, 24.dp, 336.dp)
+
+    @Test
+    fun theWeekOfPersianaGoesAsFarIntoBothMargins() = assertWeekIs(Persiana, 16.dp, 344.dp)
+
     /** The mark is drawn in the margin too, where a module is cut by default. */
     @Test
     fun theLineOfADayInTheMarginIsNotCut() {
@@ -1138,6 +1390,8 @@ class CalendarModuleTest {
     private companion object {
         const val NEXT = "Next month"
         const val PREVIOUS = "Previous month"
+        const val NEXT_WEEK = "Next week"
+        const val PREVIOUS_WEEK = "Previous week"
         const val TODAY = "Today"
         const val NO_EVENTS = "No events."
         const val NOT_ALLOWED = "Tap to show your events."

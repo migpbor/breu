@@ -93,7 +93,8 @@ private fun TypeScale.isValid() = listOf(clock, initial, indexLetter).all { it.i
         strongDetail,
         coverTitle,
         caption,
-        dayTitle
+        dayTitle,
+        weekDay
     )
         .all { it.isValid(sizes = 10f..24f) }
 
