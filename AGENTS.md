@@ -5,7 +5,7 @@ Breu: a modular, battery-light Android launcher with an e-ink look. Package dev.
 Specs live in docs/: PRD.md, ARCHITECTURE.md, VERIFICATION.md. Read the ones your issue links before writing code.
 
 ## Stack
-Kotlin, Jetpack Compose (Material 3), coroutines/Flow, kotlinx.serialization, DataStore, androidx.palette, LuaJ, Room. Phase 3 adds WorkManager and Coil. Gradle version catalog in gradle/libs.versions.toml. Min SDK 26.
+Kotlin, Jetpack Compose (Material 3), coroutines/Flow, kotlinx.serialization, DataStore, androidx.palette, Room. Phase 3 adds WorkManager and Coil. Gradle version catalog in gradle/libs.versions.toml. Min SDK 26.
 Do not add a dependency without stating why in the PR description.
 
 ## Commands
@@ -33,7 +33,7 @@ Run all gates before saying a task is done.
 - State in memory that follows a file is set under the same lock that reads or changes the file, never after going back to another thread. Two reads may run at once.
 - KOReader folders are read-only. Never write, rename or delete anything there.
 - No analytics, no telemetry, no account login.
-- Lua is parsed with LuaJ in a sandbox: no standard libraries, size and instruction limits.
+- Lua files are read as plain data and never run: `readLua` accepts one table of plain values, with limits of size, depth and number of values. Anything else is Invalid.
 
 ## UI rules
 - All user-facing text in strings.xml with Portuguese and English. No hard-coded strings.

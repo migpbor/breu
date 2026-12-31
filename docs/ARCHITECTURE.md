@@ -4,7 +4,7 @@ A single-module Kotlin app built around a module system: a core that renders the
 
 ## Stack
 
-Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serialization for the layout, DataStore for the layout, the favorites and every other choice of the user, androidx.palette for each app icon’s main color (computed once and cached), LuaJ to parse KOReader’s Lua metadata. Room, with its code generator KSP, for the tasks and notes, and AlarmManager for the reminders of the tasks. Covers and icons are decoded with what Android has. Gradle with a version catalog. Min SDK 26, target the latest stable SDK.
+Kotlin, Jetpack Compose with Material 3, coroutines and Flow, kotlinx.serialization for the layout, DataStore for the layout, the favorites and every other choice of the user, androidx.palette for each app icon’s main color (computed once and cached). Room, with its code generator KSP, for the tasks and notes, and AlarmManager for the reminders of the tasks. Covers and icons are decoded with what Android has. Gradle with a version catalog. Min SDK 26, target the latest stable SDK.
 
 Phase 3 adds the rest, each with the issue that first needs it, and nothing of it is in the project yet: a second Room database for RSS sources and cached items, WorkManager for feed refresh, and Coil for news images (with a grayscale transform).
 
@@ -324,5 +324,5 @@ InkNest (MIT license) already implements all of these readers and documents thei
 - Each permission (calendar, notifications, exact alarms, KOReader folders) is requested only when the user adds the module that needs it, or taps its quiet line, as for a module of the default layout.
 - Installed apps are discovered through a `<queries>` element for launcher activities, and the apps that search the web and the default browser through two more. Do not request `QUERY_ALL_PACKAGES`; Google Play restricts it.
 - Task reminders use `SCHEDULE_EXACT_ALARM`, which is denied by default on Android 14 and later. Ask for it when the user adds the module, and show a clear state when it is refused.
-- No writes to KOReader folders. Lua parsing runs sandboxed with size and instruction limits. A Lua file of at most 2 MB may only build and return one table of plain values: there are no libraries, and a file with other code, such as a call, loop, condition or function, is `Invalid` and never runs. Each instruction therefore runs at most once, up to 1,000,000.
+- No writes to KOReader folders. No Lua is ever run. `readLua` in `data.koreader` is a small reader for the plain data that KOReader saves: comments, `return` and one table of tables, texts, numbers, booleans and nil. The names `nan` and `inf`, which KOReader writes for numbers that Lua cannot write, count as nil. A file with anything else, such as a variable, sum, call, loop or function, is `Invalid`, and so is one that was cut, is larger than 2 MB, has more than 200 tables inside each other or more than 1,000,000 values.
 - Every data source returns a typed result (`Ok`, `Missing`, `Invalid`) instead of throwing, so a failing module degrades alone.

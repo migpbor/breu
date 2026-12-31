@@ -74,7 +74,6 @@ dependencies {
     implementation(libs.androidx.palette)
     implementation(libs.androidx.room.runtime)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.luaj)
 
     ksp(libs.androidx.room.compiler)
 
