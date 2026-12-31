@@ -1,27 +1,27 @@
-Status: draft
+Status: approved
 Pre-approved by the owner on 2026-12-26: may be filed after a check against the final code, if no owner decision changes.
 
 # Phase 4: focus, first run, presets and personalization
 
-Covers F15 to F18 and F21. Written ahead of time against main at 595d9be, assuming that phase 2, plans/themes.md and phase 3 are merged. It uses from phase 3 the screen that a module can open and, where they exist, the export and import file. Check this plan again against the real code before filing it.
+Covers F15 to F18 and F21. Written ahead of time and checked on 2026-12-31 against main at ffbe666, with phase 2, plans/themes.md and phase 3 merged, except the news (#223 to #228). It uses from phase 3 the screen that a module can open (`ModuleScreen`) and the export and import file.
 
 No issue waits for the owner or the owner's phone. Every issue uses the emulator only. What needs the S25 is in "Phone checks". "Owner decisions" in an issue lists what the owner accepted on 2026-12-26; the main ones are together under "Owner decisions" at the end.
 
-**Where to cut.** The issues are in order of use, so the plan can be cut from the end, after any group. If phase 3 was cut, two things change: without the news module, skip what mentions it, and without export and import, skip the criteria about the file. "Let a module open its own screen", the first issue of phase 3, is required.
+**Where to cut.** The issues are in order of use, so the plan can be cut from the end, after any group. Phase 3 was not cut before its news: export, import and the screen of a module are on main. An issue that needs a news issue that is still open names it in "Depends on".
 
-**Saved data.** Any issue that saves something new also adds it to the export file, with a fixture, and any new field in the layout raises the layout version, with a migration test.
+**Saved data.** Any issue that saves something new also adds it to the export file, as a section of its own in `ExportSource` and `ImportSource`, with a new `ExportSource.VERSION` and a fixture of it. Any new field in the layout raises `Layout.CURRENT_VERSION` (15 on 2026-12-31), with a fixture and a migration test, and the version of the export file too.
 
 ### Issue: Audit the app after phase 3
-Description: Do again the audit of the issue "docs: audit the app before phase 3", with the same limits, for what was merged since then. Leave out its part about adding issues to this plan.
+Description: Do again the audit of the issue "docs: audit the app before phase 3" (#134), with the same limits, for what was merged since then. Leave out its part about adding issues to this plan.
 Specs: AGENTS.md, docs/PRD.md, docs/ARCHITECTURE.md, docs/VERIFICATION.md
-Depends on: none
+Depends on: #223, #224, #225, #226, #227, #228
 Acceptance criteria:
 - [ ] The docs describe the app on main, and the PR body lists what was corrected
 - [ ] Each mistake that happened more than once has a test or a rule, and a row in docs/agent-log.md
 - [ ] At most three urgent issues were created, and the rest is under "Follow-ups"
 
 ### Issue: Read KOReader files without LuaJ
-Description: KOReader saves its settings, history and book metadata as Lua tables of plain data, and `LuaReader.kt` runs a whole Lua interpreter to read them. First check that LuaJ is still not maintained and what it adds to the size of the optimized app, and write both in the PR. Then replace it with a small reader that accepts only data (tables, strings, numbers, booleans, nil and comments) and never runs anything. Keep the interface of the reader and its limits of size and depth. Remove the dependency, and correct AGENTS.md and docs/ARCHITECTURE.md.
+Description: KOReader saves its settings, history and book metadata as Lua tables of plain data, and `LuaReader.kt` runs a whole Lua interpreter to read them. First check that LuaJ is still not maintained and what it adds to the size of the optimized app, and write both in the PR. Then replace it with a small reader that accepts only data (tables, strings, numbers, booleans, nil and comments) and never runs anything. Keep the interface of the reader (`readLua`, which gives `LuaData`) and its limits of size (2 MB) and depth (200 tables). Remove the dependency and its license file (`luaj-MIT.txt`), and correct AGENTS.md and docs/ARCHITECTURE.md.
 Specs: docs/ARCHITECTURE.md (KOReader integration, Constraints), AGENTS.md (Architecture rules, Testing rules)
 Depends on: none
 Acceptance criteria:
@@ -33,7 +33,7 @@ Acceptance criteria:
 ## Group A: focus
 
 ### Issue: Choose the focus apps
-Description: Add a "Focus" screen to the launcher settings and the data source behind it, `data.focus`, which the modules can read. The user marks two groups of apps from the list of installed apps, with a search: essential apps, which stay visible in focus mode, and apps that open after a pause. An app can be in only one of the groups. KOReader, the phone app, the messages app and Android's settings start as essential, found by asking Android and not by fixed names, and the phone app and Android's settings cannot be removed. An app that was uninstalled keeps its mark in case it comes back, but is not shown. This issue only saves the choice; the next ones use it.
+Description: Add a "Focus" screen to the launcher settings and the data source behind it, `data.focus`, which the modules can read. The user marks two groups of apps with `AppPicker`, the one screen that chooses apps, which already has the search: essential apps, which stay visible in focus mode, and apps that open after a pause. An app can be in only one of the groups. KOReader, the phone app, the messages app and Android's settings start as essential, found by asking Android and not by fixed names, and the phone app and Android's settings cannot be removed. An app that was uninstalled keeps its mark in case it comes back, but is not shown. This issue only saves the choice; the next ones use it.
 Specs: docs/PRD.md (F17), docs/ARCHITECTURE.md (Packages, Module contract), AGENTS.md (Module rules, UI rules)
 Depends on: none
 Acceptance criteria:
@@ -43,43 +43,43 @@ Acceptance criteria:
 - [ ] Export and import keep both groups
 
 ### Issue: Focus mode
-Description: Let the user turn focus mode on and off by hand. While it is on, the app list, the search and the favorites show only the essential apps, with one quiet line that says that focus is on and lets the user leave. The news module hides itself and downloads nothing. The reading modules, clock, calendar, tasks, notes and widgets stay. The switch is in the "Focus" screen and in a small optional module, `focus`, for any page. Leaving always works, also when nothing else can be read, but waits ten seconds before the button can be used, with no countdown on screen. Focus survives a restart. Nothing about the layout changes.
+Description: Let the user turn focus mode on and off by hand. While it is on, the app list, the search with its suggestions, the letters (`AlphabetIndex`) and the favorites with their folders show only the essential apps, with one quiet line that says that focus is on and lets the user leave. The shortcut button does not open an app that focus hides. The news module hides itself (`ModuleSummary.Hidden` when it is closed) and downloads nothing, in the background either. The reading modules, clock, calendar, tasks, notes and widgets stay. The switch is in the "Focus" screen and in a small optional module, `focus`, for any page. Leaving always works, also when nothing else can be read, but waits ten seconds before the button can be used, with no countdown on screen. Focus survives a restart. Nothing about the layout changes.
 Specs: docs/PRD.md (F17, Non-functional requirements), docs/ARCHITECTURE.md (Module contract), AGENTS.md (Module rules, Battery rules)
-Depends on: Choose the focus apps
+Depends on: Choose the focus apps, #226, #228
 Owner decisions:
 - Focus hides apps, and news too, but never the reading modules, calendar, tasks or widgets.
 Acceptance criteria:
-- [ ] Screenshots in dark and paper show the Apps page in focus, a search for an app that focus hides, the `focus` module on and off, and its closed summary
+- [ ] Screenshots in dark and paper show a page with the app list and the favorites in focus, the letters, a search for an app that focus hides, the `focus` module on and off, and its closed summary
 - [ ] On the emulator, focus can be turned on and left, before and after a restart, and the phone app can always be opened
-- [ ] Tests prove that a hidden app cannot be opened from the list, the search or the favorites, and that favorites are the same after leaving
+- [ ] Tests prove that a hidden app cannot be opened from the list, the search, the letters, the favorites, a folder or the shortcut button, and that favorites are the same after leaving
 - [ ] A test proves that a page with only news leaves no frame or gap in focus, and that the layout did not change
 
 ### Issue: Focus schedule
-Description: Turn focus on by itself at chosen times: days of the week, a start and an end, which can be after midnight, and more than one schedule. The rules allow no background work here, and none is needed, because focus matters only while Breu is on screen: work out whether it is on when Breu appears, and again on the minute broadcast that the clock uses while the page is visible. Leaving a scheduled focus lasts until that period ends, and turning focus on by hand lasts until the user leaves it.
+Description: Turn focus on by itself at chosen times: days of the week, a start and an end, which can be after midnight, and more than one schedule. The rules allow no background work here, and none is needed, because focus matters only while Breu is on screen: work out whether it is on when Breu appears, and again on the minute broadcast that the clock uses (`ClockSource`) while the page is visible. Leaving a scheduled focus lasts until that period ends, and turning focus on by hand lasts until the user leaves it.
 Specs: docs/PRD.md (F17, Non-functional requirements), docs/ARCHITECTURE.md (Constraints), AGENTS.md (Battery rules)
 Depends on: Focus mode
 Acceptance criteria:
 - [ ] Tests cover a period past midnight, two that overlap, a changed time zone, a day when the clock changes, and leaving in the middle
 - [ ] A test proves that no alarm, job or listener exists while Breu is not on screen
-- [ ] On the emulator, focus begins while the Apps page is open, and has already begun when Breu is opened later
+- [ ] On the emulator, focus begins while a page with apps is open, and has already begun when Breu is opened later
 - [ ] Screenshots in dark and paper, in 12 and 24 hour format, show the list of schedules and one being edited
 
 ### Issue: Pause before opening apps
-Description: When the user opens a marked app from the list, the search or the favorites, show a quiet screen with the name of the app and two choices: go back, which is ready at once, and open, which becomes ready after 5, 10 or 20 seconds, 10 by default. There is no countdown and nothing is animated: the button changes once. Leaving the screen, with Back, Home or the screen off, cancels, so that the wait starts again. The current book is never paused. The "Focus" screen says that the pause works only for apps opened from Breu, not from a notification or from the recent apps.
+Description: When the user opens a marked app from the list, the search, the letters, the favorites, a folder or the shortcut button, or one of its shortcuts from the menu of the app, show a quiet screen with the name of the app and two choices: go back, which is ready at once, and open, which becomes ready after 5, 10 or 20 seconds, 10 by default. All of these already go through `AppsSource.open` and `openShortcut`. There is no countdown and nothing moves during the wait: the button changes once. The screen itself comes in as every other one does (Motion in docs/PRD.md). Leaving the screen, with Back, Home or the screen off, cancels, so that the wait starts again. The current book is never paused. The "Focus" screen says that the pause works only for apps opened from Breu, not from a notification or from the recent apps.
 Specs: docs/PRD.md (F17), docs/ARCHITECTURE.md (Module contract), AGENTS.md (UI rules, Battery rules)
 Depends on: Choose the focus apps
 Owner decisions:
 - Only apps opened from Breu are paused. Any other way needs access to everything on the screen, which the user should not have to give.
 Acceptance criteria:
 - [ ] Screenshots in dark and paper show the pause before and after the button is ready, with a long name and large text
-- [ ] On the emulator, a marked app opens only after the wait, from all three modules, and an app that is not marked opens at once
+- [ ] On the emulator, a marked app opens only after the wait, from each of these places, and an app that is not marked opens at once
 - [ ] Tests prove that Back, Home and turning the screen off cancel, and that nothing runs after that
 - [ ] Screen readers say that the user has to wait and when the app can be opened
 
 ## Group B: first run
 
 ### Issue: First-run setup: theme and navigation
-Description: On a new install, open a short setup before the first page: one screen for the theme, with dark or paper, and one for pages or tabs, each with a live preview made of sample content and the real parts of the theme. Reuse the previews of the theme picker. What the default layout already has is preselected, so going through without choosing anything changes nothing. "Skip" is on every screen and keeps what was chosen so far. It appears only when Breu has never saved a layout: never after an update, after a layout was reset or after an import. If Android closes Breu in the middle, it goes on where it stopped. No permission is asked here.
+Description: On a new install, open a short setup before the first page: one screen for the theme (Fresta, Reticula or Persiana), with dark or paper, and one for pages or tabs, each with a live preview made of sample content and the real parts of the theme. Reuse the previews of the theme picker (`BreuThemePreview`). What the default layout already has is preselected, so going through without choosing anything changes nothing. "Skip" is on every screen and keeps what was chosen so far. It appears only when Breu has never saved a layout: never after an update, after a layout was reset or after an import. `LayoutStore` saves the first layout as soon as it is shown, and an install from before layout version 6 may have no file, which `InstallHistory` recognizes. So decide before that first save, and keep how far the setup went in a file of its own. If Android closes Breu in the middle, it goes on where it stopped. No permission is asked here.
 Specs: docs/PRD.md (F21, F3, F5, F23, Default layout), docs/ARCHITECTURE.md (Packages, Themes), AGENTS.md (UI rules, Module rules)
 Depends on: none
 Acceptance criteria:
@@ -89,8 +89,8 @@ Acceptance criteria:
 - [ ] Tests cover a restart in the middle, a damaged layout and a save that fails
 
 ### Issue: First-run setup: apps and color
-Description: Add two more screens to the first-run setup: the style of the app list, out of the five that exist, and color or grayscale for covers, icons and dots. The previews use drawn sample apps and a sample cover, never the user's own. The answers go to the settings of the modules of the default layout, app list, favorites and current book, and can be changed there later. Choosing grayscale moves a colored app style to its gray version, so that the two answers never disagree. The last screen opens the first page and tells in one line that a long press edits it.
-Specs: docs/PRD.md (F21, F6, F7, Non-functional requirements), docs/ARCHITECTURE.md (Module contract), AGENTS.md (UI rules)
+Description: Add two more screens to the first-run setup: the style of the app list, out of the five that exist, and color or grayscale for all that can show color (`colorOf`): covers, icons, markers, events and tasks. The previews use drawn sample apps and a sample cover, never the user's own. The answers go to the settings of the modules of the default layout, and can be changed there later: the style to both favorites modules, which the search and the letters follow because that layout has no app list, and the color to every module that has one, as "Show in color" in Appearance does (`Layout.coloring`). Choosing grayscale moves a colored app style to its gray version, so that the two answers never disagree. The last screen opens the first page and tells in one line that a long press edits it.
+Specs: docs/PRD.md (F21, F6, F7, F11, F12, F24, Non-functional requirements), docs/ARCHITECTURE.md (Module contract), AGENTS.md (UI rules)
 Depends on: First-run setup: theme and navigation
 Acceptance criteria:
 - [ ] Screenshots in dark and paper show each style and both color choices, and the grayscale ones contain no color
@@ -100,9 +100,9 @@ Acceptance criteria:
 ## Group C: presets
 
 ### Issue: Layout presets
-Description: Offer ready-made layouts, from the launcher settings, each with a small drawing of its pages and the names of its modules. Minimal: clock and current book, and a second page with search and app list. Reader: Minimal plus recent books and favorites. Everything: Reader plus a page with calendar, tasks and notes, and a page with news. Default: what a new install has. A preset replaces the pages, so it asks first and says how many modules will go; when export exists, the question offers it. A module that is in both keeps its place in the new pages and its settings, so a widget or a style is not lost without need. The theme, the navigation, the tasks and the notes never change. The cleanup of removed modules runs as it does when a page is deleted.
+Description: Offer ready-made layouts, from "Restore" in the launcher settings, each with a small drawing of its pages and the names of its modules. Minimal: clock and current book, and a second page with the app list; the search is a swipe up on any page and no longer a module (#97). Reader: Minimal plus recent books and favorites. Everything: Reader plus a page with calendar, tasks and notes, and a page with news. A page is one screen of 30 rows, which has no room for calendar, tasks and notes one below the other, so the calendar and the tasks share one place as a stack, as in the default layout, with the notes below. Default: the pages of a new install (`DefaultLayout`). A preset replaces the pages, so it asks first and says how many modules will go, and the question offers the export. A module that is in both keeps its place in the new pages and its settings, so a widget or a style is not lost without need. The theme, the navigation, the tasks and the notes never change, not even with Default, which differs in that from "Restore default pages". The replaced pages are kept in `Layout.previous`, as that one does, so "Bring back previous pages" returns them, and the cleanup of removed modules runs when they can no longer come back.
 Specs: docs/PRD.md (F18, Default layout), docs/ARCHITECTURE.md (Module contract), AGENTS.md (Module rules)
-Depends on: none
+Depends on: #226
 Owner decisions:
 - "Default" is offered next to the three presets of F18, as the way back.
 Acceptance criteria:
@@ -114,30 +114,30 @@ Acceptance criteria:
 ## Group D: sizes and gestures
 
 ### Issue: Text size
-Description: Add the size of the text to the launcher settings: small, normal, large and very large, with a preview. It multiplies the sizes of the current theme and works together with the text size of the phone, in every theme. It is saved in the layout, apart from the theme, so that changing the theme keeps it. The two fonts stay the same. A widget keeps the size that its own app gives it.
+Description: Add the size of the text to the launcher settings: small, normal, large and very large, with a preview. It multiplies the sizes of the current theme and works together with the text size of the phone, in every theme. It is saved in the layout, apart from the theme, so that changing the theme keeps it, and so do restoring the default pages and undoing that. The two fonts stay the same. A widget keeps the size that its own app gives it.
 Specs: docs/PRD.md (F15), docs/ARCHITECTURE.md (Themes, Module contract), AGENTS.md (UI rules)
 Depends on: none
 Acceptance criteria:
-- [ ] Screenshots of the Reading, Apps and Day pages and of edit mode in the smallest and the largest size show no cut or overlapping text, also with the phone's text at 200%
+- [ ] Screenshots of the Library, Reading and Everyday pages, of a page with the app list and of edit mode in the smallest and the largest size show no cut or overlapping text, also with the phone's text at 200%
 - [ ] On the emulator, the size changes at once, and survives a restart and a change of theme
 - [ ] A layout of the version before opens with the same pages, in the normal size
 
 ### Issue: Gestures on a page
-Description: Let the user choose what three gestures do on a page: double tap on an empty place, swipe down at the top of the page, and swipe up at the end of it. The choices are nothing, open the search, open a page, open an app and turn focus on. All start at nothing, so nobody is surprised. A long press still edits and a sideways swipe still changes page. A gesture never takes a touch from a module, a widget or a list that can still scroll. An app or page that no longer exists makes its gesture do nothing, and the settings say so. Reuse the action picker of the shortcut button (#106), `ActionPicker` with `QuickAction`, and add the actions that it does not have. An app marked for a pause is paused here too, and an app that focus hides does not open. Add the choices to the launcher settings.
+Description: Let the user choose what the free gestures do on a page: double tap on an empty place, and swipe down. A page never scrolls, so it has no top or end to reach first, and a swipe up on any page already opens the search (#97): it stays as it is, as the one gesture that always does. The choices are nothing, open the search, open the settings of Breu, open a page, open an app and turn focus on. All start at nothing, so nobody is surprised. A long press still edits and a sideways swipe still changes page. A gesture never takes a touch from a module, a widget or a list that scrolls, which keeps its drags also at its end. `PageGestures` stays the only one that decides what a swipe is. An app or page that no longer exists makes its gesture do nothing, and the settings say so. Reuse the action picker of the shortcut button (#106), `ActionPicker` with `QuickAction`, and add the actions that it does not have. An app marked for a pause is paused here too, and an app that focus hides does not open. Add the choices to the launcher settings.
 Specs: docs/PRD.md (F15, F3, F4), docs/ARCHITECTURE.md (Packages), AGENTS.md (UI rules, Module rules)
 Depends on: Focus mode, Pause before opening apps
 Owner decisions:
 - Locking the screen and pulling down the notifications are not offered, because Android gives a launcher no simple and allowed way to do them.
 Acceptance criteria:
-- [ ] On the emulator, each gesture does each of its actions, on a short page, on a long one and beside a widget
-- [ ] Tests prove that scrolling a list, tapping an app twice, swiping sideways and a long press work as before with every gesture turned on
+- [ ] On the emulator, each gesture does each of its actions, on a page with free room, on a full one and beside a widget
+- [ ] Tests prove that scrolling a list, tapping an app twice, swiping sideways, swiping up for the search and a long press work as before with every gesture turned on
 - [ ] Screenshots in dark and paper show the choices, and one whose app was uninstalled
 - [ ] Choices survive a restart, and every action can also be reached without a gesture
 
 ## Group E: notifications
 
 ### Issue: Read the notifications
-Description: Add the data source of the notifications on screen, with no module yet. Android gives them only to an app that the user allows on a system screen, and only through a service that Android itself starts, which the rules do not allow today. Record one exception, for this class only, in AGENTS.md, docs/ARCHITECTURE.md, docs/VERIFICATION.md and the architecture test. The service stays turned off in the app until the user sets up the module, and is turned off again when the last one is removed, so nobody else pays for it. Keep the notifications in memory only: never save, log or export them. Give the app, title, text, time and buttons of each, without the permanent ones and with groups counted once. Add a debug-only screen to turn it on.
+Description: Add the data source of the notifications on screen, with no module yet. Android gives them only to an app that the user allows on a system screen, and only through a service that Android itself starts, which the rules do not allow today. Record one exception, for this class only, in AGENTS.md, docs/ARCHITECTURE.md, docs/VERIFICATION.md and the architecture test, whose rule `NothingKeepsThePhoneBusy` does not know `NotificationListenerService` yet, so make it catch every other class of that kind too. The service stays turned off in the app until the user sets up the module, and is turned off again when no page has one, so nobody else pays for it. Keep the notifications in memory only: never save, log or export them. Give the app, title, text, time and buttons of each, without the permanent ones and with groups counted once. Add a debug-only screen to turn it on.
 Specs: docs/PRD.md (F16, Non-functional requirements), docs/ARCHITECTURE.md (Constraints, Packages), docs/VERIFICATION.md (CI gates, Architecture), AGENTS.md (Battery rules)
 Depends on: none
 Acceptance criteria:
@@ -147,7 +147,7 @@ Acceptance criteria:
 - [ ] The PR shows wakeups and wake locks of Breu on the emulator, with the service on and off
 
 ### Issue: Notifications module
-Description: Add the module `notifications`, off by default. Its setup explains in one step what the access allows and that nothing is saved, opens Android's screen, and then lets the user pick a style from previews with sample notifications: counts for each app, or a list of chosen apps only, with title and time. Counts for each app are preselected. The chosen apps are picked in the setup, with the list that focus uses. A tap opens the notification, or the app for a count. The module carries the battery note. In focus mode it shows only the essential apps. The closed summary is how many there are. Android may refuse the access to an app that did not come from a store; in that case one line says where to allow it.
+Description: Add the module `notifications`, off by default. Its setup explains in one step what the access allows and that nothing is saved, opens Android's screen, and then lets the user pick a style from previews with sample notifications: counts for each app, or a list of chosen apps only, with title and time. Counts for each app are preselected. The chosen apps are picked in the setup, with `AppPicker`, as for focus. A tap opens the notification, or the app for a count. The module carries the battery note (`batteryNote`). Only the modules on the pages count for turning the service off: `onRemoved` waits for the time to undo, and does not run for the ones that `Layout.previous` or `Layout.imported` keep. In focus mode it shows only the essential apps. The closed summary is how many there are. Android may refuse the access to an app that did not come from a store; in that case one line says where to allow it.
 Specs: docs/PRD.md (F16, F17, Non-functional requirements), docs/ARCHITECTURE.md (Module contract), AGENTS.md (Module rules, UI rules)
 Depends on: Focus mode, Read the notifications
 Acceptance criteria:
@@ -157,7 +157,7 @@ Acceptance criteria:
 - [ ] Screenshots in focus mode show only the essential apps
 
 ### Issue: Full notification list
-Description: Add the third style of F16: all notifications, with title, text, time and their buttons. The user can dismiss one, or all that can be dismissed, which asks first. A button that needs typed text, such as a reply, opens the app instead. The list shows ten and says how many more there are. Add the style to the previews of the setup and to the module's settings.
+Description: Add the third style of F16: all notifications, with title, text, time and their buttons. The user can dismiss one, or all that can be dismissed, which asks first. A button that needs typed text, such as a reply, opens the app instead. The list shows ten and says how many more there are. Ten do not fit on a page, which never scrolls, so the list scrolls inside the module: add it to the modules that may scroll in docs/PRD.md (One screen per page) and docs/ARCHITECTURE.md (Page grid). Add the style to the previews of the setup and to the module's settings.
 Specs: docs/PRD.md (F16), docs/ARCHITECTURE.md (Module contract), AGENTS.md (UI rules)
 Depends on: Notifications module
 Owner decisions:
@@ -170,7 +170,7 @@ Acceptance criteria:
 ## Group F: theme editor
 
 ### Issue: Save custom themes
-Description: Let Breu keep themes that the user makes, next to the three that come with it, with no editor yet. Each is saved with a name and the same data as a built-in one, and goes through the same check when it is read. A damaged or invalid theme is kept as a copy and reported in the picker, and never stops the others or the pages. The theme picker shows custom themes, and allows copying any theme, renaming and deleting a custom one. Deleting the one in use goes back to Fresta. Built-in themes cannot be changed. Only the chosen theme is read when Breu starts. Add custom themes to the export file.
+Description: Let Breu keep themes that the user makes, next to the three that come with it, with no editor yet. Each is saved with a name and the same data as a built-in one, and goes through the same check when it is read. Today `themeWithId` finds only the built-in ones, and `themeFromJson` gives Fresta for a damaged one without saying so. A damaged or invalid theme is kept as a copy and reported in the picker, and never stops the others or the pages. The theme picker shows custom themes, and allows copying any theme, renaming and deleting a custom one. Deleting the one in use goes back to Fresta. Built-in themes cannot be changed. Only the chosen theme is read when Breu starts. Add custom themes to the export file.
 Specs: docs/PRD.md (F15, F14, F23), docs/ARCHITECTURE.md (Themes), AGENTS.md (UI rules)
 Depends on: none
 Acceptance criteria:
@@ -180,7 +180,7 @@ Acceptance criteria:
 - [ ] Screenshots in dark and paper show the picker with custom themes, a long name and a damaged one
 
 ### Issue: Theme editor: parts
-Description: Add an editor that opens a custom theme, or a copy when a built-in one is chosen, and lets the user pick the variant of each slot: progress, checkbox, divider, page indicator, calendar day, module frame, page background and page arrangement. A preview with sample content follows each choice. Parts that do not work together, such as Fresta's progress without its page background, are offered together or explained in one line, so an invalid theme cannot be saved. Leaving with changes asks whether to keep them. "One open at a time" and inverted slats show the battery note.
+Description: Add an editor that opens a custom theme, or a copy when a built-in one is chosen, and lets the user pick the variant of each slot: progress, checkbox, divider, page indicator, calendar day, module frame, page background, page arrangement, app marker, numbers, cover, letters, filter and shortcut button. A preview with sample content follows each choice. Parts that do not work together, such as Fresta's progress without its page background, are offered together or explained in one line, so an invalid theme cannot be saved. Leaving with changes asks whether to keep them. "One open at a time" and inverted slats show the battery note.
 Specs: docs/PRD.md (F15), docs/ARCHITECTURE.md (Themes), AGENTS.md (UI rules, Battery rules)
 Depends on: Save custom themes
 Acceptance criteria:
@@ -189,16 +189,16 @@ Acceptance criteria:
 - [ ] A test goes through every combination that the editor allows and finds each one valid
 
 ### Issue: Theme editor: grays, corners and sizes
-Description: Add to the editor the gray levels, for dark and for paper, the corners of buttons and of the rest, the spacing, and the sizes and weights of the text, each with a slider or a few steps inside the limits of the theme check. Only grays can be chosen. When text or marks lose contrast, say which and do not save; offer the nearest gray that passes. The background stays true black in dark and the paper gray in paper, so that opening Breu shows no flash. The two fonts stay the same.
+Description: Add to the editor the gray levels, for dark and for paper, the corners of buttons and of the rest, the spacing, and the sizes and weights of the text, each with a slider or a few steps inside the limits of the theme check (`ThemeCheck.kt`). Only grays can be chosen. When text or marks lose contrast, say which and do not save; offer the nearest gray that passes. The background stays true black in dark and the paper gray in paper, so that opening Breu shows no flash. The two fonts stay the same.
 Specs: docs/PRD.md (F15, F5), docs/ARCHITECTURE.md (Themes), AGENTS.md (UI rules)
 Depends on: Theme editor: parts
 Acceptance criteria:
 - [ ] Screenshots in dark and paper show each group of values, a contrast warning and its suggestion
-- [ ] Tests at both ends of every value give a valid theme, with no cut text on the Reading, Apps and Day pages
+- [ ] Tests at both ends of every value give a valid theme, with no cut text on the Library, Reading and Everyday pages and on a page with the app list
 - [ ] On the emulator, changing the values follows at once in the preview, and only saving changes the pages
 
 ### Issue: Share a theme as a file
-Description: Export one custom theme to a file and import one, from the theme picker. The file has a version and only the data of the theme: no name of a person, layout or setting. An imported file is untrusted: limit its size, run the same check, and show a preview before saving it. A theme made for a newer version, or with parts that this one does not know, is explained in one line and not saved. An imported theme never replaces another with the same name.
+Description: Export one custom theme to a file and import one, from the theme picker. The file has a version and only the data of the theme: no name of a person, layout or setting. An imported file is untrusted: limit its size, run the same check, and show a preview before saving it. `themeFromJson` leaves out what it does not know and gives Fresta for what is not valid, so the import needs a reading that says why. A theme made for a newer version, or with parts that this one does not know, is explained in one line and not saved. An imported theme never replaces another with the same name.
 Specs: docs/PRD.md (F15), docs/ARCHITECTURE.md (Themes), AGENTS.md (Architecture rules)
 Depends on: Save custom themes
 Acceptance criteria:
@@ -208,7 +208,7 @@ Acceptance criteria:
 - [ ] Screenshots in dark and paper show the preview and each problem line
 
 ### Issue: Audit the app after phase 4
-Description: Do again the audit of the issue "docs: audit the app before phase 3", with the same limits, for what was merged since the last one. Leave out its part about adding issues to this plan.
+Description: Do again the audit of the issue "docs: audit the app before phase 3" (#134), with the same limits, for what was merged since the last one. Leave out its part about adding issues to this plan.
 Specs: AGENTS.md, docs/PRD.md, docs/ARCHITECTURE.md, docs/VERIFICATION.md
 Depends on: none
 Acceptance criteria:
@@ -267,7 +267,7 @@ Risks to watch:
 
 ### Phase 4
 
-Not planned yet. Until the plan is written, this file keeps the owner decisions that it must follow.
+The owner decisions from merged issues that this plan follows.
 
 ### Owner decisions
 
