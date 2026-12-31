@@ -1,6 +1,7 @@
 package dev.migpbor.breu.modules.apps
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,16 +16,21 @@ import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.App
 import dev.migpbor.breu.data.focus.FocusGroup
 import dev.migpbor.breu.data.focus.FocusGroups
+import dev.migpbor.breu.data.focus.PauseLength
+import dev.migpbor.breu.ui.settings.Choice
+import dev.migpbor.breu.ui.settings.ChoiceButtons
+import dev.migpbor.breu.ui.settings.GroupTitle
 import dev.migpbor.breu.ui.settings.Note
 import dev.migpbor.breu.ui.settings.OpenEntry
 import dev.migpbor.breu.ui.settings.ScreenColumn
 import dev.migpbor.breu.ui.settings.ScreenFrame
 import dev.migpbor.breu.ui.settings.ScreenHeader
+import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.MattersNow
 import dev.migpbor.breu.ui.theme.mattersNow
 
 /**
- * Which apps stay in focus mode and which ones open after a pause.
+ * Which apps stay in focus mode, which ones open after a pause and how long it is.
  *
  * @param groups null until they are read.
  * @param onMark puts an app in a group, out of the other one, or in none.
@@ -34,6 +40,7 @@ fun FocusScreen(
     groups: DataResult<FocusGroups>?,
     picker: AppPicker,
     onMark: (App, FocusGroup?) -> Unit,
+    onPauseChange: (PauseLength) -> Unit,
     saveFailures: Int,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -62,9 +69,26 @@ fun FocusScreen(
                     )
                 }
             }
+            // Without the apps nothing can be opened.
+            if (groups == null || groups is DataResult.Ok) {
+                PauseChoice((groups as? DataResult.Ok)?.value?.pause, onPauseChange)
+            }
         }
     }
 }
+
+/** @param chosen null until it is read. */
+@Composable
+private fun PauseChoice(chosen: PauseLength?, onChange: (PauseLength) -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(BreuTheme.spacing.small)) {
+        GroupTitle(stringResource(R.string.pause_length))
+        ChoiceButtons(
+            PauseLength.entries.map { length ->
+                Choice(stringResource(R.string.seconds_short, length.seconds), length == chosen) { onChange(length) }
+            }
+        )
+        Note(stringResource(R.string.pause_only_from_breu))
+    }
 
 /** Every app, with the ones of [group] checked. What an app is in the other one is below its name. */
 @Composable

@@ -11,10 +11,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -114,6 +117,7 @@ class FocusScreenTest {
                         onMark = { app, group ->
                             saves.launch { if (focus.mark(app, group)) saveFailures = 0 else saveFailures++ }
                         },
+                        onPauseChange = { saves.launch { focus.choosePause(it) } },
                         saveFailures = saveFailures,
                         onClose = { closed++ }
                     )
@@ -180,6 +184,19 @@ class FocusScreenTest {
         row("Ajustes").assertIsOff().assertIsNotEnabled()
         compose.onNode(hasSetTextAction()).performTextInput("tele")
         row("Telefone").assertIsOff().assertIsNotEnabled()
+    }
+
+    @Test
+    fun theUserChoosesHowLongThePauseIs() {
+        show()
+        compose.onNodeWithText("10 s").assertIsSelected()
+        click("20 s")
+        compose.waitUntil("It is saved", 5_000) {
+            compose.onAllNodes(hasText("20 s") and isSelected()).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("10 s").assertIsNotSelected()
+        assertTrue("\"pause_seconds\":20" in file.readText())
+        compose.onNodeWithText("not from a notification", substring = true).assertIsDisplayed()
     }
 
     @Test

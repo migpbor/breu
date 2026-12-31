@@ -8,6 +8,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import dev.migpbor.breu.core.module.PlacedModule
+import dev.migpbor.breu.data.focus.PausedApp
 
 /** Which screen of the launcher it is, whatever its details are. */
 enum class ScreenKind {
@@ -26,7 +27,8 @@ enum class ScreenKind {
     Help,
     Edit,
     Setup,
-    Module
+    Module,
+    Pause
 }
 
 /** The screens of the settings of Breu. The names are saved while Android rebuilds the launcher. */
@@ -59,6 +61,9 @@ sealed class LauncherScreen(val kind: ScreenKind) {
 
     /** The screen that [placed] opened over the page. */
     data class Module(val placed: PlacedModule, val about: String) : LauncherScreen(ScreenKind.Module)
+
+    /** @param indexOpen whether the list of every app is over the page, for when the user goes back. */
+    data class Pause(val paused: PausedApp, val indexOpen: Boolean) : LauncherScreen(ScreenKind.Pause)
 }
 
 /** The screen of a module that is open: which instance opened it, and what for. */
@@ -69,7 +74,8 @@ data class OpenModuleScreen(val instanceId: String, val about: String)
  * a setup may show the same widgets, and a widget has only one view, so the pages leave as soon as those are drawn, and
  * come back only when the user goes back to them.
  *
- * With motion, every screen but the pages fades in over the one before, except a search that [pull] brings.
+ * With motion, every screen but the pages fades in over the one before, except a search that [pull] brings or that was
+ * below a pause.
  */
 @Composable
 fun LauncherScreens(
@@ -79,13 +85,14 @@ fun LauncherScreens(
     content: @Composable (LauncherScreen) -> Unit
 ) {
     val pulled = pull.isMoving && (current is LauncherScreen.Search || current is LauncherScreen.Pages)
-    val fade = rememberFade(ByKind(current)) { _, to ->
-        to.screen !is LauncherScreen.Pages && !(to.screen is LauncherScreen.Search && pulled)
+    val fade = rememberFade(ByKind(current)) { from, to ->
+        from.screen !is LauncherScreen.Pause && to.screen !is LauncherScreen.Pages &&
+            !(to.screen is LauncherScreen.Search && pulled)
     }
     val below = fade.from?.screen
     val pages = current as? LauncherScreen.Pages
         ?: below as? LauncherScreen.Pages
-        ?: LauncherScreen.Pages(indexOpen = false)
+        ?: LauncherScreen.Pages(indexOpen = current is LauncherScreen.Pause && current.indexOpen)
     val hadPages = remember { booleanArrayOf(false) }
     val keepsPages = current is LauncherScreen.Pages || below is LauncherScreen.Pages ||
         (hadPages[0] && !current.replacesPages && below?.replacesPages != true)

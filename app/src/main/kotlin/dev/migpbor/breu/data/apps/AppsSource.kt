@@ -30,8 +30,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.withContext
 
-/** The apps the user can open, read in [scope]. Create only one, so that every module shares the same list. */
-class AppsSource(private val context: Context, private val scope: CoroutineScope) {
+/**
+ * The apps the user can open, read in [scope]. Create only one, so that every module shares the same list.
+ *
+ * @param pause gets each app that the user opens, and opens it now, later or never by calling `start`.
+ */
+class AppsSource(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val pause: (app: App, start: () -> Unit) -> Unit = { _, start -> start() }
+) {
     /**
      * The apps sorted by label, and a new list when one is installed, updated or removed. The system is only listened to
      * while someone collects. Whoever collects later gets the last list at once, then a new one if it changed meanwhile.
@@ -52,8 +60,8 @@ class AppsSource(private val context: Context, private val scope: CoroutineScope
     /** Each app as [open] opens it, from anywhere in Breu, but not Breu itself. */
     val opened: SharedFlow<App> = mutableOpened.asSharedFlow()
 
-    /** Opens [app], or does nothing if it is already gone. */
-    fun open(app: App) {
+    /** Opens [app], after its pause if it has one, or does nothing if it is already gone. */
+    fun open(app: App) = pause(app) {
         val isOpen = AppLauncher(context).open(app.packageName, app.activityName)
         if (isOpen && app.packageName != context.packageName) mutableOpened.tryEmit(app)
     }
@@ -74,8 +82,8 @@ class AppsSource(private val context: Context, private val scope: CoroutineScope
         nothing
     }
 
-    /** Opens a [shortcut] of [app], which counts as opening the app. */
-    fun openShortcut(app: App, shortcut: AppShortcut) {
+    /** Opens a [shortcut] of [app], which counts as opening the app and has the same pause. */
+    fun openShortcut(app: App, shortcut: AppShortcut) = pause(app) {
         val isOpen = AppLauncher(context).openShortcut(app.packageName, shortcut.id)
         if (isOpen && app.packageName != context.packageName) mutableOpened.tryEmit(app)
     }

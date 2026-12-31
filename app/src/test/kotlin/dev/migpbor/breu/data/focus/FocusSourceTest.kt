@@ -192,6 +192,63 @@ class FocusSourceTest {
         use { assertFalse(it.now().isDamaged) }
     }
 
+    /** What opening an app asks for says the same as the screen, also when the entry of the app has another name. */
+    @Test
+    fun onlyAnAppWithAPauseWaits() {
+        installAll()
+        use {
+            assertEquals(null, it.pauseBefore(feed))
+            it.mark(feed, FocusGroup.Paused)
+            it.mark(koreader, FocusGroup.Paused)
+            it.mark(bank, FocusGroup.Essential)
+        }
+        use { source ->
+            suspend fun waiting() = listOf(bank, feed, koreader, messages, phone, settings)
+                .filter { source.pauseBefore(it) != null }.toSet()
+            assertEquals(setOf(feed, koreader), waiting())
+            assertEquals(source.now().paused.toSet(), waiting())
+            source.mark(koreader, null)
+            assertEquals(setOf(feed), waiting())
+            // Its phone app never waits.
+            setDefaultApps(feed, messages, settings)
+            assertEquals(emptySet<App>(), waiting())
+            setDefaultApps(phone, messages, settings)
+        }
+        uninstallApp(feed)
+        val other = feed.copy(activityName = "com.Feed.OtherIcon")
+        install(other)
+        use { assertEquals(PauseLength.Medium, it.pauseBefore(other)) }
+        // With several entries, the mark of the one that is gone stands for none of them.
+        val third = feed.copy(activityName = "com.Feed.Third")
+        install(third)
+        use { assertEquals(listOf(null, null), listOf(other, third).map { app -> it.pauseBefore(app) }) }
+        file.writeText("{")
+        use { assertEquals(null, it.pauseBefore(other)) }
+    }
+
+    @Test
+    fun theLengthOfThePauseIsKeptWithTheMarks() {
+        installAll()
+        use {
+            it.mark(feed, FocusGroup.Paused)
+            assertEquals(PauseLength.Medium, it.now().pause)
+            assertFalse("The default is not written", "pause_seconds" in file.readText())
+            assertTrue(it.choosePause(PauseLength.Long))
+            assertEquals(listOf("Feed"), it.names().second)
+        }
+        use {
+            assertEquals(PauseLength.Long, it.now().pause)
+            it.mark(bank, FocusGroup.Paused)
+            assertEquals(PauseLength.Long, it.pauseBefore(bank))
+        }
+        // From a version with another length.
+        file.writeText(file.readText().replace("20", "7"))
+        use {
+            assertEquals(PauseLength.Medium, it.now().pause)
+            assertEquals(PauseLength.Medium, it.pauseBefore(feed))
+        }
+    }
+
     @Test
     fun aSaveThatFailsChangesNothing() {
         installAll()

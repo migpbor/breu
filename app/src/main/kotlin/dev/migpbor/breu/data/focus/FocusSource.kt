@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -31,21 +33,30 @@ enum class FocusGroup {
     Paused
 }
 
+/** How long an app of [FocusGroup.Paused] waits before it can be opened. */
+enum class PauseLength(val seconds: Int) {
+    Short(5),
+    Medium(10),
+    Long(20)
+}
+
 /**
  * The installed apps of each [FocusGroup], in the order of the app list.
  *
  * @param always the ones of [essential] that cannot leave it: the phone app and the settings of Android.
+ * @param pause the same for every app of [paused].
  * @param isDamaged whether the choices of the user could not be read, so that these are the ones of a new install.
  */
 data class FocusGroups(
     val essential: List<App>,
     val paused: List<App>,
     val always: List<App>,
+    val pause: PauseLength = PauseLength.Medium,
     val isDamaged: Boolean = false
 )
 
 /**
- * Which apps are essential and which ones open after a pause, saved in [file]. KOReader and the apps of this phone for
+ * Which apps are essential, which ones open after a pause and how long it is, saved in [file]. KOReader and the apps of this phone for
  * calls, messages and settings are essential until the user says otherwise. They are never written to the file, so
  * another default app takes the place of the one before, and so does the one of another phone after an import.
  *
@@ -86,8 +97,27 @@ class FocusSource(private val apps: AppsSource, private val defaults: DefaultApp
             // Also an older mark that stands for this app, which would come back otherwise.
             val others = saved.marks.filterNot { it.app == app.pin || installed.entryOf(it.app)?.pin == app.pin }
             val marks = others + listOfNotNull(mark?.let { MarkedApp(app.pin, it) })
-            if (marks == saved.marks) saved else SavedFocus(marks)
+            if (marks == saved.marks) saved else saved.copy(marks = marks)
         }
+    }
+
+    /** Returns false when it could not be saved. */
+    suspend fun choosePause(pause: PauseLength): Boolean =
+        file.update { if (it.pause == pause) it else it.copy(pauseSeconds = pause.seconds) }
+
+    /**
+     * How long [app] waits before it opens, or null when it opens at once, as every app does while the file is damaged.
+     * It is in the group that [groups] shows, but the app list is read only when no mark has its exact entry.
+     */
+    suspend fun pauseBefore(app: App): PauseLength? = withContext(background) {
+        val saved = (file.results.first() as? DataResult.Ok)?.value ?: return@withContext null
+        val marks = saved.marks.filter { it.app.packageName == app.packageName }
+        if (marks.none { it.mark == Mark.Paused } || app.packageName in alwaysEssential()) return@withContext null
+        val marked = marks.findLast { it.app == app.pin } ?: run {
+            val installed = InstalledEntries((apps.apps.first() as? DataResult.Ok)?.value.orEmpty())
+            marks.findLast { installed.entryOf(it.app)?.pin == app.pin }
+        }
+        saved.pause.takeIf { marked?.mark == Mark.Paused }
     }
 
     private fun SavedFocus.groupsOf(installed: List<App>, isDamaged: Boolean): FocusGroups {
@@ -107,6 +137,7 @@ class FocusSource(private val apps: AppsSource, private val defaults: DefaultApp
             essential = installed.filter { markOf(it) == Mark.Essential },
             paused = installed.filter { markOf(it) == Mark.Paused },
             always = installed.filter { it.packageName in always },
+            pause = pause,
             isDamaged = isDamaged
         )
     }
@@ -123,8 +154,19 @@ class FocusSource(private val apps: AppsSource, private val defaults: DefaultApp
     override suspend fun replace(saved: String): Boolean = file.replace(saved)
 }
 
+/** @param pauseSeconds is only in the file once the user chose another one. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-private data class SavedFocus(val marks: List<MarkedApp> = emptyList())
+private data class SavedFocus(
+    val marks: List<MarkedApp> = emptyList(),
+    @SerialName("pause_seconds")
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val pauseSeconds: Int = PauseLength.Medium.seconds
+) {
+    /** One that this version does not know counts as the default. */
+    val pause
+        get() = PauseLength.entries.find { it.seconds == pauseSeconds } ?: PauseLength.Medium
+}
 
 @Serializable
 private data class MarkedApp(val app: Pin, val mark: Mark)
