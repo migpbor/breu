@@ -179,7 +179,14 @@ class SettingsPathsTest {
         waitForSaved("Marker from Apps") { AppMarkerChoice.chosenIn(it) == "beam" }
         pressBack(times = 3)
 
-        compose.runOnUiThread { compose.activity.recreate() }
+        val before = compose.activity
+        compose.runOnUiThread { before.recreate() }
+        // The new screen is empty until the layout is read again, which waitForIdle does not wait for.
+        compose.waitUntil("The page after the restart", timeoutMillis = 5_000) {
+            compose.waitForIdle()
+            compose.activity !== before &&
+                compose.onAllNodesWithContentDescription("Page 1 of 2").fetchSemanticsNodes().isNotEmpty()
+        }
         assertIsOnThePage()
         fromTheMenu("Edit page")
         // The app list is on the other page, so it is opened from there.
