@@ -36,7 +36,7 @@ enum class ArchitectureRule(private val matches: (packageName: String, code: Str
         moduleOf(packageName) != null && listOf(DRAWING, MATERIAL_PARTS).any { it.containsMatchIn(code) }
     }),
 
-    /** Only what is written in one expression. A measure with a name, such as one from a drawing, is left to the review. */
+    /** Only what is written in one expression. `ArchitectureTest` also looks for distances with a name. */
     LooksComeFromTheTheme({ packageName, code ->
         packageName.isIn("core", "ui", "modules", "preview") && !packageName.isIn("ui.theme") &&
             OWN_LOOKS.containsMatchIn(code)

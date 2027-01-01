@@ -38,11 +38,11 @@ Run all gates before saying a task is done.
 ## UI rules
 - All user-facing text in strings.xml with Portuguese and English. No hard-coded strings.
 - Interface colors are grayscale theme tokens only. Color may appear only in covers, app icons, app markers, calendar events, tasks (in the color of their list), news images and widgets, always through the color policy, each with a grayscale option. Events and tasks are in color by default, and one setting of the calendar turns both gray there.
-- Fonts, sizes, spacing and corners come from theme tokens only, also in debug previews. A `background` that is not a line has a shape of the theme.
+- Fonts, sizes, spacing and corners come from theme tokens only, also in debug previews and for a distance with a name. A `background` that is not a line has a shape of the theme.
 - Modules and screens never draw a part that has a slot in the theme, such as progress, checkbox or divider. See Themes in docs/ARCHITECTURE.md.
 - Motion is short and only an answer to a touch, with the times in Motion in docs/PRD.md: at most 200 ms to settle, and 120 ms for a fade or the focus of a list. Everything else changes at once. All motion goes through `LocalMotion` (`core.nav`), which is none when the user or Android turned it off.
 - A module never draws an empty page after its first load: it keeps what it showed last with `LastKnown`, and shows `Loading` in its place until the first read. What is not on screen reads nothing.
-- When a screen is left or Breu is paused, cancel the work that would still show something, also while it waits for a save.
+- When a screen is left or Breu is paused, cancel the work that would still show something, also while it waits for a save. Modules wait with `rememberSaves`.
 - The plans for phases 3 and 4 still say that nothing is animated. These rules win where they differ.
 
 ## Battery rules
@@ -58,7 +58,7 @@ Run all gates before saying a task is done.
 - A new test must fail without the change that it tests: undo the change once and see it fail. A picture taken after a step must differ from the one before it.
 - UI tests give real data sources `UiTestSources.scope()` or `UiTestSources.dispatcher`, so results arrive on the main thread. Sources take their scope or dispatcher as a parameter without a default.
 - A UI test that reads or changes a file of the running app uses `runWithMainThread`, never `runBlocking`: the app may hold that file until the main thread goes on, and then the test never ends.
-- A test that counts or orders what a flow gives needs a flow that never gives the same value twice (`distinctUntilChanged`). Wait for a condition or for the work to end, never for some time to pass. `waitForIdle` does not wait for a file, also after `recreate()`.
+- A test that counts or orders what a flow gives needs a flow that never gives the same value twice (`distinctUntilChanged`). Wait for a condition or for the work to end, never for some time to pass. `waitForIdle` does not wait for a file: wait for the save before comparing what was saved, and for something on the new screen after `recreate()`.
 - A fake that sources call from the background can be called by several threads at once, so its lists must allow it.
 - Never delete or weaken a failing test to make CI pass. If a test is wrong, say so in the PR.
 
