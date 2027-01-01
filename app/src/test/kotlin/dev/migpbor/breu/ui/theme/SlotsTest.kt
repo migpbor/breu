@@ -61,6 +61,7 @@ import dev.migpbor.breu.core.module.ModuleSummary
 import dev.migpbor.breu.core.module.Page
 import dev.migpbor.breu.core.module.Setting
 import dev.migpbor.breu.core.nav.NavigationHost
+import dev.migpbor.breu.data.DataResult
 import dev.migpbor.breu.data.apps.ButtonSize
 import dev.migpbor.breu.data.apps.ButtonStyle
 import dev.migpbor.breu.screenImage
@@ -277,17 +278,17 @@ class SlotsTest {
             named.slots.eachWith(id).forEach { slots ->
                 val theme = named.copy(slots = slots)
                 assertEquals("$slots", DefaultTheme, theme.orDefault())
-                assertEquals("$slots, read from JSON", DefaultTheme, themeFromJson(theme.toJson()))
+                assertEquals("$slots, read from JSON", DataResult.Invalid, themeFromJson(theme.toJson()))
             }
         }
     }
 
     @Test
-    fun aThemeWithoutASlotGivesTheDefaultTheme() {
+    fun aThemeWithoutASlotIsInvalid() {
         val json = DefaultTheme.copy(id = "named").toJson()
         val without = json.replace("\"divider\":\"line\",", "")
         assertEquals(json.length - "\"divider\":\"line\",".length, without.length)
-        assertEquals(DefaultTheme, themeFromJson(without))
+        assertEquals(DataResult.Invalid, themeFromJson(without))
     }
 
     /** The progress of Fresta is drawn by its page background, so nothing would show it on another one. */
@@ -297,7 +298,7 @@ class SlotsTest {
         assertEquals(LinePageBackground.id, LineProgress.drawnByBackground)
         val apart = named.copy(slots = named.slots.copy(pageBackground = PlainPageBackground.id))
         assertEquals(DefaultTheme, apart.orDefault())
-        assertEquals(DefaultTheme, themeFromJson(apart.toJson()))
+        assertEquals(DataResult.Invalid, themeFromJson(apart.toJson()))
         // A progress that draws itself works on both.
         listOf(PlainPageBackground, LinePageBackground).forEach { background ->
             val other = named.copy(slots = named.slots.copy(progress = Written.id, pageBackground = background.id))

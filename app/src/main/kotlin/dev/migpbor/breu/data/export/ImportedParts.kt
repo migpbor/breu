@@ -11,6 +11,7 @@ internal data class Parts(
     val favorites: String? = null,
     val libraryOrder: String? = null,
     val focus: String? = null,
+    val customThemes: String? = null,
     val lists: List<ExportedList>? = null,
     val tasks: List<ExportedTask>? = null,
     val notes: List<ExportedNote>? = null
@@ -24,6 +25,7 @@ internal class PartSources(
     private val favorites: SavedChoices,
     private val libraryOrder: SavedChoices,
     private val focus: SavedChoices,
+    private val customThemes: SavedChoices,
     private val tasks: TasksSource
 ) {
     /** What is saved now of everything that [parts] has, or what of it cannot be read. */
@@ -35,7 +37,8 @@ internal class PartSources(
         val saved = Parts(
             favorites = parts.favorites?.let { favorites.saved().orUnreadable(ExportedData.Favorites) },
             libraryOrder = parts.libraryOrder?.let { libraryOrder.saved().orUnreadable(ExportedData.LibraryOrder) },
-            focus = parts.focus?.let { focus.saved().orUnreadable(ExportedData.Focus) }
+            focus = parts.focus?.let { focus.saved().orUnreadable(ExportedData.Focus) },
+            customThemes = parts.customThemes?.let { customThemes.saved().orUnreadable(ExportedData.CustomThemes) }
         )
         // Together, because a task loses its list when that is replaced.
         val all = if (parts.hasTasksAndNotes) tasks.all().orUnreadable(ExportedData.TasksAndNotes) else null
@@ -58,7 +61,8 @@ internal class PartSources(
         val changed = Parts(
             favorites = parts.favorites.takeIf { it != now.favorites },
             libraryOrder = parts.libraryOrder.takeIf { it != now.libraryOrder },
-            focus = parts.focus.takeIf { it != now.focus }
+            focus = parts.focus.takeIf { it != now.focus },
+            customThemes = parts.customThemes.takeIf { it != now.customThemes }
         )
         val areTasksSame = parts.lists == now.lists && parts.tasks == now.tasks && parts.notes == now.notes
         val left = if (areTasksSame) {
@@ -83,7 +87,9 @@ internal class PartSources(
             }
         } else {
             null
-        }
+        },
+        // Right before the layout, which may have one of them.
+        parts.customThemes?.let { { customThemes.replace(it) } }
     )
 }
 

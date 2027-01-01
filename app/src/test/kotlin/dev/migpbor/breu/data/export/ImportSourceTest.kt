@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.migpbor.breu.BreuApplication
@@ -26,7 +27,13 @@ import dev.migpbor.breu.data.tasks.Task
 import dev.migpbor.breu.data.tasks.TasksAndNotes
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tasks.useTasks
+import dev.migpbor.breu.data.themes.ThemesSource
 import dev.migpbor.breu.platform.DefaultApps
+import dev.migpbor.breu.ui.theme.CustomThemeFormat
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.Theme
+import dev.migpbor.breu.ui.theme.shown
+import dev.migpbor.breu.ui.theme.toJson
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -85,6 +92,7 @@ class ImportSourceTest {
         val layouts: LayoutStore,
         val favorites: FavoritesSource,
         val focus: FocusSource,
+        val themes: ThemesSource<Theme>,
         val tasks: TasksSource,
         val reminders: ReminderSource
     ) {
@@ -93,6 +101,7 @@ class ImportSourceTest {
             checkNotNull(layouts.saved()),
             favorites.saved(),
             focus.saved(),
+            themes.saved(),
             (tasks.all() as? DataResult.Ok)?.value
         )
     }
@@ -101,6 +110,7 @@ class ImportSourceTest {
         val layout: Layout,
         val favorites: DataResult<String>,
         val focus: DataResult<String>,
+        val themes: DataResult<String>,
         val tasks: TasksAndNotes?
     )
 
@@ -129,6 +139,7 @@ class ImportSourceTest {
             val favorites = FavoritesSource(AppsSource(app, scope), File(breu.root, "favorites.json"), scope)
             val order = OwnOrderSource(File(breu.root, "library_order.json"), scope)
             val focus = FocusSource(AppsSource(app, scope), DefaultApps(app), File(breu.root, "focus.json"), scope)
+            val themes = ThemesSource(File(breu.root, "themes"), CustomThemeFormat, Dispatchers.IO)
             lateinit var import: ImportSource
             val reminders = ReminderSource(
                 app,
@@ -152,6 +163,7 @@ class ImportSourceTest {
                 Failing(favorites, failing(ExportedData.Favorites)),
                 Failing(order, failing(ExportedData.LibraryOrder)),
                 Failing(focus, failing(ExportedData.Focus)),
+                Failing(themes, failing(ExportedData.CustomThemes)),
                 tasks,
                 reminders,
                 File(breu.root, "import_pending.json"),
@@ -164,11 +176,12 @@ class ImportSourceTest {
                 favorites,
                 order,
                 focus,
+                themes,
                 tasks,
                 Dispatchers.IO
             )
             try {
-                block(Breu(import, export, layouts, favorites, focus, tasks, reminders))
+                block(Breu(import, export, layouts, favorites, focus, themes, tasks, reminders))
             } finally {
                 job.cancelAndJoin()
             }
@@ -198,6 +211,8 @@ class ImportSourceTest {
         )
         saveInBreu("library_order.json", """{"books":["primary:Mine.epub"],"gone":[]}""")
         saveInBreu("focus.json", MY_FOCUS)
+        File(breu.root, "themes").mkdir()
+        saveInBreu("themes/mine.json", Mine.toJson())
         use {
             val list = it.tasks.addList("Minha lista")
             it.tasks.add(Task(SHOWN, date = DAY, time = LocalTime.of(8, 30), listId = list))
@@ -231,7 +246,11 @@ class ImportSourceTest {
             use {
                 val check = it.import.examine(file(fixture(version))) as ImportCheck.Valid
                 val hasFocus = version >= FIRST_WITH_FOCUS
-                assertEquals(ImportContents(1, true, true, hasFocus, tasks = 2, lists = 2, notes = 2), check.contents)
+                val themes = if (version >= FIRST_WITH_THEMES) 1 else null
+                assertEquals(
+                    ImportContents(1, themes, true, true, hasFocus, tasks = 2, lists = 2, notes = 2),
+                    check.contents
+                )
                 assertEquals("Only read so far", before, it.everything())
                 assertEquals(ReplaceResult.Done, it.import.replaceWith(check))
             }
@@ -245,6 +264,10 @@ class ImportSourceTest {
                 if (version < FIRST_WITH_PAUSE) {
                     assertTrue(it.focus.replace(sectionOf(fixture(FIRST_WITH_PAUSE), "focus")))
                 }
+                if (version < FIRST_WITH_THEMES) {
+                    assertEquals(before.themes, it.everything().themes)
+                    assertTrue(it.themes.replace(sectionOf(fixture(FIRST_WITH_THEMES), "custom_themes")))
+                }
                 assertEquals(ExportResult.Saved, it.export.save(documents.create("again.json")))
                 val current = fixture(ExportSource.VERSION).trimEnd()
                 assertEquals(
@@ -252,6 +275,9 @@ class ImportSourceTest {
                     File(chosen.root, "again.json").readText()
                 )
                 if (version < FIRST_WITH_FOCUS) assertTrue(it.focus.replace(MY_FOCUS))
+                if (version < FIRST_WITH_THEMES) {
+                    assertTrue(it.themes.replace((before.themes as DataResult.Ok).value))
+                }
                 assertEquals(ReplaceResult.Done, it.import.undo())
                 assertEquals(before, it.everything())
             }
@@ -291,6 +317,12 @@ class ImportSourceTest {
             without("\"mark\": \"paused\"", "\"mark\": \"hidden\""),
             without("\"pause_seconds\": 20", "\"pause_seconds\": \"long\""),
             """{"version":2,"sections":{"layout":{}}}""",
+            """{"version":6,"sections":{"custom_themes":{}}}""",
+            """{"version":6,"sections":{"custom_themes":[7]}}""",
+            without("\"id\": \"minha-fresta\"", "\"id\": \"../layout\""),
+            without("\"id\": \"minha-fresta\"", "\"id\": \"fresta\""),
+            without("\"name\": \"Minha Fresta\"", "\"name\": \" \""),
+            without("\"mutedText\": \"#B3B3B3\"", "\"mutedText\": \"#FF0000\""),
             without("\"2026-12-30\"", "\"2026-13-30\""),
             without("\"09:00\"", "\"late\""),
             without("\"Blue\"", "\"Pink\""),
@@ -440,17 +472,53 @@ class ImportSourceTest {
         saveInBreu("favorites.json", "{")
         saveInBreu("library_order.json", "[")
         saveInBreu("focus.json", "{")
+        saveInBreu("themes/other.json", "{")
         val before = files
         use {
             assertEquals(
                 ReplaceResult.Unreadable(
-                    listOf(ExportedData.Favorites, ExportedData.LibraryOrder, ExportedData.Focus)
+                    listOf(
+                        ExportedData.CustomThemes,
+                        ExportedData.Favorites,
+                        ExportedData.LibraryOrder,
+                        ExportedData.Focus
+                    )
                 ),
                 it.import(fixture(ExportSource.VERSION))
             )
             assertEquals("What the file does not have does not matter", ReplaceResult.Done, it.import(ONLY_NOTES))
         }
         assertEquals(before["favorites.json"], files["favorites.json"])
+    }
+
+    /** On a phone that never had the theme, and on the one that has it. */
+    @Test
+    fun aCustomThemeInUseComesBackWithItsPages() {
+        val inUse = Mine.copy(id = "in-use", name = "Em uso")
+        fill()
+        use {
+            assertTrue(it.themes.save(inUse))
+            assertTrue(it.layouts.update { layout -> layout.copy(themeId = inUse.id) })
+            assertEquals(ExportResult.Saved, it.export.save(documents.create("mine.json")))
+        }
+        val exported = File(chosen.root, "mine.json").readText()
+        for (hasIt in listOf(false, true)) {
+            if (!hasIt) breu.root.listFiles().orEmpty().forEach { it.deleteRecursively() }
+            val before = use {
+                // A start of Breu saves the first layout of a new install.
+                it.layouts.layout.first()
+                it.everything()
+            }
+            use { assertEquals(ReplaceResult.Done, it.import(exported)) }
+            use {
+                val layout = it.everything().layout
+                assertEquals(inUse.id, layout.themeId)
+                assertEquals(inUse, it.themes.shown(layout.themeId).first())
+                assertEquals(listOf("Minha"), layout.pages.map { page -> page.name })
+                assertEquals(ReplaceResult.Done, it.import.undo())
+                assertEquals(before, it.everything())
+            }
+        }
     }
 
     @Test
@@ -464,6 +532,7 @@ class ImportSourceTest {
             val after = it.everything()
             assertEquals(before.favorites, after.favorites)
             assertEquals(before.focus, after.focus)
+            assertEquals(before.themes, after.themes)
             assertEquals(before.layout, after.layout.copy(imported = null))
             assertEquals(before.tasks?.tasks to before.tasks?.lists, after.tasks?.tasks to after.tasks?.lists)
             assertEquals(listOf("Só uma"), after.tasks?.notes?.map { note -> note.title })
@@ -577,6 +646,10 @@ class ImportSourceTest {
 
         /** The first version of the file with how long the pause is. */
         const val FIRST_WITH_PAUSE = 4
+
+        /** The first version of the file with the custom themes. */
+        const val FIRST_WITH_THEMES = 6
+        val Mine = DefaultTheme.copy(id = "mine", name = "Meu", spacing = DefaultTheme.spacing.copy(medium = 12.dp))
         const val MY_FOCUS =
             """{"marks":[{"app":{"packageName":"com.mine","activityName":"M"},"mark":"paused"}]}"""
         val DAY: LocalDate = LocalDate.of(2026, 12, 28)

@@ -13,6 +13,24 @@
     <string name="theme_reticula">Reticula</string>
     <string name="covers_in_dots">Covers in dots</string>
     <string name="theme_persiana" translatable="false">Persiana</string>
+    <string name="custom_themes">Your themes</string>
+    <string name="copy">Copy</string>
+    <string name="rename">Rename</string>
+    <!-- What screen readers say for the actions of one theme. -->
+    <string name="copy_theme">Copy %1$s</string>
+    <string name="rename_theme">Rename %1$s</string>
+    <string name="delete_theme_named">Delete %1$s</string>
+    <string name="new_theme">New theme</string>
+    <string name="theme_name">Name of the theme</string>
+    <string name="copy_of">Copy of %1$s</string>
+    <string name="delete_theme">Delete theme</string>
+    <string name="delete_theme_note">Your pages do not change. This cannot be undone.</string>
+    <string name="delete_theme_in_use_note">Fresta takes its place, and your pages do not change. This cannot be undone.</string>
+    <string name="damaged_theme">Damaged theme</string>
+    <string name="damaged_theme_note">Breu cannot show it. Your pages and the other themes are fine, but nothing can be exported while it is here.</string>
+    <string name="delete_damaged_theme">Delete the damaged theme</string>
+    <string name="delete_damaged_theme_question">Delete the damaged theme?</string>
+    <string name="delete_damaged_theme_note">A copy of its file stays in the private files of Breu.</string>
     <!-- What the small pages in the choice of a theme show. -->
     <string name="sample_time" translatable="false">21:47</string>
     <string name="sample_date">Mon, Dec 28</string>
@@ -604,7 +622,7 @@
     <string name="undo_restore_question">Bring back the previous pages?</string>
     <string name="undo_restore_effect">The pages and modules from before come back, with their sizes and settings. What you changed on the pages since then is lost.</string>
     <string name="export">Export</string>
-    <string name="export_note">Saves your pages, theme, favorites, library order, focus apps, tasks and notes in one file. The file is not encrypted: whoever has it can read it.</string>
+    <string name="export_note">Saves your pages, themes, favorites, library order, focus apps, tasks and notes in one file. The file is not encrypted: whoever has it can read it.</string>
     <string name="export_saved">The file was saved.</string>
     <string name="export_cancelled">Nothing was saved, because no place was chosen.</string>
     <string name="export_no_picker">Nothing was saved. This phone has no app to choose where files go.</string>
@@ -612,6 +630,7 @@
     <string name="export_failed_file_left">The file could not be saved, and an incomplete one was left there. Delete it, and choose another place.</string>
     <string name="export_unreadable">Nothing was saved, because this could not be read: %1$s.</string>
     <string name="export_layout">pages and theme</string>
+    <string name="export_custom_themes">your themes</string>
     <string name="export_favorites">favorites</string>
     <string name="export_focus">focus apps</string>
     <string name="export_library_order">library order</string>
@@ -623,6 +642,10 @@
     <plurals name="import_pages">
         <item quantity="one">%1$d page, and the theme</item>
         <item quantity="other">%1$d pages, and the theme</item>
+    </plurals>
+    <plurals name="import_custom_themes">
+        <item quantity="one">%1$d theme of your own</item>
+        <item quantity="other">%1$d themes of your own</item>
     </plurals>
     <string name="import_favorites">The favorites</string>
     <string name="import_focus">The focus apps</string>

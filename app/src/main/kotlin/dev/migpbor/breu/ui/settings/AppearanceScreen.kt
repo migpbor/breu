@@ -25,13 +25,16 @@ import dev.migpbor.breu.ui.theme.BreuTextSizePreview
 import dev.migpbor.breu.ui.theme.BreuTheme
 import dev.migpbor.breu.ui.theme.MattersNow
 import dev.migpbor.breu.ui.theme.TextSize
+import dev.migpbor.breu.ui.theme.Theme
 import dev.migpbor.breu.ui.theme.mattersNow
+import dev.migpbor.breu.ui.theme.themeWithId
 
 /**
  * How Breu looks: the theme, the text size, the motion and what shows its colors. Each checkbox is the setting of one module, so both
  * places change the same saved answer.
  *
  * @param motionRemoved whether animations are off in Android, which comes before the choice.
+ * @param theme the one on screen, which can be a custom one.
  * @param onChange saves a change to the layout, and calls the second argument if it could not be saved.
  */
 @Composable
@@ -46,7 +49,8 @@ fun AppearanceScreen(
     onChange: (change: (Layout) -> Layout, onFailed: () -> Unit) -> Unit,
     saveFailures: Int,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    theme: Theme = themeWithId(layout.themeId)
 ) {
     var choosingMotion by rememberSaveable { mutableStateOf(false) }
     var choosingTextSize by rememberSaveable { mutableStateOf(false) }
@@ -79,7 +83,7 @@ fun AppearanceScreen(
             Column {
                 OpenEntry(
                     label = stringResource(R.string.theme),
-                    value = layout.themeInWords(),
+                    value = layout.themeInWords(theme),
                     onClick = onOpenThemes,
                     modifier = Modifier.mattersNow(MattersNow.Focus)
                 )

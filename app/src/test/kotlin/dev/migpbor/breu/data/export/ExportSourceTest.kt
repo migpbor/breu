@@ -18,7 +18,11 @@ import dev.migpbor.breu.data.tasks.Note
 import dev.migpbor.breu.data.tasks.Task
 import dev.migpbor.breu.data.tasks.TasksSource
 import dev.migpbor.breu.data.tasks.useTasks
+import dev.migpbor.breu.data.themes.ThemesSource
 import dev.migpbor.breu.platform.DefaultApps
+import dev.migpbor.breu.ui.theme.CustomThemeFormat
+import dev.migpbor.breu.ui.theme.DefaultTheme
+import dev.migpbor.breu.ui.theme.toJson
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -77,6 +81,7 @@ class ExportSourceTest {
                     FavoritesSource(AppsSource(app, scope), File(breu.root, "favorites.json"), scope),
                     OwnOrderSource(File(breu.root, "library_order.json"), scope),
                     FocusSource(AppsSource(app, scope), DefaultApps(app), File(breu.root, "focus.json"), scope),
+                    ThemesSource(File(breu.root, "themes"), CustomThemeFormat, Dispatchers.IO),
                     tasks,
                     Dispatchers.IO
                 )
@@ -92,6 +97,8 @@ class ExportSourceTest {
         save("favorites.json", FAVORITES)
         save("library_order.json", """{"books":["primary:Books/Helena.epub","primary:Books/Iracema.epub"],"gone":[]}""")
         save("focus.json", FOCUS)
+        File(breu.root, "themes").mkdir()
+        save("themes/minha-fresta.json", MyTheme.toJson())
         save("folders.json", """{"koreader":"content://documents/tree/primary%3Asecret","books":[]}""")
         use { _, tasks ->
             tasks.addList("Casa")
@@ -215,6 +222,7 @@ class ExportSourceTest {
         val damages = mapOf<ExportedData, () -> Unit>(
             // A folder in the place of the file. One that is only damaged is replaced when Breu opens, with a notice.
             ExportedData.Layout to { File(breu.root, "layout.json").run { delete() && mkdir() } },
+            ExportedData.CustomThemes to { save("themes/other.json", "{") },
             ExportedData.Favorites to { save("favorites.json", "{") },
             ExportedData.LibraryOrder to { save("library_order.json", "[") },
             ExportedData.Focus to { save("focus.json", "{") },
@@ -260,6 +268,8 @@ class ExportSourceTest {
     }
 
     private companion object {
+        val MyTheme = DefaultTheme.copy(id = "minha-fresta", name = "Minha Fresta")
+
         const val FOCUS = """{"marks":[
             {"app":{"packageName":"com.mapas","activityName":"com.mapas.Main"},"mark":"essential"},
             {"app":{"packageName":"com.jogo","activityName":"com.jogo.Main"},"mark":"paused"}],"pause_seconds":20}"""

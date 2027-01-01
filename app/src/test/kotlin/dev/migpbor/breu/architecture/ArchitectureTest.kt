@@ -77,13 +77,22 @@ class ArchitectureTest {
     /**
      * The two caches are made again from the books when they are damaged, so they have nothing of the user to keep.
      * `TasksSource` has a database, which is no small file but is copied in the same way. `ExportSource` writes a file
-     * outside Breu and never reads it.
+     * outside Breu and never reads it. `ThemesSource` has one file for each theme, so that a start reads only one, and
+     * themes come and go while Breu runs, which the store of a `JsonFile` cannot do.
      */
     @Test
     fun smallFilesShareOneWayToReadAndSave() {
         val ownCode = Regex("DataStoreFactory|AtomicFile|decodeFromString|encodeToString\\(|keepCorruptCopy\\(")
         assertEquals(
-            listOf("BookCache", "CorruptCopy", "ExportSource", "JsonFile", "LibraryCache", "TasksSource"),
+            listOf(
+                "BookCache",
+                "CorruptCopy",
+                "ExportSource",
+                "JsonFile",
+                "LibraryCache",
+                "TasksSource",
+                "ThemesSource"
+            ),
             app.files.filter { it.packagee?.name.orEmpty().startsWith("dev.migpbor.breu.data") }
                 .filter { ownCode.containsMatchIn(it.text) }
                 .map { it.name }

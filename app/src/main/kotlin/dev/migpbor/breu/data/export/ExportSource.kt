@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** What an export reads, each from a source of its own, which can fail alone. */
-enum class ExportedData { Layout, Favorites, LibraryOrder, Focus, TasksAndNotes }
+enum class ExportedData { Layout, CustomThemes, Favorites, LibraryOrder, Focus, TasksAndNotes }
 
 /** How an export ended. */
 sealed interface ExportResult {
@@ -51,6 +51,7 @@ class ExportSource(
     private val favorites: SavedChoices,
     private val libraryOrder: SavedChoices,
     private val focus: SavedChoices,
+    private val customThemes: SavedChoices,
     private val tasks: TasksSource,
     private val dispatcher: CoroutineDispatcher
 ) {
@@ -82,6 +83,7 @@ class ExportSource(
             }
         }
         add(ExportedData.Layout, layout()) { mapOf("layout" to Json.parseToJsonElement(it)) }
+        add(ExportedData.CustomThemes, customThemes.saved()) { mapOf("custom_themes" to Json.parseToJsonElement(it)) }
         add(ExportedData.Favorites, favorites.saved()) { mapOf("favorites" to Json.parseToJsonElement(it)) }
         add(ExportedData.LibraryOrder, libraryOrder.saved()) { mapOf("library_order" to Json.parseToJsonElement(it)) }
         add(ExportedData.Focus, focus.saved()) { mapOf("focus" to Json.parseToJsonElement(it)) }
@@ -137,7 +139,7 @@ class ExportSource(
          * Of the whole file. Raise it, and add a file of the new version to `export` in the test resources, whenever
          * anything in a section changes, also in the ones that have a version of their own. Never change the older files.
          */
-        const val VERSION = 5
+        const val VERSION = 6
 
         const val FILE_TYPE = "application/json"
 

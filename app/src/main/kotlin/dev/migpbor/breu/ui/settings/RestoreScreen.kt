@@ -186,6 +186,7 @@ private fun List<ExportedData>.names(): String = map { stringResource(it.label) 
 private val ExportedData.label
     get() = when (this) {
         ExportedData.Layout -> R.string.export_layout
+        ExportedData.CustomThemes -> R.string.export_custom_themes
         ExportedData.Favorites -> R.string.export_favorites
         ExportedData.LibraryOrder -> R.string.export_library_order
         ExportedData.Focus -> R.string.export_focus
@@ -266,6 +267,7 @@ private fun ImportQuestionForm(file: ImportContents, losesOlder: Boolean, onConf
 @Composable
 private fun ImportContents.inWords(): List<String> = listOfNotNull(
     pages?.let { pluralStringResource(R.plurals.import_pages, it, it) },
+    customThemes?.let { pluralStringResource(R.plurals.import_custom_themes, it, it) },
     if (hasFavorites) stringResource(R.string.import_favorites) else null,
     if (hasLibraryOrder) stringResource(R.string.import_library_order) else null,
     if (hasFocus) stringResource(R.string.import_focus) else null,

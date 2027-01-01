@@ -9,6 +9,23 @@
     <string name="theme_dark">Escuro</string>
     <string name="theme_light">Papel</string>
     <string name="theme_reticula">Retícula</string>
+    <string name="custom_themes">Seus temas</string>
+    <string name="copy">Copiar</string>
+    <string name="rename">Renomear</string>
+    <string name="copy_theme">Copiar %1$s</string>
+    <string name="rename_theme">Renomear %1$s</string>
+    <string name="delete_theme_named">Excluir %1$s</string>
+    <string name="new_theme">Novo tema</string>
+    <string name="theme_name">Nome do tema</string>
+    <string name="copy_of">Cópia de %1$s</string>
+    <string name="delete_theme">Excluir tema</string>
+    <string name="delete_theme_note">Suas páginas não mudam. Não é possível desfazer.</string>
+    <string name="delete_theme_in_use_note">O Fresta toma o lugar dele, e suas páginas não mudam. Não é possível desfazer.</string>
+    <string name="damaged_theme">Tema danificado</string>
+    <string name="damaged_theme_note">O Breu não consegue mostrar este tema. Suas páginas e os outros temas estão bem, mas não é possível exportar nada enquanto ele estiver aqui.</string>
+    <string name="delete_damaged_theme">Excluir o tema danificado</string>
+    <string name="delete_damaged_theme_question">Excluir o tema danificado?</string>
+    <string name="delete_damaged_theme_note">Uma cópia do arquivo dele fica nos arquivos privados do Breu.</string>
     <string name="covers_in_dots">Capas em pontos</string>
     <string name="sample_date">seg., 28 de dez.</string>
     <string name="sample_first_app">Mensagens</string>
@@ -581,7 +598,7 @@
     <string name="undo_restore_question">Trazer de volta as páginas anteriores?</string>
     <string name="undo_restore_effect">As páginas e os módulos de antes voltam, com tamanhos e configurações. O que você mudou nas páginas desde então se perde.</string>
     <string name="export">Exportar</string>
-    <string name="export_note">Salva suas páginas, tema, favoritos, ordem da biblioteca, apps do foco, tarefas e notas em um só arquivo. O arquivo não é criptografado: quem tiver o arquivo pode ler tudo.</string>
+    <string name="export_note">Salva suas páginas, temas, favoritos, ordem da biblioteca, apps do foco, tarefas e notas em um só arquivo. O arquivo não é criptografado: quem tiver o arquivo pode ler tudo.</string>
     <string name="export_saved">O arquivo foi salvo.</string>
     <string name="export_cancelled">Nada foi salvo, porque nenhum lugar foi escolhido.</string>
     <string name="export_no_picker">Nada foi salvo. Este celular não tem um app para escolher onde ficam os arquivos.</string>
@@ -589,6 +606,7 @@
     <string name="export_failed_file_left">Não foi possível salvar o arquivo, e um incompleto ficou lá. Apague-o e escolha outro lugar.</string>
     <string name="export_unreadable">Nada foi salvo, porque não foi possível ler: %1$s.</string>
     <string name="export_layout">páginas e tema</string>
+    <string name="export_custom_themes">seus temas</string>
     <string name="export_favorites">favoritos</string>
     <string name="export_focus">apps do foco</string>
     <string name="export_library_order">ordem da biblioteca</string>
@@ -601,6 +619,11 @@
         <item quantity="one">%1$d página e o tema</item>
         <item quantity="many">%1$d páginas e o tema</item>
         <item quantity="other">%1$d páginas e o tema</item>
+    </plurals>
+    <plurals name="import_custom_themes">
+        <item quantity="one">%1$d tema seu</item>
+        <item quantity="many">%1$d temas seus</item>
+        <item quantity="other">%1$d temas seus</item>
     </plurals>
     <string name="import_favorites">Os favoritos</string>
     <string name="import_focus">Os apps do foco</string>
