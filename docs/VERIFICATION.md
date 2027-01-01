@@ -16,7 +16,9 @@ No PR merges unless every automated gate is green and the owner has checked the 
 
 The text check reports every string literal with a letter, unless its name or function says that it is not language: test tags, ids and keys (`id`, `pageId`, `SETTINGS_KEY`), annotations, regular expressions, font settings, and log or exception messages. Name the argument (`key = "style"`) when a key is reported. It does not read files without Compose, so text that one of them passes to the screen is left to the review.
 
-The check of the tokens finds only a value written where it is used. A measure with a name (`TextGap = 12.dp`) can come from a drawing, so whether it should be a token is left to the review, and so is a `background` without a shape.
+The check of the tokens finds a value written where it is used, and a distance with a name (`TextGap = 12.dp`) that a padding or `spacedBy` uses. `ArchitectureTest` lists the two such distances that come from a drawing and have no token. Any other measure with a name, such as a height, is left to the review, and so is a `background` without a shape.
+
+Two more checks read the code for mistakes that came back. A module waits for a save only with `rememberSaves`, which stops when its page is left. A UI test never looks at the screen right after `recreate()`, because the layout is read again first.
 
 Two reference pictures are never the same file: a second one that equals the first proves nothing. `ScreenshotsTest` has the few that are meant to be the same, each with its reason.
 
@@ -48,6 +50,8 @@ At the end of every phase, the owner runs the optimized, non-debuggable build (`
 The `koreader/` test folder (`app/src/test/resources/koreader`) holds `settings.reader.lua`, `history.lua`, sidecars at about 0%, 47% and 100%, a finished book, a missing sidecar, a corrupt Lua file and an EPUB without a cover. These files come from KOReader running on an emulator, or are built from its public source code, and never from the owner’s phone. Its README says how each one was made and with which KOReader version, and a test fails if one has an account, password, key or device id field.
 
 Those of the calendar, the tasks and the news are made up and built by hand, never copied from real use, so the owner supplies nothing and there is nothing personal to strip. The events are rows as Android’s calendar provider gives them, written in the tests (`FakeCalendars`): other time zones, a day when the clock changes, all-day, repeated, past midnight, of several days, hidden, cancelled and declined. The tasks have at least one with a date and one without, and their database files are in `app/src/test/resources/tasks`. The feeds are files too: a valid one, one without images and a broken one.
+
+The `layout` folder has a saved layout of every version of the schema, and `export` an exported file of every version of its format. An old one never changes: a new version adds a file.
 
 Use generated or public-domain EPUBs, never purchased books.
 

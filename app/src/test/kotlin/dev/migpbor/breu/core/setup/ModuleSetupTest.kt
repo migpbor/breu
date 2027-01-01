@@ -3,6 +3,7 @@ package dev.migpbor.breu.core.setup
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -26,6 +27,7 @@ import dev.migpbor.breu.core.module.fitted
 import dev.migpbor.breu.isEditorOpen
 import dev.migpbor.breu.runWithMainThread
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -67,6 +69,12 @@ class ModuleSetupTest {
     private fun waitUntil(what: String, condition: () -> Boolean) = compose.waitUntil(what, timeoutMillis = 5_000) {
         compose.waitForIdle()
         condition()
+    }
+
+    /** The cleanup waits for the time to undo, which here passes at once. In real time it takes almost the whole limit. */
+    private fun waitForCleanup(isDone: () -> Boolean) = waitUntil("The cleanup ran") {
+        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+        isDone()
     }
 
     private fun waitForText(text: String) = waitUntil("$text is on screen") {
@@ -245,7 +253,7 @@ class ModuleSetupTest {
         change { it.adding("day", "shared") }
         edit("Leitura")
         removeButton("Remove Pages").performClick()
-        waitUntil("The cleanup ran") { app.shared.removals == 1 }
+        waitForCleanup { app.shared.removals == 1 }
         assertEquals("content://books", app.shared.folder)
         assertEquals(listOf("shared_2"), savedLayout().instances.filter { it.moduleId == "shared" }.map { it.id })
     }
@@ -265,7 +273,7 @@ class ModuleSetupTest {
         twoSlots()
         edit("Leitura")
         removeButton().performClick()
-        waitUntil("The cleanup ran") { app.slot.removed.isNotEmpty() }
+        waitForCleanup { app.slot.removed.isNotEmpty() }
         assertEquals(listOf<String?>("content://one"), app.slot.removed)
         assertEquals("content://two", instance("current_book_2").settings[SlotModule.choice])
         assertNull(savedLayout().instances.find { it.id == "current_book_1" })
@@ -301,7 +309,7 @@ class ModuleSetupTest {
         // The question, whose button has the same words.
         tap("Delete page")
         waitUntil("The page is gone") { savedLayout().pages.none { it.id == "day" } }
-        waitUntil("The cleanup ran") { app.slot.removed.size >= 2 }
+        waitForCleanup { app.slot.removed.size >= 2 }
         assertEquals(listOf<String?>("content://two", "content://one"), app.slot.removed)
     }
 

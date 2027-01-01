@@ -72,16 +72,17 @@ The settings of Breu are a short list of subjects, as in `docs/design/settings`,
 - Focus: the essential apps, the apps with a pause and how long the pause is (see Focus apps and Pause below).
 - Shortcut button.
 - Reading: the reading folders. Each folder that is chosen or removed there is saved at once, also when the other one is still missing.
+- Tasks: the setup of their reminders, only while a page has the module.
 - Restore: the default pages, and the way back. Also “Export” and “Import”, with a way back of its own (see Export and Import below).
+- Help: every gesture and long press in one list, always there, which also says that the letters are on the edge of the screen. The tips on the page stay as they are.
+
+Back goes to the screen before, one step at a time. Another module that needs a place there gets an entry of its own only while a page has it.
 
 **Options without effect.** A setting that changes nothing with the others as they are is not shown: the color of the covers while the recent books are only titles, and the marker while no list of apps has a style with one. Its value is kept for when it counts again.
 
 **Next steps.** A line that says that something is missing or failed also says what to do, and a tap on it goes there when Breu has a place for it. When KOReader last opened a book outside the reading folders, the current book says that, and not that there is no book, and leads to the folders. Without KOReader, the line says where to get it.
 
 **Words.** The same thing has the same word everywhere. “Remove” takes something from a place, and it still exists; “delete” ends it. The apps on the page are “favorites”, the ones at the edge are “letters”, and what the user arranges is “pages”.
-- Help: every gesture and long press in one list, always there, which also says that the letters are on the edge of the screen. The tips on the page stay as they are.
-
-Back goes to the screen before, one step at a time. A module that arrives later gets an entry of its own only while a page has it.
 
 **App markers.** The marker beside the name of an app is a slit, a beam, a diamond, a square or a dot, as in `docs/design/fresta/app-markers`. None has a border. There is one single choice, in Apps in the launcher settings, which the settings of the app list and of the favorites lead to. It also counts for the search and the list of the alphabet index: the marker of the theme, which is the default, or any of the five. Its color comes from the icon. One that is too close to the page gets lighter or darker, with the same hue, until it has 3:1, and in gray too. An icon that is only black and white has a gray marker.
 
@@ -139,7 +140,7 @@ Back goes to the screen before, one step at a time. A module that arrives later 
 
 - Home screen visible in under 500 ms after pressing Home on the S25.
 - Light on battery: with the default layout, the launcher stays under 1% of the phone’s daily battery use in Android’s battery screen (target, measured on the S25).
-- No background work by default: no polling, no wake locks, and no motion that a touch did not start. Only the news refresh and task reminders may run in the background, and only when those modules are on.
+- No background work by default: no polling, no wake locks, and no motion that a touch did not start. Only the news refresh and task reminders may run in the background, and only when those modules are on. The notifications are the one exception: Android starts the service that gives them to Breu, and only while a page has the module.
 - Every option that costs battery (news refresh interval, notifications module, paper version on OLED, the Persiana theme, color images, subtle motion, live widgets) shows a one-line note in its settings saying so.
 - Color appears only in content the user lets through: book covers, app icons, app markers, calendar events, tasks, news images and widgets, always through the color policy and each with a grayscale option. An event has the color that Android has for it, and a task the one of its list; one setting of the calendar turns both gray there. Book covers, app icons, app markers, events and tasks start in color; news images and widgets start in grayscale, with a color option. All interface chrome stays black, white and gray.
 - Only the news module uses the network; every other module works offline. No login to any account.

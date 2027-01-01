@@ -14,12 +14,14 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -84,6 +86,15 @@ class UiTestSourcesTest {
         runWithMainThread { reading.join() }
     }
 
+    /** Else a read that a test left behind fails in the next one, where the app is no longer installed. */
+    @Test
+    fun theWorkOfTheAppEndsWithItsTest() {
+        val works = listOf(context.sourceScope, context.saveScope).map { it.launch { awaitCancellation() } }
+        assertTrue(works.all { it.isActive })
+        context.onTerminate()
+        assertTrue(works.all { it.isCancelled })
+    }
+
     @Test
     fun noTestBlocksTheMainThreadForTheLayoutOfTheRunningApp() {
         val blocks = Regex("""runBlocking \{[^}]*\b(app\.layoutStore|store)\b""")
@@ -92,6 +103,25 @@ class UiTestSourcesTest {
             ("MainActivity" in code || "app.layoutStore" in code) && blocks.containsMatchIn(code)
         }
         assertEquals(emptyList<String>(), blocking.map { it.name }.toList())
+    }
+
+    /**
+     * The new screen is empty until the layout is read again, so the next step has to wait for something on it. The
+     * preview that opens books has no layout.
+     */
+    @Test
+    fun everyTestWaitsAfterRecreate() {
+        val tooSoon = Regex(
+            """\brecreate\(\)(\s|//.*|})*(assert|compose\.(waitForIdle|on(Node|AllNodes|Root))|pressBack|pressHome)"""
+        )
+        assertTrue(tooSoon.containsMatchIn("scenario.recreate()\n        // The page.\n        assertIsOnThePage()"))
+        assertTrue(tooSoon.containsMatchIn("compose.runOnUiThread { compose.activity.recreate() }\n    pressBack()"))
+        assertFalse(tooSoon.containsMatchIn("scenario.recreate()\n        waitForText(name)\n        pressBack()"))
+        val tests = File("src/test/kotlin").walk().filter { it.isFile && it.name != "UiTestSourcesTest.kt" }
+        assertEquals(
+            listOf("BookOpenTest.kt"),
+            tests.filter { tooSoon.containsMatchIn(it.readText()) }.map { it.name }.toList()
+        )
     }
 
     @Test

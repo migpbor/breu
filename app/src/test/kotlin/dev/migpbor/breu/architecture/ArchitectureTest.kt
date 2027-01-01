@@ -279,6 +279,53 @@ class ArchitectureTest {
         ).filter { ArchitectureRule.LooksComeFromTheTheme.isBrokenBy("dev.migpbor.breu.modules.clock", it) }
     )
 
+    /**
+     * The rule about the looks finds only a number written in the padding itself. These two are in a drawing, and no token
+     * has their size. Another one belongs here only for the same reason.
+     */
+    @Test
+    fun distancesWithANameAreTokensToo() = assertEquals(
+        listOf("AboveWeekList", "TitleGap"),
+        namedDistances(app.files.filterNot { it.packagee?.name == "dev.migpbor.breu.ui.theme" }.map { it.text })
+    )
+
+    @Test
+    fun aDistanceWithANameIsCaught() {
+        assertEquals(
+            listOf("AboveTitle", "Around", "Below", "Beside", "LeastGap"),
+            namedDistances(
+                listOf(
+                    "Modifier.padding(horizontal = Beside, vertical = BreuTheme.spacing.small)",
+                    "Arrangement.spacedBy(LeastGap)",
+                    "Modifier.padding(top = if (isFirst(row)) AboveTitle else 0.dp)",
+                    "PaddingValues(Around)",
+                    "Modifier.padding(\n    bottom = Below\n)",
+                    "val LeastGap = 6.dp\nprivate val AboveTitle: Dp = 12.dp\ninternal val Beside = 18.dp",
+                    "val Around = 2.5.dp\nval Below = 16.dp"
+                )
+            )
+        )
+        assertEquals(
+            "A size, and a distance from the tokens",
+            emptyList<String>(),
+            namedDistances(
+                listOf("val Height = 44.dp\nval gap = BreuTheme.spacing.small\nModifier.height(Height).padding(gap)")
+            )
+        )
+    }
+
+    /**
+     * `rememberSaves` stops waiting when the page is left or Breu is paused, and a scope of the page does not, because the
+     * page stays composed. `FoldersSetup` has nothing to show once its screen is gone.
+     */
+    @Test
+    fun modulesWaitForASaveWithRememberSaves() = assertEquals(
+        listOf("FoldersSetup"),
+        app.files.filter { it.packagee?.name.orEmpty().startsWith("dev.migpbor.breu.modules.") }
+            .filter { "rememberCoroutineScope()" in it.text }
+            .map { it.name }
+    )
+
     @Test
     fun appTextComesFromStringResources() =
         assertEquals("Text that belongs in strings.xml", emptyMap<String, List<String>>(), textIn(app))
@@ -335,6 +382,22 @@ class ArchitectureTest {
             "throw IllegalStateException(\"No book\")"
         ).flatMap { hardCodedText("import androidx.compose.material3.Text\n$it") }
     )
+
+    /** The measures with a name that some file of [code] uses as a distance. */
+    private fun namedDistances(code: List<String>): List<String> {
+        val all = code.joinToString("\n")
+        val named = Regex("""\bval (\w+)(?:: Dp)? = \d[\d.]*\.dp\b""").findAll(all).map { it.groupValues[1] }.toSet()
+        // With calls inside, two levels deep.
+        return Regex(
+            """\b(?:\w*[pP]adding(?:Values)?|spacedBy)\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)"""
+        ).findAll(all)
+            .flatMap { Regex("""\w+""").findAll(it.groupValues[1]) }
+            .map { it.value }
+            .filter { it in named }
+            .distinct()
+            .sorted()
+            .toList()
+    }
 
     /** The literals to move to strings.xml, by file. */
     private fun textIn(scope: KoScope): Map<String, List<String>> =
