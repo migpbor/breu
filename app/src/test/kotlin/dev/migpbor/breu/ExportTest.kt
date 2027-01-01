@@ -21,6 +21,11 @@ import dev.migpbor.breu.data.export.FakeDocuments
 import dev.migpbor.breu.data.tasks.Task
 import java.io.File
 import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -166,14 +171,36 @@ class ExportTest {
     /** The picker must not open over the page or over another app. */
     @Test
     fun leavingDuringTheCheckOpensNoPicker() {
+        val task = checkNotNull(runWithMainThread { app.tasksSource.add(Task("Buy bread")) })
         openRestore()
 
-        /** The check waits for the main thread, which this test has, so [leave] always comes before its end. */
+        /** The check reads the tasks after the change before it, which goes on until [leave] is over. */
         fun pickersAfter(leave: () -> Unit): Int {
             var opened = 0
-            app.exportState.start { ++opened > 0 }
-            leave()
-            // Every read of the check, one more time, and then what it does with them.
+            val started = CountDownLatch(1)
+            val hasLeft = CountDownLatch(1)
+            val change = CoroutineScope(Dispatchers.Main.immediate).async {
+                // In a thread of the database, so the main thread goes on.
+                app.tasksSource.changeTask(task) {
+                    started.countDown()
+                    check(hasLeft.await(30, TimeUnit.SECONDS)) { "The test did not leave" }
+                    it
+                }
+            }
+            try {
+                compose.waitUntil("The change", timeoutMillis = 5_000) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    started.count == 0L
+                }
+                app.exportState.start { ++opened > 0 }
+                leave()
+                shadowOf(Looper.getMainLooper()).idle()
+                assertEquals("The check is not over yet", 0, opened)
+            } finally {
+                hasLeft.countDown()
+            }
+            // Every read of the check, and then what it does with them.
+            assertTrue(runWithMainThread { change.await() })
             runWithMainThread { app.exportState.join() }
             compose.waitForIdle()
             return opened
