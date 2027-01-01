@@ -47,6 +47,14 @@ if ! gh pr diff "$pr" > "$work/pr.diff" 2> /dev/null; then
   git fetch -q origin "+refs/heads/$base:refs/review/base-$pr" "+refs/pull/$pr/head:refs/review/pr-$pr"
   git diff "refs/review/base-$pr...refs/review/pr-$pr" > "$work/pr.diff"
 fi
+# The reading tool takes a file with bytes outside UTF-8 or control characters for a binary one, and refuses it.
+# A test file in another encoding is enough, so show those as \xNN.
+python3 - "$work/pr.diff" << 'PY_DIFF'
+import re, sys
+text = open(sys.argv[1], "rb").read().decode("utf-8", "backslashreplace")
+text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", lambda c: f"\\x{ord(c[0]):02x}", text)
+open(sys.argv[1], "w", encoding="utf-8", newline="").write(text)
+PY_DIFF
 
 # The reviewer reads a copy of the committed files. Paths of the real checkout mix a user name and the package name,
 # and the model got them wrong: it asked for a folder that does not exist, and that read was denied.
