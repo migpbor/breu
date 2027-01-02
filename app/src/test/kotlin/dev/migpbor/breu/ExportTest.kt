@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import dev.migpbor.breu.data.export.ExportSource
 import dev.migpbor.breu.data.export.FakeDocuments
 import dev.migpbor.breu.data.tasks.Task
@@ -168,7 +169,14 @@ class ExportTest {
     fun leavingDuringTheCheckOpensNoPicker() {
         openRestore()
 
-        /** The check waits for the main thread, which this test has, so [leave] always comes before its end. */
+        // Asked for now, because `compose.activity` and `moveToState` first let the main thread do what waits for it. On
+        // a slow machine the check can end in that time, before the test has left.
+        val activity = compose.activity
+
+        /**
+         * The check waits for the main thread, which this test has, so [leave] always comes before its end. It must not
+         * let the main thread go on before it leaves.
+         */
         fun pickersAfter(leave: () -> Unit): Int {
             var opened = 0
             app.exportState.start { ++opened > 0 }
@@ -180,9 +188,15 @@ class ExportTest {
         }
         assertEquals("Without leaving", 1, pickersAfter {})
         app.exportState.forget()
-        assertEquals("Paused", 0, pickersAfter { compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED) })
+        assertEquals(
+            "Paused",
+            0,
+            pickersAfter {
+                InstrumentationRegistry.getInstrumentation().callActivityOnPause(activity)
+            }
+        )
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        assertEquals("Back", 0, pickersAfter(::pressBack))
+        assertEquals("Back", 0, pickersAfter { activity.onBackPressedDispatcher.onBackPressed() })
     }
 
     private companion object {
